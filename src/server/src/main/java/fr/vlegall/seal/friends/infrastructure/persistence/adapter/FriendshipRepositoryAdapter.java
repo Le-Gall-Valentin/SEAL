@@ -10,7 +10,9 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +30,19 @@ public class FriendshipRepositoryAdapter implements FriendshipRepository {
 
     public FriendshipRepositoryAdapter(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    @Override
+    public Set<UserId> friendsOf(UserId user) {
+        return jdbc
+                .sql("SELECT CASE WHEN user_low = :user THEN user_high ELSE user_low END FROM friendships"
+                        + " WHERE user_low = :user OR user_high = :user")
+                .param("user", user.value())
+                .query(UUID.class)
+                .list()
+                .stream()
+                .map(UserId::new)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

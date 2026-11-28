@@ -7,11 +7,15 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Table {@code friendships}. */
 public interface FriendshipRepository {
 
     boolean exists(UserPair pair);
+
+    /** KEY-34, ADR 0046 : tous les amis de {@code user}. */
+    Set<UserId> friendsOf(UserId user);
 
     /** Crée l'amitié ; faux si elle existe déjà. */
     boolean create(UserPair pair, Instant since);

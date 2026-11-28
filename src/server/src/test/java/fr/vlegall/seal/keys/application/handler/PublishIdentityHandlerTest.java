@@ -81,7 +81,13 @@ class PublishIdentityHandlerTest {
                 rejectedSignatures.add(user.value() + "/" + structure);
             }
         };
-        return new PublishIdentityHandler(challenges, accounts, certification, events, clock());
+        return new PublishIdentityHandler(
+                challenges,
+                accounts,
+                certification,
+                events,
+                new KeyChangeAnnouncer(List.of(), (owner, told) -> {}),
+                clock());
     }
 
     private byte[] sign(UserId user, byte[] challenge) {

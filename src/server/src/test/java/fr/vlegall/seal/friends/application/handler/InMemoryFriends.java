@@ -137,6 +137,14 @@ final class InMemoryFriends {
             }
 
             @Override
+            public Set<UserId> friendsOf(UserId user) {
+                return friendships.keySet().stream()
+                        .filter(pair -> pair.low().equals(user) || pair.high().equals(user))
+                        .map(pair -> pair.low().equals(user) ? pair.high() : pair.low())
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+
+            @Override
             public boolean create(UserPair pair, Instant since) {
                 return friendships.putIfAbsent(pair, since) == null;
             }

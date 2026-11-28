@@ -97,6 +97,7 @@ class ResetIdentityHandlerTest {
                 certification,
                 replacement,
                 journal,
+                new KeyChangeAnnouncer(List.of(), (owner, told) -> {}),
                 clock());
     }
 

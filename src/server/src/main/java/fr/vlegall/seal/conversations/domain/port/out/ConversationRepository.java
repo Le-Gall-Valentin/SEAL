@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Conversations et membres ({@code conversations}, {@code conversation_members}, ADR 0039). */
 public interface ConversationRepository {
@@ -49,6 +50,12 @@ public interface ConversationRepository {
      * directe comprise.
      */
     boolean everShared(UserId caller, UserId owner);
+
+    /** KEY-34 : les membres actifs des conversations où {@code user} est actif, lui excepté. */
+    Set<UserId> contactsOf(UserId user);
+
+    /** FRD-10 : la conversation directe de {@code user} avec chacun de {@code others} qui en a une. */
+    Map<UserId, ConversationId> directsWith(UserId user, Collection<UserId> others);
 
     /** DATA-02 : le {@code serverSeq} suivant, par {@code UPDATE … RETURNING}, dans la transaction de l'envoi. */
     long allocateServerSeq(ConversationId id);

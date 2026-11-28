@@ -140,6 +140,23 @@ final class InMemoryConversations {
             }
 
             @Override
+            public Set<UserId> contactsOf(UserId user) {
+                return byId.values().stream()
+                        .filter(c -> c.isActiveMember(user))
+                        .flatMap(c -> c.memberIds().stream())
+                        .filter(member -> !member.equals(user))
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+
+            @Override
+            public Map<UserId, ConversationId> directsWith(UserId user, Collection<UserId> others) {
+                Map<UserId, ConversationId> found = new HashMap<>();
+                others.forEach(other -> Optional.ofNullable(directs.get(DirectKey.of(user, other)))
+                        .ifPresent(id -> found.put(other, id)));
+                return found;
+            }
+
+            @Override
             public long allocateServerSeq(ConversationId id) {
                 Conversation c = byId.get(id);
                 Conversation next = new Conversation(

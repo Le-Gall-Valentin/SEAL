@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -209,6 +210,36 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
                 .param("owner", owner.value())
                 .query(Boolean.class)
                 .single();
+    }
+
+    @Override
+    public Set<UserId> contactsOf(UserId user) {
+        return jdbc
+                .sql("SELECT DISTINCT y.user_id FROM conversation_members x JOIN conversation_members y"
+                        + " ON x.conversation_id = y.conversation_id WHERE x.user_id = :user AND x.left_at IS NULL"
+                        + " AND y.left_at IS NULL AND y.user_id <> :user")
+                .param("user", user.value())
+                .query(UUID.class)
+                .list()
+                .stream()
+                .map(UserId::new)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @Override
+    public Map<UserId, ConversationId> directsWith(UserId user, Collection<UserId> others) {
+        Map<String, UserId> byKey = new HashMap<>();
+        others.forEach(other -> byKey.put(DirectKey.of(user, other).value(), other));
+        if (byKey.isEmpty()) {
+            return Map.of();
+        }
+        Map<UserId, ConversationId> directs = new HashMap<>();
+        jdbc.sql("SELECT id, direct_key FROM conversations WHERE direct_key IN (:keys)")
+                .param("keys", List.copyOf(byKey.keySet()))
+                .query((rs, number) -> directs.put(
+                        byKey.get(rs.getString("direct_key")), new ConversationId(rs.getObject("id", UUID.class))))
+                .list();
+        return directs;
     }
 
     @Override
