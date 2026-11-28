@@ -1,0 +1,143 @@
+package fr.vlegall.seal.messaging.application.handler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import fr.vlegall.seal.common.ErrorCode;
+import fr.vlegall.seal.common.SealException;
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.messaging.application.EnvelopeReader;
+import fr.vlegall.seal.messaging.application.port.in.StoredMessage;
+import fr.vlegall.seal.messaging.domain.model.EnvelopeHash;
+import fr.vlegall.seal.messaging.domain.model.Message;
+import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
+import fr.vlegall.seal.messaging.domain.port.out.KeyCheckPort;
+import fr.vlegall.seal.support.ProtocolVectors;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+class StoreMessageHandlerTest {
+
+    private static final ProtocolVectors VECTORS = ProtocolVectors.envelope();
+    private static final String ENVELOPE = VECTORS.value("envelope").toString();
+    private static final Instant AT = Instant.ofEpochMilli(
+                    Long.parseLong(VECTORS.value("receivedAt").asString()))
+            .plusNanos(123_456);
+    private static final VisibleEnvelope READ = EnvelopeReader.read(VECTORS.value("envelope"), AT);
+
+    private final InMemoryMessages messages = new InMemoryMessages();
+    private final Keys keys = new Keys();
+    private final StoreMessageHandler handler =
+            new StoreMessageHandler(messages, keys, JsonMapper.builder().build());
+
+    /** Clés de l'émetteur et des destinataires, toutes valides par défaut. */
+    private static final class Keys implements KeyCheckPort {
+        boolean current = true;
+        boolean revoked;
+        final Set<String> deadSubkeys = new HashSet<>();
+
+        @Override
+        public boolean currentCertificate(UserId sender, byte[] serial, Instant at) {
+            return current;
+        }
+
+        @Override
+        public boolean revokedCertificate(UserId sender, byte[] serial) {
+            return revoked;
+        }
+
+        @Override
+        public boolean liveSubkey(UserId recipient, byte[] ekId, Instant at) {
+            return !deadSubkeys.contains(Arrays.toString(ekId));
+        }
+    }
+
+    private static void refused(Runnable store, ErrorCode code) {
+        assertThatThrownBy(store::run)
+                .isInstanceOf(SealException.class)
+                .extracting(e -> ((SealException) e).code())
+                .isEqualTo(code);
+    }
+
+    @Test
+    @DisplayName("MSG-27, ADR 0046 : le message est stocké sous son serverSeq, à la milliseconde, avec son empreinte")
+    void msg27StoresTheMessage() {
+        StoredMessage stored = handler.store(ENVELOPE, 3, 7, AT);
+
+        assertThat(stored.messageId()).isEqualTo(READ.messageId());
+        assertThat(stored.conversationId()).isEqualTo(READ.conversationId());
+        assertThat(stored.serverSeq()).isEqualTo(7);
+        assertThat(stored.serverReceivedAt()).isEqualTo(AT.truncatedTo(ChronoUnit.MILLIS));
+        assertThat(stored.envelopeJson()).isEqualTo(ENVELOPE);
+        Message message = messages.stored.getFirst();
+        assertThat(message.senderSeq()).isEqualTo(3);
+        assertThat(message.senderCertSerial()).isEqualTo(READ.senderCertSerial());
+        assertThat(message.envelopeHash()).isEqualTo(EnvelopeHash.of(READ));
+    }
+
+    @Test
+    @DisplayName("MSG-24 : un certificat révoqué donne CERTIFICATE_REVOKED, un autre KEY_NOT_FOUND ; rien n'est stocké")
+    void msg24SenderCertificate() {
+        keys.current = false;
+        refused(() -> handler.store(ENVELOPE, 1, 1, AT), ErrorCode.KEY_NOT_FOUND);
+
+        keys.revoked = true;
+        refused(() -> handler.store(ENVELOPE, 1, 1, AT), ErrorCode.CERTIFICATE_REVOKED);
+
+        assertThat(messages.stored).isEmpty();
+    }
+
+    @Test
+    @DisplayName("MSG-24 : une encapsulation vers une sous-clé morte ou étrangère donne KEY_NOT_FOUND")
+    void msg24RecipientSubkey() {
+        keys.deadSubkeys.add(Arrays.toString(READ.wraps().getLast().ekId()));
+
+        refused(() -> handler.store(ENVELOPE, 1, 1, AT), ErrorCode.KEY_NOT_FOUND);
+        assertThat(messages.stored).isEmpty();
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-25, ADR 0046 (point 3) : rejeu du messageId, ou senderSeq qui ne dépasse pas le dernier : DUPLICATE_MESSAGE")
+    void msg25Replays() {
+        handler.store(ENVELOPE, 5, 1, AT);
+
+        refused(() -> handler.store(ENVELOPE, 6, 2, AT), ErrorCode.DUPLICATE_MESSAGE);
+        assertThat(messages.stored).hasSize(1);
+    }
+
+    @Test
+    @DisplayName(
+            "ADR 0046 (point 3) : un senderSeq égal ou inférieur au dernier de l'émetteur est refusé, un trou admis")
+    void adr0046SenderSeqMustGrow() {
+        messages.stored.add(new Message(
+                java.util.UUID.randomUUID(),
+                READ.conversationId(),
+                1,
+                READ.senderId(),
+                5,
+                READ.senderCertSerial(),
+                "{}",
+                new byte[32],
+                AT));
+
+        refused(() -> handler.store(ENVELOPE, 5, 2, AT), ErrorCode.DUPLICATE_MESSAGE);
+        refused(() -> handler.store(ENVELOPE, 4, 2, AT), ErrorCode.DUPLICATE_MESSAGE);
+        assertThat(handler.store(ENVELOPE, 9, 2, AT).serverSeq()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("MSG-21 : JSON illisible, enveloppe hors du format ou senderSeq nul : VALIDATION_FAILED")
+    void msg21Malformed() {
+        refused(() -> handler.store("{", 1, 1, AT), ErrorCode.VALIDATION_FAILED);
+        refused(() -> handler.store("[]", 1, 1, AT), ErrorCode.VALIDATION_FAILED);
+        refused(() -> handler.store(ENVELOPE, 0, 1, AT), ErrorCode.VALIDATION_FAILED);
+        assertThat(messages.stored).isEmpty();
+    }
+}
