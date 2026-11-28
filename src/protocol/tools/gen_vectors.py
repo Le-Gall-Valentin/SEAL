@@ -1509,6 +1509,30 @@ def decode_signed_payload(data: bytes) -> dict:
     return f
 
 
+def envelope_hash(envelope: dict) -> bytes:
+    """CDC 9, ADR 0046 (point 2) : empreinte de l'enveloppe visible, encapsulations triées par recipientId."""
+    wraps = sorted(envelope["wraps"], key=lambda wrap: uuid(wrap["recipientId"]))
+    return sha256(
+        text("SEAL-env-v1")
+        + u8(envelope["v"])
+        + text(envelope["suite"])
+        + uuid(envelope["messageId"])
+        + uuid(envelope["conversationId"])
+        + uuid(envelope["senderId"])
+        + raw_bytes(from_b64url(envelope["senderCertSerial"]))
+        + raw_bytes(from_b64url(envelope["nonce"]))
+        + raw_bytes(from_b64url(envelope["ciphertext"]))
+        + u32(len(wraps))
+        + b"".join(
+            uuid(wrap["recipientId"])
+            + raw_bytes(from_b64url(wrap["ekId"]))
+            + raw_bytes(from_b64url(wrap["enc"]))
+            + raw_bytes(from_b64url(wrap["wrappedCek"]))
+            for wrap in wraps
+        )
+    )
+
+
 def decode_envelope(envelope: object) -> dict:
     """
     CDC 7.7, étape 1 : objet strict, UUID en minuscules, base64url canonique, tailles, version, suite et MSG-21
@@ -1898,6 +1922,8 @@ def build_envelope() -> str:
         # serverReceivedAt du message, en chaîne décimale comme tout u64 (PROTOCOL.md, 2.5).
         "receivedAt": str(RECEIVED_AT),
         "envelope": envelope,
+        # CDC 9, ADR 0046 (point 2) : SHA-256 de struct("SEAL-env-v1", …), que le serveur stocke avec le message.
+        "envelopeHash": b64url(envelope_hash(envelope)),
         "accepted": [
             accepted_envelope("padding de 7 octets, ignoré (ADR 0030, point 7)", padded),
             accepted_envelope("chiffré de 24 576 octets exactement (MSG-21)", padded_to(MAX_CIPHERTEXT_BYTES, "24 576 octets")),

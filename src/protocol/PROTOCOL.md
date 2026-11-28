@@ -532,6 +532,21 @@ dans une autre conversation (transfert subreptice), sous un autre `messageId`, s
 un autre numéro de certificat ; signature d'une autre IK ; signature altérée ; Bob absent des
 destinataires signés ; destinataires non triés, pourtant signés.
 
+### 6.7 Empreinte de l'enveloppe (CDC 9, ADR 0046)
+
+Le serveur stocke avec chaque message l'empreinte de son enveloppe visible (colonne `envelope_hash`), que le jeton
+d'horodatage (NR-03) reprendra au lot 5 :
+
+```
+envelopeHash = SHA-256(struct("SEAL-env-v1", u8(v), text(suite), uuid(messageId),
+    uuid(conversationId), uuid(senderId), bytes(senderCertSerial), bytes(nonce),
+    bytes(ciphertext), list(wrap, wraps triées par recipientId)))
+wrap = uuid(recipientId) || bytes(ekId) || bytes(enc) || bytes(wrappedCek)
+```
+
+Les encapsulations sont triées par ordre des octets de `recipientId` : leur ordre dans l'enveloppe ne compte pas.
+`envelope.json` donne `envelopeHash` de son enveloppe principale, vérifié en Java et en TypeScript.
+
 ## 7. Trames WebSocket (CDC 12.2 ; TRN-10 à TRN-15, ADR 0043)
 
 `/ws` est une WebSocket brute (pas de STOMP), ouverte à la seule session complète d'un compte actif dont la
