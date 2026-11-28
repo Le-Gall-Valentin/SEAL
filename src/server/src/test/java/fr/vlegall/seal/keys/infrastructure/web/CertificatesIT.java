@@ -131,4 +131,41 @@ class CertificatesIT {
         mvc.perform(reader.client.from(get("/api/v1/keys/certificates/AAAAAAAAAAAAAAAAAAAAAA")))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName(
+            "ADR 0046 (point 5), A01 : un lecteur actif ailleurs ne lit ni l'inconnu d'une autre conversation ni l'invité en attente")
+    void adr0046ActiveReaderStillGetsNotFoundForStrangers() throws Exception {
+        KeysTestClient reader = KeysTestClient.account(mvc, mail, "cert_actif");
+        KeysTestClient third = KeysTestClient.account(mvc, mail, "cert_tiers");
+        KeysTestClient stranger = KeysTestClient.account(mvc, mail, "cert_autre_grp");
+        KeysTestClient invited = KeysTestClient.account(mvc, mail, "cert_invite");
+        byte[] strangerSerial = stranger.publishIdentity();
+        byte[] invitedSerial = invited.publishIdentity();
+        TestRelations.group(jdbc, reader.id, third.id);
+        TestRelations.group(jdbc, stranger.id, third.id);
+        jdbc.sql("INSERT INTO friend_requests (sender_id, receiver_id, status) VALUES (?, ?, 'PENDING')")
+                .param(invited.id)
+                .param(reader.id)
+                .update();
+
+        notFound(read(reader, strangerSerial));
+        notFound(read(reader, invitedSerial));
+    }
+
+    @Test
+    @DisplayName("QA-05 : session restreinte, 403 FORBIDDEN ; sans session, 401 UNAUTHENTICATED")
+    void qa05AccessIsChecked() throws Exception {
+        fr.vlegall.seal.support.AuthClient client = new fr.vlegall.seal.support.AuthClient(mvc, mail);
+        jakarta.servlet.http.Cookie restricted =
+                client.register("cert_restreint@exemple.ca", "cert_restreint").session();
+
+        mvc.perform(client.from(get("/api/v1/keys/certificates/AAAAAAAAAAAAAAAAAAAAAA"))
+                        .cookie(restricted))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(client.from(get("/api/v1/keys/certificates/AAAAAAAAAAAAAAAAAAAAAA")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
 }

@@ -328,7 +328,9 @@ final class ContextRules {
                 .should()
                 .dependOnClassesThat()
                 .haveNameMatching("(" + Pattern.quote(ports + "IssueCertificateUseCase") + "|"
-                        + Pattern.quote(ports + "ReplaceCertificateUseCase") + ")(\\$.*)?");
+                        + Pattern.quote(ports + "ReplaceCertificateUseCase") + "|"
+                        // ADR 0046 (point 5) : ce port lit tout certificat sans contrôle ; keys décide qui le lit.
+                        + Pattern.quote(ports + "CertificateBySerialQuery") + ")(\\$.*)?");
     }
 
     // ADR 0026, point 10 : le poivre des mots de passe ne sert qu'au hacheur d'authentication (moindre privilège).

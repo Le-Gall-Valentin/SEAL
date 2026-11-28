@@ -126,5 +126,47 @@ class EnvelopeReaderTest {
         assertRefused(altered(e -> e.putArray("wraps")), RECEIVED_AT);
         assertRefused(altered(e -> ((ObjectNode) ((ArrayNode) e.get("wraps")).get(0)).put("enc", "AAAA")), RECEIVED_AT);
         assertRefused(altered(e -> ((ObjectNode) ((ArrayNode) e.get("wraps")).get(0)).put("ekId", 16)), RECEIVED_AT);
+        assertRefused(altered(e -> e.put("wraps", "pas une liste")), RECEIVED_AT);
+        assertRefused(
+                altered(e -> e.put(
+                        "conversationId", e.get("conversationId").asString().toUpperCase())),
+                RECEIVED_AT);
+        assertRefused(
+                altered(e -> e.put("senderId", e.get("senderId").asString().toUpperCase())), RECEIVED_AT);
+        assertRefused(
+                altered(e -> {
+                    ObjectNode wrap = (ObjectNode) ((ArrayNode) e.get("wraps")).get(0);
+                    wrap.put("recipientId", wrap.get("recipientId").asString().toUpperCase());
+                }),
+                RECEIVED_AT);
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-21 : bornes acceptées : 50 encapsulations et un chiffré de 16 octets ; 51 encapsulations refusées")
+    void msg21AcceptedBounds() {
+        JsonNode fifty = altered(e -> {
+            ArrayNode wraps = e.putArray("wraps");
+            for (int i = 0; i < 50; i++) {
+                wraps.add(wrapFor(UUID.randomUUID()));
+            }
+        });
+        assertThat(EnvelopeReader.read(fifty, RECEIVED_AT).wraps()).hasSize(50);
+        assertThat(EnvelopeReader.read(altered(e -> e.put("ciphertext", "AAAAAAAAAAAAAAAAAAAAAA")), RECEIVED_AT))
+                .isNotNull();
+        assertRefused(
+                altered(e -> {
+                    ArrayNode wraps = e.putArray("wraps");
+                    for (int i = 0; i < 51; i++) {
+                        wraps.add(wrapFor(UUID.randomUUID()));
+                    }
+                }),
+                RECEIVED_AT);
+    }
+
+    private static ObjectNode wrapFor(UUID recipient) {
+        ObjectNode wrap = ((ObjectNode) ENVELOPE.get("wraps").get(0)).deepCopy();
+        wrap.put("recipientId", recipient.toString());
+        return wrap;
     }
 }

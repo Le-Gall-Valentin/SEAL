@@ -3,16 +3,17 @@ package fr.vlegall.seal.messaging.domain.model;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * CDC 7.3 : enveloppe d'un message, seule partie visible du serveur. Le constructeur applique les règles de MSG-21 et
  * le format de MSG-25 (UUIDv7) ; {@link #requireFresh} applique sa fenêtre de 5 minutes. {@code json} est l'enveloppe
- * reçue, stockée et relayée telle quelle (ADR 0046).
+ * relue et réécrite par Jackson, que la base normalise ensuite ({@code jsonb}) ; l'empreinte se calcule sur les champs,
+ * jamais sur ce texte (ADR 0046).
  */
 public record VisibleEnvelope(
         UUID messageId,
@@ -80,11 +81,16 @@ public record VisibleEnvelope(
         return Instant.ofEpochMilli(messageId.getMostSignificantBits() >>> 16);
     }
 
-    /** Les destinataires, dans l'ordre des encapsulations. */
+    /** Les destinataires des encapsulations, distincts, sans ordre. */
     public Set<UUID> recipientIds() {
-        Set<UUID> ids = new LinkedHashSet<>();
-        wraps.forEach(wrap -> ids.add(wrap.recipientId()));
-        return Set.copyOf(ids);
+        return wraps.stream().map(Wrap::recipientId).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** SEC-21 : les identifiants seuls ; ni octets ni JSON de l'enveloppe dans un journal. */
+    @Override
+    public String toString() {
+        return "VisibleEnvelope[messageId=" + messageId + ", conversationId=" + conversationId + ", senderId="
+                + senderId + ", wraps=" + wraps.size() + "]";
     }
 
     @Override

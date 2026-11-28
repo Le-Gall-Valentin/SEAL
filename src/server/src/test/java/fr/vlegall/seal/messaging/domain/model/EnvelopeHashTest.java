@@ -29,6 +29,17 @@ class EnvelopeHashTest {
     }
 
     @Test
+    @DisplayName("CDC 9 : le tri suit l'ordre des octets, non signé : 0x80… vient après 0x7f…")
+    void cdc9SortIsUnsigned() {
+        JsonNode sorting = VECTORS.value("envelopeHashSorting");
+        VisibleEnvelope envelope = EnvelopeReader.read(sorting.get("envelope"), RECEIVED_AT);
+
+        assertThat(EnvelopeHash.of(envelope))
+                .isEqualTo(Base64.getUrlDecoder()
+                        .decode(sorting.get("envelopeHash").asString()));
+    }
+
+    @Test
     @DisplayName("CDC 9 : les encapsulations sont triées par recipientId ; leur ordre dans l'enveloppe ne compte pas")
     void cdc9WrapsAreSortedByRecipient() {
         List<Wrap> reversed = new ArrayList<>(ENVELOPE.wraps());

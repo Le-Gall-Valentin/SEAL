@@ -96,4 +96,54 @@ class SenderKeysIT {
                 .as("sous-clé d'un certificat révoqué")
                 .isFalse();
     }
+
+    @Test
+    @DisplayName(
+            "MSG-24, KEY-34 : après un nouveau certificat, la sous-clé de l'ancien ne compte plus ; celle du nouveau, oui")
+    void msg24SubkeyOfASupersededCertificate() throws Exception {
+        KeysTestClient recipient = KeysTestClient.account(mvc, mail, "envoi_remplace");
+        byte[] oldSerial = recipient.publishIdentity();
+        Instant created = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        byte[] oldEkId = recipient.publishSubkey(oldSerial, created);
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(oldSerial)
+                .update();
+        byte[] newSerial = fr.vlegall.seal.support.TestMessages.certify(jdbc, recipient.id);
+        byte[] newEkId = fr.vlegall.seal.support.TestMessages.subkey(jdbc, recipient.id, newSerial);
+        UserId id = new UserId(recipient.id);
+
+        assertThat(keys.liveSubkey(id, oldEkId, clock.instant()))
+                .as("ancien certificat")
+                .isFalse();
+        assertThat(keys.liveSubkey(id, newEkId, clock.instant()))
+                .as("nouveau certificat")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("MSG-24 : le certificat de l'émetteur vaut de notBefore inclus à notAfter exclu")
+    void msg24CertificateValidityBounds() throws Exception {
+        KeysTestClient sender = KeysTestClient.account(mvc, mail, "envoi_bornes");
+        byte[] serial = sender.publishIdentity();
+        UserId id = new UserId(sender.id);
+        Instant notBefore = jdbc.sql("SELECT not_before FROM identity_certificates WHERE serial = ?")
+                .param(serial)
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+        Instant notAfter = jdbc.sql("SELECT not_after FROM identity_certificates WHERE serial = ?")
+                .param(serial)
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+
+        assertThat(keys.currentCertificate(id, serial, notBefore)).isTrue();
+        assertThat(keys.currentCertificate(id, serial, notBefore.minusMillis(1)))
+                .isFalse();
+        assertThat(keys.currentCertificate(id, serial, notAfter.minusMillis(1))).isTrue();
+        assertThat(keys.currentCertificate(id, serial, notAfter)).as("expiré").isFalse();
+        assertThat(keys.revokedCertificate(id, serial))
+                .as("expiré n'est pas révoqué")
+                .isFalse();
+    }
 }

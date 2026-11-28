@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
  * MSG-21, MSG-25 : lecture stricte de l'enveloppe visible (CDC 7.3, PROTOCOL.md 6.1). Objet aux champs exacts, aucun
  * champ inconnu ; {@code v} entier égal à 1 ; suite connue ; UUID en minuscules ; octets en base64url canonique sans
  * remplissage. Les tailles, le format UUIDv7 et la fenêtre de 5 minutes sont ceux de {@link VisibleEnvelope}. Tout
- * écart lève {@link MessageException.Invalid}, sans détail.
+ * écart lève {@link MessageException.Invalid}, sans détail. Les clés en double sont refusées par le lecteur {@link
+ * #strict}, comme par celui des trames (WireFrames).
  */
 public final class EnvelopeReader {
 

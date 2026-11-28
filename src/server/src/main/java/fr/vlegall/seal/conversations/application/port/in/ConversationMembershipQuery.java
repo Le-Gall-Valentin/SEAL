@@ -4,12 +4,13 @@ import fr.vlegall.seal.common.UserId;
 import java.util.Set;
 
 /**
- * API-02, ADR 0039 (point 7) : deux comptes sont-ils membres actifs d'un même groupe ? Une conversation directe ne
- * compte pas : elle repose sur l'amitié. Demandé par le contexte {@code keys} (ADR 0008, règle 7) ; la signature ne
- * porte que {@link UserId}.
+ * Appartenances vues des autres contextes (ADR 0008, règle 7) ; la signature ne porte que {@link UserId}. API-02 et
+ * ADR 0039 (point 7) pour {@link #shareGroup}, ADR 0046 pour l'historique ({@link #everShared}) et les annonces
+ * ({@link #contactsOf}). Demandé par le contexte {@code keys}.
  */
 public interface ConversationMembershipQuery {
 
+    /** API-02 : membres actifs d'un même groupe ; une directe ne compte pas, elle repose sur l'amitié. */
     boolean shareGroup(UserId a, UserId b);
 
     /**

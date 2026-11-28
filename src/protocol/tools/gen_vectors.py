@@ -1533,6 +1533,17 @@ def envelope_hash(envelope: dict) -> bytes:
     )
 
 
+def sorting_vector(envelope: dict) -> dict:
+    """Deux destinataires de part et d'autre de 0x80 au premier octet, donnés dans l'ordre inverse du tri."""
+    template = envelope["wraps"][0]
+    wraps = [
+        {**template, "recipientId": "80000000-0000-7000-8000-000000000000"},
+        {**template, "recipientId": "7fffffff-ffff-7fff-bfff-ffffffffffff"},
+    ]
+    sorted_envelope = {**envelope, "wraps": wraps}
+    return {"envelope": sorted_envelope, "envelopeHash": b64url(envelope_hash(sorted_envelope))}
+
+
 def decode_envelope(envelope: object) -> dict:
     """
     CDC 7.7, étape 1 : objet strict, UUID en minuscules, base64url canonique, tailles, version, suite et MSG-21
@@ -1924,6 +1935,9 @@ def build_envelope() -> str:
         "envelope": envelope,
         # CDC 9, ADR 0046 (point 2) : SHA-256 de struct("SEAL-env-v1", …), que le serveur stocke avec le message.
         "envelopeHash": b64url(envelope_hash(envelope)),
+        # Tri des encapsulations par ordre des octets, non signé : 0x80… vient après 0x7f… (CDC 9). Enveloppe visible
+        # seulement, qui ne s'ouvre pas : elle ne sert qu'à l'empreinte.
+        "envelopeHashSorting": sorting_vector(envelope),
         "accepted": [
             accepted_envelope("padding de 7 octets, ignoré (ADR 0030, point 7)", padded),
             accepted_envelope("chiffré de 24 576 octets exactement (MSG-21)", padded_to(MAX_CIPHERTEXT_BYTES, "24 576 octets")),

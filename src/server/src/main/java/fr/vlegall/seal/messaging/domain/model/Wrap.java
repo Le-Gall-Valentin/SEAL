@@ -24,6 +24,12 @@ public record Wrap(UUID recipientId, byte[] ekId, byte[] enc, byte[] wrappedCek)
         return value.clone();
     }
 
+    /** SEC-21 : le destinataire seul, sans octets. */
+    @Override
+    public String toString() {
+        return "Wrap[recipientId=" + recipientId + "]";
+    }
+
     @Override
     public byte[] ekId() {
         return ekId.clone();
