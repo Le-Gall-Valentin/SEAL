@@ -170,6 +170,17 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
                 .single();
     }
 
+    @Override
+    public boolean everShared(UserId caller, UserId owner) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM conversation_members x JOIN conversation_members y"
+                        + " ON x.conversation_id = y.conversation_id"
+                        + " WHERE x.user_id = :caller AND x.left_at IS NULL AND y.user_id = :owner)")
+                .param("caller", caller.value())
+                .param("owner", owner.value())
+                .query(Boolean.class)
+                .single();
+    }
+
     /**
      * CNV-06 : l'appartenance est revérifiée sur les membres relus. Sous READ COMMITTED, le {@code EXISTS} de
      * {@link #FOR_MEMBER} voit l'instantané d'avant l'attente du verrou : un membre exclu pendant qu'il attendait

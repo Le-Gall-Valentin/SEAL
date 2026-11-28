@@ -232,6 +232,10 @@ class SecurityConfig {
                         // contrôle dans le handler.
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/*/keys")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // 14.3, ADR 0043 (point 10), ADR 0046 (point 5) : certificat par numéro de série, session
+                        // complète ; l'appelant ou ses correspondants, contrôle dans le handler.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/keys/certificates/*")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers("/error")
                         .permitAll()
                         // Sonde de santé du conteneur, sur le port de gestion interne (A02).

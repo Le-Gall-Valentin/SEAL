@@ -1,0 +1,99 @@
+package fr.vlegall.seal.keys.infrastructure.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.keys.application.port.in.SenderKeysQuery;
+import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.support.MutableClock;
+import fr.vlegall.seal.support.RecordingMailSender;
+import fr.vlegall.seal.support.SealIntegrationTest;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** MSG-24, ADR 0046 : les contrôles de clés que {@code messaging} demande à {@code keys}. */
+@SealIntegrationTest
+class SenderKeysIT {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private RecordingMailSender mail;
+
+    @Autowired
+    private MutableClock clock;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private SenderKeysQuery keys;
+
+    @AfterEach
+    void reset() {
+        mail.reset();
+        clock.reset();
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-24 : le certificat courant de l'émetteur passe ; celui d'un autre ou un inconnu, non ; révoqué, il est dit révoqué")
+    void msg24SenderCertificate() throws Exception {
+        KeysTestClient sender = KeysTestClient.account(mvc, mail, "envoi_cert");
+        KeysTestClient other = KeysTestClient.account(mvc, mail, "envoi_autre");
+        byte[] serial = sender.publishIdentity();
+        byte[] otherSerial = other.publishIdentity();
+        UserId id = new UserId(sender.id);
+        Instant now = clock.instant();
+
+        assertThat(keys.currentCertificate(id, serial, now)).isTrue();
+        assertThat(keys.currentCertificate(id, otherSerial, now)).isFalse();
+        assertThat(keys.revokedCertificate(id, otherSerial)).isFalse();
+        assertThat(keys.currentCertificate(id, KeysTestClient.freshEkId(), now)).isFalse();
+
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(serial)
+                .update();
+
+        assertThat(keys.currentCertificate(id, serial, now)).isFalse();
+        assertThat(keys.revokedCertificate(id, serial)).isTrue();
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-24 : une sous-clé vivante du certificat courant du destinataire passe ; expirée ou d'un autre, non")
+    void msg24RecipientSubkey() throws Exception {
+        KeysTestClient recipient = KeysTestClient.account(mvc, mail, "envoi_dest");
+        KeysTestClient other = KeysTestClient.account(mvc, mail, "envoi_dest_autre");
+        byte[] serial = recipient.publishIdentity();
+        byte[] otherSerial = other.publishIdentity();
+        Instant created = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        byte[] ekId = recipient.publishSubkey(serial, created);
+        byte[] othersEkId = other.publishSubkey(otherSerial, created);
+        UserId id = new UserId(recipient.id);
+
+        assertThat(keys.liveSubkey(id, ekId, clock.instant())).isTrue();
+        assertThat(keys.liveSubkey(id, othersEkId, clock.instant())).isFalse();
+        assertThat(keys.liveSubkey(id, KeysTestClient.freshEkId(), clock.instant()))
+                .isFalse();
+        assertThat(keys.liveSubkey(id, ekId, clock.instant().plus(SubkeyBinding.VALIDITY)))
+                .as("expirée")
+                .isFalse();
+
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(serial)
+                .update();
+
+        assertThat(keys.liveSubkey(id, ekId, clock.instant().plus(Duration.ofMinutes(1))))
+                .as("sous-clé d'un certificat révoqué")
+                .isFalse();
+    }
+}

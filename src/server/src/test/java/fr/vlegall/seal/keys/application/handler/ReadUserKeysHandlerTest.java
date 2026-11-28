@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
 import fr.vlegall.seal.keys.domain.model.UserKeys;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
@@ -66,6 +67,11 @@ class ReadUserKeysHandlerTest {
             @Override
             public Optional<IdentityCertificate> certify(UserId subject, String username, byte[] ikPublic) {
                 throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Optional<RecordedIdentity> bySerial(byte[] serial) {
+                return Optional.empty();
             }
 
             @Override

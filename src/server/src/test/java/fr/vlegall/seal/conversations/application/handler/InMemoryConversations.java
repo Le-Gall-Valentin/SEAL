@@ -130,6 +130,12 @@ final class InMemoryConversations {
                         .anyMatch(
                                 c -> c.type() == ConversationType.GROUP && c.isActiveMember(a) && c.isActiveMember(b));
             }
+
+            /** Le domaine ne garde pas les anciens membres : seuls les actifs comptent ici. */
+            @Override
+            public boolean everShared(UserId caller, UserId owner) {
+                return byId.values().stream().anyMatch(c -> c.isActiveMember(caller) && c.isActiveMember(owner));
+            }
         };
     }
 

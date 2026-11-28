@@ -2,8 +2,10 @@ package fr.vlegall.seal.keys.infrastructure.pki;
 
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.port.out.CertificateReplacementPort;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
+import fr.vlegall.seal.pki.application.port.in.CertificateBySerialQuery;
 import fr.vlegall.seal.pki.application.port.in.CertificateDetails;
 import fr.vlegall.seal.pki.application.port.in.CurrentCertificateQuery;
 import fr.vlegall.seal.pki.application.port.in.IssueCertificateUseCase;
@@ -18,14 +20,24 @@ public class CertificationAdapter implements CertificationPort, CertificateRepla
     private final IssueCertificateUseCase issuance;
     private final ReplaceCertificateUseCase replacement;
     private final CurrentCertificateQuery currentCertificates;
+    private final CertificateBySerialQuery certificatesBySerial;
 
     public CertificationAdapter(
             IssueCertificateUseCase issuance,
             ReplaceCertificateUseCase replacement,
-            CurrentCertificateQuery currentCertificates) {
+            CurrentCertificateQuery currentCertificates,
+            CertificateBySerialQuery certificatesBySerial) {
         this.issuance = issuance;
         this.replacement = replacement;
         this.currentCertificates = currentCertificates;
+        this.certificatesBySerial = certificatesBySerial;
+    }
+
+    @Override
+    public Optional<RecordedIdentity> bySerial(byte[] serial) {
+        return certificatesBySerial
+                .bySerial(serial)
+                .map(recorded -> new RecordedIdentity(toCertificate(recorded), recorded.revokedAt()));
     }
 
     @Override

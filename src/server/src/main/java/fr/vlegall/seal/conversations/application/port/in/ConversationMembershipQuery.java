@@ -10,4 +10,10 @@ import fr.vlegall.seal.common.UserId;
 public interface ConversationMembershipQuery {
 
     boolean shareGroup(UserId a, UserId b);
+
+    /**
+     * ADR 0046 (point 5) : {@code owner} est ou a été membre d'une conversation où {@code caller} est membre actif,
+     * conversation directe comprise. Sert à lire le certificat d'un message de l'historique.
+     */
+    boolean everShared(UserId caller, UserId owner);
 }

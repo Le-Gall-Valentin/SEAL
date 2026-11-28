@@ -39,4 +39,10 @@ public interface ConversationRepository {
 
     /** API-02 : vrai si les deux comptes sont membres actifs d'un même groupe ; une directe ne compte pas. */
     boolean shareActiveGroup(UserId a, UserId b);
+
+    /**
+     * ADR 0046 (point 5) : vrai si {@code owner} est ou a été membre d'une conversation où {@code caller} est actif,
+     * directe comprise.
+     */
+    boolean everShared(UserId caller, UserId owner);
 }

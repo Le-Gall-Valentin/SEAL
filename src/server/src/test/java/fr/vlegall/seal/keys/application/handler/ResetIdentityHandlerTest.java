@@ -10,6 +10,7 @@ import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.IdentityReset;
 import fr.vlegall.seal.keys.domain.model.ProofOfPossession;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.Vault;
 import fr.vlegall.seal.keys.domain.port.out.CertificateReplacementPort;
@@ -289,6 +290,11 @@ class ResetIdentityHandlerTest {
         @Override
         public Optional<IdentityCertificate> certify(UserId subject, String username, byte[] ikPublic) {
             throw new AssertionError("KEY-34 : la réinitialisation remplace, elle ne publie pas");
+        }
+
+        @Override
+        public Optional<RecordedIdentity> bySerial(byte[] serial) {
+            return Optional.empty();
         }
 
         @Override

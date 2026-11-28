@@ -21,4 +21,11 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
     public boolean shareGroup(UserId a, UserId b) {
         return !a.equals(b) && conversations.shareActiveGroup(a, b);
     }
+
+    /** ADR 0046 (point 5) : un ancien membre et une directe comptent ; l'appelant doit être membre actif. */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean everShared(UserId caller, UserId owner) {
+        return !caller.equals(owner) && conversations.everShared(caller, owner);
+    }
 }

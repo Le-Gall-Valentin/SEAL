@@ -10,6 +10,7 @@ import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.IdentityPublication;
 import fr.vlegall.seal.keys.domain.model.IssuedChallenge;
 import fr.vlegall.seal.keys.domain.model.ProofOfPossession;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.port.out.AccountPort;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
@@ -206,6 +207,11 @@ class PublishIdentityHandlerTest {
                     new byte[16], new byte[8], subject, username, ikPublic, NOW, NOW, 3, new byte[64]);
             issued.add(certificate);
             return Optional.of(certificate);
+        }
+
+        @Override
+        public Optional<RecordedIdentity> bySerial(byte[] serial) {
+            return Optional.empty();
         }
 
         @Override
