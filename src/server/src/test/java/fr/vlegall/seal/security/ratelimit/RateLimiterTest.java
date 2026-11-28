@@ -417,6 +417,23 @@ class RateLimiterTest {
     }
 
     @Test
+    @DisplayName("MSG-26, 15.2 : 30 messages par 10 secondes et par utilisateur")
+    void msg26MessagesPerUser() {
+        UserId user = new UserId(UUID.fromString("0192f7a1-0000-7000-8000-000000000001"));
+        assertThat(RateLimit.MESSAGES_PER_USER)
+                .returns(30, RateLimit::capacity)
+                .returns(Duration.ofSeconds(10), RateLimit::period)
+                .returns(RateLimitKind.USER, RateLimit::kind);
+        for (int i = 0; i < 30; i++) {
+            limiter.consume(RateLimit.MESSAGES_PER_USER, user);
+        }
+
+        assertThat(refusal(() -> limiter.consume(RateLimit.MESSAGES_PER_USER, user))
+                        .retryAfter())
+                .hasValueSatisfying(wait -> assertThat(wait).isPositive());
+    }
+
+    @Test
     @DisplayName("TRN-13, A06 : la mémoire des refus par compte se vide une fois la période passée")
     void trn13ConnectionJournalIsPurged() {
         UserId alice = new UserId(UUID.fromString("0192f7a1-0000-7000-8000-000000000001"));

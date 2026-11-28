@@ -42,6 +42,12 @@ public enum ErrorCode {
     INVALID_SIGNATURE(422),
     /** KEY-32 : la version du coffre n'est pas celle qui suit la version enregistrée. */
     VAULT_VERSION_CONFLICT(409),
+    /** MSG-24, ADR 0046 : le certificat de l'émetteur est révoqué (KEY-34). */
+    CERTIFICATE_REVOKED(403),
+    /** MSG-25, ADR 0046 (point 3) : messageId déjà reçu, ou senderSeq qui ne dépasse pas le dernier de l'émetteur. */
+    DUPLICATE_MESSAGE(409),
+    /** MSG-23 : les destinataires ne sont pas exactement les membres actifs de la conversation. */
+    RECIPIENTS_MISMATCH(409),
     // Amis : statuts fixés par le tableau de la section 10.1.
     /** FRD-02 : aucun compte actif ne porte cet identifiant (risque d'énumération assumé et limité). */
     USER_NOT_FOUND(404),

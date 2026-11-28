@@ -47,6 +47,8 @@ public enum RateLimit {
      * limite, n'importe qui le ferait grossir sans fin.
      */
     OAUTH_CALLBACKS_PER_IP(20, Duration.ofMinutes(15), RateLimitKind.IP),
+    /** MSG-26, 15.2 : 30 messages par 10 secondes et par utilisateur, toutes connexions confondues. */
+    MESSAGES_PER_USER(30, Duration.ofSeconds(10), RateLimitKind.USER),
     /** TRN-13, 15.2 : 30 trames par 10 secondes et par connexion WebSocket. */
     WEBSOCKET_FRAMES_PER_CONNECTION(30, Duration.ofSeconds(10), RateLimitKind.CONNECTION);
 

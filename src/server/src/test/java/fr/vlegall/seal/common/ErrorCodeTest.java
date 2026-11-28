@@ -26,8 +26,15 @@ class ErrorCodeTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"KEY_NOT_FOUND, 404", "INVALID_SIGNATURE, 422", "VAULT_VERSION_CONFLICT, 409"})
-    @DisplayName("ADR 0025, point 5 : chaque code de la cryptographie a son statut")
+    @CsvSource({
+        "KEY_NOT_FOUND, 404",
+        "INVALID_SIGNATURE, 422",
+        "VAULT_VERSION_CONFLICT, 409",
+        "CERTIFICATE_REVOKED, 403",
+        "DUPLICATE_MESSAGE, 409",
+        "RECIPIENTS_MISMATCH, 409"
+    })
+    @DisplayName("ADR 0025 (point 5), ADR 0046 : chaque code de la cryptographie a son statut")
     void adr0025CryptographyCodesHaveTheirStatus(ErrorCode code, int status) {
         assertThat(code.status()).isEqualTo(status);
     }
