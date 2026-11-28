@@ -55,5 +55,10 @@ public class MessageHistoryHandler implements MessageHistoryQuery {
         return new Page(items, next);
     }
 
-    private record Page(List<StoredMessage> items, OptionalLong next) implements MessagePage {}
+    private record Page(List<StoredMessage> items, OptionalLong next) implements MessagePage {
+
+        private Page {
+            items = List.copyOf(items);
+        }
+    }
 }

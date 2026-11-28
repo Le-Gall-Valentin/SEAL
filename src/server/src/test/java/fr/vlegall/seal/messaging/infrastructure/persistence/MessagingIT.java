@@ -98,7 +98,7 @@ class MessagingIT {
     private void conversationOf(int count) {
         for (int seq = 1; seq <= count; seq++) {
             UUID sender = seq % 2 == 1 ? alice : bob;
-            assertThat(messages.insert(message(group, seq, sender, seq, NOW.plusSeconds(seq))))
+            assertThat(messages.store(message(group, seq, sender, seq, NOW.plusSeconds(seq))))
                     .isTrue();
         }
     }
@@ -112,13 +112,13 @@ class MessagingIT {
             "MSG-25, ADR 0046 (point 3) : un messageId ou un senderSeq déjà stockés ne s'insèrent pas, sans erreur")
     void msg25DuplicatesAreNotInserted() {
         Message first = message(group, 1, alice, 1, NOW);
-        assertThat(messages.insert(first)).isTrue();
+        assertThat(messages.store(first)).isTrue();
 
-        assertThat(messages.insert(
+        assertThat(messages.store(
                         new Message(first.messageId(), group, 2, alice, 2, aliceSerial, "{}", new byte[32], NOW)))
                 .as("messageId rejoué")
                 .isFalse();
-        assertThat(messages.insert(message(group, 2, alice, 1, NOW)))
+        assertThat(messages.store(message(group, 2, alice, 1, NOW)))
                 .as("senderSeq rejoué")
                 .isFalse();
         assertThat(messages.lastSenderSeq(group, alice)).hasValue(1);
@@ -189,9 +189,9 @@ class MessagingIT {
     @DisplayName("FRD-10 : date du dernier message, et messages reçus depuis 30 jours exactement")
     void frd10Stats() {
         Instant since = NOW.minus(Duration.ofDays(30));
-        messages.insert(message(group, 1, alice, 1, since.minus(Duration.ofMinutes(1))));
-        messages.insert(message(group, 2, bob, 1, since));
-        messages.insert(message(group, 3, alice, 2, NOW.minus(Duration.ofHours(1))));
+        messages.store(message(group, 1, alice, 1, since.minus(Duration.ofMinutes(1))));
+        messages.store(message(group, 2, bob, 1, since));
+        messages.store(message(group, 3, alice, 2, NOW.minus(Duration.ofHours(1))));
         UUID empty = TestRelations.group(jdbc, alice, bob);
 
         Map<UUID, InteractionCount> counted = stats.stats(List.of(group, empty), since);

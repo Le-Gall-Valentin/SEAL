@@ -71,10 +71,15 @@ public final class TestRelations {
         return id;
     }
 
-    /** GRP-03 : {@code user} quitte {@code conversation} et perd son rôle, comme en production. */
+    /** GRP-03 : {@code user} quitte {@code conversation} et perd son rôle, comme en production (ADR 0046, point 4). */
     public static void leave(JdbcClient jdbc, UUID conversation, UUID user) {
         jdbc.sql(
                         "UPDATE conversation_members SET left_at = now(), left_seq = 0, role = 'MEMBER' WHERE conversation_id = ? AND user_id = ?")
+                .param(conversation)
+                .param(user)
+                .update();
+        jdbc.sql(
+                        "UPDATE membership_periods SET left_seq = 0 WHERE conversation_id = ? AND user_id = ? AND left_seq IS NULL")
                 .param(conversation)
                 .param(user)
                 .update();
@@ -85,6 +90,10 @@ public final class TestRelations {
                 .param(conversation)
                 .param(user)
                 .param(role)
+                .update();
+        jdbc.sql("INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 0)")
+                .param(conversation)
+                .param(user)
                 .update();
     }
 }

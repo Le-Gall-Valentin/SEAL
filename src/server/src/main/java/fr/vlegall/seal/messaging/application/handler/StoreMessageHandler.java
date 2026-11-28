@@ -17,6 +17,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.OptionalLong;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,7 +32,11 @@ public class StoreMessageHandler implements StoreMessageUseCase {
     public StoreMessageHandler(MessageRepository messages, KeyCheckPort keys, JsonMapper json) {
         this.messages = messages;
         this.keys = keys;
-        this.json = json;
+        // Relecture stricte, comme celle des trames (WireFrames) : clés en double et jetons en trop refusés.
+        this.json = json.rebuild()
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .build();
     }
 
     /**
@@ -70,7 +76,7 @@ public class StoreMessageHandler implements StoreMessageUseCase {
                 envelopeJson,
                 EnvelopeHash.of(envelope),
                 receivedAt);
-        if (!messages.insert(message)) {
+        if (!messages.store(message)) {
             throw new MessageException.Duplicate();
         }
         return new StoredMessageView(message);

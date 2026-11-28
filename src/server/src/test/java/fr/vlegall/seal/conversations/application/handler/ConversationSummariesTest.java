@@ -38,7 +38,7 @@ class ConversationSummariesTest {
             askedFor.add(member);
             return Map.of(busy, new Activity(3, OptionalLong.of(7)));
         };
-        ConversationSummaries summaries = new ConversationSummaries(store.directory(), activity);
+        ConversationSummaries summaries = new ConversationSummaries(store.directory(), activity, store.repository());
 
         List<ConversationSummary> listed = summaries.listed(me, List.of(store.byId.get(busy), store.byId.get(quiet)));
 

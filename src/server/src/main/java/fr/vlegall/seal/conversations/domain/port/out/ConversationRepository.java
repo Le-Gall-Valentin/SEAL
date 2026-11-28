@@ -4,8 +4,12 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.Conversation;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.DirectKey;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
+import fr.vlegall.seal.conversations.domain.model.ReadState;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Conversations et membres ({@code conversations}, {@code conversation_members}, ADR 0039). */
@@ -45,4 +49,19 @@ public interface ConversationRepository {
      * directe comprise.
      */
     boolean everShared(UserId caller, UserId owner);
+
+    /** DATA-02 : le {@code serverSeq} suivant, par {@code UPDATE … RETURNING}, dans la transaction de l'envoi. */
+    long allocateServerSeq(ConversationId id);
+
+    /** CNV-04 : arrivée et pointeur de lecture de {@code member} dans chaque conversation où il est actif. */
+    Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids);
+
+    /**
+     * CNV-08 en P0 (ADR 0043, point 8) : avance le pointeur de {@code member}, sans jamais le reculer ni dépasser
+     * {@code lastServerSeq}. Faux si {@code member} n'est pas membre actif.
+     */
+    boolean markRead(ConversationId id, UserId member, long upToServerSeq);
+
+    /** ADR 0046 (point 4) : périodes d'appartenance de chaque conversation, anciens membres compris. */
+    Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids);
 }

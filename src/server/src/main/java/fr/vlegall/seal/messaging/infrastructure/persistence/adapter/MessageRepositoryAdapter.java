@@ -57,7 +57,7 @@ public class MessageRepositoryAdapter implements MessageRepository {
 
     /** MSG-25 : les unicités de la table départagent un rejeu, même concurrent, sans erreur qui annulerait tout. */
     @Override
-    public boolean insert(Message message) {
+    public boolean store(Message message) {
         return jdbc.sql("INSERT INTO messages (id, conversation_id, server_seq, sender_id, sender_seq,"
                                 + " sender_cert_serial, envelope, envelope_hash, server_received_at)"
                                 + " VALUES (:id, :conversation, :serverSeq, :sender, :senderSeq, :serial,"

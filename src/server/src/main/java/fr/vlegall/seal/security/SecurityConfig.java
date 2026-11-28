@@ -193,16 +193,22 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/friends/*", "/api/v1/friend-requests/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
-                        // Section 14.5, ADR 0039 : conversations, pour la seule session complète ; l'appartenance est
-                        // contrôlée par chaque handler (CNV-06, SEC-03). L'historique et les routes P1 restent fermés.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/conversations", "/api/v1/conversations/*")
+                        // Section 14.5, ADR 0039, ADR 0046 : conversations, historique et pointeur de lecture, pour la
+                        // seule session complète ; l'appartenance est contrôlée par chaque handler (CNV-06, SEC-03).
+                        // Les routes P1 restent fermées.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/conversations",
+                                "/api/v1/conversations/*",
+                                "/api/v1/conversations/*/messages")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/conversations/direct",
                                 "/api/v1/conversations/group",
                                 "/api/v1/conversations/*/members",
-                                "/api/v1/conversations/*/leave")
+                                "/api/v1/conversations/*/leave",
+                                "/api/v1/conversations/*/read")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/conversations/*/members/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)

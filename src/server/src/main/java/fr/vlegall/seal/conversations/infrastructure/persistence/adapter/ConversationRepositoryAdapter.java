@@ -7,6 +7,8 @@ import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.DirectKey;
 import fr.vlegall.seal.conversations.domain.model.GroupName;
 import fr.vlegall.seal.conversations.domain.model.Member;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
+import fr.vlegall.seal.conversations.domain.model.ReadState;
 import fr.vlegall.seal.conversations.domain.model.Role;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import java.sql.ResultSet;
@@ -14,9 +16,13 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -65,6 +71,21 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
             + " joined_at = EXCLUDED.joined_at, joined_seq = EXCLUDED.joined_seq, left_at = NULL, left_seq = NULL,"
             + " last_read_seq = EXCLUDED.joined_seq WHERE conversation_members.left_at IS NOT NULL";
 
+    /**
+     * ADR 0046 (point 4) : un arrivant qui revient sans qu'aucun message ait été envoyé depuis son départ retrouve sa
+     * période, close au même {@code serverSeq} : une période vide [N, N] se fond dans la suivante.
+     */
+    private static final String REOPEN_PERIODS = "UPDATE membership_periods p SET left_seq = NULL"
+            + " WHERE p.conversation_id = :id AND p.left_seq = :seq AND p.user_id = ANY(CAST(:users AS uuid[]))"
+            + " AND NOT EXISTS (SELECT 1 FROM membership_periods o WHERE o.conversation_id = p.conversation_id"
+            + " AND o.user_id = p.user_id AND o.left_seq IS NULL)";
+
+    /** ADR 0046 (point 4) : une période ouverte par arrivant qui n'en a pas déjà une. */
+    private static final String OPEN_PERIODS = "INSERT INTO membership_periods (conversation_id, user_id, joined_seq)"
+            + " SELECT :id, u.user_id, :seq FROM unnest(CAST(:users AS uuid[])) AS u(user_id)"
+            + " WHERE NOT EXISTS (SELECT 1 FROM membership_periods o WHERE o.conversation_id = :id"
+            + " AND o.user_id = u.user_id AND o.left_seq IS NULL) ON CONFLICT DO NOTHING";
+
     private final JdbcClient jdbc;
 
     public ConversationRepositoryAdapter(JdbcClient jdbc) {
@@ -78,13 +99,22 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
 
     @Override
     public boolean createDirect(DirectKey key, UserId a, UserId b, Instant at) {
-        return jdbc.sql(CREATE_DIRECT)
+        boolean created = jdbc.sql(CREATE_DIRECT)
                         .param("key", key.value())
                         .param("a", a.value())
                         .param("b", b.value())
                         .param("at", Timestamp.from(at))
                         .update()
                 > 0;
+        if (created) {
+            // ADR 0046 (point 4) : la période de chacun des deux membres.
+            jdbc.sql("INSERT INTO membership_periods (conversation_id, user_id, joined_seq)"
+                            + " SELECT m.conversation_id, m.user_id, m.joined_seq FROM conversation_members m"
+                            + " JOIN conversations c ON c.id = m.conversation_id WHERE c.direct_key = :key")
+                    .param("key", key.value())
+                    .update();
+        }
+        return created;
     }
 
     @Override
@@ -181,6 +211,68 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
                 .single();
     }
 
+    @Override
+    public long allocateServerSeq(ConversationId id) {
+        return jdbc.sql("UPDATE conversations SET last_server_seq = last_server_seq + 1 WHERE id = :id"
+                        + " RETURNING last_server_seq")
+                .param("id", id.value())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    public Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<ConversationId, ReadState> states = new HashMap<>();
+        jdbc.sql("SELECT conversation_id, joined_seq, last_read_seq FROM conversation_members"
+                        + " WHERE user_id = :member AND left_at IS NULL AND conversation_id IN (:ids)")
+                .param("member", member.value())
+                .param("ids", ids.stream().map(ConversationId::value).toList())
+                .query((rs, number) -> states.put(
+                        new ConversationId(rs.getObject("conversation_id", UUID.class)),
+                        new ReadState(rs.getLong("joined_seq"), rs.getLong("last_read_seq"))))
+                .list();
+        return states;
+    }
+
+    /** CNV-08 en P0 : jamais en arrière, jamais au-delà du dernier message. */
+    @Override
+    public boolean markRead(ConversationId id, UserId member, long upToServerSeq) {
+        return jdbc.sql("UPDATE conversation_members m SET last_read_seq = GREATEST(m.last_read_seq,"
+                                + " LEAST(:upTo, c.last_server_seq)) FROM conversations c WHERE c.id = m.conversation_id"
+                                + " AND m.conversation_id = :id AND m.user_id = :member AND m.left_at IS NULL")
+                        .param("upTo", upToServerSeq)
+                        .param("id", id.value())
+                        .param("member", member.value())
+                        .update()
+                > 0;
+    }
+
+    @Override
+    public Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<ConversationId, List<MembershipPeriod>> periods = new HashMap<>();
+        jdbc.sql("SELECT conversation_id, user_id, joined_seq, left_seq FROM membership_periods"
+                        + " WHERE conversation_id IN (:ids) ORDER BY joined_seq, user_id")
+                .param("ids", ids.stream().map(ConversationId::value).toList())
+                .query((rs, number) -> {
+                    Long left = rs.getObject("left_seq", Long.class);
+                    return periods.computeIfAbsent(
+                                    new ConversationId(rs.getObject("conversation_id", UUID.class)),
+                                    key -> new ArrayList<>())
+                            .add(new MembershipPeriod(
+                                    new UserId(rs.getObject("user_id", UUID.class)),
+                                    rs.getLong("joined_seq"),
+                                    left == null ? OptionalLong.empty() : OptionalLong.of(left)));
+                })
+                .list();
+        return periods;
+    }
+
     /**
      * CNV-06 : l'appartenance est revérifiée sur les membres relus. Sous READ COMMITTED, le {@code EXISTS} de
      * {@link #FOR_MEMBER} voit l'instantané d'avant l'attente du verrou : un membre exclu pendant qu'il attendait
@@ -202,15 +294,24 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
         if (members.isEmpty()) {
             return;
         }
+        String[] users = members.stream().map(m -> m.user().value().toString()).toArray(String[]::new);
         jdbc.sql(JOIN)
                 .param("id", id.value())
-                .param(
-                        "users",
-                        members.stream().map(m -> m.user().value().toString()).toArray(String[]::new))
+                .param("users", users)
                 .param("roles", members.stream().map(m -> m.role().name()).toArray(String[]::new))
                 .param(
                         "joinedAts",
                         members.stream().map(m -> m.joinedAt().toString()).toArray(String[]::new))
+                .param("seq", seq)
+                .update();
+        jdbc.sql(REOPEN_PERIODS)
+                .param("id", id.value())
+                .param("users", users)
+                .param("seq", seq)
+                .update();
+        jdbc.sql(OPEN_PERIODS)
+                .param("id", id.value())
+                .param("users", users)
                 .param("seq", seq)
                 .update();
     }
@@ -220,6 +321,12 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
         jdbc.sql("UPDATE conversation_members SET left_at = :at, left_seq = :seq, role = 'MEMBER'"
                         + " WHERE conversation_id = :id AND user_id = :user AND left_at IS NULL")
                 .param("at", Timestamp.from(at))
+                .param("seq", conversation.lastServerSeq())
+                .param("id", conversation.id().value())
+                .param("user", user.value())
+                .update();
+        jdbc.sql("UPDATE membership_periods SET left_seq = :seq"
+                        + " WHERE conversation_id = :id AND user_id = :user AND left_seq IS NULL")
                 .param("seq", conversation.lastServerSeq())
                 .param("id", conversation.id().value())
                 .param("user", user.value())

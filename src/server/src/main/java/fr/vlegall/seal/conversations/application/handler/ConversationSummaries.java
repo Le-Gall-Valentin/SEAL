@@ -10,7 +10,9 @@ import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.Member;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
+import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +28,13 @@ public class ConversationSummaries {
 
     private final MemberDirectoryPort directory;
     private final ConversationActivityPort activity;
+    private final ConversationRepository conversations;
 
-    public ConversationSummaries(MemberDirectoryPort directory, ConversationActivityPort activity) {
+    public ConversationSummaries(
+            MemberDirectoryPort directory, ConversationActivityPort activity, ConversationRepository conversations) {
         this.directory = directory;
         this.activity = activity;
+        this.conversations = conversations;
     }
 
     /** Détail : la conversation telle que {@code viewer} la voit. */
@@ -49,8 +54,11 @@ public class ConversationSummaries {
                 .toList();
         Map<UserId, MemberProfile> profiles = directory.activeProfiles(users).stream()
                 .collect(Collectors.toMap(MemberProfile::user, Function.identity()));
-        Map<ConversationId, Activity> activities = activity.activityOf(
-                viewer, conversations.stream().map(Conversation::id).toList());
+        List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
+        // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur ; périodes d'appartenance.
+        Map<ConversationId, Activity> activities =
+                activity.activityOf(viewer, this.conversations.readStates(viewer, ids));
+        Map<ConversationId, List<MembershipPeriod>> periods = this.conversations.periods(ids);
         return conversations.stream()
                 .filter(c -> !listing || c.type() != ConversationType.DIRECT || counterpartActive(viewer, c, profiles))
                 .map(c -> new ConversationSummary(
@@ -63,7 +71,8 @@ public class ConversationSummaries {
                                 .toList(),
                         c.createdAt(),
                         c.lastServerSeq(),
-                        activities.getOrDefault(c.id(), Activity.NONE)))
+                        activities.getOrDefault(c.id(), Activity.NONE),
+                        periods.getOrDefault(c.id(), List.of())))
                 .toList();
     }
 

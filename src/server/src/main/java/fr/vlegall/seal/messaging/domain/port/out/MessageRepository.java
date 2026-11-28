@@ -17,7 +17,7 @@ public interface MessageRepository {
     OptionalLong lastSenderSeq(UUID conversationId, UUID sender);
 
     /** MSG-25 : faux, sans erreur, si le {@code messageId} ou le couple émetteur et {@code senderSeq} existe déjà. */
-    boolean insert(Message message);
+    boolean store(Message message);
 
     /** CNV-05 : jusqu'à {@code limit} messages de {@code serverSeq} dans ]low, high[, les plus récents, triés croissants. */
     List<Message> newestBetween(UUID conversationId, long low, long high, int limit);

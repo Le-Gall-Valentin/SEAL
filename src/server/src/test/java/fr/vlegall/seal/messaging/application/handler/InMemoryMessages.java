@@ -35,7 +35,7 @@ final class InMemoryMessages implements MessageRepository {
     }
 
     @Override
-    public boolean insert(Message message) {
+    public boolean store(Message message) {
         boolean duplicate = stored.stream()
                 .anyMatch(existing -> existing.messageId().equals(message.messageId())
                         || (existing.conversationId().equals(message.conversationId())

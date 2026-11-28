@@ -13,7 +13,8 @@ public abstract sealed class ConversationException extends SealException
                 ConversationException.NotFriends,
                 ConversationException.NotAMember,
                 ConversationException.GroupFull,
-                ConversationException.InvalidName {
+                ConversationException.InvalidName,
+                ConversationException.RecipientsMismatch {
 
     private static final long serialVersionUID = 1L;
 
@@ -72,6 +73,15 @@ public abstract sealed class ConversationException extends SealException
 
         public InvalidName() {
             super(ErrorCode.VALIDATION_FAILED, "name");
+        }
+    }
+
+    /** MSG-23 : les destinataires de l'enveloppe ne sont pas exactement les membres actifs. */
+    public static final class RecipientsMismatch extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public RecipientsMismatch() {
+            super(ErrorCode.RECIPIENTS_MISMATCH);
         }
     }
 }

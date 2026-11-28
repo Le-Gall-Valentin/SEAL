@@ -98,6 +98,16 @@
         <Class name="fr.vlegall.seal.conversations.infrastructure.web.ConversationsController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- /api/v1/conversations/{id}/messages et /read (session complète, ADR 0046) : MessagesIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.conversations.infrastructure.web.ConversationMessagesController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+    <!-- /api/v1/keys/certificates/{serial} (session complète, ADR 0046, point 5) : CertificatesIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.keys.infrastructure.web.CertificatesController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- /api/v1/friends (session complète, ADR 0037) : FriendListsIT. -->
     <Match>
         <Class name="fr.vlegall.seal.friends.infrastructure.web.FriendsController"/>
