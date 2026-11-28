@@ -12,7 +12,9 @@ import fr.vlegall.seal.conversations.domain.model.OutgoingMessage;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
 import fr.vlegall.seal.conversations.domain.port.out.MessageArchivePort;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -35,8 +37,12 @@ class SendMessageHandlerTest {
         return posted;
     };
 
+    /** Enveloppes lues, par leur JSON : le test fixe directement l'en-tête qu'en tirerait messaging. */
+    private final Map<String, OutgoingMessage> envelopes = new HashMap<>();
+
     private final SendMessageHandler handler = new SendMessageHandler(
             store.repository(),
+            (json, senderSeq, now) -> envelopes.get(json),
             store.friendshipPort(),
             archive,
             (message, members) -> relayed.add(Set.copyOf(members)),
@@ -71,7 +77,14 @@ class SendMessageHandlerTest {
     }
 
     private static OutgoingMessage message(ConversationId conversation, UserId sender, Set<UserId> recipients) {
-        return new OutgoingMessage(UUID.randomUUID(), conversation, sender, recipients, 1, "{}");
+        UUID id = UUID.randomUUID();
+        return new OutgoingMessage(id, conversation, sender, recipients, 1, "{\"id\":\"" + id + "\"}");
+    }
+
+    /** La session {@code user} envoie l'enveloppe dont messaging lirait {@code message}. */
+    private PostedMessage send(UserId user, OutgoingMessage message) {
+        envelopes.put(message.envelopeJson(), message);
+        return handler.send(user, message.envelopeJson(), message.senderSeq());
     }
 
     @Test
@@ -81,8 +94,8 @@ class SendMessageHandlerTest {
         store.befriend(alice, bob);
         ConversationId group = group();
 
-        PostedMessage first = handler.send(alice, message(group, alice, Set.of(alice, bob)));
-        PostedMessage second = handler.send(bob, message(group, bob, Set.of(alice, bob)));
+        PostedMessage first = send(alice, message(group, alice, Set.of(alice, bob)));
+        PostedMessage second = send(bob, message(group, bob, Set.of(alice, bob)));
 
         assertThat(first.serverSeq()).isEqualTo(1);
         assertThat(second.serverSeq()).isEqualTo(2);
@@ -97,7 +110,7 @@ class SendMessageHandlerTest {
         store.befriend(alice, bob);
         ConversationId group = group();
 
-        assertThatThrownBy(() -> handler.send(bob, message(group, alice, Set.of(alice, bob))))
+        assertThatThrownBy(() -> send(bob, message(group, alice, Set.of(alice, bob))))
                 .isInstanceOf(ConversationException.Forbidden.class);
         assertThat(archived).isEmpty();
     }
@@ -108,10 +121,9 @@ class SendMessageHandlerTest {
         store.befriend(alice, bob);
         ConversationId group = group();
 
-        assertThatThrownBy(() -> handler.send(carol, message(group, carol, Set.of(alice, bob, carol))))
+        assertThatThrownBy(() -> send(carol, message(group, carol, Set.of(alice, bob, carol))))
                 .isInstanceOf(ConversationException.NotFound.class);
-        assertThatThrownBy(
-                        () -> handler.send(alice, message(new ConversationId(UUID.randomUUID()), alice, Set.of(alice))))
+        assertThatThrownBy(() -> send(alice, message(new ConversationId(UUID.randomUUID()), alice, Set.of(alice))))
                 .isInstanceOf(ConversationException.NotFound.class);
         assertThat(archived).isEmpty();
     }
@@ -122,7 +134,7 @@ class SendMessageHandlerTest {
         ConversationId direct = direct();
         store.unfriend(alice, bob);
 
-        assertThatThrownBy(() -> handler.send(alice, message(direct, alice, Set.of(alice, bob))))
+        assertThatThrownBy(() -> send(alice, message(direct, alice, Set.of(alice, bob))))
                 .isInstanceOf(ConversationException.NotFriends.class);
         assertThat(store.byId.get(direct).lastServerSeq()).isZero();
     }
@@ -133,9 +145,9 @@ class SendMessageHandlerTest {
         store.befriend(alice, bob);
         ConversationId group = group();
 
-        assertThatThrownBy(() -> handler.send(alice, message(group, alice, Set.of(alice))))
+        assertThatThrownBy(() -> send(alice, message(group, alice, Set.of(alice))))
                 .isInstanceOf(ConversationException.RecipientsMismatch.class);
-        assertThatThrownBy(() -> handler.send(alice, message(group, alice, Set.of(alice, bob, carol))))
+        assertThatThrownBy(() -> send(alice, message(group, alice, Set.of(alice, bob, carol))))
                 .isInstanceOf(ConversationException.RecipientsMismatch.class)
                 .extracting(e -> ((SealException) e).code())
                 .isEqualTo(ErrorCode.RECIPIENTS_MISMATCH);
@@ -149,7 +161,7 @@ class SendMessageHandlerTest {
         ConversationId group = group();
         archiveRefusal = new SealException(ErrorCode.KEY_NOT_FOUND);
 
-        assertThatThrownBy(() -> handler.send(alice, message(group, alice, Set.of(alice, bob))))
+        assertThatThrownBy(() -> send(alice, message(group, alice, Set.of(alice, bob))))
                 .isSameAs(archiveRefusal);
         assertThat(relayed).isEmpty();
     }

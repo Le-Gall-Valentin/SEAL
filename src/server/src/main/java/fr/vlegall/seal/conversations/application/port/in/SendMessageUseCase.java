@@ -1,7 +1,6 @@
 package fr.vlegall.seal.conversations.application.port.in;
 
 import fr.vlegall.seal.common.UserId;
-import fr.vlegall.seal.conversations.domain.model.OutgoingMessage;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
 
 /**
@@ -10,5 +9,6 @@ import fr.vlegall.seal.conversations.domain.model.PostedMessage;
  */
 public interface SendMessageUseCase {
 
-    PostedMessage send(UserId sender, OutgoingMessage message);
+    /** {@code envelopeJson} est lue ici même : contrôles et stockage portent sur le même texte. */
+    PostedMessage send(UserId sender, String envelopeJson, long senderSeq);
 }

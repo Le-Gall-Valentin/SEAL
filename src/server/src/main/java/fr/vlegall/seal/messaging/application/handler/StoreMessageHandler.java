@@ -16,10 +16,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.OptionalLong;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @ApplicationService
@@ -32,11 +28,7 @@ public class StoreMessageHandler implements StoreMessageUseCase {
     public StoreMessageHandler(MessageRepository messages, KeyCheckPort keys, JsonMapper json) {
         this.messages = messages;
         this.keys = keys;
-        // Relecture stricte, comme celle des trames (WireFrames) : clés en double et jetons en trop refusés.
-        this.json = json.rebuild()
-                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                .build();
+        this.json = EnvelopeReader.strict(json);
     }
 
     /**
@@ -47,7 +39,7 @@ public class StoreMessageHandler implements StoreMessageUseCase {
     @Transactional
     public StoredMessage store(String envelopeJson, long senderSeq, long serverSeq, Instant at) {
         Instant receivedAt = at.truncatedTo(ChronoUnit.MILLIS);
-        VisibleEnvelope envelope = EnvelopeReader.read(parse(envelopeJson), receivedAt);
+        VisibleEnvelope envelope = EnvelopeReader.read(EnvelopeReader.parse(json, envelopeJson), receivedAt);
         if (senderSeq < 1) {
             throw new MessageException.Invalid();
         }
@@ -80,13 +72,5 @@ public class StoreMessageHandler implements StoreMessageUseCase {
             throw new MessageException.Duplicate();
         }
         return new StoredMessageView(message);
-    }
-
-    private JsonNode parse(String envelopeJson) {
-        try {
-            return json.readTree(envelopeJson);
-        } catch (JacksonException unreadable) {
-            throw new MessageException.Invalid();
-        }
     }
 }

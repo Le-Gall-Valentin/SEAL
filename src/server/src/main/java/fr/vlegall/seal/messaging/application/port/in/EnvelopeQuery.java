@@ -1,7 +1,6 @@
 package fr.vlegall.seal.messaging.application.port.in;
 
 import java.time.Instant;
-import tools.jackson.databind.JsonNode;
 
 /**
  * MSG-21, MSG-25 : lecture stricte d'une enveloppe, à l'heure {@code now} du serveur ; un écart lève l'erreur
@@ -9,5 +8,6 @@ import tools.jackson.databind.JsonNode;
  */
 public interface EnvelopeQuery {
 
-    EnvelopeHeader read(JsonNode envelope, Instant now);
+    /** {@code envelopeJson} : un objet JSON, lu strictement (clés en double et jetons en trop refusés). */
+    EnvelopeHeader read(String envelopeJson, Instant now);
 }

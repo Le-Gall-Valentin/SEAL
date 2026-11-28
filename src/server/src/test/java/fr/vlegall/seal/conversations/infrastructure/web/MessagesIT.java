@@ -11,11 +11,7 @@ import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.SendMessageUseCase;
-import fr.vlegall.seal.conversations.domain.model.ConversationId;
-import fr.vlegall.seal.conversations.domain.model.OutgoingMessage;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
-import fr.vlegall.seal.messaging.application.port.in.EnvelopeHeader;
-import fr.vlegall.seal.messaging.application.port.in.EnvelopeQuery;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.MutableClock;
 import fr.vlegall.seal.support.Race;
@@ -56,9 +52,6 @@ class MessagesIT {
     private JdbcClient jdbc;
 
     @Autowired
-    private EnvelopeQuery envelopes;
-
-    @Autowired
     private SendMessageUseCase sending;
 
     /** Clés en base de chaque compte : son certificat et une sous-clé vivante. */
@@ -80,26 +73,19 @@ class MessagesIT {
         return account;
     }
 
-    /** L'envoi tel que la trame msg.send le fera : enveloppe lue par messaging, puis orchestrée par conversations. */
+    /** L'envoi tel que la trame msg.send le fait : l'enveloppe en JSON et le senderSeq. */
     private PostedMessage send(TestAccount sender, UUID conversation, long senderSeq, Set<UUID> recipients) {
         Map<UUID, byte[]> wraps = recipients.stream().collect(Collectors.toMap(id -> id, ekIds::get));
-        EnvelopeHeader header = envelopes.read(
-                TestMessages.envelope(
-                        TestMessages.messageIdAt(clock.instant()),
-                        conversation,
-                        sender.id,
-                        serials.get(sender.id),
-                        wraps),
-                clock.instant());
         return sending.send(
                 new UserId(sender.id),
-                new OutgoingMessage(
-                        header.messageId(),
-                        new ConversationId(header.conversationId()),
-                        new UserId(header.senderId()),
-                        header.recipientIds().stream().map(UserId::new).collect(Collectors.toSet()),
-                        senderSeq,
-                        header.json()));
+                TestMessages.envelope(
+                                TestMessages.messageIdAt(clock.instant()),
+                                conversation,
+                                sender.id,
+                                serials.get(sender.id),
+                                wraps)
+                        .toString(),
+                senderSeq);
     }
 
     private static void refused(Runnable send, ErrorCode code) {

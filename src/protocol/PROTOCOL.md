@@ -580,6 +580,30 @@ JSON :
   `session.revoked`, puis ferme en 4401.
 - Les trames du serveur (`session.revoked`, puis les événements) portent un `id` qu'il choisit.
 
+### 7.1 Messages (CDC 7.5 et 7.6 ; MSG-20 à MSG-27, ADR 0046)
+
+Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, ou refuse par `error` :
+
+```json
+{ "type": "msg.send", "id": "m-1", "payload": { "envelope": { … }, "senderSeq": 1 } }
+{ "type": "msg.ack", "id": "m-1", "payload": { "messageId": "…", "serverSeq": 7, "serverReceivedAt": "2026-…Z" } }
+```
+
+- `envelope` est l'enveloppe de 6.1, lue strictement (clés en double refusées avec la trame : 1008) ; `senderSeq`, le
+  compteur signé de l'émetteur dans la conversation, de 1 à 2^53 − 1, doit dépasser le dernier que le serveur a
+  stocké pour lui (ADR 0043, point 6 ; ADR 0046, point 3). Un trou est admis : le destinataire le signale (`gap`).
+- Le serveur contrôle, dans cet ordre : 30 messages par 10 secondes et par compte (MSG-26, `RATE_LIMITED` avec
+  `retryAfter`) ; le schéma (MSG-21, MSG-25, `VALIDATION_FAILED`) ; `senderId` égal au compte de la session
+  (`FORBIDDEN`) ; la conversation et l'appartenance (`NOT_FOUND`) ; l'amitié en directe (`NOT_FRIENDS`) ; les
+  destinataires égaux aux membres actifs (`RECIPIENTS_MISMATCH`) ; le certificat de l'émetteur (`CERTIFICATE_REVOKED`
+  s'il est révoqué, sinon `KEY_NOT_FOUND`) et chaque `ekId` (`KEY_NOT_FOUND`) ; le rejeu (`DUPLICATE_MESSAGE`).
+- Accepté, le message reçoit le `serverSeq` suivant de la conversation et l'heure du serveur, à la milliseconde.
+  `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope }` à toutes les connexions des
+  membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046, point 1). Le jeton
+  d'horodatage (NR-03) arrivera au lot 5. Une trame `msg.send` prolonge la session (AUTH-52).
+- La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste
+  (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope }`.
+
 Événements annoncés par le serveur, après validation de la transaction qui les cause, à toutes les connexions des
 comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 
@@ -588,6 +612,7 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | `friend.request` | `{ "requestId" }` | Le destinataire d'une invitation (FRD-04) |
 | `friend.update` | `{ "userId" }`, l'autre compte | Les deux comptes : acceptation, révocation, retrait (FRD-11) ; un refus, au seul compte qui refuse (10.1, ADR 0044) |
 | `conv.update` | `{ "conversationId" }` | Chaque membre, anciens compris : création, ajout, retrait, départ, renommage (CNV-04, GRP-03) |
+| `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
 
 | Code de fermeture | Cause |
 | --- | --- |

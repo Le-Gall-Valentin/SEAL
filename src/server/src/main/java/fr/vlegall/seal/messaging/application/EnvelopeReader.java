@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * MSG-21, MSG-25 : lecture stricte de l'enveloppe visible (CDC 7.3, PROTOCOL.md 6.1). Objet aux champs exacts, aucun
@@ -35,6 +39,23 @@ public final class EnvelopeReader {
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
     private EnvelopeReader() {}
+
+    /** Lecteur JSON strict, comme celui des trames (WireFrames) : clés en double et jetons en trop refusés. */
+    public static JsonMapper strict(JsonMapper json) {
+        return json.rebuild()
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .build();
+    }
+
+    /** {@code envelopeJson} lu par un lecteur {@link #strict} ; illisible, {@link MessageException.Invalid}. */
+    public static JsonNode parse(JsonMapper strict, String envelopeJson) {
+        try {
+            return strict.readTree(envelopeJson);
+        } catch (JacksonException unreadable) {
+            throw new MessageException.Invalid();
+        }
+    }
 
     /** L'enveloppe, contrôlée à l'heure {@code now} du serveur (MSG-25). */
     public static VisibleEnvelope read(JsonNode node, Instant now) {
