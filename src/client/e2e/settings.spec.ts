@@ -255,8 +255,15 @@ test('CNV-04, ADR 0041 : en thème sombre, l’écran Conversations prend les je
   }
 })
 
-test('7.5, 7.7, MSG-27, CNV-04, CNV-08 : un message chiffré part, arrive scellé sans recharger, puis se relit', async () => {
-  const text = 'Bonjour, tout est scellé ?'
+test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arrive scellé sans recharger, puis se relit', async () => {
+  // 16.1 : la XSS stockée reste du texte ; QA-07 : le texte clair ne passe jamais dans une trame.
+  const text = 'Bonjour <img src=x onerror=alert(1)>, tout est scellé ?'
+  const frames: string[] = []
+  desktop.on('websocket', (socket) => {
+    socket.on('framesent', (frame) => {
+      frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
+    })
+  })
   // Le téléphone attend sur la liste ; son utilisateur vient d'agir (AUTH-52, ADR 0043 point 4).
   await phone.goto('/')
   await expect(phone.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
@@ -273,6 +280,10 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08 : un message chiffré part, arrive scell�
   const own = desktop.getByRole('log')
   await expect(own.getByText(text, { exact: true })).toBeVisible()
   await expect(own.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
+  expect(frames.some((frame) => frame.includes('msg.send'))).toBe(true)
+  expect(frames.filter((frame) => frame.includes('Bonjour') || frame.includes('scellé'))).toEqual(
+    [],
+  )
 
   // MSG-27, CNV-04 : sans recharger, le téléphone voit l'aperçu et la pastille des non-lus.
   await expect(phone.getByRole('link', { name: 'Conversations, 1 non lu' })).toBeVisible()
@@ -283,6 +294,7 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08 : un message chiffré part, arrive scell�
   const log = phone.getByRole('log')
   await expect(log.getByText(text, { exact: true })).toBeVisible()
   await expect(log.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
+  await expect(log.locator('img')).toHaveCount(0)
 
   // CNV-05 : au rechargement, l'historique se relit ; les non-lus restent à zéro.
   await phone.reload()
