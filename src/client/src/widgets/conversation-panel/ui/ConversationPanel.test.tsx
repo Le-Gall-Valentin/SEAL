@@ -363,6 +363,29 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(getComputedStyle(screen.getByRole('log').element()).padding).toBe(padding)
   })
 
+  it.each([
+    ['large', '14px', '18px', 'min(80%, 544px)'],
+    ['medium', '12px', '18px', '82%'],
+    ['small', '10px', '16px', '82%'],
+  ] as const)(
+    'Maquettes Conv-* : en %s, marge des groupes, séparateur de jour et largeur des bulles',
+    async (variant, group, day, width) => {
+      fake.reset(thread({ messages: [view(1, 'u1', 'a')] }))
+      const screen = await render(<Panel conversation={GROUP} variant={variant} />, {
+        wrapper: providers,
+      })
+
+      const log = screen.getByRole('log').element()
+      const [separator, first] = [...log.querySelectorAll(':scope > li')].slice(-2)
+      expect(separator === undefined ? null : getComputedStyle(separator).marginTop).toBe(day)
+      expect(first === undefined ? null : getComputedStyle(first).marginTop).toBe(group)
+      const column = first?.querySelector(':scope > div')
+      expect(
+        column === null || column === undefined ? null : getComputedStyle(column).maxWidth,
+      ).toBe(width)
+    },
+  )
+
   it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
     const shown = new Uint8Array(32).fill(9)
     fake.reset(

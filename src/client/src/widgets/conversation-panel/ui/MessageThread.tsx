@@ -32,6 +32,14 @@ interface MessageThreadProps {
 const MINUTE_MS = 60_000
 /** Maquettes Conv-Ordinateur (8, 24, 20 px), Conv-Tablette (8, 16, 16 px) et Conv-Telephone-Fil (8, 14, 14 px). */
 const PADDING = { large: 'px-6 pb-5', medium: 'px-4 pb-4', small: 'px-3.5 pb-3.5' } as const
+/** Mêmes maquettes : marge des groupes (14, 12, 10 px), séparateur de jour (18, 18, 16 px), largeur des bulles. */
+const GROUP_MARGIN = { large: 'mt-3.5', medium: 'mt-3', small: 'mt-2.5' } as const
+const DAY_MARGIN = { large: 'mt-4.5', medium: 'mt-4.5', small: 'mt-4' } as const
+const COLUMN_WIDTH = {
+  large: 'max-w-[min(80%,544px)]',
+  medium: 'max-w-[82%]',
+  small: 'max-w-[82%]',
+} as const
 
 /**
  * CNV-05, CDC 7.7, maquette Conv-Ordinateur : le fil chiffré de la conversation ouverte, en journal (`role="log"`),
@@ -101,7 +109,7 @@ export function MessageThread({
           item.kind === 'day' ? (
             <li
               key={item.key}
-              className="mt-4.5 mb-1 flex items-center gap-3 text-[11px] font-semibold tracking-[0.07em] text-ink-3 uppercase"
+              className={`${DAY_MARGIN[variant]} mb-1 flex items-center gap-3 text-[11px] font-semibold tracking-[0.07em] text-ink-3 uppercase`}
             >
               <span className="h-px flex-1 bg-line" />
               {item.label}
@@ -115,6 +123,7 @@ export function MessageThread({
               messages={messages}
               lastKeyChange={lastKeyChange}
               onAccept={onAccept}
+              variant={variant}
             />
           ),
         )}
@@ -129,12 +138,14 @@ function MessageGroup({
   messages,
   lastKeyChange,
   onAccept,
+  variant,
 }: {
   readonly item: Extract<ThreadItem, { kind: 'group' }>
   readonly conversation: Conversation
   readonly messages: readonly MessageView[]
   readonly lastKeyChange: ReadonlyMap<string, string>
   readonly onAccept: MessageThreadProps['onAccept']
+  readonly variant: MessageThreadProps['variant']
 }) {
   const group = conversation.type === 'GROUP'
   const author =
@@ -151,7 +162,9 @@ function MessageGroup({
       ? undefined
       : conversation.members.find((member) => member.userId.toLowerCase() === userId)?.username
   return (
-    <li className={`mt-3.5 flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}>
+    <li
+      className={`${GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
+    >
       {showAvatar &&
         (author === undefined ? (
           <span className="size-7 flex-none" />
@@ -163,7 +176,7 @@ function MessageGroup({
           />
         ))}
       <div
-        className={`flex max-w-[min(80%,544px)] min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
+        className={`flex ${COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
       >
         {item.messages.map((view, index) => {
           const entry = (
@@ -176,6 +189,7 @@ function MessageGroup({
               senderName={nameOf(view.senderId)}
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}
+              variant={variant}
             />
           )
           const { senderId, signerIkPublic } = view

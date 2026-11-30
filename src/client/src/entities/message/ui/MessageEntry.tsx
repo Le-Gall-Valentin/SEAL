@@ -21,6 +21,8 @@ interface MessageEntryProps {
   readonly claimedUsername?: string | undefined
   /** `gap` : du message précédent du même auteur à celui-ci. */
   readonly gap?: { readonly from: number; readonly to: number } | null | undefined
+  /** Ordinateur, tablette ou téléphone : le bloc rouge du téléphone est plus large (Conv-Telephone-Fil). */
+  readonly variant?: 'large' | 'medium' | 'small' | undefined
 }
 
 const SCEAU: Record<SealState, SceauVariant> = {
@@ -183,24 +185,40 @@ function AnomalyWarning({
 }
 
 /** CDC 7.7, maquette Etats-Securite : signature invalide ou message altéré, rouge, contenu masqué. */
+/** Bloc rouge : Etats-Securite (ordinateur, tablette) ; Conv-Telephone-Fil, plus large et plus aéré. */
+const REFUSED = {
+  regular: {
+    box: 'max-w-full gap-1.25 rounded-[4px_14px_14px_14px] px-3 py-2.5 text-[12.5px]',
+    title: 'gap-1.5 text-[13px]',
+  },
+  roomy: {
+    box: 'max-w-[88%] gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 text-[13px]',
+    title: 'gap-2 text-[14px]',
+  },
+} as const
+
 function RefusedMessage({
   status,
   at,
   claimedUsername,
+  variant = 'large',
 }: MessageEntryProps & {
   readonly status: 'signature_invalid' | 'integrity_failed'
   readonly at: number
 }) {
   const t = useMessages(messageMessages)
+  const roomy = variant === 'small'
   const title = status === 'signature_invalid' ? t('signatureInvalidTitle') : t('integrityTitle')
   return (
     <div
       role="group"
       aria-label={title}
-      className="box-border flex max-w-full flex-col gap-1.25 self-start rounded-[4px_14px_14px_14px] border border-danger-line bg-danger-soft px-3 py-2.5 text-[12.5px] leading-[1.4]"
+      className={`box-border flex flex-col self-start border border-danger-line bg-danger-soft leading-[1.4] ${REFUSED[roomy ? 'roomy' : 'regular'].box}`}
     >
-      <span className="flex items-center gap-1.5 text-[13px] font-bold text-danger">
-        <Sceau variant="failed" size={14} decorative />
+      <span
+        className={`flex items-center font-bold text-danger ${REFUSED[roomy ? 'roomy' : 'regular'].title}`}
+      >
+        <Sceau variant="failed" size={roomy ? 16 : 14} decorative />
         {title}
       </span>
       <span className="text-ink-2">
