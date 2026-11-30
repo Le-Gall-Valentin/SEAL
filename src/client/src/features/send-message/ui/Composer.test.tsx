@@ -18,7 +18,7 @@ const firstNameOf = (userId: string) => (userId === CAMILLE ? 'Camille' : undefi
 
 async function show(
   onSend: (body: string) => Promise<SendResult>,
-  variant: 'large' | 'small' = 'large',
+  variant: 'large' | 'medium' | 'small' = 'large',
 ) {
   const screen = await render(
     <Composer
@@ -127,7 +127,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
   })
 
-  it('Maquettes Conv-Ordinateur et Conv-Telephone-Fil : « Chiffré de bout en bout », et l’aide du clavier sur ordinateur', async () => {
+  it('Maquettes Conv-Ordinateur, Conv-Tablette et Conv-Telephone-Fil : « Chiffré de bout en bout », et l’aide du clavier sur ordinateur seulement', async () => {
     const large = await show(() => Promise.resolve(OK))
     await expect.element(large.screen.getByText('Chiffré de bout en bout')).toBeVisible()
     await expect
@@ -135,11 +135,23 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
       .toBeVisible()
     await large.screen.unmount()
 
-    const small = await show(() => Promise.resolve(OK), 'small')
-    await expect.element(small.screen.getByText('Chiffré de bout en bout')).toBeVisible()
+    await small('small')
+    await small('medium')
+  })
+
+  async function small(variant: 'medium' | 'small') {
+    const shown = await show(() => Promise.resolve(OK), variant)
+    await expect.element(shown.screen.getByText('Chiffré de bout en bout')).toBeVisible()
     await expect
-      .element(small.screen.getByText('Entrée pour envoyer · Maj+Entrée pour aller à la ligne'))
+      .element(shown.screen.getByText('Entrée pour envoyer · Maj+Entrée pour aller à la ligne'))
       .not.toBeInTheDocument()
+    await shown.screen.unmount()
+  }
+
+  it('Maquettes Conv-Tablette et Conv-Telephone-Fil : marges de 10, 12 et 8 px', async () => {
+    const { screen } = await show(() => Promise.resolve(OK), 'medium')
+    const form = screen.container.querySelector('form')
+    expect(form === null ? null : getComputedStyle(form).padding).toBe('10px 12px 8px')
   })
 
   // KEY-41 : aucun stockage web n'est atteignable (règle ESLint no-restricted-globals) ; restent l'adresse et le titre.

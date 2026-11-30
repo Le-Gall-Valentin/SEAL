@@ -344,6 +344,19 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['large', '8px 24px 20px'],
+    ['medium', '8px 16px 16px'],
+    ['small', '8px 14px 14px'],
+  ] as const)('Maquettes Conv-* : marges du fil en %s', async (variant, padding) => {
+    fake.reset(thread({ messages: [view(1, 'u1', 'a')] }))
+    const screen = await render(<Panel conversation={GROUP} variant={variant} />, {
+      wrapper: providers,
+    })
+
+    expect(getComputedStyle(screen.getByRole('log').element()).padding).toBe(padding)
+  })
+
   it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
     const shown = new Uint8Array(32).fill(9)
     fake.reset(

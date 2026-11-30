@@ -20,11 +20,12 @@ interface ComposerProps {
   readonly onSend: (body: string) => Promise<SendResult>
   /** KEY-51 : le prénom du contact dont la clé a changé. */
   readonly firstNameOf: (userId: string) => string | undefined
-  /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est pas montrée sur téléphone. */
+  /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est montrée que sur ordinateur (maquettes). */
   readonly variant: 'large' | 'medium' | 'small'
 }
 
-const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-4 pt-3 pb-2.5', small: 'px-3 pt-2.5 pb-2' }
+/** Maquettes Conv-Ordinateur (12, 24, 10 px), Conv-Tablette et Conv-Telephone-Fil (10, 12, 8 px). */
+const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 'px-3 pt-2.5 pb-2' }
 
 /**
  * CDC 7.5, maquette Conv-Ordinateur : le composeur. Entrée envoie, Maj+Entrée va à la ligne ; un seul envoi à la fois ;
@@ -145,7 +146,7 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
           <LockIcon size={13} />
           {t('encrypted')}
         </span>
-        {variant !== 'small' && <span>{t('keyboardHint')}</span>}
+        {variant === 'large' && <span>{t('keyboardHint')}</span>}
       </div>
     </form>
   )

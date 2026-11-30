@@ -30,7 +30,8 @@ interface MessageThreadProps {
 
 /** CNV-05 : les dates du fil (« Aujourd’hui », « Hier ») changent avec le jour ; relues à la minute. */
 const MINUTE_MS = 60_000
-const PADDING = { large: 'px-6', medium: 'px-4', small: 'px-3' } as const
+/** Maquettes Conv-Ordinateur (8, 24, 20 px), Conv-Tablette (8, 16, 16 px) et Conv-Telephone-Fil (8, 14, 14 px). */
+const PADDING = { large: 'px-6 pb-5', medium: 'px-4 pb-4', small: 'px-3.5 pb-3.5' } as const
 
 /**
  * CNV-05, CDC 7.7, maquette Conv-Ordinateur : le fil chiffré de la conversation ouverte, en journal (`role="log"`),
@@ -84,7 +85,7 @@ export function MessageThread({
         role="log"
         aria-live="polite"
         aria-label={t('threadLabel', { title: isolate(title) })}
-        className={`m-0 flex min-h-full list-none flex-col justify-end pt-2 pb-5 ${PADDING[variant]}`}
+        className={`m-0 flex min-h-full list-none flex-col justify-end pt-2 ${PADDING[variant]}`}
       >
         {arrival !== false && <li className="mt-3 flex justify-center">{arrival}</li>}
         {items.map((item) =>
