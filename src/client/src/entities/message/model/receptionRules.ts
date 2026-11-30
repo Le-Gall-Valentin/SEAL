@@ -59,10 +59,14 @@ export function judgeRecipients(
   return serverSeq > periodsKnownUpTo ? 'stale' : 'recipients_mismatch'
 }
 
-export type SequenceVerdict = 'ok' | 'replayed' | 'gap'
+/** `waiting` : un message encore en attente pourrait combler le trou ; le jugement attend (échec fermé). */
+export type SequenceVerdict = 'ok' | 'replayed' | 'gap' | 'waiting'
 
 /** CDC 7.7, étape 9 : contre le `senderSeq` précédent du même émetteur ; sans précédent connu, rien à juger. */
-export function judgeSequence(previous: number | undefined, senderSeq: number): SequenceVerdict {
+export function judgeSequence(
+  previous: number | undefined,
+  senderSeq: number,
+): Exclude<SequenceVerdict, 'waiting'> {
   if (previous === undefined) {
     return 'ok'
   }
@@ -74,7 +78,8 @@ export function judgeSequence(previous: number | undefined, senderSeq: number): 
 
 /**
  * ADR 0047, point 1 : la séquence de chaque message de la fenêtre chargée, triée par `serverSeq`. Un message encore en
- * attente (`unopened`) entre deux messages d'un émetteur peut être de lui : le trou n'est pas jugé.
+ * attente (`unopened`) entre deux messages d'un émetteur peut être de lui : le trou attend (`waiting`), le message reste
+ * `pending` ; jamais `ok`, qu'un serveur obtiendrait en glissant une enveloppe illisible.
  */
 export function sequenceVerdicts(
   loaded: readonly {
@@ -93,7 +98,7 @@ export function sequenceVerdicts(
     const waiting =
       previous !== undefined &&
       unopened.some((seq) => seq > previous.serverSeq && seq < message.serverSeq)
-    verdicts.set(message.messageId, verdict === 'gap' && waiting ? 'ok' : verdict)
+    verdicts.set(message.messageId, verdict === 'gap' && waiting ? 'waiting' : verdict)
     if (previous === undefined || message.senderSeq > previous.senderSeq) {
       last.set(message.senderId, { senderSeq: message.senderSeq, serverSeq: message.serverSeq })
     }
@@ -131,6 +136,9 @@ export function statusOf(steps: ReceptionSteps): MessageStatus {
   }
   if (steps.opened === 'recipients_mismatch' || steps.recipients === 'recipients_mismatch') {
     return 'recipients_mismatch'
+  }
+  if (steps.sequence === 'waiting') {
+    return 'pending'
   }
   if (steps.sequence !== 'ok') {
     return steps.sequence

@@ -12,7 +12,7 @@ import {
   takeBuffered,
 } from './messageCache'
 import { useMessagesApi } from './messagesPort'
-import type { MembershipPeriod } from './receptionRules'
+import { judgeRecipients, type MembershipPeriod } from './receptionRules'
 import { type MessageView, type OpenedEntry, openEntry, present } from './verifyIncoming'
 
 /** Ce que le moteur lit de la conversation ouverte : sa vue la plus récente (ADR 0046). */
@@ -192,8 +192,16 @@ export function useConversationMessages(
     )
   }, [entries, items, conversation])
 
-  const stale = messages.some(
-    (message) => message.status === 'pending' && entries.has(message.serverSeq),
+  // ADR 0046 décision 10 : seuls des destinataires hors des périodes lues demandent une relecture de la vue.
+  const stale = [...entries.values()].some(
+    (entry) =>
+      entry.signed !== null &&
+      judgeRecipients(
+        entry.signed.recipientIds,
+        conversation.memberships,
+        conversation.lastServerSeq,
+        entry.serverSeq,
+      ) === 'stale',
   )
   const notify = useEffectEvent(() => onPeriodsStale?.())
   useEffect(() => {
