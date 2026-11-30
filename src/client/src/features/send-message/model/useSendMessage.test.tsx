@@ -118,6 +118,28 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
     ])
   })
 
+  it('ADR 0046 décision 3 : l’accusé avance le dernier senderSeq de la vue en cache, liste comprise', async () => {
+    const { client, wrapper } = setup({
+      userId: ME,
+      identityPublicKey: IK,
+      subkeys: [],
+      createdAt: 0,
+    })
+    client.setQueryData(['conversations', 'list'], [{ id: CONV, lastSenderSeq: null }])
+    client.setQueryData(['conversations', 'detail', CONV], { id: CONV, lastSenderSeq: null })
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await result.current(TARGET, 'un')
+
+    expect(client.getQueryData(['conversations', 'list'])).toEqual([{ id: CONV, lastSenderSeq: 1 }])
+    expect(client.getQueryData(['conversations', 'detail', CONV])).toEqual({
+      id: CONV,
+      lastSenderSeq: 1,
+    })
+  })
+
   it('KEY-34 : sans trousseau sur l’appareil, rien ne part et la garde des clés est relue', async () => {
     const { client, sent, wrapper } = setup(undefined)
     const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {

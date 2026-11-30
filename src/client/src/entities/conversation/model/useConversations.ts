@@ -117,3 +117,20 @@ export function recordIncomingMessage(
   )
   return true
 }
+
+/**
+ * ADR 0046 décision 3 : un envoi accusé avance le dernier `senderSeq` du lecteur dans la vue en cache (détail et liste),
+ * pour qu'un envoi après un remontage ne réserve pas un numéro déjà pris (DUPLICATE_MESSAGE).
+ */
+export function recordSentSeq(client: QueryClient, id: string, senderSeq: number): void {
+  const advance = (conversation: Conversation): Conversation =>
+    (conversation.lastSenderSeq ?? 0) >= senderSeq
+      ? conversation
+      : { ...conversation, lastSenderSeq: senderSeq }
+  client.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (list) =>
+    list?.map((conversation) => (conversation.id === id ? advance(conversation) : conversation)),
+  )
+  client.setQueryData<Conversation>(conversationKey(id), (conversation) =>
+    conversation === undefined ? conversation : advance(conversation),
+  )
+}

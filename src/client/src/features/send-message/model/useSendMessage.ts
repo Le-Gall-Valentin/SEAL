@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { useContactRegistry } from '@/entities/contact'
+import { recordSentSeq } from '@/entities/conversation'
 import { recheckKeys, useKeyStore } from '@/entities/keyring'
 import { readUserKeys, useMessagesApi } from '@/entities/message'
 import { ownCertificateSerial } from '@/shared/crypto'
@@ -35,7 +36,7 @@ export function useSendMessage(
         identityReplaced()
         return { ok: false, reason: 'identity_replaced' }
       }
-      return sendMessage(
+      const result = await sendMessage(
         {
           store,
           keyring,
@@ -56,6 +57,10 @@ export function useSendMessage(
         target,
         body,
       )
+      if (result.ok) {
+        recordSentSeq(client, target.id, result.senderSeq)
+      }
+      return result
     },
     [client, clock, contacts, messages, readTarget, store, transport, userId],
   )
