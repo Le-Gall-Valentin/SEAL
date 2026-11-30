@@ -604,6 +604,11 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
   membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046, point 1). Le jeton
   d'horodatage (NR-03) arrivera au lot 5. Une trame `msg.send` prolonge la session (AUTH-52).
 - Sur la connexion qui envoie, `msg.new` peut arriver avant `msg.ack` : le client dédoublonne par `messageId`.
+- Le client ne garde aucun compteur (ADR 0047, point 1) : dans la fenêtre chargée, triée par `serverSeq`, un message se
+  juge contre le précédent du même émetteur (`replayed` si `senderSeq` ne le dépasse pas, `gap` s'il saute) ; le plus
+  ancien message chargé d'un émetteur n'a pas de `gap`, et se rejuge à l'arrivée d'une page plus ancienne.
+- Le client compare le `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et
+  juge la révocation du certificat de l'émetteur à `serverReceivedAt` (`keys/certificates/{serial}`, `revokedAt`).
 - Un rejeu plus de 5 minutes après l'envoi reçoit `VALIDATION_FAILED` (fenêtre de MSG-25, contrôlée d'abord), et non
   `DUPLICATE_MESSAGE` (ADR 0046, décision 9).
 - La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste
