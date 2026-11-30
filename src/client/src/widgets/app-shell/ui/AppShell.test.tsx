@@ -198,11 +198,11 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
   })
 
   it.each([
-    [[2, 0, 7], 'Conversations, 9 messages non lus', 'Conversations9'],
-    [[1], 'Conversations, 1 message non lu', 'Conversations1'],
+    [[2, 0, 7], 'Conversations, 9 non lus', 'Conversations9'],
+    [[1], 'Conversations, 1 non lu', 'Conversations1'],
     [[0], 'Conversations', 'Conversations'],
   ] as const)(
-    'CNV-04, maquette Conv-Ordinateur : la pastille de Conversations somme les non-lus %j',
+    'CNV-04, maquettes Conv-Tablette et Amis-Tablette : la pastille de Conversations somme les non-lus %j',
     async (counts, name, text) => {
       const { screen } = await renderAt('/parametres', 1440, 900, 0, undefined, () => counts)
 

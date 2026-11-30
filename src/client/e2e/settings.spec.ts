@@ -275,7 +275,7 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08 : un message chiffré part, arrive scell�
   await expect(own.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
 
   // MSG-27, CNV-04 : sans recharger, le téléphone voit l'aperçu et la pastille des non-lus.
-  await expect(phone.getByRole('link', { name: 'Conversations, 1 message non lu' })).toBeVisible()
+  await expect(phone.getByRole('link', { name: 'Conversations, 1 non lu' })).toBeVisible()
   await expect(phone.getByText(text, { exact: true })).toBeVisible()
 
   // 7.7 : ouvert, le message est déchiffré et scellé ; CNV-08 : le pointeur de lecture avance.

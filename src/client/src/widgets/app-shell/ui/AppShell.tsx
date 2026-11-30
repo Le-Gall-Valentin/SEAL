@@ -64,7 +64,7 @@ interface CountedEntry {
 
 /**
  * FRD-04 : invitations reçues en attente (modèle Amis-Tablette, ADR 0038) ; CNV-04 : non-lus de toutes les
- * conversations, sur le même modèle (ADR 0048).
+ * conversations, nommées comme dans Conv-Tablette (« Conversations, 5 non lus », ADR 0048 décision 17).
  */
 function useCountedEntries(): Record<'friends' | 'conversations', CountedEntry> {
   const t = useMessages(appShellMessages)

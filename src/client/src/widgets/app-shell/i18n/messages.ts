@@ -7,9 +7,9 @@ export const appShellMessages = defineMessages({
     mainNav: 'Navigation principale',
     home: 'SEAL',
     conversations: 'Conversations',
-    // CNV-04 : nom accessible de l'entrée et de sa pastille, sur le modèle d'Amis (ADR 0048).
-    conversationsOne: 'Conversations, 1 message non lu',
-    conversationsMany: 'Conversations, {count} messages non lus',
+    // CNV-04 : nom accessible de l'entrée et de sa pastille, maquettes Conv-Tablette et Amis-Tablette (ADR 0048, d. 17).
+    conversationsOne: 'Conversations, 1 non lu',
+    conversationsMany: 'Conversations, {count} non lus',
     friends: 'Amis',
     friendsOne: 'Amis, 1 invitation',
     friendsMany: 'Amis, {count} invitations',
