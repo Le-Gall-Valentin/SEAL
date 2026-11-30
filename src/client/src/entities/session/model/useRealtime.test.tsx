@@ -93,6 +93,24 @@ describe('entities/session : connexion temps réel liée à la session (TRN-12)'
     }
   })
 
+  it('ADR 0048 décision 13 : après trois refus (4429), la connexion ne se rouvre plus et le bandeau s’efface', async () => {
+    const realtime = fakeRealtime()
+    const { result, act } = await renderHook(
+      () => useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately }),
+      { wrapper: wrapper(new QueryClient(), realtime.api) },
+    )
+
+    await act(() => {
+      realtime.listeners[0]?.onStatus('cut')
+    })
+    expect(result.current).toBe('cut')
+    await act(() => {
+      realtime.listeners[0]?.onEnd('refused')
+    })
+
+    expect(result.current).toBe('live')
+  })
+
   it('FRD-04, TRN-15 : événements et (re)connexions vont aux rappels du moment', async () => {
     const realtime = fakeRealtime()
     const first = vi.fn()

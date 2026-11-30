@@ -64,6 +64,9 @@ export function useRealtime(handlers: RealtimeHandlers): RealtimeStatus {
         onEnd: (reason) => {
           if (reason === 'session') {
             endSession(client)
+          } else {
+            // ADR 0048 décision 13 : refusée trois fois, la connexion ne se rouvrira pas ; « Reconnexion… » s'efface.
+            setStatus('live')
           }
         },
         beforeReconnect: (resume) => {
