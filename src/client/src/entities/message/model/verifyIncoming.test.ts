@@ -8,6 +8,7 @@ const ME = '0192f7a1-0000-7000-8000-0000000000a1'
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
 const CAROL = '0192f7a1-0000-7000-8000-0000000000c1'
 const SERIAL = 'EBESExQVFhcYGRobHB0eHw'
+const CONV = '0193a1b2-0000-7000-8000-0000000000cc'
 const RECEIVED = 1_764_400_000_000
 const CERT: RecordedCertificate = {
   serial: SERIAL,
@@ -35,15 +36,20 @@ function item(
 
 function verified(
   senderSeq: number,
-  overrides: { senderId?: string; sentAt?: number; recipientIds?: string[] } = {},
-): OpenedMessage {
+  overrides: {
+    senderId?: string
+    sentAt?: number
+    recipientIds?: string[]
+    conversationId?: string
+  } = {},
+): Extract<OpenedMessage, { readonly status: 'verified' | 'recipients_mismatch' }> {
   return {
     status: 'verified',
     message: {
       v: 1,
       suite: 'SEAL1-X25519-A256GCM-ED25519',
       messageId: 'm',
-      conversationId: 'c',
+      conversationId: overrides.conversationId ?? CONV,
       senderId: overrides.senderId ?? BOB,
       senderCertSerial: new Uint8Array(16).fill(1),
       conversationType: 2,
@@ -64,18 +70,25 @@ function verified(
 function deps(
   opened: OpenedMessage | ((envelope: unknown) => OpenedMessage),
   overrides: Partial<OpenDeps> = {},
-): OpenDeps & { readonly contexts: unknown[]; readonly observe: ReturnType<typeof observer> } {
+): OpenDeps & {
+  readonly contexts: unknown[]
+  readonly observe: ReturnType<typeof observer>
+  readonly compare: ReturnType<typeof observer>
+} {
   const contexts: unknown[] = []
   const observe = observer()
+  const compare = observer()
   const contacts: ContactRegistry = {
     load: () => Promise.resolve(undefined),
     observe,
+    compare,
     accept: () => Promise.resolve(false),
     sendBlocked: () => Promise.resolve(false),
   }
   return {
     contexts,
     observe,
+    compare,
     store: {} as KeyStore,
     keyring: { userId: ME } as Keyring,
     contacts,
@@ -104,7 +117,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
       certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED - 1 }),
     })
 
-    await openEntry(given, item(1))
+    await openEntry(given, item(1), CONV)
 
     expect(given.contexts).toHaveLength(1)
     expect(given.contexts[0]).toMatchObject({
@@ -116,7 +129,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
   })
 
   it('NR-01 : un message vérifié rend son corps et son état verified', async () => {
-    const entry = await openEntry(deps(verified(1)), item(1))
+    const entry = await openEntry(deps(verified(1)), item(1), CONV)
 
     expect(present([entry], VIEW)).toEqual([
       {
@@ -142,14 +155,17 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
       status === 'integrity_failed' ? { ...item(1), envelope: { messageId: 'x' } } : item(1)
     const given = deps(verified(1), overrides)
 
-    const [view] = present([await openEntry(given, envelope)], VIEW)
+    const [view] = present([await openEntry(given, envelope, CONV)], VIEW)
 
     expect(view).toMatchObject({ status, body: null })
     expect(given.contexts).toEqual([])
   })
 
   it('7.7 : un refus de shared/crypto masque le contenu', async () => {
-    const [view] = present([await openEntry(deps({ status: 'undecryptable' }), item(1))], VIEW)
+    const [view] = present(
+      [await openEntry(deps({ status: 'undecryptable' }), item(1), CONV)],
+      VIEW,
+    )
 
     expect(view).toMatchObject({ status: 'undecryptable', body: null, senderId: null })
   })
@@ -158,7 +174,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
     const given = deps(verified(1))
     vi.mocked(given.observe).mockResolvedValue('changed')
 
-    const [view] = present([await openEntry(given, item(1))], VIEW)
+    const [view] = present([await openEntry(given, item(1), CONV)], VIEW)
 
     expect(given.observe).toHaveBeenCalledWith(BOB, {
       certSerial: new Uint8Array(16).fill(1),
@@ -170,14 +186,18 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
   it('KEY-50 : ses propres messages ne passent pas par le registre', async () => {
     const given = deps(verified(1, { senderId: ME }))
 
-    await openEntry(given, item(1))
+    await openEntry(given, item(1), CONV)
 
     expect(given.observe).not.toHaveBeenCalled()
   })
 
   it('7.7 étapes 8 et 10 : destinataires hors des périodes, horloge décalée', async () => {
-    const mismatch = await openEntry(deps(verified(1, { recipientIds: [ME, BOB, CAROL] })), item(1))
-    const skewed = await openEntry(deps(verified(2, { sentAt: RECEIVED + 300_001 })), item(2))
+    const mismatch = await openEntry(
+      deps(verified(1, { recipientIds: [ME, BOB, CAROL] })),
+      item(1),
+      CONV,
+    )
+    const skewed = await openEntry(deps(verified(2, { sentAt: RECEIVED + 300_001 })), item(2), CONV)
 
     expect(present([mismatch, skewed], VIEW).map((view) => view.status)).toEqual([
       'recipients_mismatch',
@@ -186,7 +206,11 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
   })
 
   it('ADR 0046 décision 10 : au-delà de la vue lue, des destinataires inconnus laissent pending, contenu masqué, jusqu’à la vue suivante', async () => {
-    const entry = await openEntry(deps(verified(1, { recipientIds: [ME, BOB, CAROL] })), item(11))
+    const entry = await openEntry(
+      deps(verified(1, { recipientIds: [ME, BOB, CAROL] })),
+      item(11),
+      CONV,
+    )
 
     expect(present([entry], VIEW)[0]).toMatchObject({ status: 'pending', body: null })
     expect(
@@ -198,16 +222,48 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
   })
 
   it('ADR 0047 point 1 : la séquence se rejuge quand une page plus ancienne arrive', async () => {
-    const third = await openEntry(deps(verified(3)), item(3))
-    const first = await openEntry(deps(verified(1)), item(1))
+    const third = await openEntry(deps(verified(3)), item(3), CONV)
+    const first = await openEntry(deps(verified(1)), item(1), CONV)
 
     expect(present([third], VIEW)[0]?.status).toBe('verified')
     expect(present([third, first], VIEW).map((view) => view.status)).toEqual(['verified', 'gap'])
   })
 
   it('7.7 étape 2 : un messageId déjà présent n’apparaît qu’une fois', async () => {
-    const entry = await openEntry(deps(verified(1)), item(1))
+    const entry = await openEntry(deps(verified(1)), item(1), CONV)
 
     expect(present([entry, { ...entry, serverSeq: 2 }], VIEW)).toHaveLength(1)
+  })
+
+  it('7.7 étape 5 : un message signé pour une autre conversation est refusé (integrity_failed), contenu masqué', async () => {
+    const entry = await openEntry(
+      deps(verified(1, { conversationId: '0193a1b2-0000-7000-8000-0000000000dd' })),
+      item(1),
+      CONV,
+    )
+
+    expect(present([entry], VIEW)[0]).toMatchObject({ status: 'integrity_failed', body: null })
+  })
+
+  it('KEY-34, KEY-51 : un message d’un certificat révoqué depuis (réinitialisation) reste vérifié et ne touche pas au registre', async () => {
+    const given = deps(verified(1), {
+      certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED + 1 }),
+    })
+
+    const [view] = present([await openEntry(given, item(1), CONV)], VIEW)
+
+    expect(view?.status).toBe('verified')
+    expect(given.observe).not.toHaveBeenCalled()
+    expect(given.compare).not.toHaveBeenCalled()
+  })
+
+  it('KEY-51 : un message recipients_mismatch consulte le registre sans l’écrire', async () => {
+    const given = deps({ ...verified(1), status: 'recipients_mismatch' as const })
+    given.compare.mockResolvedValue('changed')
+
+    const [view] = present([await openEntry(given, item(1), CONV)], VIEW)
+
+    expect(given.observe).not.toHaveBeenCalled()
+    expect(view?.status).toBe('key_changed')
   })
 })

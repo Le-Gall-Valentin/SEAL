@@ -1,0 +1,17 @@
+// API publique de la tranche message (ADR 0012, ADR 0047) : moteur de réception des messages (CDC 7.7).
+export type {
+  HistoryPage,
+  IMessagesApi,
+  RecordedCertificate,
+  StoredEnvelope,
+} from './api/IMessagesApi'
+export { messagesApi } from './api/messagesApi'
+export { catchUp, MESSAGES_ROOT_KEY, messagesKey, receiveRealtime } from './model/messageCache'
+export { MessagesApiProvider, useMessagesApi } from './model/messagesPort'
+export type { MembershipPeriod, MessageStatus } from './model/receptionRules'
+export {
+  type ConversationMessages,
+  type OpenConversation,
+  useConversationMessages,
+} from './model/useConversationMessages'
+export type { MessageView } from './model/verifyIncoming'

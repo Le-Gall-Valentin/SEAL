@@ -78,4 +78,15 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await expect(registry.accept(USER, key(3).ikPublic)).resolves.toBe(true)
     expect(store.entries.get(USER)?.ikPublic).toEqual(key(3).ikPublic)
   })
+
+  it('KEY-51 : compare rend le verdict sans rien écrire', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+
+    await expect(registry.compare(USER, key(1))).resolves.toBe('first')
+    expect(store.entries.size).toBe(0)
+    await registry.observe(USER, key(1))
+    await expect(registry.compare(USER, key(2))).resolves.toBe('changed')
+    expect(store.entries.get(USER)?.pending).toBeNull()
+  })
 })

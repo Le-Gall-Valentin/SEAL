@@ -4,6 +4,7 @@ import {
   type Keyring,
   type KeyStore,
   type MessageRejection,
+  type ObservedKey,
   type OpenedMessage,
   openMessage,
 } from '@/shared/crypto'
@@ -34,6 +35,8 @@ export interface OpenDeps {
 /** Ce que dit d'un message signé son contenu, gardé en mémoire seulement (KEY-41). */
 interface SignedPart {
   readonly senderId: string
+  /** KEY-51 : la clé qui a signé, pour rejuger le registre après une acceptation. */
+  readonly senderKey: ObservedKey
   readonly senderSeq: number
   readonly recipientIds: readonly string[]
   readonly body: string
@@ -92,7 +95,11 @@ function refused(item: StoredEnvelope, messageId: string, status: MessageRejecti
  * jugée à `serverReceivedAt`), ouvre l'enveloppe, consulte le registre des contacts (KEY-50, KEY-51) et juge
  * l'horloge. Échoue fermé : sans certificat lisible, aucune ouverture.
  */
-export async function openEntry(deps: OpenDeps, item: StoredEnvelope): Promise<OpenedEntry> {
+export async function openEntry(
+  deps: OpenDeps,
+  item: StoredEnvelope,
+  conversationId: string,
+): Promise<OpenedEntry> {
   const messageId = field(item.envelope, 'messageId')?.toLowerCase() ?? `#${String(item.serverSeq)}`
   const serial = field(item.envelope, 'senderCertSerial')
   if (serial === null) {
@@ -112,13 +119,20 @@ export async function openEntry(deps: OpenDeps, item: StoredEnvelope): Promise<O
     return refused(item, messageId, result.status)
   }
   const message = result.message
+  // CDC 7.7 étape 5 : signé pour une autre conversation, il a été déplacé (rejeu d'un serveur compromis).
+  if (message.conversationId !== conversationId.toLowerCase()) {
+    return refused(item, messageId, 'integrity_failed')
+  }
+  const seen = { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic }
+  // KEY-50, KEY-51 (ADR 0047) : seule la clé courante d'un contact, dans un message qui lui est destiné, écrit le
+  // registre. Un certificat révoqué depuis (réinitialisation, KEY-34) a signé quand il valait : il reste vérifié
+  // sans réveiller l'alerte. Un message transféré (recipients_mismatch) se compare sans rien écrire.
   const key =
-    message.senderId === deps.keyring.userId.toLowerCase()
+    message.senderId === deps.keyring.userId.toLowerCase() || revokedAt !== null
       ? 'known'
-      : await deps.contacts.observe(message.senderId, {
-          certSerial: message.senderCertSerial,
-          ikPublic: message.senderIkPublic,
-        })
+      : result.status === 'recipients_mismatch'
+        ? await deps.contacts.compare(message.senderId, seen)
+        : await deps.contacts.observe(message.senderId, seen)
   return {
     messageId,
     serverSeq: item.serverSeq,
@@ -128,6 +142,7 @@ export async function openEntry(deps: OpenDeps, item: StoredEnvelope): Promise<O
     clock: judgeClock(message.sentAt, item.serverReceivedAt),
     signed: {
       senderId: message.senderId,
+      senderKey: { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic },
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
       body: message.body,
