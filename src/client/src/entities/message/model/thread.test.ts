@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockLabel, dayLabel, gapBounds, listTime, sealOf, threadItems } from './thread'
+import { clockLabel, dayLabel, gapBounds, listTime, readUpTo, sealOf, threadItems } from './thread'
 import type { MessageView } from './verifyIncoming'
 
 const ME = '0192f7a1-0000-7000-8000-00000000000a'
@@ -123,5 +123,24 @@ describe('entities/message : règles d’affichage du fil (CNV-05, 7.7, maquette
       to: at(30, 12, 40),
     })
     expect(gapBounds([after], after)).toBeNull()
+  })
+
+  it('CNV-08 : le pointeur va jusqu’au dernier message jugé, et s’arrête avant le premier en attente', () => {
+    expect(readUpTo([])).toBeNull()
+    expect(readUpTo([view(LEA, at(30, 9, 0)), view(LEA, at(30, 9, 1))])).toBe(seq)
+    const judged = view(LEA, at(30, 9, 2))
+    const waiting = view(null, at(30, 9, 3), { status: 'pending', body: null })
+    const after = view(LEA, at(30, 9, 4))
+    expect(readUpTo([judged, waiting, after])).toBe(judged.serverSeq)
+    expect(readUpTo([waiting])).toBeNull()
+  })
+
+  it('7.7 étape 2 : un messageId rejoué par le serveur ne donne pas deux clés de rendu identiques', () => {
+    const first = view(LEA, at(30, 9, 0), { messageId: 'rejoue' })
+    const pending = view(null, at(30, 9, 1), { messageId: 'rejoue', status: 'pending', body: null })
+
+    const keys = threadItems([first, pending], ME, NOW).map((item) => item.key)
+
+    expect(new Set(keys).size).toBe(keys.length)
   })
 })

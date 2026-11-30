@@ -134,7 +134,7 @@ export function threadItems(
     if (label !== day) {
       day = label
       groupOpen = false
-      items.push({ kind: 'day', key: `day-${message.messageId}`, label })
+      items.push({ kind: 'day', key: `day-${String(message.serverSeq)}`, label })
     }
     const senderId = message.senderId
     const plain = message.status === 'verified' && senderId !== null
@@ -147,7 +147,8 @@ export function threadItems(
       mine: senderId !== null && senderId.toLowerCase() === own,
       messages: [message],
     }
-    items.push({ kind: 'group', key: `group-${message.messageId}`, ...group })
+    // 7.7 étape 2 : un messageId peut revenir (rejeu) ; le serverSeq, lui, est unique.
+    items.push({ kind: 'group', key: `group-${String(message.serverSeq)}`, ...group })
     groupOpen = plain
   }
   return items
@@ -170,4 +171,19 @@ export function gapBounds(
   return previous === undefined
     ? null
     : { from: previous.serverReceivedAt, to: message.serverReceivedAt }
+}
+
+/**
+ * CNV-08 (P0, ADR 0048 décision 5) : la position du pointeur de lecture, le dernier message jugé, sans dépasser le
+ * premier message encore en attente ; `null` s'il n'y en a aucun.
+ */
+export function readUpTo(messages: readonly MessageView[]): number | null {
+  let upTo: number | null = null
+  for (const message of messages) {
+    if (message.status === 'pending') {
+      break
+    }
+    upTo = message.serverSeq
+  }
+  return upTo
 }

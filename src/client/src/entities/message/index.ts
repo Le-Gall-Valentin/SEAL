@@ -29,6 +29,7 @@ export {
   dayLabel,
   gapBounds,
   listTime,
+  readUpTo,
   type SealState,
   sealOf,
   type ThreadItem,

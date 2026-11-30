@@ -199,14 +199,14 @@ function MessageGroup({
             signerIkPublic !== null &&
             lastKeyChange.get(senderId) === view.messageId ? (
             <KeyChangeBanner
-              key={view.messageId}
+              key={view.serverSeq}
               name={nameOf(senderId)}
               onAccept={() => onAccept(senderId, signerIkPublic)}
             >
               {entry}
             </KeyChangeBanner>
           ) : (
-            <Fragment key={view.messageId}>{entry}</Fragment>
+            <Fragment key={view.serverSeq}>{entry}</Fragment>
           )
         })}
       </div>

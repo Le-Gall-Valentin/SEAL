@@ -11,7 +11,7 @@ import {
   useConversationReader,
   useReadPointer,
 } from '@/entities/conversation'
-import { useConversationMessages } from '@/entities/message'
+import { readUpTo, useConversationMessages } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
 import { useMessages } from '@/shared/i18n'
@@ -59,12 +59,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   const readTarget = useCallback(async () => targetOf(await reader(id)), [reader, id])
   const send = useSendMessage(me, readTarget)
 
-  // CNV-08 : jusqu'au dernier message jugé ; un message encore en attente arrête la lecture avant lui.
-  const pending = thread.messages.find((message) => message.status === 'pending')
-  const judged = thread.messages.filter(
-    (message) => pending === undefined || message.serverSeq < pending.serverSeq,
-  )
-  useReadPointer(conversation, judged.at(-1)?.serverSeq ?? null)
+  useReadPointer(conversation, readUpTo(thread.messages))
 
   // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11).
   const others = useMemo(
