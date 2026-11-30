@@ -75,7 +75,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       : t('composeDirect', { name: isolate(firstNameOf(counterpart?.displayName ?? title)) })
   return (
     <>
-      {changedKeys.map((userId) => (
+      {[...changedKeys.keys()].map((userId) => (
         <KeyChangeAlert key={userId} name={memberFirstName(conversation, userId) ?? ''} />
       ))}
       <MessageThread
@@ -83,6 +83,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
         conversation={conversation}
         title={title}
         thread={thread}
+        pendingKeys={changedKeys}
         onAccept={accept}
         variant={variant}
       />

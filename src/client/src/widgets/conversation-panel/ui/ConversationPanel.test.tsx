@@ -19,7 +19,7 @@ const fake = vi.hoisted(() => {
     sends: [] as { target: unknown; body: string; resolve: (result: unknown) => void }[],
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
-    pendingKeys: [] as string[],
+    pendingKeys: new Map<string, Uint8Array>(),
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -220,7 +220,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.sends.length = 0
     fake.accepts.length = 0
     fake.pointer.length = 0
-    fake.pendingKeys = []
+    fake.pendingKeys = new Map()
     clock.shift = 0
     await page.viewport(1280, 800)
   })
@@ -397,6 +397,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         ],
       }),
     )
+    fake.pendingKeys = new Map([['u1', shown]])
     const { screen } = await show(GROUP)
 
     const notice = screen.getByText(/La clé de .*Camille.* a changé/)
@@ -417,6 +418,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         ],
       }),
     )
+    fake.pendingKeys = new Map([['u1', latest]])
     const { screen } = await show(GROUP)
 
     await expect.element(screen.getByText('Second')).toBeVisible()
@@ -427,8 +429,28 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.accepts).toEqual([['u1', latest]])
   })
 
+  it('KEY-51 : deux réinitialisations, « Accepter » sous le dernier message signé par la clé en attente', async () => {
+    const older = new Uint8Array(32).fill(8)
+    const latest = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u1', 'Premier', 'key_changed', { signerIkPublic: older }),
+          view(2, 'u1', 'Second', 'key_changed', { signerIkPublic: latest }),
+        ],
+      }),
+    )
+    fake.pendingKeys = new Map([['u1', older]])
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByText('Second')).toBeVisible()
+    await screen.getByRole('button', { name: 'Accepter' }).click()
+
+    expect(fake.accepts).toEqual([['u1', older]])
+  })
+
   it('KEY-51, ADR 0048 décision 11, maquette Conv-Ordinateur : un membre dont la clé attend, le bandeau en tête du fil', async () => {
-    fake.pendingKeys = ['u1']
+    fake.pendingKeys = new Map([['u1', new Uint8Array(32).fill(9)]])
     const { screen } = await show(GROUP)
 
     const alert = screen.getByRole('alert')

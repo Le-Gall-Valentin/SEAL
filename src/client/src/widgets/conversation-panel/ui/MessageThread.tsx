@@ -13,6 +13,8 @@ interface MessageThreadProps {
   readonly conversation: Conversation
   readonly title: string
   readonly thread: ConversationMessages
+  /** KEY-51 : la clé en attente de chaque membre, la seule qu'« Accepter » peut adopter. */
+  readonly pendingKeys: ReadonlyMap<string, Uint8Array>
   /** KEY-51 : accepte la clé montrée par un message `key_changed`. */
   readonly onAccept: (senderId: string, shownIkPublic: Uint8Array) => Promise<boolean>
   readonly variant: 'large' | 'medium' | 'small'
@@ -35,6 +37,7 @@ export function MessageThread({
   conversation,
   title,
   thread,
+  pendingKeys,
   onAccept,
   variant,
 }: MessageThreadProps) {
@@ -71,14 +74,21 @@ export function MessageThread({
     )
   }
   const items = threadItems(messages, me, now)
-  // KEY-51, ADR 0048 décision 11 : une pastille et un « Accepter » par contact, pour son dernier message à la nouvelle
-  // clé (celle à adopter).
+  // KEY-51, ADR 0048 décision 11 : une pastille et un « Accepter » par contact, sous son dernier message signé par la
+  // clé en attente (la seule adoptable) ; ouvert du plus récent au plus ancien, le fil peut en montrer d'autres.
   const lastKeyChange = new Map(
-    messages.flatMap((message) =>
-      message.status === 'key_changed' && message.senderId !== null
+    messages.flatMap((message) => {
+      const pending = message.senderId === null ? undefined : pendingKeys.get(message.senderId)
+      const shown = message.signerIkPublic
+      return message.status === 'key_changed' &&
+        message.senderId !== null &&
+        pending !== undefined &&
+        shown !== null &&
+        shown.length === pending.length &&
+        shown.every((byte, index) => byte === pending[index])
         ? [[message.senderId, message.messageId] as const]
-        : [],
-    ),
+        : []
+    }),
   )
   return (
     <div ref={ref} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">

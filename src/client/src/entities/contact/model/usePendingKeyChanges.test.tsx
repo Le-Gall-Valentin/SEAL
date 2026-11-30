@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import { KeyStoreProvider } from '@/entities/keyring/@x/contact'
 import type { ContactEntry, KeyStore } from '@/shared/crypto'
+import { useContactsVersion } from './contactsVersion'
 import { useContactRegistry } from './useContactRegistry'
 import { usePendingKeyChanges } from './usePendingKeyChanges'
 
@@ -52,7 +53,7 @@ function setup(entries: Map<string, ContactEntry>) {
 }
 
 describe('entities/contact : nouvelles clés en attente (KEY-51, ADR 0048 décision 11)', () => {
-  it('KEY-51 : les membres dont une nouvelle clé attend l’acceptation, dans l’ordre donné', async () => {
+  it('KEY-51 : les membres dont une nouvelle clé attend l’acceptation, dans l’ordre donné, avec cette clé', async () => {
     const wrapper = setup(
       new Map([
         [BOB, entry(BOB, true)],
@@ -64,7 +65,7 @@ describe('entities/contact : nouvelles clés en attente (KEY-51, ADR 0048 décis
       wrapper,
     })
 
-    await expect.poll(() => result.current).toEqual([BOB])
+    await expect.poll(() => [...result.current]).toEqual([[BOB, NEW_IK]])
   })
 
   it('KEY-51 : une acceptation ou une nouvelle clé observée met la liste à jour', async () => {
@@ -81,15 +82,29 @@ describe('entities/contact : nouvelles clés en attente (KEY-51, ADR 0048 décis
       }),
       { wrapper },
     )
-    await expect.poll(() => result.current.pending).toEqual([BOB])
+    await expect.poll(() => [...result.current.pending.keys()]).toEqual([BOB])
 
     await result.current.registry.accept(BOB, NEW_IK)
-    await expect.poll(() => result.current.pending).toEqual([])
+    await expect.poll(() => [...result.current.pending.keys()]).toEqual([])
 
     await result.current.registry.observe(CAROL, {
       certSerial: new Uint8Array(16).fill(4),
       ikPublic: NEW_IK,
     })
-    await expect.poll(() => result.current.pending).toEqual([CAROL])
+    await expect.poll(() => [...result.current.pending.keys()]).toEqual([CAROL])
+  })
+
+  it('KEY-51 : revoir la même clé en attente ne change pas la version du registre', async () => {
+    const wrapper = setup(new Map([[BOB, entry(BOB, true)]]))
+    const { result } = await renderHook(
+      () => ({ version: useContactsVersion(ME), registry: useContactRegistry(ME) }),
+      { wrapper },
+    )
+    const seen = { certSerial: new Uint8Array(16).fill(3), ikPublic: NEW_IK }
+
+    await result.current.registry.observe(BOB, seen)
+    await result.current.registry.observe(BOB, seen)
+
+    expect(result.current.version).toBe(0)
   })
 })
