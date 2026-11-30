@@ -7,8 +7,8 @@ trackGestures()
 
 /**
  * AUTH-52 : la garde d'activité d'un écran ouvert par l'utilisateur. Elle part du dernier geste sur la page : un écran
- * ouvert d'un clic compte comme une action, un écran remonté par une réponse du serveur longtemps après, non. Avant tout
- * geste (chargement de la page), le montage compte.
+ * ouvert d'un clic compte comme une action, un écran remonté par une réponse du serveur longtemps après, non. Le
+ * chargement de la page compte comme le premier geste.
  */
 export function useMountedActivityGate(): Pick<ActivityGate, 'run' | 'recent'> {
   const clock = useClock()
