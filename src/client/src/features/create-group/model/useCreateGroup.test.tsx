@@ -15,6 +15,9 @@ const GROUP: Conversation = {
   members: [],
   createdAt: new Date(0),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 
 function setup(api: ICreateGroupApi) {

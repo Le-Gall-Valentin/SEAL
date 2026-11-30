@@ -5,6 +5,7 @@ export type {
   IConversationsApi,
   Member,
   MemberRole,
+  MembershipPeriod,
 } from './api/IConversationsApi'
 export { CONVERSATION_RESPONSE, conversationOf, conversationsApi } from './api/conversationsApi'
 export { GROUP_NAME_MAX_LENGTH, GROUP_NAME_RAW_MAX_LENGTH, MAX_MEMBERS } from './config/limits'

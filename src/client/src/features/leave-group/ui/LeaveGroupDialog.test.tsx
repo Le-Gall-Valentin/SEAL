@@ -16,6 +16,9 @@ const GROUP: Conversation = {
   members: [],
   createdAt: new Date(0),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 
 async function open(api: Api) {

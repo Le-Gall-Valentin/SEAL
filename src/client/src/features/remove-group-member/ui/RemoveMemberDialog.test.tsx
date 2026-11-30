@@ -22,6 +22,9 @@ const GROUP: Conversation = {
   members: [{ userId: 'me', username: 'moi', displayName: 'Moi', role: 'ADMIN' }, CAMILLE],
   createdAt: new Date(0),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 
 async function open(api: Api) {
