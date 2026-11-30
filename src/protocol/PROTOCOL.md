@@ -609,6 +609,11 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
   ancien message chargé d'un émetteur n'a pas de `gap`, et se rejuge à l'arrivée d'une page plus ancienne.
 - Le client compare le `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et
   juge la révocation du certificat de l'émetteur à `serverReceivedAt` (`keys/certificates/{serial}`, `revokedAt`).
+- Un message encore illisible entre deux messages d'un émetteur suspend le jugement du trou : le suivant reste en
+  attente, jamais `ok` (échec fermé). Un message « de soi » signé par une autre IK que celle du trousseau rend
+  `signature_invalid` (ADR 0047, décision 7).
+- Rattrapage (TRN-15) : `after` part de la fin contiguë des `serverSeq` en cache ; un `msg.new` reçu après la coupure
+  ne masque donc pas les messages manqués. Seul `msg.ack` accuse `msg.send`, pour le `messageId` envoyé.
 - Un rejeu plus de 5 minutes après l'envoi reçoit `VALIDATION_FAILED` (fenêtre de MSG-25, contrôlée d'abord), et non
   `DUPLICATE_MESSAGE` (ADR 0046, décision 9).
 - La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste

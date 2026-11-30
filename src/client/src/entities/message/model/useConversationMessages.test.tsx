@@ -385,4 +385,17 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
 
     expect(cursors).toEqual([{}, { before: 5 }])
   })
+
+  it('NR-02, KEY-41 : la conversation rouverte reconstruit chaque message depuis la seule enveloppe en cache', async () => {
+    const { client, cursors, wrapper } = setup([{ items: [item(1)], next: null }])
+    const first = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => first.result.current.messages[0]?.body).toBe('texte secret 1')
+    await first.unmount()
+    expect(JSON.stringify(client.getQueryData(messagesKey(CONV)))).not.toContain('texte secret')
+
+    const again = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+
+    await expect.poll(() => again.result.current.messages[0]?.body).toBe('texte secret 1')
+    expect(cursors).toEqual([{}])
+  })
 })
