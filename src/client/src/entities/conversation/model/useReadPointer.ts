@@ -7,6 +7,8 @@ import { CONVERSATIONS_KEY, conversationKey } from './useConversations'
 
 /** ADR 0048 (décision 5) : au plus une écriture du pointeur par seconde. */
 export const READ_POINTER_INTERVAL_MS = 1_000
+/** A10 : une écriture en échec se retente au plus trois fois de suite, sous la garde d'activité. */
+const MAX_RETRIES = 3
 
 /** Ce que le pointeur lit de la conversation ouverte. */
 export interface ReadTarget {
@@ -51,6 +53,7 @@ export function useReadPointer(
   const sent = useRef(new Map<string, number>())
   const lastAt = useRef(Number.NEGATIVE_INFINITY)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const failures = useRef(0)
   const target = useRef<{ readonly id: string; readonly upTo: number } | null>(null)
   const id = conversation?.id ?? null
   const unread = conversation?.unreadCount ?? 0
@@ -64,6 +67,7 @@ export function useReadPointer(
       return
     }
     target.current = { id, upTo: upToServerSeq }
+    failures.current = 0
     const post = (): void => {
       const wanted = target.current
       if (wanted === null || wanted.upTo <= (sent.current.get(wanted.id) ?? 0)) {
@@ -82,16 +86,22 @@ export function useReadPointer(
       sent.current.set(wanted.id, wanted.upTo)
       api.markRead(wanted.id, wanted.upTo).then(
         () => {
+          failures.current = 0
           markReadLocally(client, wanted.id, wanted.upTo)
         },
         () => {
-          // A10 : un échec se retente au prochain changement, sans reculer ce qui a déjà été écrit.
+          // A10 : un échec se retente sans reculer ce qui a déjà été écrit, au plus trois fois de suite, une par
+          // seconde et sous la garde d'activité ; ensuite, au prochain changement.
           if (sent.current.get(wanted.id) === wanted.upTo) {
             if (previous === undefined) {
               sent.current.delete(wanted.id)
             } else {
               sent.current.set(wanted.id, previous)
             }
+          }
+          failures.current += 1
+          if (failures.current <= MAX_RETRIES) {
+            gate.run('read-pointer', post)
           }
         },
       )

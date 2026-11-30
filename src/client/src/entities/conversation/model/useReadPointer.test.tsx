@@ -10,9 +10,10 @@ import { type ReadTarget, useReadPointer } from './useReadPointer'
 
 const ID = '0193a1b2-0000-7000-8000-000000000001'
 
-function setup() {
+function setup(failures = 0) {
   const client = new QueryClient()
   const calls: [string, number][] = []
+  let left = failures
   const clock = {
     shift: 0,
     now() {
@@ -21,6 +22,10 @@ function setup() {
   }
   const markRead = vi.fn((id: string, upTo: number) => {
     calls.push([id, upTo])
+    if (left > 0) {
+      left -= 1
+      return Promise.reject(new Error('réseau'))
+    }
     return Promise.resolve()
   })
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -115,5 +120,20 @@ describe('entities/conversation : pointeur de lecture (CNV-08 en P0, ADR 0048 d�
 
     window.dispatchEvent(new PointerEvent('pointerdown'))
     await expect.poll(() => calls).toEqual([[ID, 9]])
+  })
+
+  it('A10 : une écriture en échec se retente, au plus trois fois, une par seconde', async () => {
+    const { calls, wrapper } = setup(5)
+
+    await renderHook(
+      () => {
+        useReadPointer(target(2), 9)
+      },
+      { wrapper },
+    )
+
+    await expect.poll(() => calls.length, { timeout: 5_000 }).toBe(4)
+    await wait(1_500)
+    expect(calls).toHaveLength(4)
   })
 })
