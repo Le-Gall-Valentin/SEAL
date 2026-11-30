@@ -1511,24 +1511,32 @@ def decode_signed_payload(data: bytes) -> dict:
 
 def envelope_hash(envelope: dict) -> bytes:
     """CDC 9, ADR 0046 (point 2) : empreinte de l'enveloppe visible, encapsulations triées par recipientId."""
+    # L'encodeur de référence (encode) produit les octets, comme pour toute structure hachée ou signée.
     wraps = sorted(envelope["wraps"], key=lambda wrap: uuid(wrap["recipientId"]))
     return sha256(
-        text("SEAL-env-v1")
-        + u8(envelope["v"])
-        + text(envelope["suite"])
-        + uuid(envelope["messageId"])
-        + uuid(envelope["conversationId"])
-        + uuid(envelope["senderId"])
-        + raw_bytes(from_b64url(envelope["senderCertSerial"]))
-        + raw_bytes(from_b64url(envelope["nonce"]))
-        + raw_bytes(from_b64url(envelope["ciphertext"]))
-        + u32(len(wraps))
-        + b"".join(
-            uuid(wrap["recipientId"])
-            + raw_bytes(from_b64url(wrap["ekId"]))
-            + raw_bytes(from_b64url(wrap["enc"]))
-            + raw_bytes(from_b64url(wrap["wrappedCek"]))
-            for wrap in wraps
+        encode(
+            STRUCT(
+                "SEAL-env-v1",
+                U8(envelope["v"]),
+                TEXT(envelope["suite"]),
+                UUID(envelope["messageId"]),
+                UUID(envelope["conversationId"]),
+                UUID(envelope["senderId"]),
+                BYTES(from_b64url(envelope["senderCertSerial"])),
+                BYTES(from_b64url(envelope["nonce"])),
+                BYTES(from_b64url(envelope["ciphertext"])),
+                LIST(
+                    *[
+                        CONCAT(
+                            UUID(wrap["recipientId"]),
+                            BYTES(from_b64url(wrap["ekId"])),
+                            BYTES(from_b64url(wrap["enc"])),
+                            BYTES(from_b64url(wrap["wrappedCek"])),
+                        )
+                        for wrap in wraps
+                    ]
+                ),
+            )
         )
     )
 

@@ -15,6 +15,6 @@ public interface EnvelopeHeader {
     /** Les {@code recipientId} des encapsulations, distincts (MSG-23). */
     Set<UUID> recipientIds();
 
-    /** L'enveloppe reçue, à stocker et relayer telle quelle. */
+    /** L'enveloppe relue et réécrite par Jackson (mêmes champs, mêmes valeurs), à stocker et relayer. */
     String json();
 }

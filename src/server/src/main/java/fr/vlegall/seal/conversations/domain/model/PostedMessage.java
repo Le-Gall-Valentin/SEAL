@@ -14,4 +14,11 @@ public record PostedMessage(
         Objects.requireNonNull(serverReceivedAt, "serverReceivedAt");
         Objects.requireNonNull(envelopeJson, "envelopeJson");
     }
+
+    /** SEC-21 : les identifiants, jamais l'enveloppe. */
+    @Override
+    public String toString() {
+        return "PostedMessage[messageId=" + messageId + ", conversationId=" + conversationId + ", serverSeq="
+                + serverSeq + ", serverReceivedAt=" + serverReceivedAt + "]";
+    }
 }

@@ -42,4 +42,11 @@ public record Message(
     public byte[] envelopeHash() {
         return envelopeHash.clone();
     }
+
+    /** SEC-21 : les identifiants, jamais l'enveloppe ni ses octets. */
+    @Override
+    public String toString() {
+        return "Message[messageId=" + messageId + ", conversationId=" + conversationId + ", serverSeq=" + serverSeq
+                + ", senderId=" + senderId + ", senderSeq=" + senderSeq + "]";
+    }
 }

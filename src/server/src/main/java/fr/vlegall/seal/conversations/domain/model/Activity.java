@@ -17,9 +17,4 @@ public record Activity(long unreadCount, OptionalLong lastSenderSeq, Optional<Po
         Objects.requireNonNull(lastSenderSeq, "lastSenderSeq");
         Objects.requireNonNull(last, "last");
     }
-
-    /** Sans dernier message. */
-    public Activity(long unreadCount, OptionalLong lastSenderSeq) {
-        this(unreadCount, lastSenderSeq, Optional.empty());
-    }
 }

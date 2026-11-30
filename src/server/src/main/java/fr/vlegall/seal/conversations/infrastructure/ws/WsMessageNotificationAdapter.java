@@ -23,7 +23,7 @@ public class WsMessageNotificationAdapter implements MessageNotificationPort {
 
     public WsMessageNotificationAdapter(NotifyUsersUseCase notifications, JsonMapper json) {
         this.notifications = notifications;
-        this.json = json.rebuild().build();
+        this.json = json.rebuild().build(); // copie propre : le mappeur partagé n'est pas exposé (EI_EXPOSE_REP2)
     }
 
     @Override

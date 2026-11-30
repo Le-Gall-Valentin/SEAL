@@ -38,25 +38,38 @@ class StoreMessageHandlerTest {
     private final StoreMessageHandler handler =
             new StoreMessageHandler(messages, keys, JsonMapper.builder().build());
 
-    /** Clés de l'émetteur et des destinataires, toutes valides par défaut. */
+    /**
+     * Clés de l'émetteur et des destinataires, toutes valides par défaut. La doublure ne répond oui qu'aux arguments de
+     * l'enveloppe des vecteurs, lus à la date de réception tronquée à la milliseconde : un argument faux échoue.
+     */
     private static final class Keys implements KeyCheckPort {
         boolean current = true;
         boolean revoked;
         final Set<String> deadSubkeys = new HashSet<>();
 
+        private static boolean sender(UserId sender, byte[] serial) {
+            return sender.value().equals(READ.senderId()) && Arrays.equals(serial, READ.senderCertSerial());
+        }
+
+        private static boolean received(Instant at) {
+            return at.equals(AT.truncatedTo(ChronoUnit.MILLIS));
+        }
+
         @Override
         public boolean currentCertificate(UserId sender, byte[] serial, Instant at) {
-            return current;
+            return current && sender(sender, serial) && received(at);
         }
 
         @Override
         public boolean revokedCertificate(UserId sender, byte[] serial) {
-            return revoked;
+            return revoked && sender(sender, serial);
         }
 
         @Override
         public boolean liveSubkey(UserId recipient, byte[] ekId, Instant at) {
-            return !deadSubkeys.contains(Arrays.toString(ekId));
+            boolean known = READ.wraps().stream()
+                    .anyMatch(wrap -> wrap.recipientId().equals(recipient.value()) && Arrays.equals(wrap.ekId(), ekId));
+            return known && received(at) && !deadSubkeys.contains(Arrays.toString(ekId));
         }
     }
 

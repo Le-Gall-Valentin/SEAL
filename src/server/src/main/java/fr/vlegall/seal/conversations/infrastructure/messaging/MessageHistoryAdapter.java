@@ -18,16 +18,16 @@ public class MessageHistoryAdapter implements MessageHistoryPort {
 
     @Override
     public MessagesPage latest(ConversationId id, long floorSeq, int limit) {
-        return MessagingMessages.page(history.latest(id.value(), floorSeq, limit));
+        return PostedMessages.page(history.latest(id.value(), floorSeq, limit));
     }
 
     @Override
     public MessagesPage before(ConversationId id, long floorSeq, long before, int limit) {
-        return MessagingMessages.page(history.before(id.value(), floorSeq, before, limit));
+        return PostedMessages.page(history.before(id.value(), floorSeq, before, limit));
     }
 
     @Override
     public MessagesPage after(ConversationId id, long floorSeq, long after, int limit) {
-        return MessagingMessages.page(history.after(id.value(), floorSeq, after, limit));
+        return PostedMessages.page(history.after(id.value(), floorSeq, after, limit));
     }
 }

@@ -7,9 +7,9 @@ import fr.vlegall.seal.messaging.application.port.in.MessagePage;
 import fr.vlegall.seal.messaging.application.port.in.StoredMessage;
 
 /** Traduction des messages du contexte {@code messaging} en types du domaine {@code conversations}. */
-final class MessagingMessages {
+final class PostedMessages {
 
-    private MessagingMessages() {}
+    private PostedMessages() {}
 
     static PostedMessage posted(StoredMessage stored) {
         return new PostedMessage(
@@ -22,6 +22,6 @@ final class MessagingMessages {
 
     static MessagesPage page(MessagePage page) {
         return new MessagesPage(
-                page.items().stream().map(MessagingMessages::posted).toList(), page.next());
+                page.items().stream().map(PostedMessages::posted).toList(), page.next());
     }
 }

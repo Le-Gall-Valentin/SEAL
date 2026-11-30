@@ -173,4 +173,79 @@ class MessagesWebSocketIT {
 
         assertThat(connection.closeCode(WAIT)).isEqualTo(1008);
     }
+
+    /** Identifiant de session du cookie (Spring Session JDBC l'encode en base64). */
+    private static String sessionId(TestAccount account) {
+        return new String(
+                java.util.Base64.getDecoder().decode(account.session.getValue()),
+                java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private long lastAccess(TestAccount account) {
+        return jdbc.sql("SELECT last_access_time FROM spring_session WHERE session_id = ?")
+                .param(sessionId(account))
+                .query(Long.class)
+                .single();
+    }
+
+    @Test
+    @DisplayName("AUTH-52, ADR 0044 : msg.send est une action de l'utilisateur et prolonge la session")
+    void auth52SendExtendsTheSession() throws Exception {
+        Member alice = member("wsla");
+        Member bob = member("wslb");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id);
+        TestWebSocketClient.Connection connection = connect(alice);
+        long aged = lastAccess(alice.account()) - Duration.ofMinutes(2).toMillis();
+        assertThat(jdbc.sql("UPDATE spring_session SET last_access_time = ? WHERE session_id = ?")
+                        .param(aged)
+                        .param(sessionId(alice.account()))
+                        .update())
+                .isEqualTo(1);
+
+        connection.send(send("l-1", envelope(group, alice, List.of(alice, bob)), 1));
+        await(connection, "msg.ack", "l-1");
+
+        assertThat(lastAccess(alice.account())).isGreaterThan(aged);
+    }
+
+    @Test
+    @DisplayName("MSG-21, ADR 0044 (décision 11) : la plus grande trame permise (50 membres, chiffré maximal) reçoit"
+            + " msg.ack, et son relais msg.new arrive")
+    void msg21LargestFrameIsAccepted() throws Exception {
+        Member alice = member("wsxa");
+        Member bob = member("wsxb");
+        Map<UUID, byte[]> wraps =
+                new java.util.HashMap<>(Map.of(alice.account().id, alice.ekId(), bob.account().id, bob.ekId()));
+        for (int i = 0; i < 48; i++) {
+            UUID user = TestRelations.activeUser(jdbc);
+            wraps.put(user, TestMessages.subkey(jdbc, user, TestMessages.certify(jdbc, user)));
+        }
+        UUID group = TestRelations.group(
+                jdbc,
+                alice.account().id,
+                wraps.keySet().stream()
+                        .filter(id -> !id.equals(alice.account().id))
+                        .toArray(UUID[]::new));
+        TestWebSocketClient.Connection aliceSends = connect(alice);
+        TestWebSocketClient.Connection bobReceives = connect(bob);
+        ObjectNode envelope = TestMessages.envelope(
+                TestMessages.messageIdAt(Instant.now()), group, alice.account().id, alice.serial(), wraps);
+        envelope.put("ciphertext", fr.vlegall.seal.common.web.Base64Url.encode(new byte[24 * 1024]));
+        String frame = send("x".repeat(64), envelope, SendMessageFrame.MAX_SENDER_SEQ);
+        assertThat(frame.getBytes(java.nio.charset.StandardCharsets.UTF_8).length)
+                .isGreaterThan(40_000);
+
+        aliceSends.send(frame);
+
+        assertThat(await(aliceSends, "msg.ack", "x".repeat(64))
+                        .get("payload")
+                        .get("serverSeq")
+                        .asLong())
+                .isEqualTo(1);
+        assertThat(await(bobReceives, "msg.new", null)
+                        .get("payload")
+                        .get("serverSeq")
+                        .asLong())
+                .isEqualTo(1);
+    }
 }

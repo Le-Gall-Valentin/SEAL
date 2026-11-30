@@ -28,16 +28,4 @@ public record ConversationSummary(
         Objects.requireNonNull(activity, "activity");
         memberships = List.copyOf(memberships);
     }
-
-    /** Sans périodes d'appartenance. */
-    public ConversationSummary(
-            ConversationId id,
-            ConversationType type,
-            Optional<GroupName> name,
-            List<MemberSummary> members,
-            Instant createdAt,
-            long lastServerSeq,
-            Activity activity) {
-        this(id, type, name, members, createdAt, lastServerSeq, activity, List.of());
-    }
 }

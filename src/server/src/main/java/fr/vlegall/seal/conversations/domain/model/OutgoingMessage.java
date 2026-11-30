@@ -24,4 +24,11 @@ public record OutgoingMessage(
         recipients = Set.copyOf(recipients);
         Objects.requireNonNull(envelopeJson, "envelopeJson");
     }
+
+    /** SEC-21 : les identifiants, jamais l'enveloppe. */
+    @Override
+    public String toString() {
+        return "OutgoingMessage[messageId=" + messageId + ", conversationId=" + conversationId + ", sender=" + sender
+                + ", recipients=" + recipients.size() + ", senderSeq=" + senderSeq + "]";
+    }
 }

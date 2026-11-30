@@ -40,7 +40,7 @@ public class MessagingActivityAdapter implements ConversationActivityPort {
                         new Activity(
                                 found.unreadCount(),
                                 found.lastSenderSeq(),
-                                found.last().map(MessagingMessages::posted))));
+                                found.last().map(PostedMessages::posted))));
         return activities;
     }
 }

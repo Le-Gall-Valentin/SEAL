@@ -19,6 +19,6 @@ public class MessageArchiveAdapter implements MessageArchivePort {
 
     @Override
     public PostedMessage store(OutgoingMessage message, long serverSeq, Instant at) {
-        return MessagingMessages.posted(messages.store(message.envelopeJson(), message.senderSeq(), serverSeq, at));
+        return PostedMessages.posted(messages.store(message.envelopeJson(), message.senderSeq(), serverSeq, at));
     }
 }

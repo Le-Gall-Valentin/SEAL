@@ -71,6 +71,7 @@ public class SendMessageHandler implements SendMessageUseCase {
             throw new ConversationException.RecipientsMismatch(); // MSG-23
         }
         long serverSeq = conversations.allocateServerSeq(conversation.id());
+        // Relue sous le verrou : serverReceivedAt croît avec serverSeq, et les clés se jugent à cette date (MSG-24).
         PostedMessage posted = archive.store(message, serverSeq, clock.instant());
         notifications.posted(posted, members); // MSG-27 : après la validation de la transaction
         return posted;
