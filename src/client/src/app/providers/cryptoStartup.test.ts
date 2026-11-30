@@ -8,6 +8,8 @@ const STORE: KeyStore = {
   saveKeyring: () => Promise.resolve(),
   loadCertificate: () => Promise.resolve(undefined),
   loadAuthority: () => Promise.resolve(undefined),
+  loadContact: () => Promise.resolve(undefined),
+  saveContact: () => Promise.resolve(),
   close: () => undefined,
 }
 

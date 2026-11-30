@@ -1,16 +1,18 @@
 /**
  * Trousseau de l'appareil dans IndexedDB (KEY-40, ADR 0027) : IndexedDB clone les CryptoKey sans les rendre
  * extractables ; un script injecté pourrait s'en servir, mais pas les exfiltrer. Trois magasins : la clé de l'Autorité
- * épinglée (KEY-11, une pour l'appareil), les trousseaux et les certificats, chacun sous l'identifiant de son compte.
+ * épinglée (KEY-11, une pour l'appareil), les trousseaux et les certificats, chacun sous l'identifiant de son compte ;
+ * depuis la version 2, le registre des contacts (KEY-50, ADR 0043 point 11), qui ne garde que des clés publiques.
  * L'épinglage et l'écriture d'un certificat restent internes : seuls leur contrôle (KEY-11) et leur vérification
  * (KEY-06) les appellent (ADR 0027, point 12).
  */
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 import type { CertificateFields } from './identity'
+import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
 import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
 
 const DATABASE = 'seal'
-const VERSION = 1
+const VERSION = 2
 const AUTHORITY_KEY = 'ca'
 
 /** Certificat d'identité tel que reçu, avec la signature de l'Autorité (PROTOCOL.md, section 4.2). */
@@ -27,6 +29,23 @@ interface StoredKeyring {
   readonly vdk: CryptoKey
 }
 
+/** Clé observée pour un contact : le certificat qui la porte et son IK (KEY-50). */
+export interface ObservedKey {
+  readonly certSerial: Uint8Array
+  readonly ikPublic: Uint8Array
+}
+
+/**
+ * KEY-50 : entrée du registre d'un contact. `pending` est une nouvelle IK qui attend l'acceptation de l'utilisateur
+ * (KEY-51) ; `verifiedAt`, la vérification de l'empreinte (KEY-52, P1), ou `null`.
+ */
+export interface ContactEntry extends ObservedKey {
+  readonly userId: string
+  readonly firstSeenAt: number
+  readonly verifiedAt: number | null
+  readonly pending: (ObservedKey & { readonly seenAt: number }) | null
+}
+
 interface SealDatabase extends DBSchema {
   authority: { key: string; value: { readonly publicKey: Uint8Array<ArrayBuffer> } }
   keyrings: { key: string; value: StoredKeyring }
@@ -34,6 +53,7 @@ interface SealDatabase extends DBSchema {
     key: string
     value: { readonly userId: string; readonly certificate: StoredCertificate }
   }
+  contacts: { key: string; value: ContactEntry }
 }
 
 export interface KeyStore {
@@ -43,6 +63,10 @@ export interface KeyStore {
   loadCertificate(userId: string): Promise<StoredCertificate | undefined>
   /** KEY-11 : la clé épinglée, ou rien avant le premier usage. */
   loadAuthority(): Promise<Uint8Array<ArrayBuffer> | undefined>
+  /** KEY-50 : l'entrée du registre de ce contact, ou rien avant le premier contact. */
+  loadContact(userId: string): Promise<ContactEntry | undefined>
+  /** KEY-50 : refuse une entrée aux tailles hors du protocole (TypeError). */
+  saveContact(entry: ContactEntry): Promise<void>
   close(): void
 }
 
@@ -51,10 +75,15 @@ const DATABASES = new WeakMap<KeyStore, IDBPDatabase<SealDatabase>>()
 
 export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
   const database = await openDB<SealDatabase>(name, VERSION, {
-    upgrade(db) {
-      db.createObjectStore('authority')
-      db.createObjectStore('keyrings', { keyPath: 'userId' })
-      db.createObjectStore('certificates', { keyPath: 'userId' })
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('authority')
+        db.createObjectStore('keyrings', { keyPath: 'userId' })
+        db.createObjectStore('certificates', { keyPath: 'userId' })
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('contacts', { keyPath: 'userId' })
+      }
     },
   })
   const store: KeyStore = {
@@ -93,6 +122,13 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
       const pinned = await database.get('authority', AUTHORITY_KEY)
       return pinned === undefined ? undefined : Uint8Array.from(pinned.publicKey)
     },
+    async loadContact(userId) {
+      return database.get('contacts', userId)
+    },
+    async saveContact(entry) {
+      checkContact(entry)
+      await database.put('contacts', entry)
+    },
     close: () => {
       database.close()
     },
@@ -126,6 +162,24 @@ export async function saveCertificate(
   certificate: StoredCertificate,
 ): Promise<void> {
   await databaseOf(store).put('certificates', { userId, certificate })
+}
+
+const LOWERCASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+function checkKey(key: ObservedKey): void {
+  if (key.certSerial.length !== SERIAL_BYTES || key.ikPublic.length !== ED25519_PUBLIC_KEY_BYTES) {
+    throw new TypeError('KEY-50 : numéro de série de 16 octets et IK de 32 octets attendus')
+  }
+}
+
+function checkContact(entry: ContactEntry): void {
+  if (!LOWERCASE_UUID.test(entry.userId)) {
+    throw new TypeError('KEY-50 : identifiant de contact en minuscules attendu')
+  }
+  checkKey(entry)
+  if (entry.pending !== null) {
+    checkKey(entry.pending)
+  }
 }
 
 function databaseOf(store: KeyStore): IDBPDatabase<SealDatabase> {

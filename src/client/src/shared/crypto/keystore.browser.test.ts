@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CertificateFields } from './identity'
 import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
-import { type KeyStore, openKeyStore, pinAuthority, saveCertificate } from './keystore'
+import { openDB } from 'idb'
+import {
+  type ContactEntry,
+  type KeyStore,
+  openKeyStore,
+  pinAuthority,
+  saveCertificate,
+} from './keystore'
 import { generateRecoveryKey } from './recovery'
 
 const USER_ID = '0192f7a1-ffff-7000-8000-00000000a11c'
@@ -189,9 +196,76 @@ describe('KEY-06 : certificat enregistré', () => {
       saveKeyring: () => Promise.resolve(),
       loadCertificate: () => Promise.resolve(undefined),
       loadAuthority: () => Promise.resolve(undefined),
+      loadContact: () => Promise.resolve(undefined),
+      saveContact: () => Promise.resolve(),
       close: () => undefined,
     }
 
     await expect(saveCertificate(forged, USER_ID, certificate)).rejects.toThrow(TypeError)
+  })
+})
+
+describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
+  const entry: ContactEntry = {
+    userId: OTHER_ID,
+    certSerial: new Uint8Array(16).fill(3),
+    ikPublic: new Uint8Array(32).fill(4),
+    firstSeenAt: 1_764_400_000_000,
+    verifiedAt: null,
+    pending: {
+      certSerial: new Uint8Array(16).fill(5),
+      ikPublic: new Uint8Array(32).fill(6),
+      seenAt: 1_764_400_100_000,
+    },
+  }
+
+  it('KEY-50 : une entrée se relit telle qu’écrite, et un inconnu rend undefined', async () => {
+    const store = await freshStore()
+
+    await store.saveContact(entry)
+
+    await expect(store.loadContact(OTHER_ID)).resolves.toEqual(entry)
+    await expect(store.loadContact(USER_ID)).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['une ikPublic de 31 octets', { ...entry, ikPublic: new Uint8Array(31) }],
+    ['un numéro de série de 15 octets', { ...entry, certSerial: new Uint8Array(15) }],
+    [
+      'une clé en attente de 33 octets',
+      {
+        ...entry,
+        pending: {
+          seenAt: 1_764_400_100_000,
+          certSerial: new Uint8Array(16).fill(5),
+          ikPublic: new Uint8Array(33),
+        },
+      },
+    ],
+    ['un identifiant en majuscules', { ...entry, userId: OTHER_ID.toUpperCase() }],
+  ])('KEY-50 : %s n’est pas enregistrée', async (_cas, bad) => {
+    const store = await freshStore()
+
+    await expect(store.saveContact(bad)).rejects.toThrow(TypeError)
+    await expect(store.loadContact(bad.userId)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0043 point 11 : une base de version 1 passe en version 2 sans perdre son autorité épinglée', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const legacy = await openDB(name, 1, {
+      upgrade(db) {
+        db.createObjectStore('authority')
+        db.createObjectStore('keyrings', { keyPath: 'userId' })
+        db.createObjectStore('certificates', { keyPath: 'userId' })
+      },
+    })
+    await legacy.put('authority', { publicKey: new Uint8Array(32).fill(9) }, 'ca')
+    legacy.close()
+
+    const store = await freshStore(name)
+    await store.saveContact(entry)
+
+    await expect(store.loadAuthority()).resolves.toEqual(new Uint8Array(32).fill(9))
+    await expect(store.loadContact(OTHER_ID)).resolves.toEqual(entry)
   })
 })
