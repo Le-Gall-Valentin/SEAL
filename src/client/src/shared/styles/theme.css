@@ -58,6 +58,11 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-warning-line: var(--warning-line);
+  --color-bubble-in: var(--bubble-in);
+  --color-bubble-in-fold: var(--bubble-in-fold);
+  --color-bubble-out: var(--bubble-out);
+  --color-bubble-out-fold: var(--bubble-out-fold);
+  --color-bubble-edge: var(--bubble-edge);
   --color-fp-bg: var(--fp-bg);
   --color-fp-a: var(--fp-a);
   --color-fp-b: var(--fp-b);
@@ -81,4 +86,24 @@
   input[type='search']::-webkit-search-cancel-button {
     appearance: none;
   }
+}
+
+/*
+ * Maquette Conv-Ordinateur (CNV-05) : forme des bulles du fil. Le premier message d'un groupe a un coin replié (coupé,
+ * puis replié dans la teinte de la bulle) ; la bulle a un liseré d'ombre, nul en thème sombre.
+ */
+@utility bubble-clip-in {
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px);
+}
+@utility bubble-clip-out {
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+}
+@utility bubble-fold-in {
+  background: linear-gradient(135deg, transparent 50%, var(--bubble-in-fold) 50%);
+}
+@utility bubble-fold-out {
+  background: linear-gradient(225deg, transparent 50%, var(--bubble-out-fold) 50%);
+}
+@utility bubble-edge {
+  filter: drop-shadow(0 0 0.6px var(--bubble-edge));
 }

@@ -34,3 +34,4 @@ export {
   type ThreadItem,
   threadItems,
 } from './model/thread'
+export { MessageEntry } from './ui/MessageEntry'

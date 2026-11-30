@@ -49,6 +49,14 @@ describe('ADR 0016 : thème Tailwind sur les jetons de la maquette', () => {
     expect(await rule('font-mono')).toContain('var(--mono)')
   })
 
+  it('CNV-05, maquette Conv-Ordinateur : les bulles ont leur coin replié et leur liseré, aux jetons du thème', async () => {
+    expect(await rule('bubble-clip-in')).toContain('polygon(11px 0')
+    expect(await rule('bubble-clip-out')).toContain('calc(100% - 11px) 0')
+    expect(await rule('bubble-fold-in')).toContain('var(--bubble-in-fold)')
+    expect(await rule('bubble-fold-out')).toContain('var(--bubble-out-fold)')
+    expect(await rule('bubble-edge')).toContain('var(--bubble-edge)')
+  })
+
   it("ADR 0016 : aucune couleur, ombre ni police par défaut de Tailwind n'a de classe", async () => {
     for (const candidate of [
       'bg-red-500',

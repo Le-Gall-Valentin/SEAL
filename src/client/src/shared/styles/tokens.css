@@ -41,6 +41,12 @@
   --warning: #8a5a00;
   --warning-soft: #fcf3df;
   --warning-line: #ebd39a;
+  /* Bulles du fil (maquette Conv-Ordinateur, CNV-05). */
+  --bubble-in: #ffffff;
+  --bubble-in-fold: #e4e8da;
+  --bubble-out: #e6ebd3;
+  --bubble-out-fold: #cdd6aa;
+  --bubble-edge: rgba(27, 31, 20, 0.42);
   --fp-bg: #eef1e2;
   --fp-a: #4f5b14;
   --fp-b: #94a257;
@@ -92,6 +98,11 @@
     --warning: #e7b95e;
     --warning-soft: #2a2210;
     --warning-line: #59461a;
+    --bubble-in: #1a2014;
+    --bubble-in-fold: #2a3221;
+    --bubble-out: #263117;
+    --bubble-out-fold: #3a4823;
+    --bubble-edge: rgba(0, 0, 0, 0);
     --fp-bg: #1e2611;
     --fp-a: #b4c65a;
     --fp-b: #6f7f34;
