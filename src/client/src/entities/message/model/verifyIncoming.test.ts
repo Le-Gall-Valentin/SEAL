@@ -1,0 +1,213 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ContactRegistry } from '@/entities/contact/@x/message'
+import type { Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
+import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
+import { type OpenDeps, openEntry, present } from './verifyIncoming'
+
+const ME = '0192f7a1-0000-7000-8000-0000000000a1'
+const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
+const CAROL = '0192f7a1-0000-7000-8000-0000000000c1'
+const SERIAL = 'EBESExQVFhcYGRobHB0eHw'
+const RECEIVED = 1_764_400_000_000
+const CERT: RecordedCertificate = {
+  serial: SERIAL,
+  issuerKeyId: 'If4x36FUomE',
+  subjectId: BOB,
+  username: 'bob',
+  ikPublic: 'A'.repeat(43),
+  notBefore: 0,
+  notAfter: RECEIVED * 2,
+  usage: 1,
+  signature: 'A'.repeat(86),
+  revokedAt: null,
+}
+
+function item(
+  serverSeq: number,
+  messageId = `0193a1b2-0000-7000-8000-00000000000${String(serverSeq)}`,
+): StoredEnvelope {
+  return {
+    serverSeq,
+    serverReceivedAt: RECEIVED,
+    envelope: { messageId, senderCertSerial: SERIAL },
+  }
+}
+
+function verified(
+  senderSeq: number,
+  overrides: { senderId?: string; sentAt?: number; recipientIds?: string[] } = {},
+): OpenedMessage {
+  return {
+    status: 'verified',
+    message: {
+      v: 1,
+      suite: 'SEAL1-X25519-A256GCM-ED25519',
+      messageId: 'm',
+      conversationId: 'c',
+      senderId: overrides.senderId ?? BOB,
+      senderCertSerial: new Uint8Array(16).fill(1),
+      conversationType: 2,
+      sentAt: overrides.sentAt ?? RECEIVED,
+      senderSeq,
+      groupSeq: 0,
+      salt: new Uint8Array(16),
+      recipientIds: overrides.recipientIds ?? [ME, BOB],
+      contentType: 'text/plain',
+      body: `bonjour ${String(senderSeq)}`,
+      senderIkPublic: new Uint8Array(32).fill(7),
+      signedPayload: new Uint8Array(1),
+      signature: new Uint8Array(64),
+    },
+  }
+}
+
+function deps(
+  opened: OpenedMessage | ((envelope: unknown) => OpenedMessage),
+  overrides: Partial<OpenDeps> = {},
+): OpenDeps & { readonly contexts: unknown[]; readonly observe: ReturnType<typeof observer> } {
+  const contexts: unknown[] = []
+  const observe = observer()
+  const contacts: ContactRegistry = {
+    load: () => Promise.resolve(undefined),
+    observe,
+    accept: () => Promise.resolve(false),
+    sendBlocked: () => Promise.resolve(false),
+  }
+  return {
+    contexts,
+    observe,
+    store: {} as KeyStore,
+    keyring: { userId: ME } as Keyring,
+    contacts,
+    certificate: () => Promise.resolve(CERT),
+    open: (_store, _keyring, envelope, context) => {
+      contexts.push(context)
+      return Promise.resolve(typeof opened === 'function' ? opened(envelope) : opened)
+    },
+    ...overrides,
+  }
+}
+
+function observer() {
+  return vi.fn<ContactRegistry['observe']>(() => Promise.resolve('known'))
+}
+
+const PERIODS = [
+  { userId: ME, joinedSeq: 0, leftSeq: null },
+  { userId: BOB, joinedSeq: 0, leftSeq: null },
+]
+const VIEW = { memberships: PERIODS, lastServerSeq: 10 }
+
+describe('entities/message : vérification d’un message reçu (7.7)', () => {
+  it('7.7 étape 6, ADR 0043 point 10 : le certificat de l’émetteur et sa révocation passent à openMessage, jugés à serverReceivedAt', async () => {
+    const given = deps(verified(1), {
+      certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED - 1 }),
+    })
+
+    await openEntry(given, item(1))
+
+    expect(given.contexts).toHaveLength(1)
+    expect(given.contexts[0]).toMatchObject({
+      senderCertificate: { serial: SERIAL },
+      receivedAt: RECEIVED,
+      senderRevokedAt: RECEIVED - 1,
+    })
+    expect(given.contexts[0]).not.toHaveProperty('senderCertificate.revokedAt')
+  })
+
+  it('NR-01 : un message vérifié rend son corps et son état verified', async () => {
+    const entry = await openEntry(deps(verified(1)), item(1))
+
+    expect(present([entry], VIEW)).toEqual([
+      {
+        messageId: '0193a1b2-0000-7000-8000-000000000001',
+        serverSeq: 1,
+        serverReceivedAt: RECEIVED,
+        status: 'verified',
+        senderId: BOB,
+        body: 'bonjour 1',
+      },
+    ])
+  })
+
+  it.each([
+    [
+      'un certificat inconnu ou hors d’accès',
+      { certificate: () => Promise.resolve(undefined) },
+      'signature_invalid',
+    ],
+    ['une enveloppe sans numéro de série', {}, 'integrity_failed'],
+  ] as const)('7.7, échec fermé : %s ne s’ouvre pas', async (_cas, overrides, status) => {
+    const envelope =
+      status === 'integrity_failed' ? { ...item(1), envelope: { messageId: 'x' } } : item(1)
+    const given = deps(verified(1), overrides)
+
+    const [view] = present([await openEntry(given, envelope)], VIEW)
+
+    expect(view).toMatchObject({ status, body: null })
+    expect(given.contexts).toEqual([])
+  })
+
+  it('7.7 : un refus de shared/crypto masque le contenu', async () => {
+    const [view] = present([await openEntry(deps({ status: 'undecryptable' }), item(1))], VIEW)
+
+    expect(view).toMatchObject({ status: 'undecryptable', body: null, senderId: null })
+  })
+
+  it('KEY-50, KEY-51 : le registre observe la clé de l’émetteur ; une nouvelle clé donne key_changed', async () => {
+    const given = deps(verified(1))
+    vi.mocked(given.observe).mockResolvedValue('changed')
+
+    const [view] = present([await openEntry(given, item(1))], VIEW)
+
+    expect(given.observe).toHaveBeenCalledWith(BOB, {
+      certSerial: new Uint8Array(16).fill(1),
+      ikPublic: new Uint8Array(32).fill(7),
+    })
+    expect(view).toMatchObject({ status: 'key_changed', body: 'bonjour 1' })
+  })
+
+  it('KEY-50 : ses propres messages ne passent pas par le registre', async () => {
+    const given = deps(verified(1, { senderId: ME }))
+
+    await openEntry(given, item(1))
+
+    expect(given.observe).not.toHaveBeenCalled()
+  })
+
+  it('7.7 étapes 8 et 10 : destinataires hors des périodes, horloge décalée', async () => {
+    const mismatch = await openEntry(deps(verified(1, { recipientIds: [ME, BOB, CAROL] })), item(1))
+    const skewed = await openEntry(deps(verified(2, { sentAt: RECEIVED + 300_001 })), item(2))
+
+    expect(present([mismatch, skewed], VIEW).map((view) => view.status)).toEqual([
+      'recipients_mismatch',
+      'clock_skew',
+    ])
+  })
+
+  it('ADR 0046 décision 10 : au-delà de la vue lue, des destinataires inconnus laissent pending, contenu masqué, jusqu’à la vue suivante', async () => {
+    const entry = await openEntry(deps(verified(1, { recipientIds: [ME, BOB, CAROL] })), item(11))
+
+    expect(present([entry], VIEW)[0]).toMatchObject({ status: 'pending', body: null })
+    expect(
+      present([entry], {
+        memberships: [...PERIODS, { userId: CAROL, joinedSeq: 10, leftSeq: null }],
+        lastServerSeq: 11,
+      })[0],
+    ).toMatchObject({ status: 'verified', body: 'bonjour 1' })
+  })
+
+  it('ADR 0047 point 1 : la séquence se rejuge quand une page plus ancienne arrive', async () => {
+    const third = await openEntry(deps(verified(3)), item(3))
+    const first = await openEntry(deps(verified(1)), item(1))
+
+    expect(present([third], VIEW)[0]?.status).toBe('verified')
+    expect(present([third, first], VIEW).map((view) => view.status)).toEqual(['verified', 'gap'])
+  })
+
+  it('7.7 étape 2 : un messageId déjà présent n’apparaît qu’une fois', async () => {
+    const entry = await openEntry(deps(verified(1)), item(1))
+
+    expect(present([entry, { ...entry, serverSeq: 2 }], VIEW)).toHaveLength(1)
+  })
+})
