@@ -48,11 +48,16 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
   async function read(
     keyring: Keyring,
     sealed: unknown,
-    context: { senderCertificate?: ServedCertificate; receivedAt?: number } = {},
+    context: {
+      senderCertificate?: ServedCertificate
+      receivedAt?: number
+      senderRevokedAt?: number | null
+    } = {},
   ) {
     return openMessage(await pinnedStore(), keyring, sealed, {
       senderCertificate: context.senderCertificate ?? certificate,
       receivedAt: context.receivedAt ?? RECEIVED_AT,
+      senderRevokedAt: context.senderRevokedAt ?? null,
     })
   }
 
@@ -192,6 +197,7 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
           result = await openMessage(store, bob, sealed, {
             senderCertificate: certificate,
             receivedAt: RECEIVED_AT,
+            senderRevokedAt: null,
           })
         } finally {
           decrypted.restore()
@@ -223,6 +229,7 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
           result = await openMessage(await pinnedStore(), bob, forged?.['envelope'], {
             senderCertificate: certificate,
             receivedAt: RECEIVED_AT,
+            senderRevokedAt: null,
           })
           seen = copies.mock.results.map((entry): Uint8Array =>
             entry.type === 'return' ? entry.value : new Uint8Array(1).fill(1),
@@ -294,6 +301,7 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
           const result = await openMessage(store, bob, forge(index), {
             senderCertificate: certificate,
             receivedAt: RECEIVED_AT,
+            senderRevokedAt: null,
           })
           expect(result.status, `${name}, octet ${String(index)}`).not.toBe('verified')
           expect('message' in result, `${name}, octet ${String(index)}`).toBe(false)
@@ -314,6 +322,25 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
         (await read(bob, vectorEnvelope, { senderCertificate: { ...certificate, usage: 1 } }))
           .status,
       ).toBe('signature_invalid')
+    })
+
+    it('KEY-34, CDC 7.7 étape 6, ADR 0043 point 10 : un certificat révoqué avant serverReceivedAt, ou au même instant, rend signature_invalid', async () => {
+      const bob = await parties.bobKeyring()
+
+      expect((await read(bob, vectorEnvelope, { senderRevokedAt: RECEIVED_AT - 1 })).status).toBe(
+        'signature_invalid',
+      )
+      expect((await read(bob, vectorEnvelope, { senderRevokedAt: RECEIVED_AT })).status).toBe(
+        'signature_invalid',
+      )
+    })
+
+    it('KEY-34, CDC 7.7 étape 6 : un certificat révoqué après serverReceivedAt laisse le message vérifié', async () => {
+      const bob = await parties.bobKeyring()
+
+      expect((await read(bob, vectorEnvelope, { senderRevokedAt: RECEIVED_AT + 1 })).status).toBe(
+        'verified',
+      )
     })
 
     it('CDC 7.7, étape 6 : un serverReceivedAt qui n’est pas un entier refuse le certificat au lieu d’en sauter la validité', async () => {
@@ -433,6 +460,7 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
         openMessage(broken, await parties.bobKeyring(), vectorEnvelope, {
           senderCertificate: certificate,
           receivedAt: RECEIVED_AT,
+          senderRevokedAt: null,
         }),
       ).rejects.toThrow('IndexedDB indisponible')
     })
