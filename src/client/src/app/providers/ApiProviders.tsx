@@ -6,7 +6,12 @@ import {
   UsernameAvailabilityApiProvider,
 } from '@/entities/account'
 import { AuthorityApiProvider, type IAuthorityApi } from '@/entities/authority'
-import { ConversationsApiProvider, type IConversationsApi } from '@/entities/conversation'
+import {
+  ConversationsApiProvider,
+  type IConversationsApi,
+  type IReadPointerApi,
+  ReadPointerApiProvider,
+} from '@/entities/conversation'
 import { FriendsApiProvider, type IFriendsApi } from '@/entities/friend'
 import { type IKeysApi, KeysApiProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
@@ -72,6 +77,7 @@ export interface Apis {
   readonly answerFriendRequest: IAnswerFriendRequestApi
   readonly removeFriend: IRemoveFriendApi
   readonly conversations: IConversationsApi
+  readonly readPointer: IReadPointerApi
   readonly startDirect: IStartDirectApi
   readonly createGroup: ICreateGroupApi
   readonly addMembers: IAddMembersApi
@@ -133,6 +139,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     (inner) => (
       <ConversationsApiProvider api={apis.conversations}>{inner}</ConversationsApiProvider>
     ),
+    (inner) => <ReadPointerApiProvider api={apis.readPointer}>{inner}</ReadPointerApiProvider>,
     (inner) => <StartDirectApiProvider api={apis.startDirect}>{inner}</StartDirectApiProvider>,
     (inner) => <CreateGroupApiProvider api={apis.createGroup}>{inner}</CreateGroupApiProvider>,
     (inner) => <AddMembersApiProvider api={apis.addMembers}>{inner}</AddMembersApiProvider>,

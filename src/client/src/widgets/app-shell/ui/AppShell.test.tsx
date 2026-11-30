@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
+import { type Conversation, ConversationsApiProvider } from '@/entities/conversation'
 import { FriendsApiProvider, type ReceivedRequest } from '@/entities/friend'
 import {
   type Account,
@@ -64,12 +65,29 @@ const realtime: IRealtimeApi = {
   send: () => Promise.reject(new Error('hors ligne')),
 }
 
+/** Une conversation et ses non-lus (CNV-04). */
+function conversationWith(unreadCount: number, index: number): Conversation {
+  return {
+    id: `0193a1b2-0000-7000-8000-${String(index).padStart(12, '0')}`,
+    type: 'GROUP',
+    name: 'Groupe',
+    members: [],
+    createdAt: new Date(0),
+    lastServerSeq: 0,
+    lastSenderSeq: null,
+    memberships: [],
+    lastEnvelope: null,
+    unreadCount,
+  }
+}
+
 async function renderAt(
   path: string,
   width: number,
   height: number,
   invitations: number | (() => number) = 0,
   onRead: () => void = () => undefined,
+  unread: () => readonly number[] = () => [],
 ) {
   await page.viewport(width, height)
   const router = createMemoryRouter(
@@ -101,13 +119,20 @@ async function renderAt(
             },
           }}
         >
-          <RealtimeApiProvider api={realtime}>
-            <MessagesApiProvider api={messages}>
-              <KeyStoreProvider api={store}>
-                <RouterProvider router={router} />
-              </KeyStoreProvider>
-            </MessagesApiProvider>
-          </RealtimeApiProvider>
+          <ConversationsApiProvider
+            api={{
+              list: () => Promise.resolve({ items: unread().map(conversationWith), next: null }),
+              get: () => Promise.reject(new Error('non attendu')),
+            }}
+          >
+            <RealtimeApiProvider api={realtime}>
+              <MessagesApiProvider api={messages}>
+                <KeyStoreProvider api={store}>
+                  <RouterProvider router={router} />
+                </KeyStoreProvider>
+              </MessagesApiProvider>
+            </RealtimeApiProvider>
+          </ConversationsApiProvider>
         </FriendsApiProvider>
       </SessionApiProvider>
     </QueryClientProvider>,
@@ -171,6 +196,22 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
       .map((link) => link.getAttribute('aria-label'))
     expect(names.slice(1, 4)).toEqual(['Conversations', 'Amis, 2 invitations', 'Paramètres'])
   })
+
+  it.each([
+    [[2, 0, 7], 'Conversations, 9 messages non lus', 'Conversations9'],
+    [[1], 'Conversations, 1 message non lu', 'Conversations1'],
+    [[0], 'Conversations', 'Conversations'],
+  ] as const)(
+    'CNV-04, maquette Conv-Ordinateur : la pastille de Conversations somme les non-lus %j',
+    async (counts, name, text) => {
+      const { screen } = await renderAt('/parametres', 1440, 900, 0, undefined, () => counts)
+
+      const nav = screen.getByRole('navigation', { name: 'Navigation principale' })
+      const entry = nav.getByRole('link', { name, exact: true })
+      await expect.element(entry).toBeVisible()
+      await expect.poll(() => entry.element().textContent).toBe(text)
+    },
+  )
 
   it('FRD-04, ADR 0038 : une invitation au singulier ; au-delà de 99, « 99+ »', async () => {
     const one = await renderAt('/', 820, 1180, 1)

@@ -2,10 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useContactRegistry } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
+import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
 import { mergeEnvelopes, type MessagesCache, messagesKey, takeBuffered } from './messageCache'
 import { useMessagesApi } from './messagesPort'
-import { readCertificate, useMountedActivityGate } from './openerSupport'
+import { readCertificate } from './openerSupport'
 import { judgeRecipients, type MembershipPeriod } from './receptionRules'
 import {
   type MessageView,
