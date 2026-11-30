@@ -81,7 +81,18 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     choose: (_store, _served, recipientId) => Promise.resolve(chosen(recipientId)),
     seal: (_keyring, draft) => {
       drafts.push(draft)
-      return Promise.resolve({ messageId: 'm' } as unknown as EnvelopeWire)
+      const envelope: EnvelopeWire = {
+        v: 1,
+        suite: 'SEAL1-X25519-A256GCM-ED25519',
+        messageId: 'm',
+        conversationId: draft.conversationId,
+        senderId: ME,
+        senderCertSerial: draft.senderCertSerial,
+        nonce: '',
+        ciphertext: '',
+        wraps: [],
+      }
+      return Promise.resolve(envelope)
     },
     ...overrides,
   }

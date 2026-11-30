@@ -175,6 +175,20 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     expect(forged.getByText('Vous :', { exact: true }).query()).toBeNull()
   })
 
+  it('ADR 0048 décision 14 : avec des non-lus, le texte derrière « Vous : » garde sa teinte', async () => {
+    previews.map = new Map([[SKI.id, preview('verified', ME, 'Avec plaisir.')]])
+    const screen = await show(() =>
+      Promise.resolve({
+        items: [{ ...SKI, lastEnvelope: envelope(5), unreadCount: 2 }],
+        next: null,
+      }),
+    )
+
+    const text = screen.getByText(/Avec plaisir\./u)
+    await expect.element(text).toBeVisible()
+    expect(text.element().closest('.text-ink-2')).toBeNull()
+  })
+
   it('SEC-02, 16.1 : un aperçu HTML s’affiche en texte brut, sans image ni lien', async () => {
     const body = '<img src=x onerror=alert(1)> https://exemple.org'
     previews.map = new Map([[MATHIS.id, preview('verified', 'u2', body)]])

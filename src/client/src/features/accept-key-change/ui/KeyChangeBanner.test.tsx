@@ -82,4 +82,18 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
       .element(screen.getByRole('status'))
       .toHaveTextContent('Cette clé n’est plus celle en attente.')
   })
+
+  it('KEY-51 : une erreur de stockage ne prétend pas que la clé a changé de nouveau', async () => {
+    const screen = await render(
+      <KeyChangeBanner name="Camille" onAccept={() => Promise.reject(new Error('IndexedDB'))}>
+        <p>texte</p>
+      </KeyChangeBanner>,
+    )
+    const accept = screen.getByRole('button', { name: 'Accepter' })
+
+    await accept.click()
+    await expect.element(accept).toBeEnabled()
+
+    expect(screen.getByRole('status').element().textContent).toBe('')
+  })
 })

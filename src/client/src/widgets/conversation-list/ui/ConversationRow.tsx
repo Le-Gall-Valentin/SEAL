@@ -129,7 +129,8 @@ function PreviewLine({
         : t('previewTheirs', { name: isolate(preview.name), text: isolate(preview.text) })
   return (
     <span
-      className={`${base} ${preview.warning ? TONE.warning : unread ? 'text-ink-2' : 'text-ink-3'}`}
+      // ADR 0048 décision 14 : derrière « Vous : », le texte garde sa teinte, non lus compris.
+      className={`${base} ${preview.warning ? TONE.warning : unread && preview.kind !== 'mine' ? 'text-ink-2' : 'text-ink-3'}`}
     >
       <span dir="auto" className="truncate">
         {preview.kind === 'mine' && (

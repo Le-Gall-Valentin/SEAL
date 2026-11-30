@@ -35,6 +35,10 @@ export function MessageGroup({
 }) {
   const group = conversation.type === 'GROUP'
   const author = item.senderId === null ? undefined : memberOf(conversation, item.senderId)
+  // Conv-Telephone-Fil : le bloc rouge occupe jusqu'à 88 % du fil, les bulles 82 %.
+  const refused = item.messages.every(
+    (view) => view.status === 'signature_invalid' || view.status === 'integrity_failed',
+  )
   const showAvatar = group && !item.mine
   const nameOf = (userId: string | null) =>
     userId === null ? undefined : memberFirstName(conversation, userId)
@@ -55,7 +59,7 @@ export function MessageGroup({
           />
         ))}
       <div
-        className={`flex ${COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
+        className={`flex ${refused && variant === 'small' ? 'max-w-[88%]' : COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
       >
         {item.messages.map((view, index) => {
           const entry = (

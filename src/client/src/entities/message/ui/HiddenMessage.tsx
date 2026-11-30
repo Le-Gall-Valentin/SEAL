@@ -5,19 +5,19 @@ import { messageMessages } from '../i18n'
 import { clockLabel } from '../model/thread'
 import type { MessageEntryProps } from './messageEntryProps'
 
-/** CDC 7.7, maquette Etats-Securite : signature invalide ou message altéré, rouge, contenu masqué. */
-/** Bloc rouge : Etats-Securite (ordinateur, tablette) ; Conv-Telephone-Fil, plus large et plus aéré. */
+/** Bloc rouge : Etats-Securite (ordinateur, tablette) ; Conv-Telephone-Fil, plus aéré (sa colonne fait 88 %). */
 const REFUSED = {
   regular: {
     box: 'max-w-full gap-1.25 rounded-[4px_14px_14px_14px] px-3 py-2.5 text-[12.5px]',
     title: 'gap-1.5 text-[13px]',
   },
   roomy: {
-    box: 'max-w-[88%] gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 text-[13px]',
+    box: 'max-w-full gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 text-[13px]',
     title: 'gap-2 text-[14px]',
   },
 } as const
 
+/** CDC 7.7, maquette Etats-Securite : signature invalide ou message altéré, rouge, contenu masqué. */
 export function RefusedMessage({
   status,
   at,

@@ -166,7 +166,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByText('Inès Côté')).toBeVisible()
   })
 
-  it('Maquette Conv-Telephone-Fil : sur téléphone, le bloc rouge est plus large et plus aéré', async () => {
+  it('Maquette Conv-Telephone-Fil : sur téléphone, le bloc rouge est plus aéré et remplit sa colonne', async () => {
     const screen = await render(
       <MessageEntry view={view('signature_invalid')} {...COMMON} variant="small" />,
     )
@@ -175,7 +175,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     const style = getComputedStyle(box)
     expect([style.padding, style.maxWidth, style.fontSize, style.borderRadius]).toEqual([
       '12px 14px',
-      '88%',
+      '100%',
       '13px',
       '4px 16px 16px',
     ])

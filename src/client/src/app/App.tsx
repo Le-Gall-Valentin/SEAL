@@ -1,4 +1,3 @@
-import { trackGestures } from '@/shared/lib'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
@@ -82,9 +81,6 @@ const apis: Apis = {
   messages: messagesApi,
   sendMessage: createSendMessageApi(realtimeApi),
 }
-
-// AUTH-52 : les gestes de l'utilisateur sont suivis dès le chargement de la page (garde de montage des écrans).
-trackGestures()
 // KEY-01, KEY-40 : Ed25519 et X25519 éprouvés, puis le jeton CSRF rechargé et le trousseau de l'appareil ouvert ; un
 // navigateur refusé n'envoie aucune requête (ADR 0027, point 8).
 const startCrypto = createCryptoStartup({

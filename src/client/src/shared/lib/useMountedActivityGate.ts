@@ -3,6 +3,7 @@ import { type ActivityGate, createActivityGate } from './activityGate'
 import { useClock } from './clock'
 import { sinceLastGesture, trackGestures } from './gestureTracker'
 
+// AUTH-52 : le suivi s'installe au chargement du module, donc au démarrage de l'application, une seule fois.
 trackGestures()
 
 /**
@@ -17,7 +18,8 @@ export function useMountedActivityGate(): Pick<ActivityGate, 'run' | 'recent'> {
     const elapsed = sinceLastGesture()
     const created = createActivityGate({
       now: () => clock.now(),
-      actedAt: clock.now() - (elapsed ?? 0),
+      // Échec fermé : sans suivi des gestes (hors d'une page), le montage ne compte pas.
+      actedAt: elapsed === null ? Number.NEGATIVE_INFINITY : clock.now() - elapsed,
     })
     gate.current = created
     return () => {

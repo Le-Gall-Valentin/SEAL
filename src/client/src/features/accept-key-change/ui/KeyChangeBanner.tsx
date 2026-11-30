@@ -34,11 +34,14 @@ export function KeyChangeBanner({ name, onAccept, children }: KeyChangeBannerPro
             setAccepting(true)
             setStale(false)
             void onAccept()
-              .catch(() => false)
-              .then((adopted) => {
-                // ADR 0048 décision 11 : une clé plus récente attend déjà ; celle-ci n'est pas adoptée.
-                setStale(!adopted)
-              })
+              .then(
+                (adopted) => {
+                  // ADR 0048 décision 11 : une clé plus récente attend déjà ; celle-ci n'est pas adoptée.
+                  setStale(!adopted)
+                },
+                // A10 : une panne (stockage) n'est pas une clé remplacée ; un nouvel essai reste possible.
+                () => undefined,
+              )
               .finally(() => {
                 setAccepting(false)
               })

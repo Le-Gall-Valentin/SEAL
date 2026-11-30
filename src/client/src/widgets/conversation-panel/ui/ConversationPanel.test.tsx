@@ -386,6 +386,18 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     },
   )
 
+  it('Maquette Conv-Telephone-Fil : sur téléphone, le bloc rouge occupe jusqu’à 88 % du fil', async () => {
+    fake.reset(thread({ messages: [view(1, null, null, 'signature_invalid')] }))
+    const screen = await render(<Panel conversation={GROUP} variant="small" />, {
+      wrapper: providers,
+    })
+
+    const box = screen.getByRole('group', { name: 'Signature invalide — contenu masqué' }).element()
+    const column = box.parentElement
+    expect(column === null ? null : getComputedStyle(column).maxWidth).toBe('88%')
+    expect(getComputedStyle(box).maxWidth).toBe('100%')
+  })
+
   it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
     const shown = new Uint8Array(32).fill(9)
     fake.reset(
