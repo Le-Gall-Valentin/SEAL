@@ -55,14 +55,15 @@ describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
   it('KEY-51 : accepter adopte la nouvelle IK et remet la vérification à faire', () => {
     const waiting = observe(USER, known(NOW + 1), key(3, 9), NOW + 5).entry
 
-    expect(accept(waiting)).toEqual({
+    expect(accept(waiting, key(9, 1).ikPublic)).toBe(waiting)
+    expect(accept(waiting, key(3, 9).ikPublic)).toEqual({
       userId: USER,
       ...key(3, 9),
       firstSeenAt: NOW,
       verifiedAt: null,
       pending: null,
     })
-    expect(accept(known())).toEqual(known())
+    expect(accept(known(), key(3, 9).ikPublic)).toEqual(known())
   })
 
   it('KEY-51 : l’envoi n’est bloqué que pour un contact vérifié dont la clé a changé', () => {

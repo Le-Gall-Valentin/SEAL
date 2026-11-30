@@ -44,9 +44,12 @@ export function observe(
   return { entry: { ...entry, pending }, verdict: 'changed' }
 }
 
-/** KEY-51 : l'utilisateur accepte la nouvelle clé ; elle remplace l'acceptée, et la vérification est à refaire. */
-export function accept(entry: ContactEntry): ContactEntry {
-  if (entry.pending === null) {
+/**
+ * KEY-51 : l'utilisateur accepte la nouvelle clé qu'on lui a montrée (`shown`) ; elle remplace l'acceptée, et la
+ * vérification est à refaire. Une autre clé arrivée depuis reste en attente : l'entrée est rendue telle quelle.
+ */
+export function accept(entry: ContactEntry, shown: Uint8Array): ContactEntry {
+  if (entry.pending === null || !sameBytes(entry.pending.ikPublic, shown)) {
     return entry
   }
   return { ...entry, ...copy(entry.pending), verifiedAt: null, pending: null }

@@ -6,8 +6,11 @@ export interface ContactRegistry {
   load(userId: string): Promise<ContactEntry | undefined>
   /** Enregistre la clé vue pour ce contact, en une transaction, et rend le verdict de KEY-50 et KEY-51. */
   observe(userId: string, seen: ObservedKey): Promise<Verdict>
-  /** KEY-51 : adopte la clé en attente ; un contact inconnu reste inconnu. */
-  accept(userId: string): Promise<void>
+  /**
+   * KEY-51 : adopte la clé en attente si c'est celle que l'utilisateur a vue (`shown`) ; vrai si elle est adoptée.
+   * Un contact inconnu reste inconnu.
+   */
+  accept(userId: string, shown: Uint8Array): Promise<boolean>
   sendBlocked(userId: string): Promise<boolean>
 }
 
@@ -23,16 +26,20 @@ export function createContactRegistry(store: KeyStore, now: () => number): Conta
       })
       return verdict
     },
-    async accept(userId) {
+    async accept(userId, shown) {
       if ((await store.loadContact(userId)) === undefined) {
-        return
+        return false
       }
+      let adopted = false
       await store.updateContact(userId, (current) => {
         if (current === undefined) {
           throw new TypeError('KEY-51 : contact inconnu')
         }
-        return accept(current)
+        const next = accept(current, shown)
+        adopted = next !== current
+        return next
       })
+      return adopted
     },
     async sendBlocked(userId) {
       return sendBlocked(await store.loadContact(userId))

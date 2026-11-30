@@ -44,8 +44,8 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await registry.observe(USER, key(1))
     await registry.observe(USER, key(2))
 
-    await registry.accept(USER)
-    await registry.accept('0192f7a1-ffff-7000-8000-00000000a11c')
+    await registry.accept(USER, key(2).ikPublic)
+    await registry.accept('0192f7a1-ffff-7000-8000-00000000a11c', key(2).ikPublic)
 
     expect(store.entries.get(USER)?.ikPublic).toEqual(key(2).ikPublic)
     expect(store.entries.size).toBe(1)
@@ -62,5 +62,20 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await registry.observe(USER, key(2))
 
     await expect(registry.sendBlocked(USER)).resolves.toBe(true)
+  })
+
+  it('KEY-51 : accepter ne vaut que pour la clé montrée ; une autre clé arrivée entre-temps reste en attente', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+    await registry.observe(USER, key(1))
+    await registry.observe(USER, key(2))
+    await registry.observe(USER, key(3))
+
+    await expect(registry.accept(USER, key(2).ikPublic)).resolves.toBe(false)
+
+    expect(store.entries.get(USER)?.ikPublic).toEqual(key(1).ikPublic)
+    expect(store.entries.get(USER)?.pending?.ikPublic).toEqual(key(3).ikPublic)
+    await expect(registry.accept(USER, key(3).ikPublic)).resolves.toBe(true)
+    expect(store.entries.get(USER)?.ikPublic).toEqual(key(3).ikPublic)
   })
 })
