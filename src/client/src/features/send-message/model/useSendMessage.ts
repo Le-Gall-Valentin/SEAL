@@ -20,7 +20,7 @@ export function useSendMessage(
   const realtime = useRealtimeApi()
   const messages = useMessagesApi()
   const store = useKeyStore()
-  const contacts = useContactRegistry()
+  const contacts = useContactRegistry(userId)
   const client = useQueryClient()
   const clock = useClock()
   const lastSent = useRef(new Map<string, number>())

@@ -13,7 +13,7 @@ import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
 import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
 
 const DATABASE = 'seal'
-const VERSION = 2
+const VERSION = 3
 const AUTHORITY_KEY = 'ca'
 
 /** Certificat d'identité tel que reçu, avec la signature de l'Autorité (PROTOCOL.md, section 4.2). */
@@ -41,6 +41,8 @@ export interface ObservedKey {
  * (KEY-51) ; `verifiedAt`, la vérification de l'empreinte (KEY-52, P1), ou `null`.
  */
 export interface ContactEntry extends ObservedKey {
+  /** ADR 0047 décision 9 : le compte local qui tient ce registre. */
+  readonly ownerId: string
   readonly userId: string
   readonly firstSeenAt: number
   readonly verifiedAt: number | null
@@ -56,7 +58,7 @@ interface SealDatabase extends DBSchema {
     key: string
     value: { readonly userId: string; readonly certificate: StoredCertificate }
   }
-  contacts: { key: string; value: ContactEntry }
+  contacts: { key: [string, string]; value: ContactEntry }
 }
 
 export interface KeyStore {
@@ -66,14 +68,15 @@ export interface KeyStore {
   loadCertificate(userId: string): Promise<StoredCertificate | undefined>
   /** KEY-11 : la clé épinglée, ou rien avant le premier usage. */
   loadAuthority(): Promise<Uint8Array<ArrayBuffer> | undefined>
-  /** KEY-50 : l'entrée du registre de ce contact, ou rien avant le premier contact. */
-  loadContact(userId: string): Promise<ContactEntry | undefined>
+  /** KEY-50 : l'entrée du registre de `ownerId` pour ce contact, ou rien avant le premier contact. */
+  loadContact(ownerId: string, userId: string): Promise<ContactEntry | undefined>
   /**
    * KEY-50 : lit l'entrée de ce contact et écrit celle que rend `change`, dans une seule transaction : deux onglets
    * qui observent en même temps partent chacun de l'écriture de l'autre. `change` est synchrone. Refuse (TypeError)
-   * une entrée d'un autre identifiant ou aux tailles hors du protocole, sans rien écrire.
+   * une entrée d'un autre compte, d'un autre contact ou aux tailles hors du protocole, sans rien écrire.
    */
   updateContact(
+    ownerId: string,
     userId: string,
     change: (current: ContactEntry | undefined) => ContactEntry,
   ): Promise<ContactEntry>
@@ -91,8 +94,13 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
         db.createObjectStore('keyrings', { keyPath: 'userId' })
         db.createObjectStore('certificates', { keyPath: 'userId' })
       }
-      if (oldVersion < 2) {
-        db.createObjectStore('contacts', { keyPath: 'userId' })
+      // ADR 0047 décision 9 : un registre par compte local. Le magasin de la version 2, né sur la branche de la PR 3
+      // et jamais publié, est recréé.
+      if (oldVersion < 3) {
+        if (db.objectStoreNames.contains('contacts')) {
+          db.deleteObjectStore('contacts')
+        }
+        db.createObjectStore('contacts', { keyPath: ['ownerId', 'userId'] })
       }
     },
   })
@@ -132,22 +140,27 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
       const pinned = await database.get('authority', AUTHORITY_KEY)
       return pinned === undefined ? undefined : Uint8Array.from(pinned.publicKey)
     },
-    async loadContact(userId) {
-      return database.get('contacts', userId)
+    async loadContact(ownerId, userId) {
+      return database.get('contacts', [ownerId, userId])
     },
-    async updateContact(userId, change) {
+    async updateContact(ownerId, userId, change) {
       const transaction = database.transaction('contacts', 'readwrite')
       try {
-        const next = change(await transaction.store.get(userId))
-        if (next.userId !== userId) {
-          throw new TypeError('KEY-50 : entrée rendue pour un autre contact')
+        const next = change(await transaction.store.get([ownerId, userId]))
+        if (next.ownerId !== ownerId || next.userId !== userId) {
+          throw new TypeError('KEY-50 : entrée rendue pour un autre compte ou un autre contact')
         }
         checkContact(next)
         await transaction.store.put(next)
         await transaction.done
         return next
       } catch (error) {
-        transaction.abort()
+        // Une transaction déjà finie refuse abort() : l'erreur d'origine reste celle qui remonte (A10).
+        try {
+          transaction.abort()
+        } catch {
+          // déjà finie
+        }
         await transaction.done.catch(() => undefined)
         throw error
       }
@@ -208,7 +221,7 @@ function checkKey(key: ObservedKey): void {
 }
 
 function checkContact(entry: ContactEntry): void {
-  if (!LOWERCASE_UUID.test(entry.userId)) {
+  if (!LOWERCASE_UUID.test(entry.userId) || !LOWERCASE_UUID.test(entry.ownerId)) {
     throw new TypeError('KEY-50 : identifiant de contact en minuscules attendu')
   }
   checkKey(entry)

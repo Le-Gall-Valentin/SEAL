@@ -12,12 +12,13 @@ function copy(key: ObservedKey): ObservedKey {
 }
 
 /**
- * KEY-50, KEY-51 : l'entrée après l'observation de `seen` pour `userId`, et son verdict.
+ * KEY-50, KEY-51 : l'entrée du registre de `ownerId` après l'observation de `seen` pour `userId`, et son verdict.
  * - Premier contact : enregistré tel quel (confiance au premier usage).
  * - Même IK que l'acceptée : connue ; un nouveau numéro de série (réémission, KEY-33) la suit.
  * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée.
  */
 export function observe(
+  ownerId: string,
   userId: string,
   entry: ContactEntry | undefined,
   seen: ObservedKey,
@@ -27,6 +28,7 @@ export function observe(
   if (entry === undefined) {
     return {
       entry: {
+        ownerId,
         userId,
         ...copy(seen),
         firstSeenAt: now,

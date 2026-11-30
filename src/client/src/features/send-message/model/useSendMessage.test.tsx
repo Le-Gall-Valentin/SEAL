@@ -79,7 +79,7 @@ function setup(keyring: Keyring | undefined) {
       }),
     loadAuthority: never,
     loadContact: () => Promise.resolve(undefined),
-    updateContact: (_userId, change) => Promise.resolve(change(undefined)),
+    updateContact: (_ownerId, _userId, change) => Promise.resolve(change(undefined)),
     close: () => undefined,
   }
   const wrapper = ({ children }: { children: ReactNode }) => (

@@ -106,8 +106,8 @@ function setup(
     saveKeyring: never,
     loadCertificate: never,
     loadAuthority: never,
-    loadContact: (userId) => Promise.resolve(contacts.get(userId)),
-    updateContact: (userId, change) => {
+    loadContact: (_ownerId, userId) => Promise.resolve(contacts.get(userId)),
+    updateContact: (_ownerId, userId, change) => {
       const next = change(contacts.get(userId))
       contacts.set(userId, next)
       return Promise.resolve(next)
@@ -216,6 +216,7 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
 
   it('KEY-51 : la nouvelle clé d’un contact donne key_changed, puis verified une fois acceptée', async () => {
     const known: ContactEntry = {
+      ownerId: ME,
       userId: BOB,
       certSerial: new Uint8Array(16).fill(1),
       ikPublic: new Uint8Array(32).fill(2),

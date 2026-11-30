@@ -19,33 +19,38 @@ export interface ContactRegistry {
   sendBlocked(userId: string): Promise<boolean>
 }
 
-export function createContactRegistry(store: KeyStore, now: () => number): ContactRegistry {
+/** ADR 0047 décision 9 : le registre du compte local `ownerId`. */
+export function createContactRegistry(
+  store: KeyStore,
+  ownerId: string,
+  now: () => number,
+): ContactRegistry {
   return {
-    load: (userId) => store.loadContact(userId),
+    load: (userId) => store.loadContact(ownerId, userId),
     async observe(userId, seen) {
       let verdict: Verdict = 'known'
-      await store.updateContact(userId, (current) => {
-        const result = observe(userId, current, seen, now())
+      await store.updateContact(ownerId, userId, (current) => {
+        const result = observe(ownerId, userId, current, seen, now())
         verdict = result.verdict
         return result.entry
       })
       return verdict
     },
     async compare(userId, seen, formerAllowed = false) {
-      const entry = await store.loadContact(userId)
+      const entry = await store.loadContact(ownerId, userId)
       // ADR 0047 décision 8 : un premier contact sous un certificat révoqué depuis (date du serveur) n'est pas un
       // premier usage de confiance.
       if (entry === undefined && formerAllowed) {
         return 'changed'
       }
-      return observe(userId, entry, seen, now(), formerAllowed).verdict
+      return observe(ownerId, userId, entry, seen, now(), formerAllowed).verdict
     },
     async accept(userId, shown) {
-      if ((await store.loadContact(userId)) === undefined) {
+      if ((await store.loadContact(ownerId, userId)) === undefined) {
         return false
       }
       let adopted = false
-      await store.updateContact(userId, (current) => {
+      await store.updateContact(ownerId, userId, (current) => {
         if (current === undefined) {
           throw new TypeError('KEY-51 : contact inconnu')
         }
@@ -56,7 +61,7 @@ export function createContactRegistry(store: KeyStore, now: () => number): Conta
       return adopted
     },
     async sendBlocked(userId) {
-      return sendBlocked(await store.loadContact(userId))
+      return sendBlocked(await store.loadContact(ownerId, userId))
     },
   }
 }

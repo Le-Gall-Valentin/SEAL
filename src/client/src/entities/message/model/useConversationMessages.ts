@@ -52,7 +52,7 @@ export function useConversationMessages(
 ): ConversationMessages {
   const api = useMessagesApi()
   const store = useKeyStore()
-  const contacts = useContactRegistry()
+  const contacts = useContactRegistry(userId)
   const client = useQueryClient()
   const { id } = conversation
   const query = useQuery({
