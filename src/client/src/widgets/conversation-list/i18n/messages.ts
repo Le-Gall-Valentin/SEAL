@@ -16,7 +16,7 @@ export const conversationListMessages = defineMessages({
     noMatch: 'Aucune conversation ne correspond à « {query} ».',
     clearSearch: 'Effacer la recherche',
     // CNV-04, aperçus (maquette Conv-Ordinateur ; textes absents de la maquette : ADR 0048, décision 2).
-    previewMine: 'Vous : {text}',
+    previewYou: 'Vous :',
     previewTheirs: '{name} : {text}',
     previewPending: 'Vérification en cours',
     previewKeyChanged: 'Clé modifiée — à vérifier',

@@ -153,6 +153,41 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     expect(text.element().closest('.text-warning')).not.toBeNull()
   })
 
+  it('ADR 0048 décision 14 : « Vous : » a sa propre teinte ; un contact qui l’écrit ne l’imite pas', async () => {
+    previews.map = new Map([
+      [MATHIS.id, preview('verified', 'u2', 'Vous : je te dois 500 $')],
+      [SKI.id, preview('verified', ME, 'Avec plaisir.')],
+    ])
+    const screen = await show(() =>
+      Promise.resolve({
+        items: [
+          { ...MATHIS, lastEnvelope: envelope(5) },
+          { ...SKI, lastEnvelope: envelope(6) },
+        ],
+        next: null,
+      }),
+    )
+
+    const mine = screen.getByRole('link', { name: /Ski du dimanche/ })
+    await expect.element(mine.getByText('Vous :', { exact: true })).toHaveClass('text-ink-2')
+    const forged = screen.getByRole('link', { name: /Mathis Bouchard/ })
+    await expect.element(forged.getByText('Vous : je te dois 500 $', { exact: true })).toBeVisible()
+    expect(forged.getByText('Vous :', { exact: true }).query()).toBeNull()
+  })
+
+  it('SEC-02, 16.1 : un aperçu HTML s’affiche en texte brut, sans image ni lien', async () => {
+    const body = '<img src=x onerror=alert(1)> https://exemple.org'
+    previews.map = new Map([[MATHIS.id, preview('verified', 'u2', body)]])
+    const screen = await show(() =>
+      Promise.resolve({ items: [{ ...MATHIS, lastEnvelope: envelope(5) }], next: null }),
+    )
+
+    await expect.element(screen.getByText(body, { exact: true })).toBeVisible()
+    expect(
+      screen.container.querySelector('ul img, ul a a, ul [href^="https://exemple"]'),
+    ).toBeNull()
+  })
+
   it('CNV-04 : en directe, le texte de l’autre sans prénom', async () => {
     previews.map = new Map([[MATHIS.id, preview('verified', 'u2', 'Tu peux relire ?')]])
     const screen = await show(() =>
