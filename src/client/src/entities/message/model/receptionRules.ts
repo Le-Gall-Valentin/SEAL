@@ -1,3 +1,4 @@
+import type { MembershipPeriod } from '@/entities/conversation/@x/message'
 import type { MessageRejection, MessageWarning } from '@/shared/crypto'
 
 /** CDC 7.7 : états d'un message reçu ; le contenu n'est rendu qu'aux états qui suivent `verified`. */
@@ -11,12 +12,8 @@ export type MessageStatus =
   | 'clock_skew'
   | MessageRejection
 
-/** Période d'appartenance de la vue d'une conversation (ADR 0046). */
-export interface MembershipPeriod {
-  readonly userId: string
-  readonly joinedSeq: number
-  readonly leftSeq: number | null
-}
+/** Période d'appartenance de la vue d'une conversation (ADR 0046), définie par l'entité conversation. */
+export type { MembershipPeriod }
 
 /** CDC 7.7, étape 10 : 5 minutes entre `sentAt` et `serverReceivedAt`. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000

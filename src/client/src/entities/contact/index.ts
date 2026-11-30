@@ -1,4 +1,4 @@
 // API publique de la tranche contact (ADR 0012, ADR 0047) : registre des contacts de l'appareil (KEY-50, KEY-51).
-export { type ContactRegistry, createContactRegistry } from './model/contactRegistry'
+export type { ContactRegistry } from './model/contactRegistry'
 export type { Verdict } from './model/registry'
 export { useContactRegistry } from './model/useContactRegistry'
