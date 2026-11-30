@@ -7,11 +7,10 @@ import { Composer } from './Composer'
 const OK: SendResult = {
   ok: true,
   senderSeq: 1,
-  messageId: 'm',
+  messageId: '0193a1b2-0000-7000-8000-000000000001',
   serverSeq: 1,
   serverReceivedAt: 0,
-  timestampToken: null,
-} as unknown as SendResult
+}
 
 const CAMILLE = '0192f7a1-0000-7000-8000-00000000000c'
 const firstNameOf = (userId: string) => (userId === CAMILLE ? 'Camille' : undefined)

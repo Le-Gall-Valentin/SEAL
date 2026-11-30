@@ -8,7 +8,18 @@ import { useConversationReader } from './useConversationReader'
 import { conversationKey } from './useConversations'
 
 const ID = '0193a1b2-0000-7000-8000-000000000001'
-const view = (lastSenderSeq: number) => ({ id: ID, lastSenderSeq }) as unknown as Conversation
+const view = (lastSenderSeq: number): Conversation => ({
+  id: ID,
+  type: 'DIRECT',
+  name: null,
+  members: [],
+  createdAt: new Date(0),
+  lastServerSeq: 0,
+  lastSenderSeq,
+  memberships: [],
+  lastEnvelope: null,
+  unreadCount: 0,
+})
 
 describe('entities/conversation : relecture de la vue (7.5 étape 1, ADR 0047 point 3)', () => {
   it('7.5 : la vue se relit au serveur, même en cache, et remplace le détail', async () => {
