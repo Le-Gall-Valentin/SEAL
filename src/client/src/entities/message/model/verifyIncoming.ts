@@ -159,7 +159,7 @@ export async function openEntry(
     clock: judgeClock(message.sentAt, item.serverReceivedAt),
     signed: {
       senderId: message.senderId,
-      senderKey: { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic },
+      senderKey: seen,
       revoked: revokedAt !== null,
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
