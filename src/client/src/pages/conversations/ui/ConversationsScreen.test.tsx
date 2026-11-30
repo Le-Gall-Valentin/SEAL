@@ -38,6 +38,9 @@ const SKI: Conversation = {
   members: [member(ME, 'moi', 'Moi', 'ADMIN'), member('u1', 'camille.t', 'Camille Tremblay')],
   createdAt: new Date('2026-11-20T00:00:00Z'),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 const RAQUETTE: Conversation = {
   ...SKI,

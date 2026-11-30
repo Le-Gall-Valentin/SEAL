@@ -72,6 +72,12 @@ export function conversationOf(dto: z.infer<typeof CONVERSATION_RESPONSE>): Conv
     members: dto.members,
     createdAt: new Date(dto.createdAt),
     lastServerSeq: dto.lastServerSeq,
+    lastSenderSeq: dto.lastSenderSeq,
+    memberships: dto.memberships,
+    lastEnvelope:
+      dto.lastEnvelope === null
+        ? null
+        : { ...dto.lastEnvelope, serverReceivedAt: Date.parse(dto.lastEnvelope.serverReceivedAt) },
   }
 }
 

@@ -147,4 +147,19 @@ describe('shared/lib : garde d’activité (AUTH-52, ADR 0043 point 4, ADR 0044)
     expect(forgotten).not.toHaveBeenCalled()
     expect(late).not.toHaveBeenCalled()
   })
+
+  it('AUTH-52, ADR 0047 : recent dit si l’utilisateur a agi depuis moins d’une minute ; actedAt compte une action au montage', () => {
+    const gate = createActivityGate({ now: () => now })
+    const opened = createActivityGate({ now: () => now, actedAt: now })
+
+    expect(gate.recent()).toBe(false)
+    expect(opened.recent()).toBe(true)
+    act()
+    expect(gate.recent()).toBe(true)
+    now += 60_000
+    expect(gate.recent()).toBe(false)
+    expect(opened.recent()).toBe(false)
+    gate.dispose()
+    opened.dispose()
+  })
 })

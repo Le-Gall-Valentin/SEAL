@@ -48,6 +48,9 @@ function group(role: Member['role']): Conversation {
     ],
     createdAt: new Date(2026, 9, 28, 12),
     lastServerSeq: 0,
+    lastSenderSeq: null,
+    memberships: [],
+    lastEnvelope: null,
   }
 }
 

@@ -77,6 +77,9 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
       members: group.members,
       createdAt: new Date('2026-11-24T20:10:25.537Z'),
       lastServerSeq: 0,
+      lastSenderSeq: null,
+      memberships: group.memberships,
+      lastEnvelope: null,
     })
     expect(page.items[1]?.name).toBeNull()
   })
@@ -94,7 +97,15 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2 }
     request.mockResolvedValue({ ...group, lastServerSeq: 3, lastEnvelope, memberships: [left] })
 
-    await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({ lastServerSeq: 3 })
+    await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({
+      lastServerSeq: 3,
+      memberships: [left],
+      lastEnvelope: {
+        serverSeq: 3,
+        serverReceivedAt: Date.parse(lastEnvelope.serverReceivedAt),
+        envelope: lastEnvelope.envelope,
+      },
+    })
   })
 
   it.each([

@@ -26,6 +26,9 @@ const SKI: Conversation = {
   members: [member(ME, 'moi', 'Moi'), member('u1', 'camille.t', 'Camille Tremblay')],
   createdAt: new Date('2026-11-20T00:00:00Z'),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 const MATHIS: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000002',
@@ -34,6 +37,9 @@ const MATHIS: Conversation = {
   members: [member(ME, 'moi', 'Moi'), member('u2', 'mathis_b', 'Mathis Bouchard')],
   createdAt: new Date('2026-11-23T00:00:00Z'),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 
 async function show(

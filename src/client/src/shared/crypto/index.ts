@@ -33,7 +33,14 @@ export {
   proveIdentity,
   type SubkeyBindingWire,
 } from './publication'
-export { type KeyStore, openKeyStore, type StoredCertificate } from './keystore'
+export {
+  type ContactEntry,
+  type KeyStore,
+  type ObservedKey,
+  openKeyStore,
+  ownCertificateSerial,
+  type StoredCertificate,
+} from './keystore'
 export { type AuthorityCheck, checkAuthority, type ServedAuthority } from './authority'
 export {
   CertificateRejectedError,

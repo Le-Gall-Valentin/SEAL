@@ -22,6 +22,9 @@ const GROUP: Conversation = {
   ],
   createdAt: new Date(0),
   lastServerSeq: 0,
+  lastSenderSeq: null,
+  memberships: [],
+  lastEnvelope: null,
 }
 const DIRECT: Conversation = {
   ...GROUP,

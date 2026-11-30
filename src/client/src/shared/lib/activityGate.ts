@@ -19,12 +19,16 @@ export interface ActivityGate {
    * visible ; sinon à sa prochaine action ou à son retour sur l'onglet. Une tâche en attente de même clé est remplacée.
    */
   run(key: string, task: () => void): void
+  /** AUTH-52 : l'utilisateur a agi depuis moins d'une minute, page visible ; une requête peut partir maintenant. */
+  recent(): boolean
   dispose(): void
 }
 
 interface ActivityGateOptions {
   readonly now?: () => number
   readonly visible?: () => boolean
+  /** Une action déjà faite, au montage par exemple (ouvrir une conversation est une action de l'utilisateur). */
+  readonly actedAt?: number
 }
 
 /**
@@ -35,9 +39,11 @@ interface ActivityGateOptions {
 export function createActivityGate({
   now = () => Date.now(),
   visible = () => document.visibilityState !== 'hidden',
+  actedAt = Number.NEGATIVE_INFINITY,
 }: ActivityGateOptions = {}): ActivityGate {
   const pending = new Map<string, () => void>()
-  let lastAction = Number.NEGATIVE_INFINITY
+  let lastAction = actedAt
+  const recent = () => visible() && now() - lastAction < RECENT_MS
   let timer: ReturnType<typeof setTimeout> | null = null
 
   const flush = () => {
@@ -79,10 +85,11 @@ export function createActivityGate({
   return {
     run(key, task) {
       pending.set(key, task)
-      if (timer === null && visible() && now() - lastAction < RECENT_MS) {
+      if (timer === null && recent()) {
         timer = setTimeout(flush, COALESCE_MS)
       }
     },
+    recent,
     dispose() {
       if (timer !== null) {
         clearTimeout(timer)

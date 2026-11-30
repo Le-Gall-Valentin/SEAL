@@ -18,6 +18,8 @@ function frame<T extends string, P extends z.ZodType>(type: T, payload: P) {
 
 const REPLY = z.discriminatedUnion('type', [
   frame('ack', JSON_OBJECT),
+  // ADR 0044 : msg.send est accusé par msg.ack ; sa charge est lue par l'appelant, qui connaît son schéma.
+  frame('msg.ack', JSON_OBJECT),
   frame('pong', z.strictObject({})),
   frame(
     'error',
@@ -34,6 +36,17 @@ const EVENT = z.discriminatedUnion('type', [
   frame('friend.update', z.strictObject({ userId: UUID })),
   frame('conv.update', z.strictObject({ conversationId: UUID })),
   frame('session.revoked', z.strictObject({})),
+  // MSG-27, ADR 0046 : le message relayé ; l'enveloppe reste opaque ici, lue par le moteur des messages.
+  frame(
+    'msg.new',
+    z.strictObject({
+      conversationId: UUID,
+      serverSeq: z.int().min(1),
+      serverReceivedAt: z.iso.datetime(),
+      envelope: JSON_OBJECT,
+    }),
+  ),
+  frame('key.changed', z.strictObject({ userId: UUID })),
 ])
 
 export type ServerEvent =
@@ -41,13 +54,28 @@ export type ServerEvent =
   | { readonly type: 'friend.update'; readonly userId: string }
   | { readonly type: 'conv.update'; readonly conversationId: string }
   | { readonly type: 'session.revoked' }
+  | {
+      readonly type: 'msg.new'
+      readonly conversationId: string
+      readonly serverSeq: number
+      /** En millisecondes. */
+      readonly serverReceivedAt: number
+      readonly envelope: JsonObject
+    }
+  | { readonly type: 'key.changed'; readonly userId: string }
 
 export type ReplyOutcome =
   | { readonly ok: true; readonly payload: JsonObject }
   | { readonly ok: false; readonly code: string; readonly retryAfterSeconds: number | null }
 
 export type ServerFrame =
-  | { readonly kind: 'reply'; readonly id: string; readonly outcome: ReplyOutcome }
+  | {
+      readonly kind: 'reply'
+      readonly id: string
+      /** ADR 0044 : `ack`, ou un nom en `.ack` propre à la demande (`msg.ack`), `pong` ou `error`. */
+      readonly type: 'ack' | 'msg.ack' | 'pong' | 'error'
+      readonly outcome: ReplyOutcome
+    }
   | { readonly kind: 'event'; readonly event: ServerEvent }
 
 function readJson(text: string): unknown {
@@ -66,13 +94,15 @@ export function parseServerFrame(text: string): ServerFrame | null {
     const { id, type, payload } = reply.data
     switch (type) {
       case 'ack':
-        return { kind: 'reply', id, outcome: { ok: true, payload } }
+      case 'msg.ack':
+        return { kind: 'reply', id, type, outcome: { ok: true, payload } }
       case 'pong':
-        return { kind: 'reply', id, outcome: { ok: true, payload: {} } }
+        return { kind: 'reply', id, type, outcome: { ok: true, payload: {} } }
       case 'error':
         return {
           kind: 'reply',
           id,
+          type,
           outcome: { ok: false, code: payload.code, retryAfterSeconds: payload.retryAfter ?? null },
         }
     }
@@ -94,5 +124,15 @@ function eventOf(frame: z.infer<typeof EVENT>): ServerEvent {
       return { type: frame.type, conversationId: frame.payload.conversationId }
     case 'session.revoked':
       return { type: frame.type }
+    case 'msg.new':
+      return {
+        type: frame.type,
+        conversationId: frame.payload.conversationId,
+        serverSeq: frame.payload.serverSeq,
+        serverReceivedAt: Date.parse(frame.payload.serverReceivedAt),
+        envelope: frame.payload.envelope,
+      }
+    case 'key.changed':
+      return { type: frame.type, userId: frame.payload.userId }
   }
 }

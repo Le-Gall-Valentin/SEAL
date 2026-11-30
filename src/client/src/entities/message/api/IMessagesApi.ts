@@ -1,0 +1,33 @@
+import type { CertificateView, OwnKeysView } from '@/entities/keyring/@x/message'
+
+/** CNV-05 : un élément de l'historique ou du relais, la date en millisecondes, l'enveloppe opaque (lue par 7.7). */
+export interface StoredEnvelope {
+  readonly serverSeq: number
+  readonly serverReceivedAt: number
+  readonly envelope: Readonly<Record<string, unknown>>
+}
+
+/** CNV-05 : une page de l'historique ; `next` est le curseur à repasser dans le même sens, ou `null`. */
+export interface HistoryPage {
+  readonly items: readonly StoredEnvelope[]
+  readonly next: number | null
+}
+
+/** 14.3, ADR 0043 point 10 : un certificat servi et sa révocation, en millisecondes, ou `null`. */
+export type RecordedCertificate = CertificateView & { readonly revokedAt: number | null }
+
+/** CNV-05 : `before` ou `after`, pas les deux ; sans curseur, les derniers messages. */
+export interface HistoryCursor {
+  readonly before?: number
+  readonly after?: number
+  readonly limit?: number
+}
+
+/** Port de la tranche message : le modèle ne connaît que lui. */
+export interface IMessagesApi {
+  history(conversationId: string, cursor: HistoryCursor, signal?: AbortSignal): Promise<HistoryPage>
+  /** 14.3 : le certificat de ce numéro de série, ou rien s'il est inconnu ou hors d'accès (404). */
+  certificate(serial: string, signal?: AbortSignal): Promise<RecordedCertificate | undefined>
+  /** API-02, KEY-20 : certificat courant et sous-clés d'un membre, ou rien (404). */
+  userKeys(userId: string, signal?: AbortSignal): Promise<OwnKeysView | undefined>
+}

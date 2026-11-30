@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CertificateFields } from './identity'
 import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
-import { type KeyStore, openKeyStore, pinAuthority, saveCertificate } from './keystore'
+import { openDB } from 'idb'
+import {
+  type ContactEntry,
+  type KeyStore,
+  openKeyStore,
+  ownCertificateSerial,
+  pinAuthority,
+  saveCertificate,
+} from './keystore'
 import { generateRecoveryKey } from './recovery'
 
 const USER_ID = '0192f7a1-ffff-7000-8000-00000000a11c'
@@ -183,15 +191,143 @@ describe('KEY-06 : certificat enregistré', () => {
     await expect(store.loadCertificate(OTHER_ID)).resolves.toBeUndefined()
   })
 
+  it('7.5, MSG-24 : le numéro de série du certificat enregistré se rend en base64url, ou rien sans certificat', async () => {
+    const store = await freshStore()
+    await saveCertificate(store, USER_ID, certificate)
+
+    await expect(ownCertificateSerial(store, USER_ID)).resolves.toBe('AwMDAwMDAwMDAwMDAwMDAw')
+    await expect(ownCertificateSerial(store, OTHER_ID)).resolves.toBeUndefined()
+  })
+
   it('KEY-06 : seul un trousseau ouvert par openKeyStore accepte un certificat', async () => {
     const forged: KeyStore = {
       loadKeyring: () => Promise.resolve(undefined),
       saveKeyring: () => Promise.resolve(),
       loadCertificate: () => Promise.resolve(undefined),
       loadAuthority: () => Promise.resolve(undefined),
+      loadContact: () => Promise.resolve(undefined),
+      updateContact: () => Promise.reject(new Error('registre absent')),
       close: () => undefined,
     }
 
     await expect(saveCertificate(forged, USER_ID, certificate)).rejects.toThrow(TypeError)
+  })
+})
+
+describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contacts, par compte local', () => {
+  const THIRD_ID = '0192f7a1-ffff-7000-8000-00000000c0c0'
+  const entry: ContactEntry = {
+    ownerId: USER_ID,
+    userId: OTHER_ID,
+    certSerial: new Uint8Array(16).fill(3),
+    ikPublic: new Uint8Array(32).fill(4),
+    firstSeenAt: 1_764_400_000_000,
+    verifiedAt: null,
+    formerIkPublics: [new Uint8Array(32).fill(8)],
+    pending: {
+      certSerial: new Uint8Array(16).fill(5),
+      ikPublic: new Uint8Array(32).fill(6),
+      seenAt: 1_764_400_100_000,
+    },
+  }
+
+  it('KEY-50 : une entrée se relit telle qu’écrite, et un inconnu rend undefined', async () => {
+    const store = await freshStore()
+
+    await expect(store.updateContact(USER_ID, OTHER_ID, () => entry)).resolves.toEqual(entry)
+
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toEqual(entry)
+    await expect(store.loadContact(USER_ID, THIRD_ID)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0047 décision 9 : un autre compte du même navigateur ne voit pas le registre du premier', async () => {
+    const store = await freshStore()
+    await store.updateContact(USER_ID, OTHER_ID, () => entry)
+
+    await expect(store.loadContact(THIRD_ID, OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-50 : deux mises à jour concurrentes partent chacune de l’entrée écrite par l’autre', async () => {
+    const store = await freshStore()
+    const bump = (current: ContactEntry | undefined) => ({
+      ...(current ?? entry),
+      firstSeenAt: (current?.firstSeenAt ?? 0) + 1,
+    })
+
+    await Promise.all([
+      store.updateContact(USER_ID, OTHER_ID, bump),
+      store.updateContact(USER_ID, OTHER_ID, bump),
+    ])
+
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toMatchObject({ firstSeenAt: 2 })
+  })
+
+  it('KEY-50 : une entrée rendue pour un autre contact ou un autre compte est refusée', async () => {
+    const store = await freshStore()
+
+    await expect(store.updateContact(USER_ID, THIRD_ID, () => entry)).rejects.toThrow(TypeError)
+    await expect(store.updateContact(THIRD_ID, OTHER_ID, () => entry)).rejects.toThrow(TypeError)
+  })
+
+  it.each([
+    ['une ikPublic de 31 octets', { ...entry, ikPublic: new Uint8Array(31) }],
+    ['un numéro de série de 15 octets', { ...entry, certSerial: new Uint8Array(15) }],
+    [
+      'une clé en attente de 33 octets',
+      {
+        ...entry,
+        pending: {
+          seenAt: 1_764_400_100_000,
+          certSerial: new Uint8Array(16).fill(5),
+          ikPublic: new Uint8Array(33),
+        },
+      },
+    ],
+    ['un identifiant en majuscules', { ...entry, userId: OTHER_ID.toUpperCase() }],
+    ['un compte en majuscules', { ...entry, ownerId: USER_ID.toUpperCase() }],
+    ['une ancienne clé de 31 octets', { ...entry, formerIkPublics: [new Uint8Array(31)] }],
+  ])('KEY-50 : %s n’est pas enregistrée', async (_cas, bad) => {
+    const store = await freshStore()
+
+    await expect(store.updateContact(bad.ownerId, bad.userId, () => bad)).rejects.toThrow(TypeError)
+    await expect(store.loadContact(bad.ownerId, bad.userId)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0043 point 11 : une base de version 1 passe en version 3 sans perdre son autorité épinglée', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const legacy = await openDB(name, 1, {
+      upgrade(db) {
+        db.createObjectStore('authority')
+        db.createObjectStore('keyrings', { keyPath: 'userId' })
+        db.createObjectStore('certificates', { keyPath: 'userId' })
+      },
+    })
+    await legacy.put('authority', { publicKey: new Uint8Array(32).fill(9) }, 'ca')
+    legacy.close()
+
+    const store = await freshStore(name)
+    await store.updateContact(USER_ID, OTHER_ID, () => entry)
+
+    await expect(store.loadAuthority()).resolves.toEqual(new Uint8Array(32).fill(9))
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toEqual(entry)
+  })
+
+  it('ADR 0047 décision 9 : le magasin contacts d’une base de version 2 (né sur la branche) est recréé par compte', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const legacy = await openDB(name, 2, {
+      upgrade(db) {
+        db.createObjectStore('authority')
+        db.createObjectStore('keyrings', { keyPath: 'userId' })
+        db.createObjectStore('certificates', { keyPath: 'userId' })
+        db.createObjectStore('contacts', { keyPath: 'userId' })
+      },
+    })
+    await legacy.put('contacts', { userId: OTHER_ID })
+    legacy.close()
+
+    const store = await freshStore(name)
+
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toBeUndefined()
+    await expect(store.updateContact(USER_ID, OTHER_ID, () => entry)).resolves.toEqual(entry)
   })
 })

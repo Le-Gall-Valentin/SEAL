@@ -83,6 +83,8 @@ export interface IncomingContext {
   readonly senderCertificate: ServedCertificate
   /** `serverReceivedAt` : le `sentAt` de l'émetteur n'est pas fiable (CDC 7.7, étape 6). */
   readonly receivedAt: number
+  /** Révocation de ce certificat selon le serveur (`revokedAt`, en millisecondes), ou `null` (ADR 0043, point 10). */
+  readonly senderRevokedAt: number | null
 }
 
 /** Un refus d'une étape de l'ouverture, avec son statut. */
@@ -316,6 +318,10 @@ async function senderCertificate(
       0,
     )
     if (!equalBytes(certificate.serial, header.senderCertSerial)) {
+      throw new Rejected('signature_invalid')
+    }
+    // KEY-34, CDC 7.7 étape 6 : un certificat révoqué à la réception ou avant ne vaut plus rien.
+    if (context.senderRevokedAt !== null && context.senderRevokedAt <= context.receivedAt) {
       throw new Rejected('signature_invalid')
     }
     return certificate

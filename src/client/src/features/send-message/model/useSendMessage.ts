@@ -1,0 +1,62 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useRef } from 'react'
+import { useContactRegistry } from '@/entities/contact'
+import { recheckKeys, useKeyStore } from '@/entities/keyring'
+import { readUserKeys, useMessagesApi } from '@/entities/message'
+import { ownCertificateSerial } from '@/shared/crypto'
+import { useClock } from '@/shared/lib'
+import { type SendResult, type SendTarget, sendMessage } from './sendMessage'
+import { useSendMessageApi } from './sendMessagePort'
+
+/**
+ * CDC 7.5 : l'envoi, action de l'utilisateur. Le dernier `senderSeq` envoyé par cet appareil est gardé par conversation
+ * (ADR 0046, décision 3) ; une identité remplacée relit la garde des clés (KEY-34, ADR 0047 point 6).
+ */
+export function useSendMessage(
+  userId: string,
+  readTarget: () => Promise<SendTarget>,
+): (target: SendTarget, body: string) => Promise<SendResult> {
+  const transport = useSendMessageApi()
+  const messages = useMessagesApi()
+  const store = useKeyStore()
+  const contacts = useContactRegistry(userId)
+  const client = useQueryClient()
+  const clock = useClock()
+  // ADR 0046 décision 3 : le dernier senderSeq réservé par cet appareil, par conversation.
+  const reserved = useRef(new Map<string, number>())
+
+  return useCallback(
+    async (target, body) => {
+      const identityReplaced = () => {
+        void recheckKeys(client, userId)
+      }
+      const keyring = await store.loadKeyring(userId)
+      if (keyring === undefined) {
+        identityReplaced()
+        return { ok: false, reason: 'identity_replaced' }
+      }
+      return sendMessage(
+        {
+          store,
+          keyring,
+          now: () => clock.now(),
+          ownSerial: () => ownCertificateSerial(store, userId),
+          userKeys: (memberId, fresh) => readUserKeys(client, messages, memberId, fresh),
+          contacts,
+          readTarget,
+          reserveSeq: (current) => {
+            const next =
+              Math.max(reserved.current.get(current.id) ?? 0, current.lastSenderSeq ?? 0) + 1
+            reserved.current.set(current.id, next)
+            return next
+          },
+          transmit: (envelope, senderSeq) => transport.transmit(envelope, senderSeq),
+          identityReplaced,
+        },
+        target,
+        body,
+      )
+    },
+    [client, clock, contacts, messages, readTarget, store, transport, userId],
+  )
+}

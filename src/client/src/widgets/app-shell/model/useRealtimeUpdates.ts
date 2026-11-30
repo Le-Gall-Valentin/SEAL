@@ -2,8 +2,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { markConversationsStale, refetchConversations } from '@/entities/conversation'
 import { markFriendsStale, refetchFriends } from '@/entities/friend'
-import { type RealtimeEvent, useRealtime } from '@/entities/session'
+import { useContactRegistry } from '@/entities/contact'
+import { recheckKeys, useKeyStore } from '@/entities/keyring'
+import {
+  catchUpAll,
+  markKeysStale,
+  readUserKeys,
+  receiveRealtime,
+  useMessagesApi,
+} from '@/entities/message'
+import { type RealtimeEvent, useCurrentAccount, useRealtime } from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
+import { observeKeyChange } from './keyChange'
 
 /**
  * FRD-04, CNV-04, TRN-15 : les trames du serveur et chaque (re)connexion rendent périmées les listes concernées ; elles
@@ -13,6 +23,10 @@ import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
  */
 export function useRealtimeUpdates(): void {
   const client = useQueryClient()
+  const messages = useMessagesApi()
+  const store = useKeyStore()
+  const ownerId = useCurrentAccount().data?.id
+  const contacts = useContactRegistry(ownerId ?? '')
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)
@@ -46,11 +60,51 @@ export function useRealtimeUpdates(): void {
         case 'conv.update':
           conversations()
           break
+        case 'msg.new':
+          // MSG-27, AUTH-52 : le message est rangé sans requête ; la conversation ouverte l'ouvre.
+          receiveRealtime(client, {
+            conversationId: event.conversationId,
+            serverSeq: event.serverSeq,
+            serverReceivedAt: event.serverReceivedAt,
+            envelope: event.envelope,
+          })
+          break
+        case 'key.changed':
+          // KEY-34 : clés et certificats relus au prochain usage ; les conversations, sous la garde d'activité.
+          void markKeysStale(client, event.userId)
+          if (event.userId === ownerId) {
+            // Sa propre clé a changé ailleurs : la garde des clés compare le certificat servi (ADR 0047, point 6).
+            void recheckKeys(client, ownerId)
+          } else if (ownerId !== undefined) {
+            // KEY-51 : la nouvelle clé est inscrite au registre avant le prochain envoi, sous la garde d'activité.
+            const userId = event.userId
+            gate.current?.run(`key:${userId}`, () => {
+              void observeKeyChange(
+                {
+                  store,
+                  contacts,
+                  userKeys: (id) => readUserKeys(client, messages, id, true),
+                  now: () => clock.now(),
+                },
+                userId,
+              ).catch(() => undefined)
+            })
+          }
+          conversations()
+          break
       }
     },
     onOpen: () => {
       friends()
       conversations()
+      // TRN-15 : ce que la coupure a manqué, par after, sous la même garde (AUTH-52).
+      const catchUpLater = (): void => {
+        gate.current?.run('messages', () => {
+          // A10 : un échec (réseau) repart à la prochaine action, sans rejet non géré.
+          catchUpAll(client, messages).catch(catchUpLater)
+        })
+      }
+      catchUpLater()
     },
     beforeReconnect: (resume) => {
       if (gate.current === null) {

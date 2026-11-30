@@ -1,0 +1,289 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ContactRegistry } from '@/entities/contact'
+import {
+  type ChosenSubkey,
+  type EnvelopeWire,
+  type KeyStore,
+  type MessageDraft,
+  type ServedUserKeys,
+  SubkeyUnavailableError,
+} from '@/shared/crypto'
+import { ApiError, NetworkError } from '@/shared/lib'
+import { type SendDeps, type SendTarget, sendMessage } from './sendMessage'
+
+const ME = '0192f7a1-0000-7000-8000-0000000000a1'
+const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
+const CONV = '0193a1b2-0000-7000-8000-0000000000cc'
+const NOW = 1_764_400_000_000
+const OWN_IK = new Uint8Array(32).fill(1)
+const ACK = { messageId: 'm', serverSeq: 7, serverReceivedAt: NOW }
+
+const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: 4 }
+
+function served(ik: number): ServedUserKeys {
+  return {
+    certificate: {
+      serial: 'S',
+      issuerKeyId: 'I',
+      subjectId: 'x',
+      username: 'x',
+      ikPublic: Buffer.from(new Uint8Array(32).fill(ik)).toString('base64url'),
+      notBefore: 0,
+      notAfter: 1,
+      usage: 1,
+      signature: 'G',
+    },
+    subkeys: [],
+  }
+}
+
+function chosen(recipientId: string): ChosenSubkey {
+  return {
+    recipientId,
+    certSerial: new Uint8Array(16),
+    ikPublic: new Uint8Array(32).fill(recipientId === ME ? 1 : 2),
+    ekId: new Uint8Array(16),
+    ekPublic: new Uint8Array(32),
+  }
+}
+
+function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
+  const counter = { last: reserved }
+  const drafts: MessageDraft[] = []
+  const transmitted: number[] = []
+  const observe = vi.fn<ContactRegistry['observe']>(() => Promise.resolve('known'))
+  const sendBlocked = vi.fn<ContactRegistry['sendBlocked']>(() => Promise.resolve(false))
+  const identityReplaced = vi.fn()
+  const contacts: ContactRegistry = {
+    load: () => Promise.resolve(undefined),
+    observe,
+    compare: () => Promise.resolve('known'),
+    accept: () => Promise.resolve(false),
+    sendBlocked,
+  }
+  const deps: SendDeps = {
+    store: {} as KeyStore,
+    keyring: { userId: ME, identityPublicKey: OWN_IK, subkeys: [], createdAt: 0 },
+    now: () => NOW,
+    ownSerial: () => Promise.resolve('EBESExQVFhcYGRobHB0eHw'),
+    userKeys: (userId) => Promise.resolve(served(userId === ME ? 1 : 2)),
+    contacts,
+    readTarget: () => Promise.resolve({ ...TARGET, lastSenderSeq: 9 }),
+    reserveSeq: (target) => {
+      counter.last = Math.max(counter.last, target.lastSenderSeq ?? 0) + 1
+      return counter.last
+    },
+    transmit: (_envelope, senderSeq) => {
+      transmitted.push(senderSeq)
+      return Promise.resolve(ACK)
+    },
+    identityReplaced,
+    choose: (_store, _served, recipientId) => Promise.resolve(chosen(recipientId)),
+    seal: (_keyring, draft) => {
+      drafts.push(draft)
+      return Promise.resolve({ messageId: 'm' } as unknown as EnvelopeWire)
+    },
+    ...overrides,
+  }
+  return { deps, drafts, transmitted, observe, sendBlocked, identityReplaced }
+}
+
+describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
+  it('7.5 : destinataires de la vue, émetteur compris, senderSeq suivant, groupSeq 0, puis msg.send', async () => {
+    const { deps, drafts, transmitted } = setup()
+
+    const result = await sendMessage(deps, TARGET, 'bonjour')
+
+    expect(result).toEqual({ ok: true, senderSeq: 5, ...ACK })
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0]).toMatchObject({
+      conversationId: CONV,
+      conversationType: 1,
+      senderCertSerial: 'EBESExQVFhcYGRobHB0eHw',
+      sentAt: NOW,
+      senderSeq: 5,
+      groupSeq: 0,
+      body: 'bonjour',
+    })
+    expect(drafts[0]?.recipients.map((recipient) => recipient.recipientId)).toEqual([ME, BOB])
+    expect(transmitted).toEqual([5])
+  })
+
+  it('ADR 0046 décision 3 : senderSeq dépasse aussi le dernier réservé par cet appareil', async () => {
+    const { deps, transmitted } = setup({}, 12)
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(transmitted).toEqual([13])
+  })
+
+  it('7.5 étape 3, A06 : deux envois simultanés réservent chacun leur senderSeq', async () => {
+    const { deps, transmitted } = setup()
+
+    await Promise.all([sendMessage(deps, TARGET, 'un'), sendMessage(deps, TARGET, 'deux')])
+
+    expect([...transmitted].sort()).toEqual([5, 6])
+  })
+
+  it.each([
+    ['la lecture des clés', { userKeys: () => Promise.reject(new NetworkError()) }],
+    [
+      'la relecture de la vue',
+      {
+        transmit: () => Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH')),
+        readTarget: () => Promise.reject(new NetworkError()),
+      },
+    ],
+  ])(
+    'TRN-15 : une coupure pendant %s rend network, comme pendant msg.send',
+    async (_cas, overrides) => {
+      const { deps } = setup(overrides)
+
+      await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+        ok: false,
+        reason: 'network',
+      })
+    },
+  )
+
+  it('MSG-27, A08 : un accusé pour un autre messageId est refusé', async () => {
+    const { deps } = setup({ transmit: () => Promise.resolve({ ...ACK, messageId: 'autre' }) })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'ACK_MISMATCH',
+    })
+  })
+
+  it('7.5 étape 2 : une sous-clé manquante annule l’envoi, « clé indisponible »', async () => {
+    const { deps, transmitted } = setup({
+      choose: (_store, _served, recipientId) =>
+        recipientId === BOB
+          ? Promise.reject(new SubkeyUnavailableError('none'))
+          : Promise.resolve(chosen(recipientId)),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'key_unavailable',
+    })
+    expect(transmitted).toEqual([])
+  })
+
+  it('7.5 étape 2 : un membre sans clé servie annule l’envoi', async () => {
+    const { deps } = setup({
+      userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({
+      reason: 'key_unavailable',
+    })
+  })
+
+  it('KEY-50, KEY-51 : chaque contact passe par le registre ; un contact vérifié dont la clé a changé bloque l’envoi', async () => {
+    const { deps, observe, sendBlocked, transmitted } = setup()
+    sendBlocked.mockResolvedValue(true)
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'key_change_unaccepted',
+    })
+    expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
+      certSerial: new Uint8Array(16),
+      ikPublic: new Uint8Array(32).fill(2),
+    })
+    expect(transmitted).toEqual([])
+  })
+
+  it('KEY-34 : un certificat servi pour soi d’une autre IK signale l’identité remplacée, sans rien envoyer', async () => {
+    const { deps, transmitted, identityReplaced } = setup({
+      userKeys: () => Promise.resolve(served(9)),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'identity_replaced',
+    })
+    expect(identityReplaced).toHaveBeenCalledOnce()
+    expect(transmitted).toEqual([])
+  })
+
+  it.each(['DUPLICATE_MESSAGE', 'RECIPIENTS_MISMATCH', 'KEY_NOT_FOUND'] as const)(
+    'ADR 0047 point 3 : %s → vue relue, nouveau scellement, une seule reprise',
+    async (code) => {
+      let calls = 0
+      const { deps, drafts, transmitted } = setup({
+        transmit: (_envelope, senderSeq) => {
+          transmitted.push(senderSeq)
+          calls += 1
+          return calls === 1 ? Promise.reject(new ApiError(409, code)) : Promise.resolve(ACK)
+        },
+      })
+
+      await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({
+        ok: true,
+        senderSeq: 10,
+      })
+      expect(transmitted).toEqual([5, 10])
+      expect(drafts).toHaveLength(2)
+    },
+  )
+
+  it('ADR 0047 point 3 : le second refus remonte', async () => {
+    const { deps, transmitted } = setup({
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        return Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH'))
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'RECIPIENTS_MISMATCH',
+    })
+    expect(transmitted).toHaveLength(2)
+  })
+
+  it('MSG-26 : RATE_LIMITED remonte avec retryAfter, sans reprise', async () => {
+    const { deps, transmitted } = setup({
+      transmit: () => {
+        transmitted.push(0)
+        return Promise.reject(new ApiError(0, 'RATE_LIMITED', { retryAfterSeconds: 3 }))
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSeconds: 3,
+    })
+    expect(transmitted).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      'CNV-02 : NOT_FRIENDS',
+      new ApiError(403, 'NOT_FRIENDS'),
+      { ok: false, reason: 'not_friends' },
+    ],
+    ['TRN-15 : coupure', new NetworkError(), { ok: false, reason: 'network' }],
+  ])('%s remonte tel quel', async (_cas, error, expected) => {
+    const { deps } = setup({ transmit: () => Promise.reject(error) })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual(expected)
+  })
+
+  it('KEY-34, ADR 0047 point 6 : CERTIFICATE_REVOKED signale l’identité remplacée', async () => {
+    const { deps, identityReplaced } = setup({
+      transmit: () => Promise.reject(new ApiError(403, 'CERTIFICATE_REVOKED')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'identity_replaced',
+    })
+    expect(identityReplaced).toHaveBeenCalledOnce()
+  })
+})

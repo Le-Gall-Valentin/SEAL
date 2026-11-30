@@ -17,6 +17,9 @@ function conversation(n: number, day: number): Conversation {
     members: [],
     createdAt: new Date(Date.UTC(2026, 10, day)),
     lastServerSeq: 0,
+    lastSenderSeq: null,
+    memberships: [],
+    lastEnvelope: null,
   }
 }
 

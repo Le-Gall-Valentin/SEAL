@@ -88,11 +88,18 @@ function fakeApis(account: Account | null): Apis {
     renameGroup: { rename: never },
     removeMember: { exclude: never },
     leaveGroup: { leave: never },
+    sendMessage: { transmit: () => Promise.reject(new Error('non attendu')) },
+    messages: {
+      history: () => Promise.resolve({ items: [], next: null }),
+      certificate: () => Promise.resolve(undefined),
+      userKeys: () => Promise.resolve(undefined),
+    },
     realtime: {
       connect: () => {
         realtimeCalls.push(account?.status ?? 'anonyme')
         return () => undefined
       },
+      send: () => Promise.reject(new Error('hors ligne')),
     },
   }
 }

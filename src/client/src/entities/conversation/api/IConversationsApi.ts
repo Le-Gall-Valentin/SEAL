@@ -28,6 +28,23 @@ export interface Conversation {
   readonly members: readonly Member[]
   readonly createdAt: Date
   readonly lastServerSeq: number
+  /** CNV-04 : le plus grand `senderSeq` du lecteur, ou `null` (ADR 0043, point 6). */
+  readonly lastSenderSeq: number | null
+  /** 7.7 étape 8, ADR 0046 : les périodes d'appartenance que le lecteur voit. */
+  readonly memberships: readonly MembershipPeriod[]
+  /** CNV-04 : le dernier message visible, l'enveloppe opaque, la date en millisecondes, ou `null`. */
+  readonly lastEnvelope: {
+    readonly serverSeq: number
+    readonly serverReceivedAt: number
+    readonly envelope: Readonly<Record<string, unknown>>
+  } | null
+}
+
+/** ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. */
+export interface MembershipPeriod {
+  readonly userId: string
+  readonly joinedSeq: number
+  readonly leftSeq: number | null
 }
 
 /** Port des lectures de la section 14.5 : la liste page par page, et le détail d'une conversation. */

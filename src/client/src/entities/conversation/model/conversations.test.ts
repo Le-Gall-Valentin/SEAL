@@ -31,6 +31,9 @@ function conversation(overrides: Partial<Conversation>): Conversation {
     members: [member(ME, 'Moi', 'ADMIN'), member('camille', 'Camille Tremblay')],
     createdAt: new Date('2026-11-20T10:00:00Z'),
     lastServerSeq: 0,
+    lastSenderSeq: null,
+    memberships: [],
+    lastEnvelope: null,
     ...overrides,
   }
 }

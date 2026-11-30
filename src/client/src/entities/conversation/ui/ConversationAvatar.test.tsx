@@ -17,7 +17,17 @@ const member = (displayName: string): Member => {
 const me: Member = { userId: ME, username: 'moi', displayName: 'Moi Même', role: 'ADMIN' }
 
 function group(members: readonly Member[], name = 'Équipe 8INF138'): Conversation {
-  return { id: 'c', type: 'GROUP', name, members, createdAt: new Date(0), lastServerSeq: 0 }
+  return {
+    id: 'c',
+    type: 'GROUP',
+    name,
+    members,
+    createdAt: new Date(0),
+    lastServerSeq: 0,
+    lastSenderSeq: null,
+    memberships: [],
+    lastEnvelope: null,
+  }
 }
 
 const letters = (container: HTMLElement) =>

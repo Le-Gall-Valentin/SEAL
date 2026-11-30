@@ -76,6 +76,8 @@ export function authorityStore(publicKey: Uint8Array): KeyStore {
     saveKeyring: () => Promise.reject(new Error('trousseau de test en lecture seule')),
     loadCertificate: () => Promise.resolve(undefined),
     loadAuthority: () => Promise.resolve(Uint8Array.from(publicKey)),
+    loadContact: () => Promise.resolve(undefined),
+    updateContact: () => Promise.reject(new Error('registre absent')),
     close: () => undefined,
   }
 }
