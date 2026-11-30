@@ -216,6 +216,7 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
       firstSeenAt: 0,
       verifiedAt: null,
       pending: null,
+      formerIkPublics: [],
     }
     const { wrapper } = setup([{ items: [item(1)], next: null }], new Map([[BOB, known]]))
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })

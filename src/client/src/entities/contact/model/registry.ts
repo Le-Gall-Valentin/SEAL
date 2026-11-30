@@ -25,7 +25,14 @@ export function observe(
 ): { readonly entry: ContactEntry; readonly verdict: Verdict } {
   if (entry === undefined) {
     return {
-      entry: { userId, ...copy(seen), firstSeenAt: now, verifiedAt: null, pending: null },
+      entry: {
+        userId,
+        ...copy(seen),
+        firstSeenAt: now,
+        verifiedAt: null,
+        pending: null,
+        formerIkPublics: [],
+      },
       verdict: 'first',
     }
   }
@@ -36,6 +43,10 @@ export function observe(
         : { ...entry, certSerial: Uint8Array.from(seen.certSerial) },
       verdict: 'known',
     }
+  }
+  // KEY-34 : une IK acceptée auparavant a signé l'historique d'avant une réinitialisation : connue, rien ne change.
+  if (entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic))) {
+    return { entry, verdict: 'known' }
   }
   const pending =
     entry.pending !== null && sameBytes(entry.pending.ikPublic, seen.ikPublic)
@@ -52,7 +63,13 @@ export function accept(entry: ContactEntry, shown: Uint8Array): ContactEntry {
   if (entry.pending === null || !sameBytes(entry.pending.ikPublic, shown)) {
     return entry
   }
-  return { ...entry, ...copy(entry.pending), verifiedAt: null, pending: null }
+  return {
+    ...entry,
+    ...copy(entry.pending),
+    verifiedAt: null,
+    pending: null,
+    formerIkPublics: [...entry.formerIkPublics, Uint8Array.from(entry.ikPublic)],
+  }
 }
 
 /** KEY-51 : l'envoi est bloqué si le contact était vérifié et que sa clé a changé sans acceptation. */

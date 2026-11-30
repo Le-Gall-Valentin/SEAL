@@ -125,12 +125,13 @@ export async function openEntry(
   }
   const seen = { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic }
   // KEY-50, KEY-51 (ADR 0047) : seule la clé courante d'un contact, dans un message qui lui est destiné, écrit le
-  // registre. Un certificat révoqué depuis (réinitialisation, KEY-34) a signé quand il valait : il reste vérifié
-  // sans réveiller l'alerte. Un message transféré (recipients_mismatch) se compare sans rien écrire.
+  // registre. Un certificat révoqué depuis (`revokedAt`, donné par le serveur) ou un message transféré
+  // (recipients_mismatch) se comparent sans rien écrire : une IK jamais acceptée reste `key_changed`, et l'historique
+  // d'avant une réinitialisation, signé par une IK acceptée auparavant, reste connu.
   const key =
-    message.senderId === deps.keyring.userId.toLowerCase() || revokedAt !== null
+    message.senderId === deps.keyring.userId.toLowerCase()
       ? 'known'
-      : result.status === 'recipients_mismatch'
+      : revokedAt !== null || result.status === 'recipients_mismatch'
         ? await deps.contacts.compare(message.senderId, seen)
         : await deps.contacts.observe(message.senderId, seen)
   return {

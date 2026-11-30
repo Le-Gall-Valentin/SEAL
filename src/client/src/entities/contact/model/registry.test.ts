@@ -16,7 +16,14 @@ function known(verifiedAt: number | null = null): ContactEntry {
 describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
   it('KEY-50 : un premier contact s’enregistre, en confiance au premier usage', () => {
     expect(observe(USER, undefined, key(1, 1), NOW)).toEqual({
-      entry: { userId: USER, ...key(1, 1), firstSeenAt: NOW, verifiedAt: null, pending: null },
+      entry: {
+        userId: USER,
+        ...key(1, 1),
+        firstSeenAt: NOW,
+        verifiedAt: null,
+        pending: null,
+        formerIkPublics: [],
+      },
       verdict: 'first',
     })
   })
@@ -62,6 +69,7 @@ describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
       firstSeenAt: NOW,
       verifiedAt: null,
       pending: null,
+      formerIkPublics: [key(1, 1).ikPublic],
     })
     expect(accept(known(), key(3, 9).ikPublic)).toEqual(known())
   })
@@ -72,5 +80,11 @@ describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
     expect(sendBlocked(observe(USER, known(), key(3, 9), NOW).entry)).toBe(false)
     expect(sendBlocked(known(NOW))).toBe(false)
     expect(sendBlocked(observe(USER, known(NOW), key(3, 9), NOW).entry)).toBe(true)
+  })
+
+  it('KEY-34, KEY-51 : une clé acceptée auparavant reste connue, sans rien changer (historique d’avant une réinitialisation)', () => {
+    const adopted = accept(observe(USER, known(), key(3, 9), NOW + 5).entry, key(3, 9).ikPublic)
+
+    expect(observe(USER, adopted, key(1, 1), NOW + 9)).toEqual({ entry: adopted, verdict: 'known' })
   })
 })

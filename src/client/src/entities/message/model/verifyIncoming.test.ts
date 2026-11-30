@@ -245,16 +245,17 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
     expect(present([entry], VIEW)[0]).toMatchObject({ status: 'integrity_failed', body: null })
   })
 
-  it('KEY-34, KEY-51 : un message d’un certificat révoqué depuis (réinitialisation) reste vérifié et ne touche pas au registre', async () => {
+  it('KEY-34, KEY-51 : un certificat révoqué depuis se compare au registre sans l’écrire ; une clé jamais acceptée donne key_changed', async () => {
     const given = deps(verified(1), {
       certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED + 1 }),
     })
+    given.compare.mockResolvedValue('changed')
 
     const [view] = present([await openEntry(given, item(1), CONV)], VIEW)
 
-    expect(view?.status).toBe('verified')
+    expect(view?.status).toBe('key_changed')
     expect(given.observe).not.toHaveBeenCalled()
-    expect(given.compare).not.toHaveBeenCalled()
+    expect(given.compare).toHaveBeenCalledOnce()
   })
 
   it('KEY-51 : un message recipients_mismatch consulte le registre sans l’écrire', async () => {

@@ -44,6 +44,8 @@ export interface ContactEntry extends ObservedKey {
   readonly firstSeenAt: number
   readonly verifiedAt: number | null
   readonly pending: (ObservedKey & { readonly seenAt: number }) | null
+  /** KEY-34 : les IK acceptées avant l'actuelle ; l'historique qu'elles ont signé reste connu (ADR 0047). */
+  readonly formerIkPublics: readonly Uint8Array[]
 }
 
 interface SealDatabase extends DBSchema {
@@ -199,6 +201,9 @@ function checkContact(entry: ContactEntry): void {
   checkKey(entry)
   if (entry.pending !== null) {
     checkKey(entry.pending)
+  }
+  if (entry.formerIkPublics.some((ik) => ik.length !== ED25519_PUBLIC_KEY_BYTES)) {
+    throw new TypeError('KEY-50 : anciennes IK de 32 octets attendues')
   }
 }
 

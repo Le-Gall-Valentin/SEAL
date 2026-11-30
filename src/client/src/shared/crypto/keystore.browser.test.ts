@@ -212,6 +212,7 @@ describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
     ikPublic: new Uint8Array(32).fill(4),
     firstSeenAt: 1_764_400_000_000,
     verifiedAt: null,
+    formerIkPublics: [new Uint8Array(32).fill(8)],
     pending: {
       certSerial: new Uint8Array(16).fill(5),
       ikPublic: new Uint8Array(32).fill(6),
@@ -261,6 +262,7 @@ describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
       },
     ],
     ['un identifiant en majuscules', { ...entry, userId: OTHER_ID.toUpperCase() }],
+    ['une ancienne clé de 31 octets', { ...entry, formerIkPublics: [new Uint8Array(31)] }],
   ])('KEY-50 : %s n’est pas enregistrée', async (_cas, bad) => {
     const store = await freshStore()
 

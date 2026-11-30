@@ -150,9 +150,10 @@ export function useConversationMessages(
       const rejudged = new Map<number, OpenedEntry>()
       for (const [seq, entry] of entries) {
         if (entry.signed?.senderId === senderId) {
+          // Lecture seule : l'acceptation a déjà écrit le registre (même règle qu'openEntry).
           rejudged.set(seq, {
             ...entry,
-            key: await contacts.observe(senderId, entry.signed.senderKey),
+            key: await contacts.compare(senderId, entry.signed.senderKey),
           })
         }
       }
