@@ -95,4 +95,34 @@ describe('entities/session : connexion temps réel (TRN-10)', () => {
       vi.useRealTimers()
     }
   })
+
+  it('MSG-27, ADR 0044 : send écrit la trame sur la connexion ouverte et rend la charge de son msg.ack', async () => {
+    const written: string[] = []
+    let handlers: SocketHandlers | undefined
+    const api = createRealtimeApi(
+      (_url, given) => {
+        handlers = given
+        return {
+          isOpen: () => true,
+          send: (data: string) => written.push(data),
+          close: () => undefined,
+        }
+      },
+      { protocol: 'https:', host: 'seal.test' },
+    )
+
+    await expect(api.send('msg.send', { senderSeq: 1 })).rejects.toThrow()
+    const disconnect = api.connect(listener())
+    handlers?.onOpen()
+    const sent = api.send('msg.send', { senderSeq: 1 })
+    const frame = JSON.parse(written.at(-1) ?? '{}') as { type: string; id: string }
+    handlers?.onMessage(
+      JSON.stringify({ type: 'msg.ack', id: frame.id, payload: { serverSeq: 7 } }),
+    )
+
+    await expect(sent).resolves.toEqual({ serverSeq: 7 })
+    expect(frame.type).toBe('msg.send')
+    disconnect()
+    await expect(api.send('msg.send', { senderSeq: 2 })).rejects.toThrow()
+  })
 })

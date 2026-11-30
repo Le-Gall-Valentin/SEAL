@@ -93,6 +93,7 @@ function fakeApis(account: Account | null): Apis {
         realtimeCalls.push(account?.status ?? 'anonyme')
         return () => undefined
       },
+      send: () => Promise.reject(new Error('hors ligne')),
     },
   }
 }

@@ -17,6 +17,7 @@ function fakeRealtime() {
       listeners.push(listener)
       return disconnect
     },
+    send: () => Promise.reject(new Error('hors ligne')),
   }
   return { api, listeners, disconnect }
 }

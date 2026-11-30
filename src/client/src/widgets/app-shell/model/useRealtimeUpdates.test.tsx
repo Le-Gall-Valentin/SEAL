@@ -18,6 +18,7 @@ function fakeRealtime() {
       listeners.push(listener)
       return () => undefined
     },
+    send: () => Promise.reject(new Error('hors ligne')),
   }
   return { api, listener: () => listeners[0] }
 }

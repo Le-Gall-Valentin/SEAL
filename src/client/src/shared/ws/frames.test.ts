@@ -76,4 +76,54 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
   ])('A10 : %s est ignoré (échec fermé)', (_, text) => {
     expect(parseServerFrame(text)).toBeNull()
   })
+
+  it('TRN-14, ADR 0044 : msg.ack est la réponse de msg.send, sa charge rendue telle quelle', () => {
+    const payload = { messageId: UUID, serverSeq: 7, serverReceivedAt: '2026-11-29T10:00:00.123Z' }
+
+    expect(parseServerFrame(JSON.stringify({ type: 'msg.ack', id: 'm-1', payload }))).toEqual({
+      kind: 'reply',
+      id: 'm-1',
+      outcome: { ok: true, payload },
+    })
+  })
+
+  const relayed = {
+    conversationId: UUID,
+    serverSeq: 3,
+    serverReceivedAt: '2026-11-29T10:00:00.123Z',
+    envelope: { v: 1, messageId: UUID },
+  }
+
+  it('MSG-27, ADR 0046 : msg.new porte le message, date en millisecondes, enveloppe opaque', () => {
+    expect(
+      parseServerFrame(JSON.stringify({ type: 'msg.new', id: 's5', payload: relayed })),
+    ).toEqual({
+      kind: 'event',
+      event: {
+        type: 'msg.new',
+        conversationId: UUID,
+        serverSeq: 3,
+        serverReceivedAt: Date.parse('2026-11-29T10:00:00.123Z'),
+        envelope: { v: 1, messageId: UUID },
+      },
+    })
+  })
+
+  it('KEY-34, ADR 0046 : key.changed porte le titulaire', () => {
+    expect(
+      parseServerFrame(
+        JSON.stringify({ type: 'key.changed', id: 's6', payload: { userId: UUID } }),
+      ),
+    ).toEqual({ kind: 'event', event: { type: 'key.changed', userId: UUID } })
+  })
+
+  it.each([
+    ['un champ en trop', { ...relayed, extra: 1 }],
+    ['un serverSeq de 0', { ...relayed, serverSeq: 0 }],
+    ['une date illisible', { ...relayed, serverReceivedAt: 'hier' }],
+    ['une enveloppe qui n’est pas un objet', { ...relayed, envelope: 'x' }],
+    ['une conversation mal formée', { ...relayed, conversationId: 'x' }],
+  ])('A10 : msg.new avec %s est ignoré', (_cas, payload) => {
+    expect(parseServerFrame(JSON.stringify({ type: 'msg.new', id: 's7', payload }))).toBeNull()
+  })
 })

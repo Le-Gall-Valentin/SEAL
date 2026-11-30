@@ -46,6 +46,10 @@ export function useRealtimeUpdates(): void {
         case 'conv.update':
           conversations()
           break
+        case 'msg.new':
+        case 'key.changed':
+          // Relayés au moteur des messages à la tâche 8 du plan de la PR 3.
+          break
       }
     },
     onOpen: () => {

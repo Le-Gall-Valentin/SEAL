@@ -41,7 +41,10 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     renameGroup: { rename: never },
     removeMember: { exclude: never },
     leaveGroup: { leave: never },
-    realtime: { connect: () => () => undefined },
+    realtime: {
+      connect: () => () => undefined,
+      send: () => Promise.reject(new Error('hors ligne')),
+    },
   }
 }
 

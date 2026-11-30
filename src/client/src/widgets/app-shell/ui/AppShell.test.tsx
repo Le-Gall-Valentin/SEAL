@@ -41,6 +41,7 @@ const realtime: IRealtimeApi = {
     listeners.push(listener)
     return () => undefined
   },
+  send: () => Promise.reject(new Error('hors ligne')),
 }
 
 async function renderAt(
