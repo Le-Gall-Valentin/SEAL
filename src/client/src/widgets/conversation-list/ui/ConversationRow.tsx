@@ -1,0 +1,146 @@
+import { Link } from 'react-router'
+import {
+  type Conversation,
+  ConversationAvatar,
+  memberFirstName,
+  titleOf,
+} from '@/entities/conversation'
+import { listTime, type MessageView, type PreviewState, previewOf } from '@/entities/message'
+import { conversationPath } from '@/shared/config'
+import { useMessages } from '@/shared/i18n'
+import { isolate } from '@/shared/lib'
+import { Sceau } from '@/shared/ui'
+import { conversationListMessages } from '../i18n'
+
+/** CNV-04 : nombre affiché sur la pastille des non-lus, plafonné à « 99+ ». */
+function badgeOf(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
+export function ConversationRow({
+  conversation,
+  me,
+  selected,
+  preview,
+  now,
+}: {
+  readonly conversation: Conversation
+  readonly me: string
+  readonly selected: boolean
+  readonly preview: MessageView | undefined
+  readonly now: number
+}) {
+  const unread = conversation.unreadCount > 0
+  const at = conversation.lastEnvelope?.serverReceivedAt
+  return (
+    <li>
+      <Link
+        to={conversationPath(conversation.id)}
+        aria-current={selected ? 'page' : undefined}
+        className={`flex items-center gap-3 rounded-[14px] px-2.5 py-3 text-ink no-underline ${
+          selected ? 'bg-accent-soft' : 'hover:bg-sunken'
+        }`}
+      >
+        <ConversationAvatar conversation={conversation} me={me} size={44} onAccent={selected} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2">
+            <span
+              className={`min-w-0 flex-1 truncate text-[15px] ${unread ? 'font-bold' : 'font-semibold'}`}
+            >
+              {titleOf(conversation, me) ?? ''}
+            </span>
+            {at !== undefined && (
+              <span
+                className={`flex-none text-[12px] ${unread ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
+              >
+                {listTime(at, now)}
+              </span>
+            )}
+          </span>
+          {(preview !== undefined || unread) && (
+            <span className="flex items-center gap-2">
+              {preview === undefined ? (
+                <span className="flex-1" />
+              ) : (
+                <PreviewLine conversation={conversation} me={me} view={preview} unread={unread} />
+              )}
+              {unread && (
+                <span className="grid h-5 min-w-5 flex-none place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent">
+                  {badgeOf(conversation.unreadCount)}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+/** Maquette Conv-Ordinateur : libellé, couleur et sceau de l'aperçu d'un message qui ne montre pas son texte. */
+const STATE_LINE = {
+  pending: { label: 'previewPending', tone: 'quiet', seal: null },
+  key_changed: { label: 'previewKeyChanged', tone: 'warning', seal: 'changed' },
+  signature_invalid: { label: 'previewSignatureInvalid', tone: 'danger', seal: 'failed' },
+  integrity_failed: { label: 'previewIntegrity', tone: 'danger', seal: 'failed' },
+  undecryptable: { label: 'previewUndecryptable', tone: 'quiet', seal: null },
+} as const satisfies Record<PreviewState, unknown>
+
+const TONE = {
+  quiet: 'text-ink-3',
+  warning: 'font-semibold text-warning',
+  danger: 'font-semibold text-danger',
+} as const
+
+/**
+ * CNV-04, ADR 0048 (décision 6) : l'aperçu du dernier message ; échec fermé, un état sans texte. Une anomalie de 7.7
+ * garde son texte, en ambre comme l'avertissement du fil.
+ */
+function PreviewLine({
+  conversation,
+  me,
+  view,
+  unread,
+}: {
+  readonly conversation: Conversation
+  readonly me: string
+  readonly view: MessageView
+  readonly unread: boolean
+}) {
+  const t = useMessages(conversationListMessages)
+  const group = conversation.type === 'GROUP'
+  const preview = previewOf(view, me, group, (userId) => memberFirstName(conversation, userId))
+  const base =
+    'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
+  if (preview.kind === 'state') {
+    const line = STATE_LINE[preview.state]
+    return (
+      <span className={`${base} ${TONE[line.tone]}`}>
+        {line.seal !== null && <Sceau variant={line.seal} size={14} decorative />}
+        <span className="truncate">{t(line.label)}</span>
+      </span>
+    )
+  }
+  const text =
+    preview.kind === 'mine'
+      ? isolate(preview.text)
+      : preview.name === null
+        ? preview.text
+        : t('previewTheirs', { name: isolate(preview.name), text: isolate(preview.text) })
+  return (
+    <span
+      // ADR 0048 décision 14 : derrière « Vous : », le texte garde sa teinte, non lus compris.
+      className={`${base} ${preview.warning ? TONE.warning : unread && preview.kind !== 'mine' ? 'text-ink-2' : 'text-ink-3'}`}
+    >
+      <span dir="auto" className="truncate">
+        {preview.kind === 'mine' && (
+          // ADR 0048 décision 14 : « Vous : » a sa teinte ; un contact qui l'écrit ne l'imite pas.
+          <>
+            <span className="font-semibold text-ink-2">{t('previewYou')}</span>{' '}
+          </>
+        )}
+        {text}
+      </span>
+    </span>
+  )
+}

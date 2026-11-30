@@ -3,7 +3,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { loginMethodsApi, usernameAvailabilityApi } from '@/entities/account'
 import { authorityApi } from '@/entities/authority'
-import { conversationsApi } from '@/entities/conversation'
+import { conversationsApi, readPointerApi } from '@/entities/conversation'
 import { friendsApi } from '@/entities/friend'
 import { keysApi } from '@/entities/keyring'
 import { oauthProvidersApi } from '@/entities/oauth-provider'
@@ -70,6 +70,7 @@ const apis: Apis = {
   answerFriendRequest: answerFriendRequestApi,
   removeFriend: removeFriendApi,
   conversations: conversationsApi,
+  readPointer: readPointerApi,
   startDirect: startDirectApi,
   createGroup: createGroupApi,
   addMembers: addMembersApi,
@@ -80,7 +81,6 @@ const apis: Apis = {
   messages: messagesApi,
   sendMessage: createSendMessageApi(realtimeApi),
 }
-
 // KEY-01, KEY-40 : Ed25519 et X25519 éprouvés, puis le jeton CSRF rechargé et le trousseau de l'appareil ouvert ; un
 // navigateur refusé n'envoie aucune requête (ADR 0027, point 8).
 const startCrypto = createCryptoStartup({

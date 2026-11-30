@@ -138,6 +138,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
         serverReceivedAt: RECEIVED,
         status: 'verified',
         senderId: BOB,
+        claimedSenderId: null,
         body: 'bonjour 1',
         signerIkPublic: null,
       },
@@ -169,6 +170,24 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
     )
 
     expect(view).toMatchObject({ status: 'undecryptable', body: null, senderId: null })
+  })
+
+  it('ADR 0048 (décision 8) : un message refusé garde l’émetteur annoncé en clair par l’enveloppe, jamais comme auteur', async () => {
+    const claimed = { ...item(1), envelope: { ...item(1).envelope, senderId: BOB.toUpperCase() } }
+    const malformed = { ...item(2), envelope: { ...item(2).envelope, senderId: 'pas-un-uuid' } }
+
+    const views = present(
+      [
+        await openEntry(deps({ status: 'signature_invalid' }), claimed, CONV),
+        await openEntry(deps({ status: 'signature_invalid' }), malformed, CONV),
+      ],
+      VIEW,
+    )
+
+    expect(views.map((view) => [view.senderId, view.claimedSenderId])).toEqual([
+      [null, BOB],
+      [null, null],
+    ])
   })
 
   it('KEY-50, KEY-51 : le registre observe la clé de l’émetteur ; une nouvelle clé donne key_changed', async () => {

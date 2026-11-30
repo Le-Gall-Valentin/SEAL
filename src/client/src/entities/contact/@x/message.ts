@@ -3,3 +3,5 @@
 export type { ContactRegistry } from '../model/contactRegistry'
 export type { Verdict } from '../model/registry'
 export { useContactRegistry } from '../model/useContactRegistry'
+// KEY-51, ADR 0048 décision 11 : la version du registre, pour rejuger les aperçus après une acceptation.
+export { useContactsVersion } from '../model/contactsVersion'

@@ -13,7 +13,15 @@ export interface RealtimeListener {
   readonly beforeReconnect: (resume: () => void) => void
   /** ADR 0044 (décision 2) : trois échecs de suite sans réponse ; la session a peut-être fini. */
   readonly onUnreachable: () => void
+  /**
+   * TRN-15, ADR 0044 (décision 6) : `cut` quand une connexion confirmée tombe, une fois par coupure ; `restored` à la
+   * première réponse du serveur qui suit. L'ouverture initiale n'annonce rien.
+   */
+  readonly onStatus: (status: RealtimeStatusChange) => void
 }
+
+/** ADR 0044 (décision 6) : coupure et rétablissement du temps réel. */
+export type RealtimeStatusChange = 'cut' | 'restored'
 
 /** TRN-10 : la connexion temps réel de la session ; `connect` rend la fonction qui la ferme. */
 export interface IRealtimeApi {

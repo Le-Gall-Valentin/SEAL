@@ -1,17 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
-import { markConversationsStale, refetchConversations } from '@/entities/conversation'
+import {
+  markConversationsStale,
+  recordIncomingMessage,
+  refetchConversations,
+} from '@/entities/conversation'
 import { markFriendsStale, refetchFriends } from '@/entities/friend'
 import { useContactRegistry } from '@/entities/contact'
 import { recheckKeys, useKeyStore } from '@/entities/keyring'
 import {
   catchUpAll,
+  claimedSenderOf,
   markKeysStale,
   readUserKeys,
   receiveRealtime,
   useMessagesApi,
 } from '@/entities/message'
-import { type RealtimeEvent, useCurrentAccount, useRealtime } from '@/entities/session'
+import {
+  type RealtimeEvent,
+  type RealtimeStatus,
+  useCurrentAccount,
+  useRealtime,
+} from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
 import { observeKeyChange } from './keyChange'
 
@@ -21,7 +31,7 @@ import { observeKeyChange } from './keyChange'
  * l'onglet. Une connexion tombée ne rouvre qu'aux mêmes conditions. Une page laissée ouverte expire donc même quand
  * ses amis agissent (AUTH-52, ADR 0043 point 4, ADR 0044 décisions 1 et 2).
  */
-export function useRealtimeUpdates(): void {
+export function useRealtimeUpdates(): RealtimeStatus {
   const client = useQueryClient()
   const messages = useMessagesApi()
   const store = useKeyStore()
@@ -50,7 +60,7 @@ export function useRealtimeUpdates(): void {
     gate.current?.run('conversations', () => void refetchConversations(client))
   }
 
-  useRealtime({
+  return useRealtime({
     onEvent: (event: RealtimeEvent) => {
       switch (event.type) {
         case 'friend.request':
@@ -60,15 +70,23 @@ export function useRealtimeUpdates(): void {
         case 'conv.update':
           conversations()
           break
-        case 'msg.new':
+        case 'msg.new': {
           // MSG-27, AUTH-52 : le message est rangé sans requête ; la conversation ouverte l'ouvre.
-          receiveRealtime(client, {
+          const message = {
             conversationId: event.conversationId,
             serverSeq: event.serverSeq,
             serverReceivedAt: event.serverReceivedAt,
             envelope: event.envelope,
-          })
+          }
+          receiveRealtime(client, message)
+          // CNV-04 : le serveur n'envoie pas conv.update pour un message ; la liste se met à jour d'elle-même. Les
+          // non-lus comptent les messages annoncés par un autre, comme le serveur.
+          const mine = claimedSenderOf(event.envelope) === ownerId?.toLowerCase()
+          if (!recordIncomingMessage(client, message, !mine)) {
+            conversations()
+          }
           break
+        }
         case 'key.changed':
           // KEY-34 : clés et certificats relus au prochain usage ; les conversations, sous la garde d'activité.
           void markKeysStale(client, event.userId)

@@ -11,6 +11,8 @@ import { isUnauthenticated } from '@/shared/lib'
  *   gardes de route ramènent alors à la connexion.
  * - CDC 3, ADR 0035 : une mutation garde ses variables, mots de passe compris ; elle est oubliée dès qu'aucun écran ne
  *   la suit plus, au lieu des 5 minutes par défaut.
+ * - AUTH-52, ADR 0043 (point 4) : le retour du réseau ne relit rien de lui-même ; une page laissée ouverte expire. Le
+ *   rattrapage passe par la reconnexion du temps réel, sous la garde d'activité.
  */
 export function createQueryClient(): QueryClient {
   const onError = (error: unknown) => {
@@ -22,7 +24,7 @@ export function createQueryClient(): QueryClient {
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
-      queries: { retry: false },
+      queries: { retry: false, refetchOnReconnect: false },
       mutations: { retry: false, gcTime: 0 },
     },
   })

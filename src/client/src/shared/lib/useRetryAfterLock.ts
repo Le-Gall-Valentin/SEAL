@@ -1,11 +1,8 @@
-import { useEffect, useEffectEvent } from 'react'
 import { ApiError } from './apiErrors'
+import { useTimedRelease } from './useTimedRelease'
 
 /** SEC-10 : un 429 sans Retry-After lisible verrouille une minute. */
 const DEFAULT_LOCK_SECONDS = 60
-
-/** Plus long délai de setTimeout (32 bits signés) : au-delà, le minuteur partirait aussitôt. */
-const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 function lockSeconds(error: unknown): number | null {
   return error instanceof ApiError && error.code === 'RATE_LIMITED'
@@ -20,20 +17,6 @@ function lockSeconds(error: unknown): number | null {
  */
 export function useRetryAfterLock(error: unknown, release: () => void): boolean {
   const lock = lockSeconds(error)
-  const onRelease = useEffectEvent(release)
-  useEffect(() => {
-    if (lock === null) {
-      return undefined
-    }
-    const timer = setTimeout(
-      () => {
-        onRelease()
-      },
-      Math.min(lock * 1000, MAX_TIMER_DELAY_MS),
-    )
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [lock])
+  useTimedRelease(lock, release)
   return lock !== null
 }

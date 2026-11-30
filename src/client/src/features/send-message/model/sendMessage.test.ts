@@ -81,7 +81,18 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     choose: (_store, _served, recipientId) => Promise.resolve(chosen(recipientId)),
     seal: (_keyring, draft) => {
       drafts.push(draft)
-      return Promise.resolve({ messageId: 'm' } as unknown as EnvelopeWire)
+      const envelope: EnvelopeWire = {
+        v: 1,
+        suite: 'SEAL1-X25519-A256GCM-ED25519',
+        messageId: 'm',
+        conversationId: draft.conversationId,
+        senderId: ME,
+        senderCertSerial: draft.senderCertSerial,
+        nonce: '',
+        ciphertext: '',
+        wraps: [],
+      }
+      return Promise.resolve(envelope)
     },
     ...overrides,
   }
@@ -188,6 +199,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'key_change_unaccepted',
+      userId: BOB,
     })
     expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
       certSerial: new Uint8Array(16),
@@ -229,6 +241,19 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       expect(drafts).toHaveLength(2)
     },
   )
+
+  it('A10, ADR 0048 décision 16 : une vue relue en erreur (conversation disparue) rend refused, avec son code', async () => {
+    const { deps } = setup({
+      transmit: () => Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH')),
+      readTarget: () => Promise.reject(new ApiError(404, 'NOT_FOUND')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'NOT_FOUND',
+    })
+  })
 
   it('ADR 0047 point 3 : le second refus remonte', async () => {
     const { deps, transmitted } = setup({

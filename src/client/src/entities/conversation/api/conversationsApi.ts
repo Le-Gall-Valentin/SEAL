@@ -78,6 +78,7 @@ export function conversationOf(dto: z.infer<typeof CONVERSATION_RESPONSE>): Conv
       dto.lastEnvelope === null
         ? null
         : { ...dto.lastEnvelope, serverReceivedAt: Date.parse(dto.lastEnvelope.serverReceivedAt) },
+    unreadCount: dto.unreadCount,
   }
 }
 

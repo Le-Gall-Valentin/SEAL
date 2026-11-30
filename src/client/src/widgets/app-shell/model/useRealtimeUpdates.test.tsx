@@ -191,6 +191,48 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
     expect(reads.conversations).toHaveBeenCalledOnce()
   })
 
+  it('CNV-04, MSG-27 : msg.new d’un autre devient le dernier message de la liste et compte un non-lu, sans requête', async () => {
+    const { realtime, client } = await mount()
+    const OTHER = '0192f7a1-0000-7000-8000-0000000000b1'
+    const listed = {
+      id: 'c1',
+      createdAt: new Date(0),
+      lastEnvelope: null,
+      unreadCount: 0,
+    }
+    client.setQueryData(['conversations', 'list'], [listed])
+
+    realtime.listener()?.onEvent({
+      type: 'msg.new',
+      conversationId: 'c1',
+      ...ENVELOPE,
+      envelope: { messageId: 'm4', senderId: OTHER },
+    })
+    realtime.listener()?.onEvent({
+      type: 'msg.new',
+      conversationId: 'c1',
+      ...ENVELOPE,
+      serverSeq: 5,
+      envelope: { messageId: 'm5', senderId: ME },
+    })
+
+    expect(client.getQueryData(['conversations', 'list'])).toMatchObject([
+      { id: 'c1', unreadCount: 1, lastEnvelope: { serverSeq: 5 } },
+    ])
+    expect(client.getQueryState(['conversations', 'list'])?.isInvalidated).toBe(false)
+  })
+
+  it('CNV-04 : msg.new d’une conversation absente de la liste la rend périmée', async () => {
+    const { realtime, client } = await mount()
+    client.setQueryData(['conversations', 'list'], [])
+
+    realtime.listener()?.onEvent({ type: 'msg.new', conversationId: 'c9', ...ENVELOPE })
+
+    await vi.waitFor(() => {
+      expect(client.getQueryState(['conversations', 'list'])?.isInvalidated).toBe(true)
+    })
+  })
+
   it('KEY-34 : key.changed rend périmés les certificats et les clés du titulaire, sans les relire', async () => {
     const { realtime, client } = await mount()
     client.setQueryData(['certificates', 'AAAA'], {})

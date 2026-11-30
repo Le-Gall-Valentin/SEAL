@@ -80,6 +80,7 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
       lastSenderSeq: null,
       memberships: group.memberships,
       lastEnvelope: null,
+      unreadCount: 0,
     })
     expect(page.items[1]?.name).toBeNull()
   })
@@ -95,10 +96,17 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
 
   it('CNV-04, ADR 0046 : la vue porte le dernier message et les périodes d’appartenance', async () => {
     const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2 }
-    request.mockResolvedValue({ ...group, lastServerSeq: 3, lastEnvelope, memberships: [left] })
+    request.mockResolvedValue({
+      ...group,
+      lastServerSeq: 3,
+      lastEnvelope,
+      memberships: [left],
+      unreadCount: 2,
+    })
 
     await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({
       lastServerSeq: 3,
+      unreadCount: 2,
       memberships: [left],
       lastEnvelope: {
         serverSeq: 3,

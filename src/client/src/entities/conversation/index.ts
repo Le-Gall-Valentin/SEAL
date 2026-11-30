@@ -8,8 +8,13 @@ export type {
   MembershipPeriod,
 } from './api/IConversationsApi'
 export { CONVERSATION_RESPONSE, conversationOf, conversationsApi } from './api/conversationsApi'
+export type { IReadPointerApi } from './api/IReadPointerApi'
+export { readPointerApi } from './api/readPointerApi'
 export { GROUP_NAME_MAX_LENGTH, GROUP_NAME_RAW_MAX_LENGTH, MAX_MEMBERS } from './config/limits'
 export { ConversationsApiProvider } from './model/conversationsPort'
+export { ReadPointerApiProvider } from './model/readPointerPort'
+export { type ReadTarget, useReadPointer } from './model/useReadPointer'
+export { useConversationReader } from './model/useConversationReader'
 export { conversationFailureOf } from './model/conversationFailure'
 export type { ConversationFailure } from './model/conversationFailure'
 export {
@@ -18,17 +23,23 @@ export {
   canRemove,
   canRename,
   counterpartOf,
+  firstNameOf,
   isAdmin,
   isGroupNameValid,
   matchConversation,
+  memberFirstName,
+  memberOf,
   otherFirstNames,
   seatsLeft,
   sortConversations,
   titleOf,
 } from './model/conversations'
 export {
+  type IncomingMessage,
   invalidateConversations,
   markConversationsStale,
+  recordIncomingMessage,
+  recordSentSeq,
   refetchConversations,
   storeConversation,
   useConversation,

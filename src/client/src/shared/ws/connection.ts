@@ -80,6 +80,11 @@ export interface RealtimeOptions {
   readonly beforeReconnect?: (resume: () => void) => void
   /** ADR 0044 (décision 2) : trois échecs de suite sans réponse du serveur ; la session a peut-être fini. */
   readonly onUnreachable?: () => void
+  /**
+   * ADR 0044 (décision 6) : une connexion confirmée vient de tomber, et sera rouverte ; la prochaine `onOpen` la
+   * rétablit. Ni une ouverture jamais confirmée, ni une fin (session, refus) ne sont une coupure.
+   */
+  readonly onCut?: () => void
   readonly createSocket?: SocketFactory
 }
 
@@ -210,6 +215,9 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
     if (code === SESSION_ENDED) {
       end('session')
       return
+    }
+    if (wasConfirmed) {
+      options.onCut?.()
     }
     if (code === TOO_MANY_CONNECTIONS) {
       if (++refusals >= MAX_REFUSALS) {

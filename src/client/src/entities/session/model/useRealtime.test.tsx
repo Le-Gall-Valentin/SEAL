@@ -59,6 +59,58 @@ describe('entities/session : connexion temps réel liée à la session (TRN-12)'
     expect(realtime.disconnect).toHaveBeenCalledOnce()
   })
 
+  it('TRN-15, ADR 0044 (décision 6) : cut puis restored, effacé après 3 s, sans aucune requête', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const realtime = fakeRealtime()
+      const me = vi.fn(() => Promise.resolve(ACTIVE))
+      const { result, act } = await renderHook(
+        () => useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately }),
+        { wrapper: wrapper(new QueryClient(), realtime.api, me) },
+      )
+      expect(result.current).toBe('live')
+
+      await act(() => {
+        realtime.listeners[0]?.onStatus('cut')
+      })
+      expect(result.current).toBe('cut')
+      await act(() => {
+        realtime.listeners[0]?.onStatus('restored')
+      })
+      expect(result.current).toBe('restored')
+      await act(() => {
+        vi.advanceTimersByTime(2_999)
+      })
+      expect(result.current).toBe('restored')
+      await act(() => {
+        vi.advanceTimersByTime(1)
+      })
+
+      expect(result.current).toBe('live')
+      expect(me).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ADR 0048 décision 13 : après trois refus (4429), la connexion ne se rouvre plus et le bandeau s’efface', async () => {
+    const realtime = fakeRealtime()
+    const { result, act } = await renderHook(
+      () => useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately }),
+      { wrapper: wrapper(new QueryClient(), realtime.api) },
+    )
+
+    await act(() => {
+      realtime.listeners[0]?.onStatus('cut')
+    })
+    expect(result.current).toBe('cut')
+    await act(() => {
+      realtime.listeners[0]?.onEnd('refused')
+    })
+
+    expect(result.current).toBe('live')
+  })
+
   it('FRD-04, TRN-15 : événements et (re)connexions vont aux rappels du moment', async () => {
     const realtime = fakeRealtime()
     const first = vi.fn()

@@ -12,6 +12,7 @@ function listener(): RealtimeListener {
     onEnd: vi.fn(),
     beforeReconnect: vi.fn(),
     onUnreachable: vi.fn(),
+    onStatus: vi.fn(),
   }
 }
 
@@ -67,6 +68,46 @@ describe('entities/session : connexion temps réel (TRN-10)', () => {
       requestId: UUID,
     })
     expect(first?.socket.closed).toBe(1000)
+  })
+
+  it('TRN-15, ADR 0044 (décision 6) : une socket fermée annonce cut, la première réponse après elle restored ; l’ouverture initiale n’annonce rien', () => {
+    vi.useFakeTimers()
+    try {
+      const opened: SocketHandlers[] = []
+      const api = createRealtimeApi(
+        (_url, handlers) => {
+          opened.push(handlers)
+          return { isOpen: () => true, send: () => undefined, close: () => undefined }
+        },
+        { protocol: 'https:', host: 'seal.test' },
+      )
+      const events = listener()
+      const pong = (handlers: SocketHandlers | undefined) => {
+        handlers?.onOpen()
+        handlers?.onMessage(JSON.stringify({ type: 'pong', id: 'c1', payload: {} }))
+      }
+      const disconnect = api.connect({
+        ...events,
+        beforeReconnect: (resume) => {
+          resume()
+        },
+      })
+      pong(opened[0])
+      expect(events.onStatus).not.toHaveBeenCalled()
+
+      opened[0]?.onClose(1006)
+      vi.advanceTimersByTime(1_000)
+      opened[1]?.onClose(1006)
+      vi.advanceTimersByTime(2_000)
+      expect(events.onStatus).toHaveBeenCalledExactlyOnceWith('cut')
+
+      pong(opened[2])
+      expect(events.onStatus).toHaveBeenLastCalledWith('restored')
+      expect(events.onStatus).toHaveBeenCalledTimes(2)
+      disconnect()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('AUTH-52, ADR 0044 (décision 2) : l’adaptateur confie la réouverture et le signal d’injoignabilité à l’écouteur', () => {

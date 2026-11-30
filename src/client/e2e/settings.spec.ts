@@ -254,3 +254,51 @@ test('CNV-04, ADR 0041 : en thème sombre, l’écran Conversations prend les je
     await desktop.emulateMedia({ colorScheme: 'light' })
   }
 })
+
+test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arrive scellé sans recharger, puis se relit', async () => {
+  // 16.1 : la XSS stockée reste du texte ; QA-07 : le texte clair ne passe jamais dans une trame.
+  const text = 'Bonjour <img src=x onerror=alert(1)>, tout est scellé ?'
+  const frames: string[] = []
+  desktop.on('websocket', (socket) => {
+    socket.on('framesent', (frame) => {
+      frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
+    })
+  })
+  // Le téléphone attend sur la liste ; son utilisateur vient d'agir (AUTH-52, ADR 0043 point 4).
+  await phone.goto('/')
+  await expect(phone.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+  await phone.mouse.move(10, 10)
+
+  // 7.5 : l'ordinateur écrit dans la directe ; le champ se vide à l'accusé, et le message revient vérifié (msg.new).
+  await desktop.goto('/')
+  await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
+  // ADR 0017 : le prénom est isolé (U+2068, U+2069) dans le libellé du champ.
+  const field = desktop.getByRole('textbox', { name: /^Écrire à .Essai.…$/u })
+  await field.fill(text)
+  await field.press('Enter')
+  await expect(field).toHaveValue('')
+  const own = desktop.getByRole('log')
+  await expect(own.getByText(text, { exact: true })).toBeVisible()
+  await expect(own.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
+  expect(frames.some((frame) => frame.includes('msg.send'))).toBe(true)
+  expect(frames.filter((frame) => frame.includes('Bonjour') || frame.includes('scellé'))).toEqual(
+    [],
+  )
+
+  // MSG-27, CNV-04 : sans recharger, le téléphone voit l'aperçu et la pastille des non-lus.
+  await expect(phone.getByRole('link', { name: 'Conversations, 1 non lu' })).toBeVisible()
+  await expect(phone.getByText(text, { exact: true })).toBeVisible()
+
+  // 7.7 : ouvert, le message est déchiffré et scellé ; CNV-08 : le pointeur de lecture avance.
+  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
+  const log = phone.getByRole('log')
+  await expect(log.getByText(text, { exact: true })).toBeVisible()
+  await expect(log.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
+  await expect(log.locator('img')).toHaveCount(0)
+
+  // CNV-05 : au rechargement, l'historique se relit ; les non-lus restent à zéro.
+  await phone.reload()
+  await expect(phone.getByRole('log').getByText(text, { exact: true })).toBeVisible()
+  await phone.getByRole('button', { name: 'Retour' }).click()
+  await expect(phone.getByRole('link', { name: 'Conversations', exact: true })).toBeVisible()
+})

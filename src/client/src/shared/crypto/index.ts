@@ -54,7 +54,12 @@ export {
 export { HpkeSealError } from './hpke'
 // sealMessage lève aussi MessageFormatError (brouillon hors du format) et Base64UrlError (numéro de série illisible).
 export { Base64UrlError } from './base64url'
-export { type EnvelopeWire, MessageFormatError, type WrapWire } from './messageFormat'
+export {
+  type EnvelopeWire,
+  MAX_BODY_CODE_POINTS,
+  MessageFormatError,
+  type WrapWire,
+} from './messageFormat'
 export { type MessageDraft, MessageTooLongError, sealMessage } from './sealMessage'
 export {
   type IncomingContext,

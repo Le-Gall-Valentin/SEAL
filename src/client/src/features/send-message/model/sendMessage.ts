@@ -33,7 +33,16 @@ export type SendFailure =
 
 export type SendResult =
   | ({ readonly ok: true; readonly senderSeq: number } & SendAck)
-  | { readonly ok: false; readonly reason: Exclude<SendFailure, 'rate_limited' | 'refused'> }
+  | {
+      readonly ok: false
+      readonly reason: Exclude<SendFailure, 'rate_limited' | 'refused' | 'key_change_unaccepted'>
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'key_change_unaccepted'
+      /** KEY-51 : le contact dont la nouvelle clé attend l'acceptation. */
+      readonly userId: string
+    }
   | {
       readonly ok: false
       readonly reason: 'rate_limited'
@@ -71,10 +80,8 @@ const RECOVERABLE = new Set<string>(['DUPLICATE_MESSAGE', 'RECIPIENTS_MISMATCH',
 
 type Prepared =
   | { readonly ok: true; readonly recipients: readonly ChosenSubkey[]; readonly serial: string }
-  | {
-      readonly ok: false
-      readonly reason: 'key_unavailable' | 'key_change_unaccepted' | 'identity_replaced'
-    }
+  | { readonly ok: false; readonly reason: 'key_unavailable' | 'identity_replaced' }
+  | { readonly ok: false; readonly reason: 'key_change_unaccepted'; readonly userId: string }
 
 /** CDC 7.5 étapes 1 et 2, KEY-20, KEY-51 : la sous-clé vérifiée de chaque membre, émetteur compris. */
 async function prepare(deps: SendDeps, target: SendTarget, fresh: boolean): Promise<Prepared> {
@@ -107,7 +114,7 @@ async function prepare(deps: SendDeps, target: SendTarget, fresh: boolean): Prom
         ikPublic: chosen.ikPublic,
       })
       if (await deps.contacts.sendBlocked(memberId)) {
-        return { ok: false, reason: 'key_change_unaccepted' }
+        return { ok: false, reason: 'key_change_unaccepted', userId: memberId }
       }
     }
     recipients.push(chosen)
@@ -148,7 +155,7 @@ async function sendWithOneRetry(
       if (prepared.reason === 'identity_replaced') {
         deps.identityReplaced()
       }
-      return { ok: false, reason: prepared.reason }
+      return prepared
     }
     const senderSeq = deps.reserveSeq(current)
     // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
@@ -186,7 +193,15 @@ async function sendWithOneRetry(
       if (attempt > 0 || !RECOVERABLE.has(error.code)) {
         return { ok: false, reason: 'refused', code: error.code }
       }
-      current = await deps.readTarget()
+      try {
+        current = await deps.readTarget()
+      } catch (reread) {
+        // A10 : une vue qui ne se relit plus (conversation disparue entre-temps) refuse l'envoi, avec son code.
+        if (reread instanceof ApiError) {
+          return { ok: false, reason: 'refused', code: reread.code }
+        }
+        throw reread
+      }
     }
   }
 }

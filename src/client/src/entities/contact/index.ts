@@ -2,3 +2,5 @@
 export type { ContactRegistry } from './model/contactRegistry'
 export type { Verdict } from './model/registry'
 export { useContactRegistry } from './model/useContactRegistry'
+export { useContactsVersion } from './model/contactsVersion'
+export { usePendingKeyChanges } from './model/usePendingKeyChanges'

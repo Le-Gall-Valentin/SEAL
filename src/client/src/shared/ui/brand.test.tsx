@@ -39,6 +39,22 @@ describe('AUTH-20 : composants de marque des écrans d’authentification (Phoqu
     expect(sizeOf(image.element())).toEqual({ width: size, height: size })
   })
 
+  it.each([
+    ['verified', 'Signature vérifiée', 'fill-accent'],
+    ['pending', 'Vérification en cours', 'stroke-ink-3'],
+    ['changed', 'Clé modifiée', 'fill-warning'],
+    ['failed', 'Signature invalide', 'fill-danger'],
+  ] as const)(
+    '7.7, maquette Sceau : l’état %s a son libellé et sa couleur',
+    async (variant, label, color) => {
+      const screen = await render(<Sceau variant={variant} size={13} />)
+
+      const image = screen.getByRole('img', { name: label })
+      expect(sizeOf(image.element())).toEqual({ width: 13, height: 13 })
+      expect(image.element().querySelector('path')?.getAttribute('class')).toContain(color)
+    },
+  )
+
   it('ADR 0024, point 10 : Sceau décoratif, masqué aux lecteurs d’écran', async () => {
     const screen = await render(<Sceau variant="verified" size={18} decorative />)
 

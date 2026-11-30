@@ -10,10 +10,11 @@ export const TINT_CLASS: Record<AvatarTint, string> = {
   lichen: 'bg-av-lichen',
 }
 
-// Tailles de la maquette : jeton (24) et option (36) du sélecteur d'amis, profil de la navigation (40), ligne d'ami
+// Tailles de la maquette : jeton (24) et option (36) du sélecteur d'amis, auteur dans le fil d'un groupe (28), profil de la navigation (40), ligne d'ami
 // (44), paramètres (56 et 64).
 const SIZE_CLASS: Record<AvatarProps['size'], string> = {
   24: 'size-6 text-[10px]',
+  28: 'size-7 text-[10px]',
   36: 'size-9 text-[13px]',
   40: 'size-10 text-[13px]',
   44: 'size-11 text-[16px]',
@@ -25,7 +26,7 @@ interface AvatarProps {
   readonly initials: string
   /** Sans teinte : celle du compte de la session dans la maquette (moss). */
   readonly tint?: AvatarTint | undefined
-  readonly size: 24 | 36 | 40 | 44 | 56 | 64
+  readonly size: 24 | 28 | 36 | 40 | 44 | 56 | 64
 }
 
 /** Pastille ronde à initiales, décorative : le nom de la personne est lu à côté. */

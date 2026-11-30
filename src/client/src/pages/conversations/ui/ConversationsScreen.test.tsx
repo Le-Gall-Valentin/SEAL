@@ -7,19 +7,39 @@ import {
   type Conversation,
   ConversationsApiProvider,
   type IConversationsApi,
+  ReadPointerApiProvider,
 } from '@/entities/conversation'
 import { FriendsApiProvider } from '@/entities/friend'
+import { KeyStoreProvider } from '@/entities/keyring'
+import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { AddMembersApiProvider } from '@/features/add-group-members'
 import { CreateGroupApiProvider } from '@/features/create-group'
 import { LeaveGroupApiProvider } from '@/features/leave-group'
 import { RemoveMemberApiProvider } from '@/features/remove-group-member'
 import { RenameGroupApiProvider } from '@/features/rename-group'
+import { SendMessageApiProvider } from '@/features/send-message'
 import { StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { ApiError, NetworkError } from '@/shared/lib'
 import { ConversationsScreen } from './ConversationsScreen'
 
 const ME = 'me'
 const never = () => Promise.reject(new Error('non attendu'))
+// CNV-04 : le moteur des messages (aperçus, fil) est éprouvé dans l'entité message ; ici, rien à ouvrir.
+const MESSAGES: IMessagesApi = {
+  history: () => Promise.resolve({ items: [], next: null }),
+  certificate: () => Promise.resolve(undefined),
+  userKeys: () => Promise.resolve(undefined),
+}
+// Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis une page (ADR 0012).
+const STORE: Parameters<typeof KeyStoreProvider>[0]['api'] = {
+  loadKeyring: () => Promise.resolve(undefined),
+  saveKeyring: never,
+  loadCertificate: never,
+  loadAuthority: never,
+  loadContact: () => Promise.resolve(undefined),
+  updateContact: never,
+  close: () => undefined,
+}
 const member = (
   userId: string,
   username: string,
@@ -41,6 +61,7 @@ const SKI: Conversation = {
   lastSenderSeq: null,
   memberships: [],
   lastEnvelope: null,
+  unreadCount: 0,
 }
 const RAQUETTE: Conversation = {
   ...SKI,
@@ -86,7 +107,15 @@ async function renderAt(
                 <RenameGroupApiProvider api={{ rename: never }}>
                   <RemoveMemberApiProvider api={{ exclude: never }}>
                     <LeaveGroupApiProvider api={{ leave }}>
-                      <RouterProvider router={router} />
+                      <MessagesApiProvider api={MESSAGES}>
+                        <KeyStoreProvider api={STORE}>
+                          <SendMessageApiProvider api={{ transmit: never }}>
+                            <ReadPointerApiProvider api={{ markRead: never }}>
+                              <RouterProvider router={router} />
+                            </ReadPointerApiProvider>
+                          </SendMessageApiProvider>
+                        </KeyStoreProvider>
+                      </MessagesApiProvider>
                     </LeaveGroupApiProvider>
                   </RemoveMemberApiProvider>
                 </RenameGroupApiProvider>
@@ -103,6 +132,16 @@ async function renderAt(
 describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => {
   afterEach(async () => {
     await page.viewport(1280, 800)
+  })
+
+  it('CNV-04, maquette Conv-Telephone-Liste : une ligne longue se tronque, sans défilement horizontal', async () => {
+    const long = { ...SKI, name: 'Raquetteaufjordetrandonnéehivernalesurlesmontsvalin' }
+    const screen = await renderAt('/', 390, {
+      list: () => Promise.resolve({ items: [long], next: null }),
+    })
+
+    await expect.element(screen.getByRole('link', { name: /Raquetteaufjord/u })).toBeVisible()
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   })
 
   it('CNV-04, maquette Etats : sur ordinateur, la liste et « Vos conversations sont scellées » sans conversation choisie', async () => {

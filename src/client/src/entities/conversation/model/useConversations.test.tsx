@@ -20,6 +20,7 @@ function conversation(n: number, day: number): Conversation {
     lastSenderSeq: null,
     memberships: [],
     lastEnvelope: null,
+    unreadCount: 0,
   }
 }
 

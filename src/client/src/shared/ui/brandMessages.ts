@@ -9,5 +9,8 @@ export const brandMessages = defineMessages({
     phoqueSearching: 'Le phoque SEAL cherche',
     phoqueSleeping: 'Le phoque SEAL dort',
     sealVerified: 'Signature vérifiée',
+    sealPending: 'Vérification en cours',
+    sealChanged: 'Clé modifiée',
+    sealFailed: 'Signature invalide',
   },
 })

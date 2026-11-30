@@ -16,10 +16,7 @@ export interface Member {
   readonly role: MemberRole
 }
 
-/**
- * CNV-04 : une conversation telle que l'appelant la voit. Non-lus, dernier `senderSeq` et dernière enveloppe attendent
- * les messages du lot 4 (ADR 0041, point 7).
- */
+/** CNV-04 : une conversation telle que l'appelant la voit (14.5, ADR 0046). */
 export interface Conversation {
   readonly id: string
   readonly type: ConversationType
@@ -38,6 +35,8 @@ export interface Conversation {
     readonly serverReceivedAt: number
     readonly envelope: Readonly<Record<string, unknown>>
   } | null
+  /** CNV-04 : messages des autres après le pointeur de lecture et l'arrivée du lecteur (ADR 0046). */
+  readonly unreadCount: number
 }
 
 /** ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. */

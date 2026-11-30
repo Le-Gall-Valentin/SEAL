@@ -112,7 +112,8 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
               ? 'w-85 flex-none border-r border-line'
               : variant === 'medium'
                 ? 'w-75 flex-none border-r border-line'
-                : 'flex-1'
+                : // Conv-Telephone-Liste : une ligne trop longue se tronque au lieu d'élargir l'écran.
+                  'min-w-0 flex-1'
           }`}
         >
           {notice && (

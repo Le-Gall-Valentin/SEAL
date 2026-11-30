@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { initialsOf } from '@/entities/account'
+import { useConversations } from '@/entities/conversation'
 import { useReceivedRequests } from '@/entities/friend'
 import { useCurrentAccount } from '@/entities/session'
 import { conversationIdOf, ROUTES, settingsSectionOf } from '@/shared/config'
@@ -9,16 +10,17 @@ import { Avatar, PhoqueHead } from '@/shared/ui'
 import { appShellMessages } from '../i18n'
 import { useRealtimeUpdates } from '../model/useRealtimeUpdates'
 import { ConversationsIcon, FriendsIcon, SettingsIcon } from './icons'
+import { RealtimeBanner } from './RealtimeBanner'
 
 /**
  * Coque du compte actif (ADR 0035, point 3) : navigation principale de la maquette, en rail sur ordinateur (88 px,
  * libellés) et sur tablette (72 px, icônes), en barre du bas sur téléphone. Amis porte la pastille des invitations
- * reçues (FRD-04, ADR 0038) ; les non-lus des conversations attendent le lot 4 (ADR 0041, point 7).
+ * reçues (FRD-04, ADR 0038) ; Conversations, celle des non-lus (CNV-04, ADR 0048).
  */
 export function AppShell() {
   const location = useLocation()
   // TRN-10, ADR 0043 : une seule connexion temps réel, pour tous les écrans du compte actif.
-  useRealtimeUpdates()
+  const realtime = useRealtimeUpdates()
   const params = new URLSearchParams(location.search)
   // Parametres-Telephone-Preferences : une sous-page des paramètres occupe tout l'écran, sans la barre du bas ;
   // Conv-Telephone-Fil de même pour un fil ouvert (ADR 0041, point 1).
@@ -29,6 +31,7 @@ export function AppShell() {
     <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
+        <RealtimeBanner status={realtime} />
         <Outlet />
       </div>
       {!fullScreen && <BottomBar />}
@@ -42,28 +45,54 @@ const DESTINATIONS = [
     label: 'conversations',
     icon: <ConversationsIcon />,
     end: true,
-    counted: false,
+    counter: 'conversations',
   },
-  { to: ROUTES.FRIENDS, label: 'friends', icon: <FriendsIcon />, end: false, counted: true },
-  { to: ROUTES.SETTINGS, label: 'settings', icon: <SettingsIcon />, end: false, counted: false },
+  { to: ROUTES.FRIENDS, label: 'friends', icon: <FriendsIcon />, end: false, counter: 'friends' },
+  { to: ROUTES.SETTINGS, label: 'settings', icon: <SettingsIcon />, end: false, counter: null },
 ] as const
 
-/** FRD-04 : nombre affiché sur la pastille, plafonné à « 99+ » ; rien sans invitation. */
+/** FRD-04, CNV-04 : nombre affiché sur une pastille, plafonné à « 99+ » ; rien à zéro. */
 function badgeOf(count: number): string | null {
   return count === 0 ? null : count > 99 ? '99+' : String(count)
 }
 
-/** Invitations reçues en attente et nom accessible de l'entrée Amis (« Amis, 2 invitations »). */
-function useFriendsEntry() {
+interface CountedEntry {
+  readonly badge: string | null
+  /** Nom accessible : le libellé et le compte (« Amis, 2 invitations »). */
+  readonly name: string
+}
+
+/**
+ * FRD-04 : invitations reçues en attente (modèle Amis-Tablette, ADR 0038) ; CNV-04 : non-lus de toutes les
+ * conversations, nommées comme dans Conv-Tablette (« Conversations, 5 non lus », ADR 0048 décision 17).
+ */
+function useCountedEntries(): Record<'friends' | 'conversations', CountedEntry> {
   const t = useMessages(appShellMessages)
-  const count = useReceivedRequests().data?.length ?? 0
-  const name =
-    count === 0
-      ? t('friends')
-      : count === 1
-        ? t('friendsOne')
-        : t('friendsMany', { count: String(count) })
-  return { badge: badgeOf(count), name }
+  const invitations = useReceivedRequests().data?.length ?? 0
+  const unread = (useConversations().data ?? []).reduce(
+    (total, conversation) => total + conversation.unreadCount,
+    0,
+  )
+  return {
+    friends: {
+      badge: badgeOf(invitations),
+      name:
+        invitations === 0
+          ? t('friends')
+          : invitations === 1
+            ? t('friendsOne')
+            : t('friendsMany', { count: String(invitations) }),
+    },
+    conversations: {
+      badge: badgeOf(unread),
+      name:
+        unread === 0
+          ? t('conversations')
+          : unread === 1
+            ? t('conversationsOne')
+            : t('conversationsMany', { count: String(unread) }),
+    },
+  }
 }
 
 const BADGE =
@@ -72,7 +101,7 @@ const BADGE =
 /** Ordinateur et tablette : rail vertical à gauche. */
 function Rail() {
   const t = useMessages(appShellMessages)
-  const friends = useFriendsEntry()
+  const counted = useCountedEntries()
   return (
     <nav
       aria-label={t('mainNav')}
@@ -91,13 +120,13 @@ function Rail() {
         </span>
       </Link>
       <div className="flex flex-1 flex-col gap-2 lg:gap-1.5">
-        {DESTINATIONS.map(({ counted, ...destination }) => (
+        {DESTINATIONS.map(({ counter, ...destination }) => (
           <RailLink
             key={destination.to}
             {...destination}
             text={t(destination.label)}
-            name={counted ? friends.name : t(destination.label)}
-            badge={counted ? friends.badge : null}
+            name={counter === null ? t(destination.label) : counted[counter].name}
+            badge={counter === null ? null : counted[counter].badge}
           />
         ))}
       </div>
@@ -110,7 +139,7 @@ interface DestinationProps {
   readonly to: string
   /** Libellé visible (ordinateur, barre du bas). */
   readonly text: string
-  /** Nom accessible : le libellé, et les invitations pour Amis. */
+  /** Nom accessible : le libellé, et le compte de la pastille. */
   readonly name: string
   readonly icon: ReactNode
   readonly end: boolean
@@ -160,35 +189,38 @@ function ProfileLink() {
 /** Téléphone : barre du bas, une colonne par destination. */
 function BottomBar() {
   const t = useMessages(appShellMessages)
-  const friends = useFriendsEntry()
+  const counted = useCountedEntries()
   return (
     <nav
       aria-label={t('mainNav')}
       className="sticky bottom-0 grid h-16 flex-none grid-cols-3 border-t border-line bg-surface sm:hidden"
     >
-      {DESTINATIONS.map(({ to, label, icon, end, counted }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          aria-label={counted && friends.badge !== null ? friends.name : undefined}
-          className={({ isActive }) =>
-            `group flex flex-col items-center justify-center gap-0.75 text-[11px] font-semibold no-underline ${
-              isActive ? 'text-accent-text' : 'text-ink-3'
-            }`
-          }
-        >
-          <span className="relative grid h-7.5 w-14 place-items-center rounded-full group-aria-[current=page]:bg-accent-soft">
-            {icon}
-            {counted && friends.badge !== null && (
-              <span aria-hidden="true" className={`${BADGE} -top-1 right-1.5`}>
-                {friends.badge}
-              </span>
-            )}
-          </span>
-          {t(label)}
-        </NavLink>
-      ))}
+      {DESTINATIONS.map(({ to, label, icon, end, counter }) => {
+        const entry = counter === null ? null : counted[counter]
+        return (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            aria-label={entry !== null && entry.badge !== null ? entry.name : undefined}
+            className={({ isActive }) =>
+              `group flex flex-col items-center justify-center gap-0.75 text-[11px] font-semibold no-underline ${
+                isActive ? 'text-accent-text' : 'text-ink-3'
+              }`
+            }
+          >
+            <span className="relative grid h-7.5 w-14 place-items-center rounded-full group-aria-[current=page]:bg-accent-soft">
+              {icon}
+              {entry !== null && entry.badge !== null && (
+                <span aria-hidden="true" className={`${BADGE} -top-1 right-1.5`}>
+                  {entry.badge}
+                </span>
+              )}
+            </span>
+            {t(label)}
+          </NavLink>
+        )
+      })}
     </nav>
   )
 }
