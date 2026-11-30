@@ -1,21 +1,11 @@
-import { Fragment } from 'react'
-import { initialsOf } from '@/entities/account'
-import { type Conversation, memberFirstName } from '@/entities/conversation'
-import { tintOf } from '@/entities/friend'
-import {
-  type ConversationMessages,
-  gapBounds,
-  MessageEntry,
-  type MessageView,
-  type ThreadItem,
-  threadItems,
-} from '@/entities/message'
-import { KeyChangeBanner } from '@/features/accept-key-change'
+import type { Conversation } from '@/entities/conversation'
+import { type ConversationMessages, threadItems } from '@/entities/message'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useNow } from '@/shared/lib'
-import { Avatar, LoadErrorState } from '@/shared/ui'
+import { LoadErrorState } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
 import { useThreadScroll } from '../model/useThreadScroll'
+import { MessageGroup } from './MessageGroup'
 import { ThreadSkeleton } from './ThreadSkeleton'
 
 interface MessageThreadProps {
@@ -32,14 +22,8 @@ interface MessageThreadProps {
 const MINUTE_MS = 60_000
 /** Maquettes Conv-Ordinateur (8, 24, 20 px), Conv-Tablette (8, 16, 16 px) et Conv-Telephone-Fil (8, 14, 14 px). */
 const PADDING = { large: 'px-6 pb-5', medium: 'px-4 pb-4', small: 'px-3.5 pb-3.5' } as const
-/** Mêmes maquettes : marge des groupes (14, 12, 10 px), séparateur de jour (18, 18, 16 px), largeur des bulles. */
-const GROUP_MARGIN = { large: 'mt-3.5', medium: 'mt-3', small: 'mt-2.5' } as const
+/** Mêmes maquettes : séparateur de jour (18, 18, 16 px). */
 const DAY_MARGIN = { large: 'mt-4.5', medium: 'mt-4.5', small: 'mt-4' } as const
-const COLUMN_WIDTH = {
-  large: 'max-w-[min(80%,544px)]',
-  medium: 'max-w-[82%]',
-  small: 'max-w-[82%]',
-} as const
 
 /**
  * CNV-05, CDC 7.7, maquette Conv-Ordinateur : le fil chiffré de la conversation ouverte, en journal (`role="log"`),
@@ -130,86 +114,5 @@ export function MessageThread({
         )}
       </ol>
     </div>
-  )
-}
-
-function MessageGroup({
-  item,
-  conversation,
-  messages,
-  lastKeyChange,
-  onAccept,
-  variant,
-}: {
-  readonly item: Extract<ThreadItem, { kind: 'group' }>
-  readonly conversation: Conversation
-  readonly messages: readonly MessageView[]
-  readonly lastKeyChange: ReadonlyMap<string, string>
-  readonly onAccept: MessageThreadProps['onAccept']
-  readonly variant: MessageThreadProps['variant']
-}) {
-  const group = conversation.type === 'GROUP'
-  const author =
-    item.senderId === null
-      ? undefined
-      : conversation.members.find(
-          (member) => member.userId.toLowerCase() === item.senderId?.toLowerCase(),
-        )
-  const showAvatar = group && !item.mine
-  const nameOf = (userId: string | null) =>
-    userId === null ? undefined : memberFirstName(conversation, userId)
-  const usernameOf = (userId: string | null) =>
-    userId === null
-      ? undefined
-      : conversation.members.find((member) => member.userId.toLowerCase() === userId)?.username
-  return (
-    <li
-      className={`${GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
-    >
-      {showAvatar &&
-        (author === undefined ? (
-          <span className="size-7 flex-none" />
-        ) : (
-          <Avatar
-            initials={initialsOf(author.displayName)}
-            tint={tintOf(author.userId)}
-            size={28}
-          />
-        ))}
-      <div
-        className={`flex ${COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
-      >
-        {item.messages.map((view, index) => {
-          const entry = (
-            <MessageEntry
-              view={view}
-              mine={item.mine}
-              first={index === 0}
-              last={index === item.messages.length - 1}
-              author={showAvatar && index === 0 ? author?.displayName : undefined}
-              senderName={nameOf(view.senderId)}
-              claimedUsername={usernameOf(view.claimedSenderId)}
-              gap={view.status === 'gap' ? gapBounds(messages, view) : null}
-              variant={variant}
-            />
-          )
-          const { senderId, signerIkPublic } = view
-          return view.status === 'key_changed' &&
-            senderId !== null &&
-            signerIkPublic !== null &&
-            lastKeyChange.get(senderId) === view.messageId ? (
-            <KeyChangeBanner
-              key={view.serverSeq}
-              name={nameOf(senderId)}
-              onAccept={() => onAccept(senderId, signerIkPublic)}
-            >
-              {entry}
-            </KeyChangeBanner>
-          ) : (
-            <Fragment key={view.serverSeq}>{entry}</Fragment>
-          )
-        })}
-      </div>
-    </li>
   )
 }

@@ -9,6 +9,7 @@ import {
   isAdmin,
   isGroupNameValid,
   matchConversation,
+  memberOf,
   otherFirstNames,
   seatsLeft,
   sortConversations,
@@ -80,6 +81,15 @@ describe('entities/conversation : règles de la liste et des groupes (CNV-04, CN
       'a',
       'c',
     ])
+  })
+
+  it('CNV-05 : un membre actif se retrouve par son identifiant, quelle que soit la casse ; un ancien membre, non', () => {
+    const group = conversation({
+      members: [member(ME, 'Moi'), member('Camille', 'Camille Tremblay')],
+    })
+
+    expect(memberOf(group, 'camille')?.displayName).toBe('Camille Tremblay')
+    expect(memberOf(group, 'parti')).toBeUndefined()
   })
 
   it('CNV-10 : la recherche porte sur le nom du groupe ou sur l’interlocuteur d’une directe, sans accents', () => {

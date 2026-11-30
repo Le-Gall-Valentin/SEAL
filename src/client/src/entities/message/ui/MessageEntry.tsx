@@ -1,29 +1,8 @@
-import { useMessages } from '@/shared/i18n'
-import { isolate } from '@/shared/lib'
-import { LockIcon, Sceau, type SceauVariant } from '@/shared/ui'
-import { messageMessages } from '../i18n'
-import type { MessageStatus } from '../model/receptionRules'
+import { Sceau, type SceauVariant } from '@/shared/ui'
 import { clockLabel, type SealState, sealOf } from '../model/thread'
-import type { MessageView } from '../model/verifyIncoming'
-
-interface MessageEntryProps {
-  readonly view: MessageView
-  /** Message vérifié de l'utilisateur : bulle à droite. */
-  readonly mine: boolean
-  /** Premier et dernier message de son groupe : forme de la bulle (maquette Conv-Ordinateur). */
-  readonly first: boolean
-  readonly last: boolean
-  /** Nom de l'auteur, en tête du groupe d'un autre membre, dans un groupe. */
-  readonly author?: string | undefined
-  /** Prénom de l'auteur vérifié, pour l'explication ambre ; absent pour un ancien membre. */
-  readonly senderName?: string | undefined
-  /** Identifiant de l'émetteur annoncé par l'enveloppe, s'il est membre (ADR 0048, décision 8). */
-  readonly claimedUsername?: string | undefined
-  /** `gap` : du message précédent du même auteur à celui-ci. */
-  readonly gap?: { readonly from: number; readonly to: number } | null | undefined
-  /** Ordinateur, tablette ou téléphone : le bloc rouge du téléphone est plus large (Conv-Telephone-Fil). */
-  readonly variant?: 'large' | 'medium' | 'small' | undefined
-}
+import { AnomalyWarning } from './AnomalyWarning'
+import { RefusedMessage, UnreadableMessage } from './HiddenMessage'
+import type { MessageEntryProps } from './messageEntryProps'
 
 const SCEAU: Record<SealState, SceauVariant> = {
   verifie: 'verified',
@@ -132,123 +111,6 @@ function Bubble({
           {seal !== null && <Sceau variant={SCEAU[seal]} size={13} />}
         </span>
       </div>
-    </div>
-  )
-}
-
-type Anomaly = Extract<MessageStatus, 'replayed' | 'gap' | 'clock_skew' | 'recipients_mismatch'>
-
-const ANOMALY = {
-  replayed: { title: 'replayedTitle', text: 'replayedText', anonymous: 'replayedTextAnonymous' },
-  gap: { title: 'gapTitle', text: 'gapText', anonymous: 'gapTextAnonymous' },
-  clock_skew: {
-    title: 'clockSkewTitle',
-    text: 'clockSkewText',
-    anonymous: 'clockSkewTextAnonymous',
-  },
-  recipients_mismatch: {
-    title: 'recipientsTitle',
-    text: 'recipientsText',
-    anonymous: 'recipientsTextAnonymous',
-  },
-} as const
-
-/** CDC 7.7, maquette Etats-Securite : avertissement ambre et son explication, au-dessus de la bulle. */
-function AnomalyWarning({
-  status,
-  view,
-  mine,
-  senderName,
-  gap,
-}: MessageEntryProps & { readonly status: Anomaly }) {
-  const t = useMessages(messageMessages)
-  const keys = ANOMALY[status]
-  const title = t(keys.title)
-  const bounds = gap ?? { from: view.serverReceivedAt, to: view.serverReceivedAt }
-  const params = {
-    name: isolate(senderName ?? ''),
-    from: clockLabel(bounds.from),
-    to: clockLabel(bounds.to),
-  }
-  return (
-    <div
-      role="group"
-      aria-label={title}
-      className={`box-border flex max-w-full flex-col gap-0.75 rounded-xl border border-warning-line bg-warning-soft px-3 py-2.25 text-[12.5px] leading-[1.4] ${mine ? 'self-end' : 'self-start'}`}
-    >
-      <span className="text-[13px] font-bold text-warning">{title}</span>
-      <span className="text-ink-2">
-        {senderName === undefined ? t(keys.anonymous, params) : t(keys.text, params)}
-      </span>
-    </div>
-  )
-}
-
-/** CDC 7.7, maquette Etats-Securite : signature invalide ou message altéré, rouge, contenu masqué. */
-/** Bloc rouge : Etats-Securite (ordinateur, tablette) ; Conv-Telephone-Fil, plus large et plus aéré. */
-const REFUSED = {
-  regular: {
-    box: 'max-w-full gap-1.25 rounded-[4px_14px_14px_14px] px-3 py-2.5 text-[12.5px]',
-    title: 'gap-1.5 text-[13px]',
-  },
-  roomy: {
-    box: 'max-w-[88%] gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 text-[13px]',
-    title: 'gap-2 text-[14px]',
-  },
-} as const
-
-function RefusedMessage({
-  status,
-  at,
-  claimedUsername,
-  variant = 'large',
-}: MessageEntryProps & {
-  readonly status: 'signature_invalid' | 'integrity_failed'
-  readonly at: number
-}) {
-  const t = useMessages(messageMessages)
-  const roomy = variant === 'small'
-  const title = status === 'signature_invalid' ? t('signatureInvalidTitle') : t('integrityTitle')
-  return (
-    <div
-      role="group"
-      aria-label={title}
-      className={`box-border flex flex-col self-start border border-danger-line bg-danger-soft leading-[1.4] ${REFUSED[roomy ? 'roomy' : 'regular'].box}`}
-    >
-      <span
-        className={`flex items-center font-bold text-danger ${REFUSED[roomy ? 'roomy' : 'regular'].title}`}
-      >
-        <Sceau variant="failed" size={roomy ? 16 : 14} decorative />
-        {title}
-      </span>
-      <span className="text-ink-2">
-        {status === 'integrity_failed' ? (
-          t('integrityText')
-        ) : claimedUsername === undefined ? (
-          t('signatureInvalidUnknown')
-        ) : (
-          <>
-            {t('signatureInvalidBefore')}
-            <span className="font-mono text-[12px]">{isolate(`@${claimedUsername}`)}</span>
-            {t('signatureInvalidAfter')}
-          </>
-        )}
-      </span>
-      <span className="self-end text-[11.5px] text-ink-3">
-        {t('hiddenAt', { time: clockLabel(at) })}
-      </span>
-    </div>
-  )
-}
-
-/** CDC 7.7, maquette Etats-Securite : aucune clé utilisable ici, gris, sans sceau. */
-function UnreadableMessage({ at }: { readonly at: number }) {
-  const t = useMessages(messageMessages)
-  return (
-    <div className="box-border flex max-w-full items-center gap-2 self-start rounded-[4px_14px_14px_14px] bg-sunken px-3 py-2.25 text-[13.5px] text-ink-3 italic inset-ring inset-ring-line">
-      <LockIcon size={14} />
-      <span>{t('undecryptable')}</span>
-      <span className="text-[11.5px] not-italic">{clockLabel(at)}</span>
     </div>
   )
 }

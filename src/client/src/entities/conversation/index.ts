@@ -28,6 +28,7 @@ export {
   isGroupNameValid,
   matchConversation,
   memberFirstName,
+  memberOf,
   otherFirstNames,
   seatsLeft,
   sortConversations,

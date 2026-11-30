@@ -11,7 +11,7 @@ import { isolate } from '@/shared/lib'
 import { Phoque, PlusIcon } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
 import { OpenConversation } from './OpenConversation'
-import { ThreadSkeleton } from './ThreadSkeleton'
+import { BackIcon, InfoIcon } from './icons'
 
 interface ConversationPanelProps {
   readonly me: string
@@ -123,60 +123,4 @@ const HEADER: Record<ConversationPanelProps['variant'], string> = {
   large: 'gap-2.5 pr-3 pl-4',
   medium: 'gap-2.5 pr-2 pl-3.5',
   small: 'gap-1.5 pr-2.5 pl-1',
-}
-
-/** Maquette Etats : squelette du panneau, sans scintillement quand les animations sont réduites. */
-export function ConversationPanelSkeleton() {
-  const t = useMessages(conversationPanelMessages)
-  const block = 'bg-sunken motion-safe:animate-pulse'
-  return (
-    <div role="img" aria-label={t('loading')} className="flex min-h-0 flex-1 flex-col bg-surface">
-      <div className="flex h-14 flex-none items-center gap-3 border-b border-line px-4">
-        <span className={`size-8.5 flex-none rounded-full ${block}`} />
-        <span className="flex flex-col gap-1.75">
-          <span className={`h-2.75 w-35 rounded-md ${block}`} />
-          <span className={`h-2.25 w-22.5 rounded-md ${block}`} />
-        </span>
-        <span className="flex-1" />
-        <span className={`h-6.5 w-23 rounded-full ${block}`} />
-      </div>
-      <ThreadSkeleton />
-    </div>
-  )
-}
-
-function BackIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M14.5 5.5L8 12l6.5 6.5" />
-    </svg>
-  )
-}
-
-function InfoIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 11v5.5M12 7.8h.01" />
-    </svg>
-  )
 }

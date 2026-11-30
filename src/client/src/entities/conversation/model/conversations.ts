@@ -30,11 +30,15 @@ export function firstNameOf(displayName: string): string {
   return hasVisibleCharacter(first) ? first : displayName
 }
 
+/** CNV-05 : le membre actif d'identifiant `userId` (casse ignorée), ou rien pour un ancien membre. */
+export function memberOf(conversation: Conversation, userId: string): Member | undefined {
+  const wanted = userId.toLowerCase()
+  return conversation.members.find((member) => member.userId.toLowerCase() === wanted)
+}
+
 /** CNV-04, CNV-05 : le prénom d'un membre actif, ou rien pour un ancien membre. */
 export function memberFirstName(conversation: Conversation, userId: string): string | undefined {
-  const member = conversation.members.find(
-    (candidate) => candidate.userId.toLowerCase() === userId.toLowerCase(),
-  )
+  const member = memberOf(conversation, userId)
   return member === undefined ? undefined : firstNameOf(member.displayName)
 }
 
