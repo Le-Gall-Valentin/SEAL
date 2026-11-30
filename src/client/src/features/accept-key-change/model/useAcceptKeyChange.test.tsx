@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
@@ -39,8 +40,11 @@ function setup() {
     },
     close: () => undefined,
   }
+  const client = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+    <QueryClientProvider client={client}>
+      <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+    </QueryClientProvider>
   )
   return { entries, wrapper }
 }

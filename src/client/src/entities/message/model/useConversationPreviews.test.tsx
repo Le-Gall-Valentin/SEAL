@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import type { StoredEnvelope } from '../api/IMessagesApi'
-import { CONV, ME, openings } from './testing/fakeOpen'
+import { useContactRegistry } from '@/entities/contact/@x/message'
+import type { ContactEntry } from '@/shared/crypto'
+import { BOB, BOB_IK, CONV, ME, openings } from './testing/fakeOpen'
 import { item, PERIODS, setup } from './testing/harness'
 import { type PreviewSource, useConversationPreviews } from './useConversationPreviews'
 
@@ -82,5 +84,29 @@ describe('entities/message : aperçus de la liste (CNV-04, ADR 0048 décision 6,
     expect(serials).not.toContain(fresh)
     window.dispatchEvent(new PointerEvent('pointerdown'))
     await expect.poll(() => result.current.get(CONV)?.status).toBe('verified')
+  })
+
+  it('KEY-51, ADR 0048 décision 11 : après l’acceptation de la clé, l’aperçu passe de « Clé modifiée » à vérifié', async () => {
+    const known: ContactEntry = {
+      ownerId: ME,
+      userId: BOB,
+      certSerial: new Uint8Array(16).fill(1),
+      ikPublic: new Uint8Array(32).fill(2),
+      firstSeenAt: 0,
+      verifiedAt: null,
+      pending: null,
+      formerIkPublics: [],
+    }
+    const { wrapper } = setup([], { contacts: new Map([[BOB, known]]) })
+    const list = [source(CONV, item(3))]
+    const { result } = await renderHook(
+      () => ({ previews: useConversationPreviews(list, ME), registry: useContactRegistry(ME) }),
+      { wrapper },
+    )
+    await expect.poll(() => result.current.previews.get(CONV)?.status).toBe('key_changed')
+
+    await result.current.registry.accept(BOB, BOB_IK)
+
+    await expect.poll(() => result.current.previews.get(CONV)?.status).toBe('verified')
   })
 })
