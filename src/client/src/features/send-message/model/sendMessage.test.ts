@@ -188,6 +188,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'key_change_unaccepted',
+      userId: BOB,
     })
     expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
       certSerial: new Uint8Array(16),
