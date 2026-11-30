@@ -1,5 +1,5 @@
 // Dans Chromium : sous Node, TanStack Query se croit côté serveur et ne rejoue jamais rien.
-import { MutationObserver, QueryObserver } from '@tanstack/react-query'
+import { MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { SESSION_QUERY_KEY } from '@/entities/session'
 import { ApiError } from '@/shared/lib'
@@ -27,6 +27,33 @@ describe('Racine de composition : client TanStack Query', () => {
 
     expect(status).toBe('error')
     expect(calls).toBe(1)
+  })
+
+  it('AUTH-52, ADR 0043 point 4 : une liste périmée par une trame ne se relit pas au retour du réseau, sans action', async () => {
+    const client = createQueryClient()
+    // Comme QueryClientProvider : le client suit le focus et le réseau.
+    client.mount()
+    let calls = 0
+    const observer = new QueryObserver(client, {
+      queryKey: ['conversations', 'list'],
+      queryFn: () => {
+        calls += 1
+        return Promise.resolve([])
+      },
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.waitFor(() => {
+      expect(calls).toBe(1)
+    })
+    await client.invalidateQueries({ queryKey: ['conversations'], refetchType: 'none' })
+
+    onlineManager.setOnline(false)
+    onlineManager.setOnline(true)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(calls).toBe(1)
+    unsubscribe()
+    client.unmount()
   })
 
   it("AUTH-20, SEC-10 : une mutation qui échoue n'est pas rejouée, pour ne pas consommer deux fois la limite de débit", async () => {
