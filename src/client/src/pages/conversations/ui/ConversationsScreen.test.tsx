@@ -134,6 +134,16 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await page.viewport(1280, 800)
   })
 
+  it('CNV-04, maquette Conv-Telephone-Liste : une ligne longue se tronque, sans défilement horizontal', async () => {
+    const long = { ...SKI, name: 'Raquetteaufjordetrandonnéehivernalesurlesmontsvalin' }
+    const screen = await renderAt('/', 390, {
+      list: () => Promise.resolve({ items: [long], next: null }),
+    })
+
+    await expect.element(screen.getByRole('link', { name: /Raquetteaufjord/u })).toBeVisible()
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
+  })
+
   it('CNV-04, maquette Etats : sur ordinateur, la liste et « Vos conversations sont scellées » sans conversation choisie', async () => {
     const screen = await renderAt('/', 1440)
 
