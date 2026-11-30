@@ -7,10 +7,11 @@ import {
 } from '@/entities/conversation'
 import { useConversationPreviews } from '@/entities/message'
 import { useMessages } from '@/shared/i18n'
-import { isolate, useNow } from '@/shared/lib'
-import { CrossIcon, LoadErrorState, Phoque, PlusIcon, SearchIcon } from '@/shared/ui'
+import { useNow } from '@/shared/lib'
+import { LoadErrorState, PlusIcon, SearchIcon } from '@/shared/ui'
 import { conversationListMessages } from '../i18n'
 import { ConversationRow } from './ConversationRow'
+import { EmptyState, NoMatchState } from './ListStates'
 import { ListSkeleton } from './ListSkeleton'
 
 /** Ordinateur (dès 1024 px), tablette (dès 640 px) ou téléphone. */
@@ -28,13 +29,6 @@ interface ConversationListProps {
 
 /** SEC-01 : saisie de recherche bornée, comme celle d'Amis (ADR 0038, point 6). */
 const SEARCH_MAX_LENGTH = 64
-// Cartes d'Etats, comme celles d'Amis (ADR 0038, point 9).
-const STATE = 'flex flex-col items-center px-5.5 pt-8 pb-6 text-center'
-const STATE_TITLE = 'm-0 mt-3 text-[18px] font-bold tracking-[-0.01em]'
-const STATE_TEXT = 'm-0 mt-1.5 max-w-65 text-[14px] leading-[1.45] text-pretty text-ink-2'
-const STATE_BUTTON =
-  'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 text-[14.5px] font-semibold'
-
 /** CNV-04 : les heures relatives de la liste (« 25 min ») avancent seules, à la minute. */
 const MINUTE_MS = 60_000
 
@@ -130,37 +124,16 @@ export function ConversationList({
           <ListSkeleton label={t('loading')} />
         )
       ) : loaded.length === 0 ? (
-        <div className={STATE}>
-          <Phoque variant="sleeping" size={96} />
-          <h2 className={STATE_TITLE}>{t('emptyTitle')}</h2>
-          <p className={STATE_TEXT}>{t('emptyText')}</p>
-          <button
-            type="button"
-            onClick={onNew}
-            className={`${STATE_BUTTON} bg-accent text-on-accent hover:bg-accent-hover`}
-          >
-            <PlusIcon />
-            {t('newConversation')}
-          </button>
-        </div>
+        <EmptyState onNew={onNew} />
       ) : shown?.length === 0 ? (
-        <div className={STATE}>
-          <Phoque variant="searching" size={96} />
-          <h2 className={STATE_TITLE}>{t('noMatchTitle')}</h2>
-          <p className={`${STATE_TEXT} wrap-anywhere`}>{t('noMatch', { query: isolate(query) })}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('')
-              // WCAG 2.4.3 : le bouton disparaît avec l'état « Aucun résultat » ; le focus revient à la recherche.
-              searchRef.current?.focus()
-            }}
-            className={`${STATE_BUTTON} bg-surface text-ink inset-ring inset-ring-line-strong`}
-          >
-            <CrossIcon size={18} strokeWidth={1.8} />
-            {t('clearSearch')}
-          </button>
-        </div>
+        <NoMatchState
+          query={query}
+          onClear={() => {
+            setQuery('')
+            // WCAG 2.4.3 : le bouton disparaît avec l'état « Aucun résultat » ; le focus revient à la recherche.
+            searchRef.current?.focus()
+          }}
+        />
       ) : (
         <ul className="m-0 flex min-h-0 list-none flex-col overflow-y-auto px-2 pt-0.5 pb-4">
           {shown?.map((conversation) => (
