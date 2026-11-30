@@ -197,7 +197,7 @@ describe('KEY-06 : certificat enregistré', () => {
       loadCertificate: () => Promise.resolve(undefined),
       loadAuthority: () => Promise.resolve(undefined),
       loadContact: () => Promise.resolve(undefined),
-      saveContact: () => Promise.resolve(),
+      updateContact: () => Promise.reject(new Error('registre absent')),
       close: () => undefined,
     }
 
@@ -222,10 +222,28 @@ describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
   it('KEY-50 : une entrée se relit telle qu’écrite, et un inconnu rend undefined', async () => {
     const store = await freshStore()
 
-    await store.saveContact(entry)
+    await expect(store.updateContact(OTHER_ID, () => entry)).resolves.toEqual(entry)
 
     await expect(store.loadContact(OTHER_ID)).resolves.toEqual(entry)
     await expect(store.loadContact(USER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-50 : deux mises à jour concurrentes partent chacune de l’entrée écrite par l’autre', async () => {
+    const store = await freshStore()
+    const bump = (current: ContactEntry | undefined) => ({
+      ...(current ?? entry),
+      firstSeenAt: (current?.firstSeenAt ?? 0) + 1,
+    })
+
+    await Promise.all([store.updateContact(OTHER_ID, bump), store.updateContact(OTHER_ID, bump)])
+
+    await expect(store.loadContact(OTHER_ID)).resolves.toMatchObject({ firstSeenAt: 2 })
+  })
+
+  it('KEY-50 : une entrée rendue pour un autre identifiant est refusée', async () => {
+    const store = await freshStore()
+
+    await expect(store.updateContact(USER_ID, () => entry)).rejects.toThrow(TypeError)
   })
 
   it.each([
@@ -246,7 +264,7 @@ describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
   ])('KEY-50 : %s n’est pas enregistrée', async (_cas, bad) => {
     const store = await freshStore()
 
-    await expect(store.saveContact(bad)).rejects.toThrow(TypeError)
+    await expect(store.updateContact(bad.userId, () => bad)).rejects.toThrow(TypeError)
     await expect(store.loadContact(bad.userId)).resolves.toBeUndefined()
   })
 
@@ -263,7 +281,7 @@ describe('KEY-50, ADR 0043 point 11 : registre des contacts', () => {
     legacy.close()
 
     const store = await freshStore(name)
-    await store.saveContact(entry)
+    await store.updateContact(OTHER_ID, () => entry)
 
     await expect(store.loadAuthority()).resolves.toEqual(new Uint8Array(32).fill(9))
     await expect(store.loadContact(OTHER_ID)).resolves.toEqual(entry)

@@ -77,7 +77,7 @@ export function authorityStore(publicKey: Uint8Array): KeyStore {
     loadCertificate: () => Promise.resolve(undefined),
     loadAuthority: () => Promise.resolve(Uint8Array.from(publicKey)),
     loadContact: () => Promise.resolve(undefined),
-    saveContact: () => Promise.resolve(),
+    updateContact: () => Promise.reject(new Error('registre absent')),
     close: () => undefined,
   }
 }

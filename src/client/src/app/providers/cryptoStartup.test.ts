@@ -9,7 +9,7 @@ const STORE: KeyStore = {
   loadCertificate: () => Promise.resolve(undefined),
   loadAuthority: () => Promise.resolve(undefined),
   loadContact: () => Promise.resolve(undefined),
-  saveContact: () => Promise.resolve(),
+  updateContact: () => Promise.reject(new Error('registre absent')),
   close: () => undefined,
 }
 

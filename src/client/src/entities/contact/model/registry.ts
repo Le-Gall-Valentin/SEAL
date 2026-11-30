@@ -1,0 +1,58 @@
+import type { ContactEntry, ObservedKey } from '@/shared/crypto'
+
+/** KEY-50, KEY-51 : premier contact, clé connue, ou nouvelle clé qui attend l'acceptation. */
+export type Verdict = 'first' | 'known' | 'changed'
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index])
+}
+
+function copy(key: ObservedKey): ObservedKey {
+  return { certSerial: Uint8Array.from(key.certSerial), ikPublic: Uint8Array.from(key.ikPublic) }
+}
+
+/**
+ * KEY-50, KEY-51 : l'entrée après l'observation de `seen` pour `userId`, et son verdict.
+ * - Premier contact : enregistré tel quel (confiance au premier usage).
+ * - Même IK que l'acceptée : connue ; un nouveau numéro de série (réémission, KEY-33) la suit.
+ * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée.
+ */
+export function observe(
+  userId: string,
+  entry: ContactEntry | undefined,
+  seen: ObservedKey,
+  now: number,
+): { readonly entry: ContactEntry; readonly verdict: Verdict } {
+  if (entry === undefined) {
+    return {
+      entry: { userId, ...copy(seen), firstSeenAt: now, verifiedAt: null, pending: null },
+      verdict: 'first',
+    }
+  }
+  if (sameBytes(entry.ikPublic, seen.ikPublic)) {
+    return {
+      entry: sameBytes(entry.certSerial, seen.certSerial)
+        ? entry
+        : { ...entry, certSerial: Uint8Array.from(seen.certSerial) },
+      verdict: 'known',
+    }
+  }
+  const pending =
+    entry.pending !== null && sameBytes(entry.pending.ikPublic, seen.ikPublic)
+      ? { ...entry.pending, certSerial: Uint8Array.from(seen.certSerial) }
+      : { ...copy(seen), seenAt: now }
+  return { entry: { ...entry, pending }, verdict: 'changed' }
+}
+
+/** KEY-51 : l'utilisateur accepte la nouvelle clé ; elle remplace l'acceptée, et la vérification est à refaire. */
+export function accept(entry: ContactEntry): ContactEntry {
+  if (entry.pending === null) {
+    return entry
+  }
+  return { ...entry, ...copy(entry.pending), verifiedAt: null, pending: null }
+}
+
+/** KEY-51 : l'envoi est bloqué si le contact était vérifié et que sa clé a changé sans acceptation. */
+export function sendBlocked(entry: ContactEntry | undefined): boolean {
+  return entry !== undefined && entry.verifiedAt !== null && entry.pending !== null
+}

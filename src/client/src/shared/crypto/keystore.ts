@@ -65,8 +65,15 @@ export interface KeyStore {
   loadAuthority(): Promise<Uint8Array<ArrayBuffer> | undefined>
   /** KEY-50 : l'entrée du registre de ce contact, ou rien avant le premier contact. */
   loadContact(userId: string): Promise<ContactEntry | undefined>
-  /** KEY-50 : refuse une entrée aux tailles hors du protocole (TypeError). */
-  saveContact(entry: ContactEntry): Promise<void>
+  /**
+   * KEY-50 : lit l'entrée de ce contact et écrit celle que rend `change`, dans une seule transaction : deux onglets
+   * qui observent en même temps partent chacun de l'écriture de l'autre. `change` est synchrone. Refuse (TypeError)
+   * une entrée d'un autre identifiant ou aux tailles hors du protocole, sans rien écrire.
+   */
+  updateContact(
+    userId: string,
+    change: (current: ContactEntry | undefined) => ContactEntry,
+  ): Promise<ContactEntry>
   close(): void
 }
 
@@ -125,9 +132,22 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
     async loadContact(userId) {
       return database.get('contacts', userId)
     },
-    async saveContact(entry) {
-      checkContact(entry)
-      await database.put('contacts', entry)
+    async updateContact(userId, change) {
+      const transaction = database.transaction('contacts', 'readwrite')
+      try {
+        const next = change(await transaction.store.get(userId))
+        if (next.userId !== userId) {
+          throw new TypeError('KEY-50 : entrée rendue pour un autre contact')
+        }
+        checkContact(next)
+        await transaction.store.put(next)
+        await transaction.done
+        return next
+      } catch (error) {
+        transaction.abort()
+        await transaction.done.catch(() => undefined)
+        throw error
+      }
     },
     close: () => {
       database.close()

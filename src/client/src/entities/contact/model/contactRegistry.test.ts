@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import type { ContactEntry, KeyStore } from '@/shared/crypto'
+import { createContactRegistry } from './contactRegistry'
+
+const USER = '0192f7a1-ffff-7000-8000-000000000b0b'
+const key = (ik: number) => ({
+  certSerial: new Uint8Array(16).fill(1),
+  ikPublic: new Uint8Array(32).fill(ik),
+})
+
+function memoryStore(): KeyStore & { readonly entries: Map<string, ContactEntry> } {
+  const entries = new Map<string, ContactEntry>()
+  const never = () => Promise.reject(new Error('hors sujet'))
+  return {
+    entries,
+    loadKeyring: never,
+    saveKeyring: never,
+    loadCertificate: never,
+    loadAuthority: never,
+    loadContact: (userId) => Promise.resolve(entries.get(userId)),
+    updateContact: (userId, change) => {
+      const next = change(entries.get(userId))
+      entries.set(userId, next)
+      return Promise.resolve(next)
+    },
+    close: () => undefined,
+  }
+}
+
+describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => {
+  it('KEY-50 : observer écrit l’entrée et rend le verdict ; relire la rend', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+
+    await expect(registry.observe(USER, key(1))).resolves.toBe('first')
+    await expect(registry.observe(USER, key(1))).resolves.toBe('known')
+    await expect(registry.observe(USER, key(2))).resolves.toBe('changed')
+    await expect(registry.load(USER)).resolves.toMatchObject({ firstSeenAt: 1000 })
+  })
+
+  it('KEY-51 : accepter adopte la clé en attente ; un inconnu ne crée rien', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+    await registry.observe(USER, key(1))
+    await registry.observe(USER, key(2))
+
+    await registry.accept(USER)
+    await registry.accept('0192f7a1-ffff-7000-8000-00000000a11c')
+
+    expect(store.entries.get(USER)?.ikPublic).toEqual(key(2).ikPublic)
+    expect(store.entries.size).toBe(1)
+    await expect(registry.observe(USER, key(2))).resolves.toBe('known')
+  })
+
+  it('KEY-51 : sendBlocked lit l’entrée enregistrée', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+    await registry.observe(USER, key(1))
+    const seen = store.entries.get(USER)
+    if (seen === undefined) throw new Error('entrée attendue')
+    store.entries.set(USER, { ...seen, verifiedAt: 5 })
+    await registry.observe(USER, key(2))
+
+    await expect(registry.sendBlocked(USER)).resolves.toBe(true)
+  })
+})
