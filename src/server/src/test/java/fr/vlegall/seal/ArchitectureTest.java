@@ -170,4 +170,16 @@ class ArchitectureTest {
     void onlySecuritySessionStoresTheSecurityContext() {
         ContextRules.onlySecuritySessionStoresTheSecurityContext(ROOT).check(CLASSES);
     }
+
+    @Test
+    @DisplayName("ADR 0046 (audit, B6) : seul conversations/infrastructure/messaging atteint les ports de messaging")
+    void onlyConversationsReachesMessaging() {
+        ContextRules.onlyConversationsReachesMessaging(ROOT).check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("TRN-14, ADR 0043 (audit, B23) : une trame reçue se traite dans infrastructure/ws de son contexte")
+    void frameHandlersLiveInWsAdapters() {
+        ContextRules.frameHandlersLiveInWsAdapters(ROOT).check(CLASSES);
+    }
 }

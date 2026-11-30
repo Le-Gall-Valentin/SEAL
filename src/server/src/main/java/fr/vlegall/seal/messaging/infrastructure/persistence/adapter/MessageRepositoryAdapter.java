@@ -1,5 +1,7 @@
 package fr.vlegall.seal.messaging.infrastructure.persistence.adapter;
 
+import fr.vlegall.seal.messaging.domain.model.ActivityWindow;
+import fr.vlegall.seal.messaging.domain.model.ConversationActivity;
 import fr.vlegall.seal.messaging.domain.model.ConversationStats;
 import fr.vlegall.seal.messaging.domain.model.Message;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
@@ -99,29 +101,58 @@ public class MessageRepositoryAdapter implements MessageRepository {
                 .list();
     }
 
+    /** CNV-04 : une requête pour toute la page de la liste, au lieu de trois par conversation. */
     @Override
-    public long unreadCount(UUID conversationId, long floor, UUID member) {
-        return jdbc.sql("SELECT count(*) FROM messages WHERE conversation_id = :conversation AND server_seq > :floor"
-                        + " AND sender_id <> :member")
-                .param("conversation", conversationId)
-                .param("floor", floor)
+    public Map<UUID, ConversationActivity> activity(UUID member, List<ActivityWindow> windows) {
+        if (windows.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, ConversationActivity> activities = new HashMap<>();
+        jdbc.sql("SELECT w.cid,"
+                        + " (SELECT count(*) FROM messages u WHERE u.conversation_id = w.cid"
+                        + " AND u.server_seq > w.unread_floor AND u.sender_id <> :member) AS unread,"
+                        + " (SELECT max(s.sender_seq) FROM messages s WHERE s.conversation_id = w.cid"
+                        + " AND s.sender_id = :member) AS last_sender_seq, l.*"
+                        + " FROM unnest(CAST(:ids AS uuid[]), CAST(:joined AS bigint[]), CAST(:floors AS bigint[]))"
+                        + " AS w(cid, joined_seq, unread_floor)"
+                        + " LEFT JOIN LATERAL (SELECT " + COLUMNS + " FROM messages m WHERE m.conversation_id = w.cid"
+                        + " AND m.server_seq > w.joined_seq ORDER BY m.server_seq DESC LIMIT 1) l ON true")
                 .param("member", member)
-                .query(Long.class)
-                .single();
-    }
-
-    @Override
-    public Optional<Message> lastAfter(UUID conversationId, long floor) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM messages WHERE conversation_id = :conversation"
-                        + " AND server_seq > :floor ORDER BY server_seq DESC LIMIT 1")
-                .param("conversation", conversationId)
-                .param("floor", floor)
-                .query(MessageRepositoryAdapter::message)
-                .optional();
+                .param(
+                        "ids",
+                        windows.stream().map(w -> w.conversationId().toString()).toArray(String[]::new))
+                .param(
+                        "joined",
+                        windows.stream()
+                                .mapToLong(ActivityWindow::joinedSeq)
+                                .boxed()
+                                .toArray(Long[]::new))
+                .param(
+                        "floors",
+                        windows.stream()
+                                .mapToLong(ActivityWindow::unreadFloor)
+                                .boxed()
+                                .toArray(Long[]::new))
+                .query((row, number) -> {
+                    Long lastSenderSeq = row.getObject("last_sender_seq", Long.class);
+                    return activities.put(
+                            row.getObject("cid", UUID.class),
+                            new ConversationActivity(
+                                    row.getLong("unread"),
+                                    lastSenderSeq == null ? OptionalLong.empty() : OptionalLong.of(lastSenderSeq),
+                                    row.getObject("id", UUID.class) == null
+                                            ? Optional.empty()
+                                            : Optional.of(message(row, number))));
+                })
+                .list();
+        return activities;
     }
 
     @Override
     public Map<UUID, ConversationStats> stats(Collection<UUID> conversationIds, Instant since) {
+        if (conversationIds.isEmpty()) {
+            return Map.of(); // IN () n'existe pas en SQL
+        }
         Map<UUID, ConversationStats> stats = new HashMap<>();
         jdbc.sql("SELECT conversation_id, max(server_received_at) AS last,"
                         + " count(*) FILTER (WHERE server_received_at >= :since) AS recent"

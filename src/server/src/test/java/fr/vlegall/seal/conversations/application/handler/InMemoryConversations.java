@@ -174,7 +174,14 @@ final class InMemoryConversations {
             @Override
             public Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids) {
                 Map<ConversationId, ReadState> states = new HashMap<>();
-                ids.forEach(id -> states.put(id, new ReadState(0, readPointers.getOrDefault(List.of(id, member), 0L))));
+                // Comme la base : un état pour les seules conversations où le membre est actif.
+                ids.stream()
+                        .filter(id -> findForMember(id, member).isPresent())
+                        .forEach(id -> states.put(
+                                id,
+                                new ReadState(
+                                        joinedSeqs.getOrDefault(List.of(id, member), 0L),
+                                        readPointers.getOrDefault(List.of(id, member), 0L))));
                 return states;
             }
 
@@ -192,6 +199,9 @@ final class InMemoryConversations {
             }
         };
     }
+
+    /** GRP-05 : {@code serverSeq} d'arrivée, par conversation et membre (0 par défaut). */
+    final Map<List<Object>, Long> joinedSeqs = new HashMap<>();
 
     /** CNV-08 : pointeurs de lecture, par conversation et membre. */
     final Map<List<Object>, Long> readPointers = new HashMap<>();

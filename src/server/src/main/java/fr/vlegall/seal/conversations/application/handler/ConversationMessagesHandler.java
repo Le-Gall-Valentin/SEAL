@@ -1,6 +1,8 @@
 package fr.vlegall.seal.conversations.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
+import fr.vlegall.seal.common.ErrorCode;
+import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.ConversationMessagesQuery;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
@@ -24,10 +26,16 @@ public class ConversationMessagesHandler implements ConversationMessagesQuery {
         this.history = history;
     }
 
-    /** CNV-06 : appartenance active vérifiée ici ; GRP-05 : rien d'avant l'arrivée du lecteur. */
+    /**
+     * CNV-05 : {@code before} ou {@code after}, pas les deux ; CNV-06 : appartenance active vérifiée ici ; GRP-05 : rien
+     * d'avant l'arrivée du lecteur.
+     */
     @Override
     @Transactional(readOnly = true)
     public MessagesPage page(UserId reader, ConversationId id, OptionalLong before, OptionalLong after, int limit) {
+        if (before.isPresent() && after.isPresent()) {
+            throw new SealException(ErrorCode.VALIDATION_FAILED, "before", "after");
+        }
         ReadState state = conversations.readStates(reader, List.of(id)).get(id);
         if (state == null) {
             throw new ConversationException.NotFound();

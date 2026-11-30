@@ -20,6 +20,8 @@ import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 class StoreMessageHandlerTest {
@@ -139,5 +141,16 @@ class StoreMessageHandlerTest {
         refused(() -> handler.store("[]", 1, 1, AT), ErrorCode.VALIDATION_FAILED);
         refused(() -> handler.store(ENVELOPE, 0, 1, AT), ErrorCode.VALIDATION_FAILED);
         assertThat(messages.stored).isEmpty();
+    }
+
+    @Test
+    @DisplayName("MSG-20, ADR 0046 (audit, B6) : store exige la transaction de l'appelant, qui tient le verrou de la"
+            + " conversation")
+    void msg20StoreJoinsTheCallersTransaction() throws NoSuchMethodException {
+        Transactional transaction = StoreMessageHandler.class
+                .getMethod("store", String.class, long.class, long.class, Instant.class)
+                .getAnnotation(Transactional.class);
+
+        assertThat(transaction.propagation()).isEqualTo(Propagation.MANDATORY);
     }
 }

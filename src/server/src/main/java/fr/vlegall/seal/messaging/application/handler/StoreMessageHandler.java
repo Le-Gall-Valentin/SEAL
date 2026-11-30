@@ -15,6 +15,7 @@ import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.OptionalLong;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,7 +37,8 @@ public class StoreMessageHandler implements StoreMessageUseCase {
      * ses clés (MSG-24), puis le rejeu (MSG-25, ADR 0046 point 3). Un refus annule toute la transaction.
      */
     @Override
-    @Transactional
+    // ADR 0046 (audit, B6) : dans la transaction de conversations, qui tient le verrou et vient d'allouer serverSeq.
+    @Transactional(propagation = Propagation.MANDATORY)
     public StoredMessage store(String envelopeJson, long senderSeq, long serverSeq, Instant at) {
         Instant receivedAt = at.truncatedTo(ChronoUnit.MILLIS);
         VisibleEnvelope envelope = EnvelopeReader.read(EnvelopeReader.parse(json, envelopeJson), receivedAt);

@@ -1,8 +1,6 @@
 package fr.vlegall.seal.conversations.infrastructure.web;
 
-import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.Page;
-import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.ConversationMessagesQuery;
 import fr.vlegall.seal.conversations.application.port.in.ReadPointerUseCase;
@@ -51,9 +49,6 @@ public class ConversationMessagesController {
             @RequestParam Optional<@PositiveOrZero Long> before,
             @RequestParam Optional<@PositiveOrZero Long> after,
             @RequestParam(defaultValue = "50") @Min(1) @Max(Page.MAX_LIMIT) int limit) {
-        if (before.isPresent() && after.isPresent()) {
-            throw new SealException(ErrorCode.VALIDATION_FAILED, "before", "after");
-        }
         return MessagesPageView.of(
                 messages.page(user, new ConversationId(id), optional(before), optional(after), limit));
     }

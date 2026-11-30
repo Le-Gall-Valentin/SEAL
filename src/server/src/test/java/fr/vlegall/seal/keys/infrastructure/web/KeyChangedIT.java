@@ -1,7 +1,9 @@
 package fr.vlegall.seal.keys.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealServerTest;
 import fr.vlegall.seal.support.TestRelations;
@@ -63,6 +65,35 @@ class KeyChangedIT {
             assertThat(frame.get("type").asString()).isEqualTo("key.changed");
             assertThat(frame.get("payload").get("userId").asString()).isEqualTo(owner.id.toString());
         }
+        assertThat(strangerSocket.next(Duration.ofSeconds(1)))
+                .as("rien pour un inconnu")
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("KEY-34, ADR 0046 : une réinitialisation s'annonce aux contacts ; un refus n'annonce rien")
+    void key34ResetIsAnnouncedAndARefusalIsNot() throws Exception {
+        KeysTestClient owner = KeysTestClient.account(mvc, mail, "kc_raz");
+        KeysTestClient friend = KeysTestClient.account(mvc, mail, "kc_raz_ami");
+        KeysTestClient stranger = KeysTestClient.account(mvc, mail, "kc_raz_inc");
+        TestRelations.befriend(jdbc, owner.id, friend.id);
+        owner.saveVault(KeysTestClient.vault(1, 64, 1));
+        owner.publishIdentity();
+        TestWebSocketClient.Connection friendSocket = connect(friend);
+        TestWebSocketClient.Connection strangerSocket = connect(stranger);
+
+        owner.reset(owner.resetBody(Ed25519.generate(), KeysTestClient.vault(1, 64, 2)))
+                .andExpect(status().isConflict());
+        assertThat(friendSocket.next(Duration.ofSeconds(1)))
+                .as("rien sur un refus")
+                .isNull();
+
+        owner.reset(owner.resetBody(Ed25519.generate(), KeysTestClient.vault(2, 64, 2)))
+                .andExpect(status().isOk());
+
+        JsonNode frame = JSON.readTree(friendSocket.next(WAIT));
+        assertThat(frame.get("type").asString()).isEqualTo("key.changed");
+        assertThat(frame.get("payload").get("userId").asString()).isEqualTo(owner.id.toString());
         assertThat(strangerSocket.next(Duration.ofSeconds(1)))
                 .as("rien pour un inconnu")
                 .isNull();

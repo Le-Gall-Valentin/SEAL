@@ -1,5 +1,7 @@
 package fr.vlegall.seal.messaging.application.handler;
 
+import fr.vlegall.seal.messaging.domain.model.ActivityWindow;
+import fr.vlegall.seal.messaging.domain.model.ConversationActivity;
 import fr.vlegall.seal.messaging.domain.model.ConversationStats;
 import fr.vlegall.seal.messaging.domain.model.Message;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
@@ -65,18 +67,23 @@ final class InMemoryMessages implements MessageRepository {
     }
 
     @Override
-    public long unreadCount(UUID conversationId, long floor, UUID member) {
-        return of(conversationId).stream()
-                .filter(message ->
-                        message.serverSeq() > floor && !message.senderId().equals(member))
-                .count();
-    }
-
-    @Override
-    public Optional<Message> lastAfter(UUID conversationId, long floor) {
-        return of(conversationId).stream()
-                .filter(message -> message.serverSeq() > floor)
-                .reduce((first, second) -> second);
+    public Map<UUID, ConversationActivity> activity(UUID member, List<ActivityWindow> windows) {
+        Map<UUID, ConversationActivity> activities = new HashMap<>();
+        for (ActivityWindow window : windows) {
+            List<Message> messages = of(window.conversationId());
+            activities.put(
+                    window.conversationId(),
+                    new ConversationActivity(
+                            messages.stream()
+                                    .filter(message -> message.serverSeq() > window.unreadFloor()
+                                            && !message.senderId().equals(member))
+                                    .count(),
+                            lastSenderSeq(window.conversationId(), member),
+                            messages.stream()
+                                    .filter(message -> message.serverSeq() > window.joinedSeq())
+                                    .reduce((first, second) -> second)));
+        }
+        return activities;
     }
 
     @Override

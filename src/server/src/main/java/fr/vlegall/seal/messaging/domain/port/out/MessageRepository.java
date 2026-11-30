@@ -1,12 +1,13 @@
 package fr.vlegall.seal.messaging.domain.port.out;
 
+import fr.vlegall.seal.messaging.domain.model.ActivityWindow;
+import fr.vlegall.seal.messaging.domain.model.ConversationActivity;
 import fr.vlegall.seal.messaging.domain.model.ConversationStats;
 import fr.vlegall.seal.messaging.domain.model.Message;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 
@@ -25,11 +26,11 @@ public interface MessageRepository {
     /** CNV-05 : jusqu'à {@code limit} messages de {@code serverSeq} supérieur à {@code low}, les plus anciens, croissants. */
     List<Message> oldestAfter(UUID conversationId, long low, int limit);
 
-    /** CNV-04 : nombre de messages des autres que {@code member} de {@code serverSeq} supérieur à {@code floor}. */
-    long unreadCount(UUID conversationId, long floor, UUID member);
-
-    /** CNV-04 : le dernier message de {@code serverSeq} supérieur à {@code floor}. */
-    Optional<Message> lastAfter(UUID conversationId, long floor);
+    /**
+     * CNV-04 : l'activité de chaque fenêtre, en une lecture : non-lus des autres que {@code member}, dernier
+     * {@code senderSeq} de {@code member} et dernier message visible.
+     */
+    Map<UUID, ConversationActivity> activity(UUID member, List<ActivityWindow> windows);
 
     /** FRD-10 : par conversation, date du dernier message et nombre de messages reçus depuis {@code since}. */
     Map<UUID, ConversationStats> stats(Collection<UUID> conversationIds, Instant since);
