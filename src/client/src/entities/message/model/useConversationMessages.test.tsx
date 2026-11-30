@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import { KeyStoreProvider } from '@/entities/keyring/@x/message'
+import { ClockProvider } from '@/shared/lib'
 import type { ContactEntry, Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
 import type { HistoryPage, IMessagesApi, StoredEnvelope } from '../api/IMessagesApi'
 import { messagesKey, receiveRealtime } from './messageCache'
@@ -22,6 +23,8 @@ interface Fake {
   readonly ik?: Uint8Array
 }
 
+const openings = vi.hoisted(() => ({ count: 0 }))
+
 // CDC 7.7 : la cryptographie est éprouvée dans shared/crypto ; ici, l'enveloppe factice dit ce que l'ouverture rend.
 vi.mock('@/shared/crypto', async (original) => ({
   ...(await original<typeof import('@/shared/crypto')>()),
@@ -29,8 +32,9 @@ vi.mock('@/shared/crypto', async (original) => ({
     _store: unknown,
     _keyring: unknown,
     envelope: { fake: Fake },
-  ): Promise<OpenedMessage> =>
-    Promise.resolve({
+  ): Promise<OpenedMessage> => {
+    openings.count += 1
+    return Promise.resolve({
       status: 'verified',
       message: {
         v: 1,
@@ -51,7 +55,8 @@ vi.mock('@/shared/crypto', async (original) => ({
         signedPayload: new Uint8Array(1),
         signature: new Uint8Array(64),
       },
-    }),
+    })
+  },
 }))
 
 function item(serverSeq: number, fake: Fake = { senderSeq: serverSeq }): StoredEnvelope {
@@ -71,38 +76,56 @@ const PERIODS = [
   { userId: BOB, joinedSeq: 0, leftSeq: null },
 ]
 
-function setup(
-  pages: HistoryPage[],
-  contacts = new Map<string, ContactEntry>(),
-  failingSerial?: string,
-) {
+interface SetupOptions {
+  readonly contacts?: Map<string, ContactEntry>
+  readonly failingSerial?: string
+  readonly missingSerial?: string
+  readonly keyring?: Keyring | undefined
+  readonly history?: IMessagesApi['history']
+}
+
+function setup(pages: HistoryPage[], options: SetupOptions = {}) {
+  const contacts = options.contacts ?? new Map<string, ContactEntry>()
+  const failingSerial = options.failingSerial
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const cursors: unknown[] = []
-  const api: IMessagesApi = {
-    history: (_id, cursor) => {
-      cursors.push(cursor)
-      return Promise.resolve(pages.shift() ?? { items: [], next: null })
+  const serials: string[] = []
+  const clock = {
+    at: RECEIVED,
+    now() {
+      return this.at
     },
+  }
+  const api: IMessagesApi = {
+    history:
+      options.history ??
+      ((_id, cursor) => {
+        cursors.push(cursor)
+        return Promise.resolve(pages.shift() ?? { items: [], next: null })
+      }),
     certificate: (serial) =>
-      serial === failingSerial
+      (serials.push(serial), serial === failingSerial)
         ? Promise.reject(new Error('réseau'))
-        : Promise.resolve({
-            serial,
-            issuerKeyId: 'If4x36FUomE',
-            subjectId: BOB,
-            username: 'bob',
-            ikPublic: 'A'.repeat(43),
-            notBefore: 0,
-            notAfter: RECEIVED * 2,
-            usage: 1,
-            signature: 'A'.repeat(86),
-            revokedAt: null,
-          }),
+        : serial === options.missingSerial
+          ? Promise.resolve(undefined)
+          : Promise.resolve({
+              serial,
+              issuerKeyId: 'If4x36FUomE',
+              subjectId: BOB,
+              username: 'bob',
+              ikPublic: 'A'.repeat(43),
+              notBefore: 0,
+              notAfter: RECEIVED * 2,
+              usage: 1,
+              signature: 'A'.repeat(86),
+              revokedAt: null,
+            }),
     userKeys: () => Promise.reject(new Error('non attendu')),
   }
   const never = () => Promise.reject(new Error('non attendu'))
   const store: KeyStore = {
-    loadKeyring: () => Promise.resolve({ userId: ME } as Keyring),
+    loadKeyring: () =>
+      Promise.resolve('keyring' in options ? options.keyring : ({ userId: ME } as Keyring)),
     saveKeyring: never,
     loadCertificate: never,
     loadAuthority: never,
@@ -116,12 +139,14 @@ function setup(
   }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <KeyStoreProvider api={store}>
-        <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
-      </KeyStoreProvider>
+      <ClockProvider clock={clock}>
+        <KeyStoreProvider api={store}>
+          <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
+        </KeyStoreProvider>
+      </ClockProvider>
     </QueryClientProvider>
   )
-  return { client, cursors, wrapper, contacts }
+  return { client, cursors, wrapper, contacts, serials, clock }
 }
 
 const VIEW: OpenConversation = { id: CONV, lastServerSeq: 10, memberships: PERIODS }
@@ -225,11 +250,16 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
       pending: null,
       formerIkPublics: [],
     }
-    const { wrapper } = setup([{ items: [item(1)], next: null }], new Map([[BOB, known]]))
+    const contacts = new Map([[BOB, known]])
+    const { wrapper } = setup([{ items: [item(1)], next: null }], { contacts })
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
     await expect.poll(() => result.current.messages[0]?.status).toBe('key_changed')
 
-    await result.current.acceptKey(BOB, BOB_IK)
+    expect(result.current.messages[0]?.signerIkPublic).toEqual(BOB_IK)
+
+    // L'acceptation (features/accept-key-change) écrit le registre ; l'entité rejuge l'émetteur.
+    contacts.set(BOB, { ...known, ikPublic: BOB_IK, formerIkPublics: [known.ikPublic] })
+    await result.current.rejudgeSender(BOB)
 
     await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
   })
@@ -239,16 +269,120 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
       ...item(1),
       envelope: { ...item(1).envelope, senderCertSerial: 'CASSECASSECASSECASSE00' },
     }
-    const { wrapper } = setup(
-      [{ items: [broken, item(2)], next: null }],
-      new Map(),
-      'CASSECASSECASSECASSE00',
-    )
+    const { wrapper } = setup([{ items: [broken, item(2)], next: null }], {
+      failingSerial: 'CASSECASSECASSECASSE00',
+    })
 
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
 
     await expect
       .poll(() => result.current.messages.map((message) => message.status))
       .toEqual(['pending', 'verified'])
+  })
+
+  it('ADR 0047 point 1, A06 : un message reçu n’ouvre que lui ; les messages déjà ouverts ne sont pas rouverts', async () => {
+    const { client, wrapper } = setup([{ items: [item(1), item(2), item(3)], next: null }])
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect
+      .poll(() => result.current.messages.filter((m) => m.status === 'verified'))
+      .toHaveLength(3)
+    const before = openings.count
+
+    receiveRealtime(client, { conversationId: CONV, ...item(4) })
+
+    await expect.poll(() => result.current.messages[3]?.status).toBe('verified')
+    expect(openings.count - before).toBe(1)
+  })
+
+  it('7.7 étape 6 : un certificat introuvable (404) rend signature_invalid, sans redemande', async () => {
+    const missing = 'MANQUEMANQUEMANQUE0000'
+    const { wrapper, serials } = setup(
+      [
+        {
+          items: [{ ...item(1), envelope: { ...item(1).envelope, senderCertSerial: missing } }],
+          next: null,
+        },
+      ],
+      { missingSerial: missing },
+    )
+
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+
+    await expect.poll(() => result.current.messages[0]?.status).toBe('signature_invalid')
+    expect(serials.filter((serial) => serial === missing)).toHaveLength(1)
+  })
+
+  it('AUTH-52, ADR 0046 décision 1 : une page passive ne lit pas un certificat inconnu ; la prochaine action le lit', async () => {
+    const { client, wrapper, serials, clock } = setup([{ items: [item(1)], next: null }])
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
+    clock.at += 61_000
+    const fresh = 'NOUVEAUNOUVEAUNOUVEAU0'
+
+    receiveRealtime(client, {
+      conversationId: CONV,
+      ...item(2),
+      envelope: { ...item(2).envelope, senderCertSerial: fresh },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(result.current.messages[1]?.status).toBe('pending')
+    expect(serials).not.toContain(fresh)
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    await expect.poll(() => result.current.messages[1]?.status).toBe('verified')
+  })
+
+  it('TRN-15 : un msg.new reçu pendant le premier chargement n’est pas perdu', async () => {
+    let answer: (page: HistoryPage) => void = () => undefined
+    const { client, wrapper } = setup([], {
+      history: () => new Promise((resolve) => (answer = resolve)),
+    })
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => client.getQueryState(messagesKey(CONV))?.fetchStatus).toBe('fetching')
+
+    receiveRealtime(client, { conversationId: CONV, ...item(2) })
+    answer({ items: [item(1)], next: null })
+
+    await expect.poll(() => result.current.messages.map((m) => m.serverSeq)).toEqual([1, 2])
+  })
+
+  it('KEY-41 : changer de conversation retire aussitôt les textes de la précédente', async () => {
+    const other = '0193a1b2-0000-7000-8000-0000000000dd'
+    const { wrapper } = setup([
+      { items: [item(1)], next: null },
+      { items: [], next: null },
+    ])
+    const { result, rerender } = await renderHook(
+      (props?: { view: OpenConversation }) => useConversationMessages(props?.view ?? VIEW, ME),
+      { wrapper, initialProps: { view: VIEW } },
+    )
+    await expect.poll(() => result.current.messages[0]?.body).toBe('texte secret 1')
+
+    await rerender({ view: { ...VIEW, id: other } })
+
+    await expect.poll(() => result.current.messages).toEqual([])
+  })
+
+  it('A10 : sans trousseau sur l’appareil, rien ne s’ouvre (pending)', async () => {
+    const { wrapper } = setup([{ items: [item(1)], next: null }], { keyring: undefined })
+
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+
+    await expect.poll(() => result.current.messages).toHaveLength(1)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(result.current.messages[0]?.status).toBe('pending')
+  })
+
+  it('CNV-05 : deux demandes de page ancienne simultanées ne lisent qu’une page', async () => {
+    const { cursors, wrapper } = setup([
+      { items: [item(5)], next: 5 },
+      { items: [item(4)], next: null },
+    ])
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => result.current.hasOlder).toBe(true)
+
+    await Promise.all([result.current.loadOlder(), result.current.loadOlder()])
+
+    expect(cursors).toEqual([{}, { before: 5 }])
   })
 })

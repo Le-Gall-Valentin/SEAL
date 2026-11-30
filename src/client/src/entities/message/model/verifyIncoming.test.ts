@@ -139,6 +139,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
         status: 'verified',
         senderId: BOB,
         body: 'bonjour 1',
+        signerIkPublic: null,
       },
     ])
   })
@@ -181,6 +182,8 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
       ikPublic: new Uint8Array(32).fill(7),
     })
     expect(view).toMatchObject({ status: 'key_changed', body: 'bonjour 1' })
+    // ADR 0047 décision 12 : l'IK à montrer, à repasser telle quelle à l'acceptation.
+    expect(view?.signerIkPublic).toEqual(new Uint8Array(32).fill(7))
   })
 
   it('KEY-50 : ses propres messages ne passent pas par le registre', async () => {

@@ -63,6 +63,8 @@ export interface MessageView {
   readonly status: MessageStatus
   readonly senderId: string | null
   readonly body: string | null
+  /** KEY-51, ADR 0047 décision 12 : à l'état `key_changed`, l'IK qui a signé, à montrer puis à repasser à l'acceptation. */
+  readonly signerIkPublic: Uint8Array | null
 }
 
 /** CDC 7.7 : états dont le contenu, bien signé, s'affiche (sous un avertissement ambre hors de `verified`). */
@@ -176,7 +178,11 @@ export interface PeriodsView {
  * CDC 7.7, étapes 2, 8 et 9 (ADR 0047, point 1) : la fenêtre chargée, triée par `serverSeq`, sans doublon de
  * `messageId`, jugée contre les périodes de la vue ; rejouée à chaque page ou vue nouvelle.
  */
-export function present(entries: readonly OpenedEntry[], view: PeriodsView): MessageView[] {
+export function present(
+  entries: readonly OpenedEntry[],
+  view: PeriodsView,
+  unopened: readonly number[] = [],
+): MessageView[] {
   const unique = new Map<string, OpenedEntry>()
   for (const entry of [...entries].sort((left, right) => left.serverSeq - right.serverSeq)) {
     if (!unique.has(entry.messageId)) {
@@ -197,6 +203,7 @@ export function present(entries: readonly OpenedEntry[], view: PeriodsView): Mes
             },
           ],
     ),
+    unopened,
   )
   return loaded.map((entry) => {
     const status = statusOf({
@@ -221,6 +228,7 @@ export function present(entries: readonly OpenedEntry[], view: PeriodsView): Mes
       status,
       senderId: entry.signed?.senderId ?? null,
       body: SHOWN.has(status) ? (entry.signed?.body ?? null) : null,
+      signerIkPublic: status === 'key_changed' ? (entry.signed?.senderKey.ikPublic ?? null) : null,
     }
   })
 }

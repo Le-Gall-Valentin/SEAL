@@ -72,7 +72,10 @@ export function judgeSequence(previous: number | undefined, senderSeq: number): 
   return senderSeq > previous + 1 ? 'gap' : 'ok'
 }
 
-/** ADR 0047, point 1 : la séquence de chaque message de la fenêtre chargée, triée par `serverSeq`. */
+/**
+ * ADR 0047, point 1 : la séquence de chaque message de la fenêtre chargée, triée par `serverSeq`. Un message encore en
+ * attente (`unopened`) entre deux messages d'un émetteur peut être de lui : le trou n'est pas jugé.
+ */
 export function sequenceVerdicts(
   loaded: readonly {
     readonly messageId: string
@@ -80,12 +83,20 @@ export function sequenceVerdicts(
     readonly senderId: string
     readonly senderSeq: number
   }[],
+  unopened: readonly number[] = [],
 ): Map<string, SequenceVerdict> {
-  const last = new Map<string, number>()
+  const last = new Map<string, { readonly senderSeq: number; readonly serverSeq: number }>()
   const verdicts = new Map<string, SequenceVerdict>()
   for (const message of [...loaded].sort((left, right) => left.serverSeq - right.serverSeq)) {
-    verdicts.set(message.messageId, judgeSequence(last.get(message.senderId), message.senderSeq))
-    last.set(message.senderId, Math.max(last.get(message.senderId) ?? 0, message.senderSeq))
+    const previous = last.get(message.senderId)
+    const verdict = judgeSequence(previous?.senderSeq, message.senderSeq)
+    const waiting =
+      previous !== undefined &&
+      unopened.some((seq) => seq > previous.serverSeq && seq < message.serverSeq)
+    verdicts.set(message.messageId, verdict === 'gap' && waiting ? 'ok' : verdict)
+    if (previous === undefined || message.senderSeq > previous.senderSeq) {
+      last.set(message.senderId, { senderSeq: message.senderSeq, serverSeq: message.serverSeq })
+    }
   }
   return verdicts
 }

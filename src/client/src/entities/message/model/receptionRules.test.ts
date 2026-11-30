@@ -113,4 +113,15 @@ describe('entities/message : règles de réception (CDC 7.7)', () => {
     expect(statusOf({ ...fine, sequence: 'gap', clock: 'clock_skew' })).toBe('gap')
     expect(statusOf({ ...fine, clock: 'clock_skew' })).toBe('clock_skew')
   })
+
+  it('7.7 étape 9 : un message encore en attente entre deux messages d’un émetteur suspend le jugement du trou', () => {
+    const loaded = [
+      { messageId: 'm1', serverSeq: 1, senderId: A, senderSeq: 1 },
+      { messageId: 'm3', serverSeq: 3, senderId: A, senderSeq: 3 },
+    ]
+
+    expect(sequenceVerdicts(loaded, [2]).get('m3')).toBe('ok')
+    expect(sequenceVerdicts(loaded, [4]).get('m3')).toBe('gap')
+    expect(sequenceVerdicts(loaded).get('m3')).toBe('gap')
+  })
 })
