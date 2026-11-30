@@ -255,7 +255,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
 
     expect(view?.status).toBe('key_changed')
     expect(given.observe).not.toHaveBeenCalled()
-    expect(given.compare).toHaveBeenCalledOnce()
+    expect(given.compare).toHaveBeenCalledExactlyOnceWith(BOB, expect.anything(), true)
   })
 
   it('KEY-51 : un message recipients_mismatch consulte le registre sans l’écrire', async () => {

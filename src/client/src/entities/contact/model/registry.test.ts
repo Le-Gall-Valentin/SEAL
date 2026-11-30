@@ -82,9 +82,13 @@ describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
     expect(sendBlocked(observe(USER, known(NOW), key(3, 9), NOW).entry)).toBe(true)
   })
 
-  it('KEY-34, KEY-51 : une clé acceptée auparavant reste connue, sans rien changer (historique d’avant une réinitialisation)', () => {
+  it('KEY-34, KEY-51 : une clé acceptée auparavant n’est connue que sous un certificat révoqué (historique d’avant une réinitialisation)', () => {
     const adopted = accept(observe(USER, known(), key(3, 9), NOW + 5).entry, key(3, 9).ikPublic)
 
-    expect(observe(USER, adopted, key(1, 1), NOW + 9)).toEqual({ entry: adopted, verdict: 'known' })
+    expect(observe(USER, adopted, key(1, 1), NOW + 9, true)).toEqual({
+      entry: adopted,
+      verdict: 'known',
+    })
+    expect(observe(USER, adopted, key(1, 1), NOW + 9).verdict).toBe('changed')
   })
 })

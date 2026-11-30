@@ -71,7 +71,11 @@ const PERIODS = [
   { userId: BOB, joinedSeq: 0, leftSeq: null },
 ]
 
-function setup(pages: HistoryPage[], contacts = new Map<string, ContactEntry>()) {
+function setup(
+  pages: HistoryPage[],
+  contacts = new Map<string, ContactEntry>(),
+  failingSerial?: string,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const cursors: unknown[] = []
   const api: IMessagesApi = {
@@ -80,18 +84,20 @@ function setup(pages: HistoryPage[], contacts = new Map<string, ContactEntry>())
       return Promise.resolve(pages.shift() ?? { items: [], next: null })
     },
     certificate: (serial) =>
-      Promise.resolve({
-        serial,
-        issuerKeyId: 'If4x36FUomE',
-        subjectId: BOB,
-        username: 'bob',
-        ikPublic: 'A'.repeat(43),
-        notBefore: 0,
-        notAfter: RECEIVED * 2,
-        usage: 1,
-        signature: 'A'.repeat(86),
-        revokedAt: null,
-      }),
+      serial === failingSerial
+        ? Promise.reject(new Error('réseau'))
+        : Promise.resolve({
+            serial,
+            issuerKeyId: 'If4x36FUomE',
+            subjectId: BOB,
+            username: 'bob',
+            ikPublic: 'A'.repeat(43),
+            notBefore: 0,
+            notAfter: RECEIVED * 2,
+            usage: 1,
+            signature: 'A'.repeat(86),
+            revokedAt: null,
+          }),
     userKeys: () => Promise.reject(new Error('non attendu')),
   }
   const never = () => Promise.reject(new Error('non attendu'))
@@ -225,5 +231,16 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     await result.current.acceptKey(BOB, BOB_IK)
 
     await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
+  })
+
+  it('A10 : un message en erreur (certificat illisible) reste pending sans bloquer les suivants', async () => {
+    const broken = { ...item(1), envelope: { ...item(1).envelope, senderCertSerial: 'CASSE' } }
+    const { wrapper } = setup([{ items: [broken, item(2)], next: null }], new Map(), 'CASSE')
+
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+
+    await expect
+      .poll(() => result.current.messages.map((message) => message.status))
+      .toEqual(['pending', 'verified'])
   })
 })

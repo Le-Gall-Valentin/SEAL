@@ -22,6 +22,7 @@ export function observe(
   entry: ContactEntry | undefined,
   seen: ObservedKey,
   now: number,
+  formerAllowed = false,
 ): { readonly entry: ContactEntry; readonly verdict: Verdict } {
   if (entry === undefined) {
     return {
@@ -44,8 +45,9 @@ export function observe(
       verdict: 'known',
     }
   }
-  // KEY-34 : une IK acceptée auparavant a signé l'historique d'avant une réinitialisation : connue, rien ne change.
-  if (entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic))) {
+  // KEY-34 : une IK acceptée auparavant a signé l'historique d'avant une réinitialisation ; connue sous un certificat
+  // révoqué depuis seulement (`formerAllowed`), rien ne change. Sous un certificat valide, c'est un retour en arrière.
+  if (formerAllowed && entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic))) {
     return { entry, verdict: 'known' }
   }
   const pending =

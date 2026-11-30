@@ -69,6 +69,8 @@ function recheckKey(userId: string) {
  * certificat enregistré à celui que sert le serveur ; un autre mène à `foreign`, donc à IdentityChangedPage.
  */
 export function recheckKeys(client: QueryClient, userId: string): Promise<void> {
+  // Sans observateur, une donnée du cache serait ramassée : le marqueur vit jusqu'à la fin de session (endSession).
+  client.setQueryDefaults(recheckKey(userId), { gcTime: Number.POSITIVE_INFINITY })
   client.setQueryData(recheckKey(userId), true)
   return client.resetQueries({ queryKey: ['keyring', userId], exact: true })
 }

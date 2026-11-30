@@ -5,7 +5,7 @@ import { renderHook } from 'vitest-browser-react'
 import type { KeyStore } from '@/shared/crypto'
 import { ClockProvider, withLock } from '@/shared/lib'
 import { KeysApiProvider } from './keysApiPort'
-import { KEYS_LOCK, useKeyStatus } from './keyStatus'
+import { KEYS_LOCK, recheckKeys, useKeyStatus } from './keyStatus'
 import { KeyStoreProvider } from './keyStorePort'
 import { fakeKeysServer, type FakeKeysServer } from './testing/fakeKeysServer'
 import {
@@ -130,5 +130,16 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
       .poll(() => server.calls.filter((call) => call === 'readOwnKeys').length)
       .toBe(before + 1)
     expect(result.current.status).toBe('ready')
+  })
+
+  it('KEY-34 : le marqueur de relecture n’est jamais ramassé par le cache (la fin de session retire toutes les requêtes)', async () => {
+    const client = new QueryClient()
+
+    await recheckKeys(client, VECTOR_OWNER.userId)
+
+    const marker = client
+      .getQueryCache()
+      .find({ queryKey: ['keyring', VECTOR_OWNER.userId, 'recheck'] })
+    expect(marker?.options.gcTime).toBe(Number.POSITIVE_INFINITY)
   })
 })

@@ -99,7 +99,15 @@ export function useConversationMessages(
         return
       }
       for (const item of toOpen) {
-        const entry = await openEntry({ store, keyring, contacts, certificate }, item, id)
+        let entry: OpenedEntry
+        try {
+          entry = await openEntry({ store, keyring, contacts, certificate }, item, id)
+        } catch {
+          // A10 : une panne (réseau, trousseau) laisse ce message `pending`, rouvert au prochain changement, sans
+          // bloquer les suivants ; échec fermé, rien n'est affiché.
+          started.delete(`${id}:${String(item.serverSeq)}`)
+          continue
+        }
         if (abort.signal.aborted) {
           return
         }
@@ -153,7 +161,7 @@ export function useConversationMessages(
           // Lecture seule : l'acceptation a déjà écrit le registre (même règle qu'openEntry).
           rejudged.set(seq, {
             ...entry,
-            key: await contacts.compare(senderId, entry.signed.senderKey),
+            key: await contacts.compare(senderId, entry.signed.senderKey, entry.signed.revoked),
           })
         }
       }

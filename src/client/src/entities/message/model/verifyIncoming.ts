@@ -37,6 +37,8 @@ interface SignedPart {
   readonly senderId: string
   /** KEY-51 : la clé qui a signé, pour rejuger le registre après une acceptation. */
   readonly senderKey: ObservedKey
+  /** Certificat révoqué depuis la réception : une IK acceptée auparavant y reste connue (KEY-34). */
+  readonly revoked: boolean
   readonly senderSeq: number
   readonly recipientIds: readonly string[]
   readonly body: string
@@ -132,7 +134,7 @@ export async function openEntry(
     message.senderId === deps.keyring.userId.toLowerCase()
       ? 'known'
       : revokedAt !== null || result.status === 'recipients_mismatch'
-        ? await deps.contacts.compare(message.senderId, seen)
+        ? await deps.contacts.compare(message.senderId, seen, revokedAt !== null)
         : await deps.contacts.observe(message.senderId, seen)
   return {
     messageId,
@@ -144,6 +146,7 @@ export async function openEntry(
     signed: {
       senderId: message.senderId,
       senderKey: { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic },
+      revoked: revokedAt !== null,
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
       body: message.body,

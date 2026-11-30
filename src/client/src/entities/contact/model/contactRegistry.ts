@@ -6,8 +6,11 @@ export interface ContactRegistry {
   load(userId: string): Promise<ContactEntry | undefined>
   /** Enregistre la clé vue pour ce contact, en une transaction, et rend le verdict de KEY-50 et KEY-51. */
   observe(userId: string, seen: ObservedKey): Promise<Verdict>
-  /** KEY-51 : le verdict de `seen`, sans rien écrire (message transféré, ADR 0047). */
-  compare(userId: string, seen: ObservedKey): Promise<Verdict>
+  /**
+   * KEY-51 : le verdict de `seen`, sans rien écrire (message transféré, certificat révoqué depuis ; ADR 0047). Une IK
+   * acceptée auparavant n'est connue que si `formerAllowed` (certificat révoqué depuis la réception).
+   */
+  compare(userId: string, seen: ObservedKey, formerAllowed?: boolean): Promise<Verdict>
   /**
    * KEY-51 : adopte la clé en attente si c'est celle que l'utilisateur a vue (`shown`) ; vrai si elle est adoptée.
    * Un contact inconnu reste inconnu.
@@ -28,8 +31,8 @@ export function createContactRegistry(store: KeyStore, now: () => number): Conta
       })
       return verdict
     },
-    async compare(userId, seen) {
-      return observe(userId, await store.loadContact(userId), seen, now()).verdict
+    async compare(userId, seen, formerAllowed = false) {
+      return observe(userId, await store.loadContact(userId), seen, now(), formerAllowed).verdict
     },
     async accept(userId, shown) {
       if ((await store.loadContact(userId)) === undefined) {
