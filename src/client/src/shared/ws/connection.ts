@@ -84,12 +84,17 @@ export interface RealtimeOptions {
 }
 
 export interface RealtimeConnection {
-  /** Envoie une trame et rend la charge de son accusé, ou échoue sur son `error`, une coupure ou 10 s de silence. */
-  send(type: string, payload: Record<string, JsonValue>): Promise<JsonValue>
+  /**
+   * Envoie une trame et rend la charge de son accusé, du type `replyType` (`ack` par défaut, `msg.ack` pour
+   * `msg.send`, ADR 0044), ou échoue sur son `error`, une coupure ou 10 s de silence.
+   */
+  send(type: string, payload: Record<string, JsonValue>, replyType?: string): Promise<JsonValue>
   close(): void
 }
 
 interface Pending {
+  /** Type de la réponse attendue ; une autre ne vaut pas accusé. */
+  readonly expects: string
   readonly resolve: (payload: JsonValue) => void
   readonly reject: (error: Error) => void
   readonly timer: ReturnType<typeof setTimeout>
@@ -154,9 +159,9 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
     options.onEnd(reason)
   }
 
-  const settle = (id: string, outcome: ReplyOutcome) => {
+  const settle = (id: string, type: string, outcome: ReplyOutcome) => {
     const call = pending.get(id)
-    if (call === undefined) {
+    if (call === undefined || (outcome.ok && type !== call.expects)) {
       return
     }
     pending.delete(id)
@@ -185,7 +190,7 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
       options.onOpen()
     }
     if (frame.kind === 'reply') {
-      settle(frame.id, frame.outcome)
+      settle(frame.id, frame.type, frame.outcome)
     } else if (frame.event.type === 'session.revoked') {
       end('session')
     } else {
@@ -240,6 +245,7 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
       }
     }, REPLY_TIMEOUT_MS)
     pending.set(id, {
+      expects: 'pong',
       resolve: () => undefined,
       reject: () => undefined,
       timer,
@@ -277,7 +283,7 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
   open()
 
   return {
-    send(type, payload) {
+    send(type, payload, replyType = 'ack') {
       if (ended || socket === null || !socket.isOpen()) {
         return Promise.reject(new NetworkError())
       }
@@ -287,7 +293,7 @@ export function createRealtimeConnection(options: RealtimeOptions): RealtimeConn
           pending.delete(id)
           reject(new NetworkError())
         }, REPLY_TIMEOUT_MS)
-        pending.set(id, { resolve, reject, timer })
+        pending.set(id, { expects: replyType, resolve, reject, timer })
         write(type, id, payload)
       })
     },

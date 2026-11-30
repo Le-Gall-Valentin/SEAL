@@ -69,7 +69,13 @@ export type ReplyOutcome =
   | { readonly ok: false; readonly code: string; readonly retryAfterSeconds: number | null }
 
 export type ServerFrame =
-  | { readonly kind: 'reply'; readonly id: string; readonly outcome: ReplyOutcome }
+  | {
+      readonly kind: 'reply'
+      readonly id: string
+      /** ADR 0044 : `ack`, ou un nom en `.ack` propre à la demande (`msg.ack`), `pong` ou `error`. */
+      readonly type: 'ack' | 'msg.ack' | 'pong' | 'error'
+      readonly outcome: ReplyOutcome
+    }
   | { readonly kind: 'event'; readonly event: ServerEvent }
 
 function readJson(text: string): unknown {
@@ -89,13 +95,14 @@ export function parseServerFrame(text: string): ServerFrame | null {
     switch (type) {
       case 'ack':
       case 'msg.ack':
-        return { kind: 'reply', id, outcome: { ok: true, payload } }
+        return { kind: 'reply', id, type, outcome: { ok: true, payload } }
       case 'pong':
-        return { kind: 'reply', id, outcome: { ok: true, payload: {} } }
+        return { kind: 'reply', id, type, outcome: { ok: true, payload: {} } }
       case 'error':
         return {
           kind: 'reply',
           id,
+          type,
           outcome: { ok: false, code: payload.code, retryAfterSeconds: payload.retryAfter ?? null },
         }
     }

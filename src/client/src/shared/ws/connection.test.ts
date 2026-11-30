@@ -155,6 +155,22 @@ describe('shared/ws : connexion temps réel (TRN-13, TRN-14, TRN-15, ADR 0043, A
     )
   })
 
+  it('TRN-14, ADR 0044 : une réponse d’un autre type que celui attendu ne vaut pas accusé', async () => {
+    const { connection } = connect()
+    last().accept()
+
+    const sent = connection.send('msg.send', { n: 1 }, 'msg.ack')
+    const id = last().lastId()
+    let settled = false
+    void sent.then(() => (settled = true))
+    last().receive({ type: 'ack', id, payload: { serverSeq: 1 } })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    last().receive({ type: 'msg.ack', id, payload: { serverSeq: 7 } })
+
+    await expect(sent).resolves.toEqual({ serverSeq: 7 })
+  })
+
   it('TRN-14, ADR 0043 : sans réponse en 10 secondes, l’envoi échoue', async () => {
     const { connection } = connect()
     last().accept()

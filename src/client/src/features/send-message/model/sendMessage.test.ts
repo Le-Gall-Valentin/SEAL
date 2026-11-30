@@ -47,7 +47,8 @@ function chosen(recipientId: string): ChosenSubkey {
   }
 }
 
-function setup(overrides: Partial<SendDeps> = {}) {
+function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
+  const counter = { last: reserved }
   const drafts: MessageDraft[] = []
   const transmitted: number[] = []
   const observe = vi.fn<ContactRegistry['observe']>(() => Promise.resolve('known'))
@@ -68,6 +69,10 @@ function setup(overrides: Partial<SendDeps> = {}) {
     userKeys: (userId) => Promise.resolve(served(userId === ME ? 1 : 2)),
     contacts,
     readTarget: () => Promise.resolve({ ...TARGET, lastSenderSeq: 9 }),
+    reserveSeq: (target) => {
+      counter.last = Math.max(counter.last, target.lastSenderSeq ?? 0) + 1
+      return counter.last
+    },
     transmit: (_envelope, senderSeq) => {
       transmitted.push(senderSeq)
       return Promise.resolve(ACK)
@@ -76,7 +81,7 @@ function setup(overrides: Partial<SendDeps> = {}) {
     choose: (_store, _served, recipientId) => Promise.resolve(chosen(recipientId)),
     seal: (_keyring, draft) => {
       drafts.push(draft)
-      return Promise.resolve({ messageId: `m${String(drafts.length)}` } as unknown as EnvelopeWire)
+      return Promise.resolve({ messageId: 'm' } as unknown as EnvelopeWire)
     },
     ...overrides,
   }
@@ -87,7 +92,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
   it('7.5 : destinataires de la vue, émetteur compris, senderSeq suivant, groupSeq 0, puis msg.send', async () => {
     const { deps, drafts, transmitted } = setup()
 
-    const result = await sendMessage(deps, TARGET, 'bonjour', null)
+    const result = await sendMessage(deps, TARGET, 'bonjour')
 
     expect(result).toEqual({ ok: true, senderSeq: 5, ...ACK })
     expect(drafts).toHaveLength(1)
@@ -104,12 +109,51 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toEqual([5])
   })
 
-  it('ADR 0046 décision 3 : senderSeq dépasse aussi le dernier envoyé par cet appareil', async () => {
-    const { deps, transmitted } = setup()
+  it('ADR 0046 décision 3 : senderSeq dépasse aussi le dernier réservé par cet appareil', async () => {
+    const { deps, transmitted } = setup({}, 12)
 
-    await sendMessage(deps, TARGET, 'x', 12)
+    await sendMessage(deps, TARGET, 'x')
 
     expect(transmitted).toEqual([13])
+  })
+
+  it('7.5 étape 3, A06 : deux envois simultanés réservent chacun leur senderSeq', async () => {
+    const { deps, transmitted } = setup()
+
+    await Promise.all([sendMessage(deps, TARGET, 'un'), sendMessage(deps, TARGET, 'deux')])
+
+    expect([...transmitted].sort()).toEqual([5, 6])
+  })
+
+  it.each([
+    ['la lecture des clés', { userKeys: () => Promise.reject(new NetworkError()) }],
+    [
+      'la relecture de la vue',
+      {
+        transmit: () => Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH')),
+        readTarget: () => Promise.reject(new NetworkError()),
+      },
+    ],
+  ])(
+    'TRN-15 : une coupure pendant %s rend network, comme pendant msg.send',
+    async (_cas, overrides) => {
+      const { deps } = setup(overrides)
+
+      await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+        ok: false,
+        reason: 'network',
+      })
+    },
+  )
+
+  it('MSG-27, A08 : un accusé pour un autre messageId est refusé', async () => {
+    const { deps } = setup({ transmit: () => Promise.resolve({ ...ACK, messageId: 'autre' }) })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'ACK_MISMATCH',
+    })
   })
 
   it('7.5 étape 2 : une sous-clé manquante annule l’envoi, « clé indisponible »', async () => {
@@ -120,7 +164,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
           : Promise.resolve(chosen(recipientId)),
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'key_unavailable',
     })
@@ -132,7 +176,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toMatchObject({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({
       reason: 'key_unavailable',
     })
   })
@@ -141,7 +185,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     const { deps, observe, sendBlocked, transmitted } = setup()
     sendBlocked.mockResolvedValue(true)
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'key_change_unaccepted',
     })
@@ -157,7 +201,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       userKeys: () => Promise.resolve(served(9)),
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'identity_replaced',
     })
@@ -177,7 +221,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
         },
       })
 
-      await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toMatchObject({
+      await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({
         ok: true,
         senderSeq: 10,
       })
@@ -194,7 +238,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       },
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'refused',
       code: 'RECIPIENTS_MISMATCH',
@@ -210,7 +254,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       },
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'rate_limited',
       retryAfterSeconds: 3,
@@ -228,7 +272,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
   ])('%s remonte tel quel', async (_cas, error, expected) => {
     const { deps } = setup({ transmit: () => Promise.reject(error) })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual(expected)
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual(expected)
   })
 
   it('KEY-34, ADR 0047 point 6 : CERTIFICATE_REVOKED signale l’identité remplacée', async () => {
@@ -236,7 +280,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       transmit: () => Promise.reject(new ApiError(403, 'CERTIFICATE_REVOKED')),
     })
 
-    await expect(sendMessage(deps, TARGET, 'x', null)).resolves.toEqual({
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'identity_replaced',
     })

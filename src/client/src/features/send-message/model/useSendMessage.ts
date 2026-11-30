@@ -2,12 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { useContactRegistry } from '@/entities/contact'
 import { recheckKeys, useKeyStore } from '@/entities/keyring'
-import { useMessagesApi, userKeysKey } from '@/entities/message'
-import { useRealtimeApi } from '@/entities/session'
+import { readUserKeys, useMessagesApi } from '@/entities/message'
 import { ownCertificateSerial } from '@/shared/crypto'
 import { useClock } from '@/shared/lib'
-import { createSendMessageApi } from '../api/sendMessageApi'
 import { type SendResult, type SendTarget, sendMessage } from './sendMessage'
+import { useSendMessageApi } from './sendMessagePort'
 
 /**
  * CDC 7.5 : l'envoi, action de l'utilisateur. Le dernier `senderSeq` envoyé par cet appareil est gardé par conversation
@@ -17,13 +16,14 @@ export function useSendMessage(
   userId: string,
   readTarget: () => Promise<SendTarget>,
 ): (target: SendTarget, body: string) => Promise<SendResult> {
-  const realtime = useRealtimeApi()
+  const transport = useSendMessageApi()
   const messages = useMessagesApi()
   const store = useKeyStore()
   const contacts = useContactRegistry(userId)
   const client = useQueryClient()
   const clock = useClock()
-  const lastSent = useRef(new Map<string, number>())
+  // ADR 0046 décision 3 : le dernier senderSeq réservé par cet appareil, par conversation.
+  const reserved = useRef(new Map<string, number>())
 
   return useCallback(
     async (target, body) => {
@@ -35,33 +35,28 @@ export function useSendMessage(
         identityReplaced()
         return { ok: false, reason: 'identity_replaced' }
       }
-      const transport = createSendMessageApi(realtime)
-      const result = await sendMessage(
+      return sendMessage(
         {
           store,
           keyring,
           now: () => clock.now(),
           ownSerial: () => ownCertificateSerial(store, userId),
-          userKeys: (memberId, fresh) =>
-            client.query({
-              queryKey: userKeysKey(memberId),
-              queryFn: ({ signal }) => messages.userKeys(memberId, signal),
-              staleTime: fresh ? 0 : Number.POSITIVE_INFINITY,
-            }),
+          userKeys: (memberId, fresh) => readUserKeys(client, messages, memberId, fresh),
           contacts,
           readTarget,
+          reserveSeq: (current) => {
+            const next =
+              Math.max(reserved.current.get(current.id) ?? 0, current.lastSenderSeq ?? 0) + 1
+            reserved.current.set(current.id, next)
+            return next
+          },
           transmit: (envelope, senderSeq) => transport.transmit(envelope, senderSeq),
           identityReplaced,
         },
         target,
         body,
-        lastSent.current.get(target.id) ?? null,
       )
-      if (result.ok) {
-        lastSent.current.set(target.id, result.senderSeq)
-      }
-      return result
     },
-    [client, clock, contacts, messages, readTarget, realtime, store, userId],
+    [client, clock, contacts, messages, readTarget, store, transport, userId],
   )
 }

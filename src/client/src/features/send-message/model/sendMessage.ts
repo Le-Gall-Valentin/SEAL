@@ -53,6 +53,11 @@ export interface SendDeps {
   readonly contacts: ContactRegistry
   /** Relit la vue de la conversation (membres, dernier `senderSeq`). */
   readonly readTarget: () => Promise<SendTarget>
+  /**
+   * ADR 0046 décision 3 : réserve, de façon synchrone, le `senderSeq` suivant pour cette conversation (au-delà du
+   * dernier de la vue et du dernier réservé par cet appareil) ; deux envois simultanés en reçoivent deux distincts.
+   */
+  readonly reserveSeq: (target: SendTarget) => number
   /** `msg.send`, puis son accusé ; lève ApiError (trame `error`) ou NetworkError. */
   readonly transmit: (envelope: EnvelopeWire, senderSeq: number) => Promise<SendAck>
   /** KEY-34 : l'identité de cet appareil a été remplacée ailleurs. */
@@ -119,7 +124,22 @@ export async function sendMessage(
   deps: SendDeps,
   target: SendTarget,
   body: string,
-  lastSent: number | null,
+): Promise<SendResult> {
+  try {
+    return await sendWithOneRetry(deps, target, body)
+  } catch (error) {
+    // TRN-15 : une coupure, à n'importe quelle étape (clés, vue, accusé), rend le même résultat.
+    if (error instanceof NetworkError) {
+      return { ok: false, reason: 'network' }
+    }
+    throw error
+  }
+}
+
+async function sendWithOneRetry(
+  deps: SendDeps,
+  target: SendTarget,
+  body: string,
 ): Promise<SendResult> {
   let current = target
   for (let attempt = 0; ; attempt += 1) {
@@ -130,7 +150,7 @@ export async function sendMessage(
       }
       return { ok: false, reason: prepared.reason }
     }
-    const senderSeq = Math.max(current.lastSenderSeq ?? 0, lastSent ?? 0) + 1
+    const senderSeq = deps.reserveSeq(current)
     // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
     const envelope = await (deps.seal ?? sealMessage)(deps.keyring, {
       conversationId: current.id,
@@ -143,11 +163,13 @@ export async function sendMessage(
       recipients: prepared.recipients,
     })
     try {
-      return { ok: true, senderSeq, ...(await deps.transmit(envelope, senderSeq)) }
-    } catch (error) {
-      if (error instanceof NetworkError) {
-        return { ok: false, reason: 'network' }
+      const ack = await deps.transmit(envelope, senderSeq)
+      // MSG-27, A08 : un accusé vaut pour l'enveloppe envoyée, et pour elle seule.
+      if (ack.messageId !== envelope.messageId) {
+        return { ok: false, reason: 'refused', code: 'ACK_MISMATCH' }
       }
+      return { ok: true, senderSeq, ...ack }
+    } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error
       }

@@ -114,7 +114,7 @@ describe('entities/session : connexion temps réel (TRN-10)', () => {
     await expect(api.send('msg.send', { senderSeq: 1 })).rejects.toThrow()
     const disconnect = api.connect(listener())
     handlers?.onOpen()
-    const sent = api.send('msg.send', { senderSeq: 1 })
+    const sent = api.send('msg.send', { senderSeq: 1 }, 'msg.ack')
     const frame = JSON.parse(written.at(-1) ?? '{}') as { type: string; id: string }
     handlers?.onMessage(
       JSON.stringify({ type: 'msg.ack', id: frame.id, payload: { serverSeq: 7 } }),

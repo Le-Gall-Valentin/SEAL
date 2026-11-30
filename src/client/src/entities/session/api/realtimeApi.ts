@@ -32,8 +32,10 @@ export function createRealtimeApi(
         }
       }
     },
-    send(type, payload) {
-      return current === null ? Promise.reject(new NetworkError()) : current.send(type, payload)
+    send(type, payload, replyType) {
+      return current === null
+        ? Promise.reject(new NetworkError())
+        : current.send(type, payload, replyType)
     },
   }
 }

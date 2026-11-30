@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
-import { type IRealtimeApi, RealtimeApiProvider } from '@/entities/session'
 import type { ChosenSubkey, Keyring, KeyStore } from '@/shared/crypto'
+import type { IRealtimeApi } from '@/entities/session'
+import { createSendMessageApi } from '../api/sendMessageApi'
+import { SendMessageApiProvider } from './sendMessagePort'
 import type { SendTarget } from './sendMessage'
 import { useSendMessage } from './useSendMessage'
 
@@ -31,7 +33,7 @@ vi.mock('@/shared/crypto', async (original) => ({
 
 const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: null }
 
-function setup(keyring: Keyring | undefined) {
+function setup(keyring: Keyring | undefined, missingMember?: string) {
   const client = new QueryClient()
   const sent: unknown[] = []
   const realtime: IRealtimeApi = {
@@ -59,7 +61,8 @@ function setup(keyring: Keyring | undefined) {
   const messages: IMessagesApi = {
     history: () => Promise.reject(new Error('non attendu')),
     certificate: () => Promise.reject(new Error('non attendu')),
-    userKeys: () => Promise.resolve({ certificate, subkeys: [] }),
+    userKeys: (userId) =>
+      Promise.resolve(userId === missingMember ? undefined : { certificate, subkeys: [] }),
   }
   const never = () => Promise.reject(new Error('non attendu'))
   const store: KeyStore = {
@@ -84,11 +87,11 @@ function setup(keyring: Keyring | undefined) {
   }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <RealtimeApiProvider api={realtime}>
+      <SendMessageApiProvider api={createSendMessageApi(realtime)}>
         <MessagesApiProvider api={messages}>
           <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
         </MessagesApiProvider>
-      </RealtimeApiProvider>
+      </SendMessageApiProvider>
     </QueryClientProvider>
   )
   return { client, sent, wrapper }
@@ -128,5 +131,21 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
 
     expect(sent).toEqual([])
     expect(client.getQueryData(['keyring', ME, 'recheck'])).toBe(true)
+  })
+
+  it('7.5 étape 2 : un membre sans clés servies (404) rend key_unavailable, sans exception', async () => {
+    const { sent, wrapper } = setup(
+      { userId: ME, identityPublicKey: IK, subkeys: [], createdAt: 0 },
+      BOB,
+    )
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await expect(result.current(TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'key_unavailable',
+    })
+    expect(sent).toEqual([])
   })
 })

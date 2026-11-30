@@ -9,6 +9,8 @@ import {
   SessionApiProvider,
 } from '@/entities/session'
 import { type IMessagesApi, MessagesApiProvider, messagesKey } from '@/entities/message'
+import { KeyStoreProvider } from '@/entities/keyring'
+import type { KeyStore } from '@/shared/crypto'
 import { ClockProvider } from '@/shared/lib'
 import { useRealtimeUpdates } from './useRealtimeUpdates'
 
@@ -29,15 +31,39 @@ function act(): void {
 }
 
 /** Les deux listes, montées comme à l'écran, avec le nombre de lectures de chacune. */
+const ME = '0192f7a1-0000-7000-8000-0000000000a1'
+const never = () => Promise.reject(new Error('non attendu'))
+const STORE: KeyStore = {
+  loadKeyring: never,
+  saveKeyring: never,
+  loadCertificate: never,
+  loadAuthority: never,
+  loadContact: () => Promise.resolve(undefined),
+  updateContact: never,
+  close: () => undefined,
+}
+
 async function mount() {
   const realtime = fakeRealtime()
   const client = new QueryClient()
+  client.setQueryData(['session', 'me'], {
+    id: ME,
+    username: 'moi',
+    displayName: 'Moi',
+    email: 'm@x.fr',
+    status: 'ACTIVE',
+    verification: { codeExpiresAt: null },
+  })
+  const keyReads: string[] = []
   const reads = { friends: vi.fn(), conversations: vi.fn() }
   const history = vi.fn<IMessagesApi['history']>(() => Promise.resolve({ items: [], next: null }))
   const messages: IMessagesApi = {
     history,
     certificate: () => Promise.reject(new Error('non attendu')),
-    userKeys: () => Promise.reject(new Error('non attendu')),
+    userKeys: (userId) => {
+      keyReads.push(userId)
+      return Promise.resolve(undefined)
+    },
   }
   const clock = {
     at: Date.now(),
@@ -53,7 +79,9 @@ async function mount() {
             api={{ me: () => Promise.resolve(null), reloadCsrf: () => Promise.resolve() }}
           >
             <RealtimeApiProvider api={realtime.api}>
-              <MessagesApiProvider api={messages}>{children}</MessagesApiProvider>
+              <MessagesApiProvider api={messages}>
+                <KeyStoreProvider api={STORE}>{children}</KeyStoreProvider>
+              </MessagesApiProvider>
             </RealtimeApiProvider>
           </SessionApiProvider>
         </ClockProvider>
@@ -75,7 +103,7 @@ async function mount() {
     expect(reads.friends).toHaveBeenCalledOnce()
     expect(reads.conversations).toHaveBeenCalledOnce()
   })
-  return { realtime, reads, client, clock, history }
+  return { realtime, reads, client, clock, history, keyReads }
 }
 
 describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)', () => {
@@ -187,6 +215,45 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
 
     await vi.waitFor(() => {
       expect(history).toHaveBeenCalledWith('c1', { after: 4 })
+    })
+  })
+
+  it('KEY-51 : key.changed d’un contact relit ses clés sous la garde d’activité, pour l’inscrire au registre', async () => {
+    const { realtime, keyReads } = await mount()
+
+    act()
+    realtime.listener()?.onEvent({ type: 'key.changed', userId: 'u1' })
+
+    await vi.waitFor(() => {
+      expect(keyReads).toEqual(['u1'])
+    })
+  })
+
+  it('KEY-34 : key.changed pour soi relance la vérification des clés de l’appareil', async () => {
+    const { realtime, client, keyReads } = await mount()
+
+    realtime.listener()?.onEvent({ type: 'key.changed', userId: ME })
+
+    await vi.waitFor(() => {
+      expect(client.getQueryData(['keyring', ME, 'recheck'])).toBe(true)
+    })
+    expect(keyReads).toEqual([])
+  })
+
+  it('TRN-15, A10 : un rattrapage en échec ne laisse aucun rejet non géré et repart à la prochaine action', async () => {
+    const { realtime, client, history } = await mount()
+    client.setQueryData(messagesKey('c1'), { items: [ENVELOPE], older: null })
+    history.mockRejectedValueOnce(new Error('réseau'))
+
+    act()
+    realtime.listener()?.onOpen()
+    await vi.waitFor(() => {
+      expect(history).toHaveBeenCalledTimes(1)
+    })
+    act()
+
+    await vi.waitFor(() => {
+      expect(history).toHaveBeenCalledTimes(2)
     })
   })
 })

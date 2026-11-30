@@ -8,6 +8,7 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     expect(parseServerFrame(JSON.stringify({ type: 'ack', id: 'c1', payload: { n: 1 } }))).toEqual({
       kind: 'reply',
       id: 'c1',
+      type: 'ack',
       outcome: { ok: true, payload: { n: 1 } },
     })
     expect(
@@ -21,11 +22,13 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     ).toEqual({
       kind: 'reply',
       id: 'c2',
+      type: 'error',
       outcome: { ok: false, code: 'RATE_LIMITED', retryAfterSeconds: 3 },
     })
     expect(parseServerFrame(JSON.stringify({ type: 'pong', id: 'c3', payload: {} }))).toEqual({
       kind: 'reply',
       id: 'c3',
+      type: 'pong',
       outcome: { ok: true, payload: {} },
     })
   })
@@ -83,6 +86,7 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     expect(parseServerFrame(JSON.stringify({ type: 'msg.ack', id: 'm-1', payload }))).toEqual({
       kind: 'reply',
       id: 'm-1',
+      type: 'msg.ack',
       outcome: { ok: true, payload },
     })
   })

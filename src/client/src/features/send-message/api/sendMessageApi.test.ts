@@ -9,8 +9,8 @@ function realtime(reply: unknown): IRealtimeApi & { readonly sent: unknown[] } {
   return {
     sent,
     connect: () => () => undefined,
-    send: (type, payload) => {
-      sent.push({ type, payload })
+    send: (type, payload, replyType) => {
+      sent.push({ type, payload, replyType })
       return Promise.resolve(JSON.parse(JSON.stringify(reply)) as never)
     },
   }
@@ -31,7 +31,9 @@ describe('features/send-message : trame msg.send (MSG-27, ADR 0046)', () => {
       serverSeq: 7,
       serverReceivedAt: Date.parse('2026-11-29T10:00:00.123Z'),
     })
-    expect(api.sent).toEqual([{ type: 'msg.send', payload: { envelope: ENVELOPE, senderSeq: 3 } }])
+    expect(api.sent).toEqual([
+      { type: 'msg.send', payload: { envelope: ENVELOPE, senderSeq: 3 }, replyType: 'msg.ack' },
+    ])
   })
 
   it.each([

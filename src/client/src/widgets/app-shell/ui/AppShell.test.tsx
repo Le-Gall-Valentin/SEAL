@@ -1,3 +1,4 @@
+import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -41,6 +42,18 @@ const messages: IMessagesApi = {
   history: () => Promise.resolve({ items: [], next: null }),
   certificate: () => Promise.resolve(undefined),
   userKeys: () => Promise.resolve(undefined),
+}
+
+const refuse = () => Promise.reject(new Error('non attendu'))
+// Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis un widget (ADR 0012).
+const store: Parameters<typeof KeyStoreProvider>[0]['api'] = {
+  loadKeyring: refuse,
+  saveKeyring: refuse,
+  loadCertificate: refuse,
+  loadAuthority: refuse,
+  loadContact: () => Promise.resolve(undefined),
+  updateContact: refuse,
+  close: () => undefined,
 }
 
 const realtime: IRealtimeApi = {
@@ -90,7 +103,9 @@ async function renderAt(
         >
           <RealtimeApiProvider api={realtime}>
             <MessagesApiProvider api={messages}>
-              <RouterProvider router={router} />
+              <KeyStoreProvider api={store}>
+                <RouterProvider router={router} />
+              </KeyStoreProvider>
             </MessagesApiProvider>
           </RealtimeApiProvider>
         </FriendsApiProvider>

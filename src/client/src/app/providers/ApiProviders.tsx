@@ -46,6 +46,7 @@ import { type IVerifyEmailApi, VerifyEmailApiProvider } from '@/features/verify-
 import { type IStartDirectApi, StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { type IRemoveMemberApi, RemoveMemberApiProvider } from '@/features/remove-group-member'
 import { type IRenameGroupApi, RenameGroupApiProvider } from '@/features/rename-group'
+import { type ISendMessageApi, SendMessageApiProvider } from '@/features/send-message'
 
 /** Les ports des tranches ; la racine de composition leur donne leurs adaptateurs, les tests des doublures. */
 export interface Apis {
@@ -79,6 +80,7 @@ export interface Apis {
   readonly leaveGroup: ILeaveGroupApi
   readonly realtime: IRealtimeApi
   readonly messages: IMessagesApi
+  readonly sendMessage: ISendMessageApi
 }
 
 interface ApiProvidersProps {
@@ -94,6 +96,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     (inner) => <SessionApiProvider api={apis.session}>{inner}</SessionApiProvider>,
     (inner) => <RealtimeApiProvider api={apis.realtime}>{inner}</RealtimeApiProvider>,
     (inner) => <MessagesApiProvider api={apis.messages}>{inner}</MessagesApiProvider>,
+    (inner) => <SendMessageApiProvider api={apis.sendMessage}>{inner}</SendMessageApiProvider>,
     (inner) => <AuthorityApiProvider api={apis.authority}>{inner}</AuthorityApiProvider>,
     (inner) => <KeysApiProvider api={apis.keys}>{inner}</KeysApiProvider>,
     (inner) => (

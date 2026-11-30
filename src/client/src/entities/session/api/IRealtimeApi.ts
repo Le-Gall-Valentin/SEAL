@@ -22,5 +22,5 @@ export interface IRealtimeApi {
    * MSG-27, ADR 0044 : envoie une trame sur la connexion ouverte et rend la charge de son accusé ; échoue sur son
    * `error` (ApiError), sans connexion ouverte, sur une coupure ou après 10 s de silence (NetworkError).
    */
-  send(type: string, payload: Record<string, JsonValue>): Promise<JsonValue>
+  send(type: string, payload: Record<string, JsonValue>, replyType?: string): Promise<JsonValue>
 }

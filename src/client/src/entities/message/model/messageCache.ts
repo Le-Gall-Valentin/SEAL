@@ -143,3 +143,21 @@ export async function catchUpAll(
     .filter((id): id is string => typeof id === 'string')
   await Promise.all(loaded.map((id) => catchUp(client, api, id)))
 }
+
+/**
+ * API-02, KEY-20 : les clés servies d'un membre, en cache par membre ; `fresh` relit le serveur. TanStack refuse
+ * `undefined` : un 404 se garde en `null`, puis redevient `undefined`.
+ */
+export async function readUserKeys(
+  client: QueryClient,
+  api: Pick<IMessagesApi, 'userKeys'>,
+  userId: string,
+  fresh: boolean,
+): Promise<Awaited<ReturnType<IMessagesApi['userKeys']>>> {
+  const keys = await client.query({
+    queryKey: userKeysKey(userId),
+    queryFn: async ({ signal }) => (await api.userKeys(userId, signal)) ?? null,
+    staleTime: fresh ? 0 : Number.POSITIVE_INFINITY,
+  })
+  return keys ?? undefined
+}

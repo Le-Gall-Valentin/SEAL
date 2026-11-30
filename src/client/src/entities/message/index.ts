@@ -12,6 +12,7 @@ export {
   markKeysStale,
   MESSAGES_ROOT_KEY,
   messagesKey,
+  readUserKeys,
   receiveRealtime,
   userKeysKey,
 } from './model/messageCache'
