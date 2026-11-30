@@ -343,4 +343,31 @@ class SchemaMigrationIT {
             jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
+
+    @Test
+    @DisplayName("FRD-10, ADR 0046 : les statistiques lisent l'index (conversation_id, server_received_at) (V5)")
+    void frd10StatsIndex() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE indexname = 'messages_received'", String.class))
+                .isEqualTo("CREATE INDEX messages_received ON public.messages"
+                        + " USING btree (conversation_id, server_received_at)");
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (point 4) : une seule période ouverte par membre, garantie par la base (V5)")
+    void adr0046OneOpenPeriodPerMember() {
+        UUID alice = insertUser("periode_unique");
+        UUID group = jdbc.queryForObject(
+                "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id",
+                UUID.class,
+                alice);
+        jdbc.update(
+                "INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 0)", group, alice);
+
+        assertThatThrownBy(() -> jdbc.update(
+                        "INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 3)",
+                        group,
+                        alice))
+                .isInstanceOf(DataAccessException.class);
+    }
 }

@@ -46,8 +46,8 @@ public interface ConversationRepository {
     boolean shareActiveGroup(UserId a, UserId b);
 
     /**
-     * ADR 0046 (point 5) : vrai si {@code owner} est ou a été membre d'une conversation où {@code caller} est actif,
-     * directe comprise.
+     * ADR 0046 (points 5 et 7) : vrai si {@code owner} est ou a été membre d'une conversation où {@code caller} est actif,
+     * directe comprise, pendant une période qui recoupe ce que {@code caller} voit.
      */
     boolean everShared(UserId caller, UserId owner);
 

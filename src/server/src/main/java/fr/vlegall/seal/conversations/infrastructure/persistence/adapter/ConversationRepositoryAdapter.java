@@ -203,9 +203,11 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
 
     @Override
     public boolean everShared(UserId caller, UserId owner) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM conversation_members x JOIN conversation_members y"
-                        + " ON x.conversation_id = y.conversation_id"
-                        + " WHERE x.user_id = :caller AND x.left_at IS NULL AND y.user_id = :owner)")
+        // ADR 0046 (point 7) : une période du titulaire qui recoupe ce que voit l'appelant, actif dans la conversation.
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM conversation_members x JOIN membership_periods p"
+                        + " ON p.conversation_id = x.conversation_id"
+                        + " WHERE x.user_id = :caller AND x.left_at IS NULL AND p.user_id = :owner"
+                        + " AND (p.left_seq IS NULL OR p.left_seq > x.joined_seq))")
                 .param("caller", caller.value())
                 .param("owner", owner.value())
                 .query(Boolean.class)

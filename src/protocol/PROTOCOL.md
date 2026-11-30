@@ -545,7 +545,9 @@ wrap = uuid(recipientId) || bytes(ekId) || bytes(enc) || bytes(wrappedCek)
 ```
 
 Les encapsulations sont triées par ordre des octets de `recipientId` : leur ordre dans l'enveloppe ne compte pas.
-`envelope.json` donne `envelopeHash` de son enveloppe principale, vérifié en Java et en TypeScript.
+`envelope.json` donne `envelopeHash` de son enveloppe principale, et `envelopeHashSorting` : une enveloppe visible dont
+deux destinataires diffèrent au premier octet, de part et d'autre de `0x80`, donnés dans l'ordre inverse du tri, avec
+son empreinte. Un tri signé la manque. Les deux sont vérifiés en Java et en TypeScript.
 
 ## 7. Trames WebSocket (CDC 12.2 ; TRN-10 à TRN-15, ADR 0043)
 
@@ -601,8 +603,14 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
   `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope }` à toutes les connexions des
   membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046, point 1). Le jeton
   d'horodatage (NR-03) arrivera au lot 5. Une trame `msg.send` prolonge la session (AUTH-52).
+- Sur la connexion qui envoie, `msg.new` peut arriver avant `msg.ack` : le client dédoublonne par `messageId`.
+- Un rejeu plus de 5 minutes après l'envoi reçoit `VALIDATION_FAILED` (fenêtre de MSG-25, contrôlée d'abord), et non
+  `DUPLICATE_MESSAGE` (ADR 0046, décision 9).
 - La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste
   (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope }`.
+- Étape 8 de 7.7 : la vue d'une conversation rend `memberships`, les périodes `{ userId, joinedSeq, leftSeq }` qui
+  recoupent ce que le lecteur voit. Un membre est destinataire du message s si `joinedSeq < s` et, s'il est parti,
+  `s ≤ leftSeq`. Un retour sans message depuis le départ rouvre la même période (ADR 0046, décisions 4, 6 et 7).
 
 Événements annoncés par le serveur, après validation de la transaction qui les cause, à toutes les connexions des
 comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :

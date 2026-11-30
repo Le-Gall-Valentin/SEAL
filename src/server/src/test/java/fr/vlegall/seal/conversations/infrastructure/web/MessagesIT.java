@@ -294,6 +294,10 @@ class MessagesIT {
                         .query(Long.class)
                         .single())
                 .isEqualTo(3);
+        // Tout lu : aucun non-lu, mais le dernier message reste l'aperçu (l'arrivée, pas le pointeur, le borne).
+        JsonNode seen = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        assertThat(seen.get("unreadCount").asLong()).isZero();
+        assertThat(seen.get("lastEnvelope").get("serverSeq").asLong()).isEqualTo(3);
     }
 
     @Test
@@ -307,8 +311,24 @@ class MessagesIT {
         String messages = "/api/v1/conversations/" + group + "/messages";
         String read = "/api/v1/conversations/" + group + "/read";
 
-        mvc.perform(alice.client.from(get(messages))).andExpect(status().isUnauthorized());
-        mvc.perform(alice.client.from(post(read)).cookie(alice.session)).andExpect(status().isForbidden());
+        mvc.perform(alice.client.from(get(messages)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(alice.client.from(post(read)).cookie(alice.session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        AuthClient restricted = new AuthClient(mvc, mail);
+        jakarta.servlet.http.Cookie pending = restricted
+                .register(
+                        "qa05_restreint" + UUID.randomUUID().toString().substring(0, 6) + "@exemple.ca",
+                        "qa05r" + UUID.randomUUID().toString().substring(0, 6))
+                .session();
+        mvc.perform(restricted.from(get(messages)).cookie(pending))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(restricted.unsafe(post(read), pending, Map.of("upToServerSeq", 1)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         history(mallory, group, "")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
@@ -317,6 +337,122 @@ class MessagesIT {
         mvc.perform(alice.unsafe(post(read), Map.of("upToServerSeq", 1, "extra", 1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        mvc.perform(alice.unsafe(post(read), Map.of("upToServerSeq", -1))).andExpect(status().isBadRequest());
+        mvc.perform(alice.unsafe(post(read), Map.of("upToServerSeq", -1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        history(alice, group, "?limit=51")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        history(alice, group, "?after=-1")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    private List<String> periodsSeenBy(TestAccount viewer, UUID conversation) throws Exception {
+        JsonNode view = body(mvc.perform(viewer.safe(get("/api/v1/conversations/" + conversation))));
+        return view.get("memberships")
+                .valueStream()
+                .map(period -> period.get("userId").asString() + ":"
+                        + period.get("joinedSeq").asLong() + ":" + period.get("leftSeq"))
+                .toList();
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (point 7), API-01 : un nouveau venu ne voit pas la période d'un membre parti avant lui")
+    void adr0046NewcomerDoesNotSeeMembersGoneBefore() throws Exception {
+        TestAccount alice = account("filta");
+        TestAccount bob = account("filtb");
+        TestAccount carol = account("filtc");
+        TestAccount dave = account("filtd");
+        TestRelations.befriend(jdbc, alice.id, dave.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        mvc.perform(carol.unsafe(post("/api/v1/conversations/" + group + "/leave"), null))
+                .andExpect(status().isNoContent());
+        mvc.perform(alice.unsafe(
+                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(dave.id))))
+                .andExpect(status().isOk());
+
+        assertThat(periodsSeenBy(dave, group))
+                .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:null", dave.id + ":1:null");
+        assertThat(periodsSeenBy(alice, group)).contains(carol.id + ":0:1");
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (point 4) : un retour sans message depuis le départ rouvre la même période ; l'envoi suit")
+    void adr0046ReturnWithoutMessageReopensThePeriod() throws Exception {
+        TestAccount alice = account("roua");
+        TestAccount bob = account("roub");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        mvc.perform(bob.unsafe(post("/api/v1/conversations/" + group + "/leave"), null))
+                .andExpect(status().isNoContent());
+        mvc.perform(alice.unsafe(
+                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(bob.id))))
+                .andExpect(status().isOk());
+
+        assertThat(periodsSeenBy(alice, group)).containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:null");
+        assertThat(send(alice, group, 1, Set.of(alice.id, bob.id)).serverSeq()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-24 : certificat révoqué de l'émetteur CERTIFICATE_REVOKED, certificat d'un autre KEY_NOT_FOUND ; rien d'alloué")
+    void msg24SenderCertificateEndToEnd() throws Exception {
+        TestAccount alice = account("cerra");
+        TestAccount bob = account("cerrb");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        byte[] alicesSerial = serials.get(alice.id);
+        serials.put(alice.id, serials.get(bob.id));
+        refused(() -> send(alice, group, 1, Set.of(alice.id, bob.id)), ErrorCode.KEY_NOT_FOUND);
+        serials.put(alice.id, alicesSerial);
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(alicesSerial)
+                .update();
+
+        refused(() -> send(alice, group, 1, Set.of(alice.id, bob.id)), ErrorCode.CERTIFICATE_REVOKED);
+        assertThat(lastServerSeq(group)).isZero();
+    }
+
+    @Test
+    @DisplayName(
+            "GRP-03, ADR 0046 (point 4) : un envoi qui court contre une exclusion n'adresse jamais un message à l'exclu hors de sa période")
+    void grp03SendRacingAnExclusion() throws Exception {
+        TestAccount alice = account("racea");
+        TestAccount bob = account("raceb");
+        TestAccount carol = account("racec");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        String exclude = "/api/v1/conversations/" + group + "/members/" + carol.id;
+
+        List<Object> outcomes = Race.run(2, index -> {
+            if (index == 0) {
+                try {
+                    return send(alice, group, 1, Set.of(alice.id, bob.id, carol.id))
+                            .serverSeq();
+                } catch (SealException refused) {
+                    return refused.code();
+                }
+            }
+            return mvc.perform(alice.unsafe(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(exclude), null))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+        });
+
+        assertThat(outcomes.get(1)).isEqualTo(204);
+        Long carolsEnd = jdbc.sql("SELECT left_seq FROM membership_periods WHERE conversation_id = ? AND user_id = ?")
+                .param(group)
+                .param(carol.id)
+                .query(Long.class)
+                .single();
+        if (outcomes.getFirst() instanceof Long serverSeq) {
+            assertThat(carolsEnd)
+                    .as("message adressé à Carol pendant sa période")
+                    .isGreaterThanOrEqualTo(serverSeq);
+        } else {
+            assertThat(outcomes.getFirst()).isEqualTo(ErrorCode.RECIPIENTS_MISMATCH);
+            assertThat(lastServerSeq(group)).isZero();
+        }
     }
 }

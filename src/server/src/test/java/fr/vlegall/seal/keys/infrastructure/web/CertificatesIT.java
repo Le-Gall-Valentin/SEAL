@@ -98,9 +98,37 @@ class CertificatesIT {
         KeysTestClient owner = KeysTestClient.account(mvc, mail, "cert_ancien_mbr");
         byte[] serial = owner.publishIdentity();
         UUID group = TestRelations.group(jdbc, reader.id, owner.id);
+        // Un message a eu lieu ensemble : la période du titulaire recoupe ce que le lecteur voit (ADR 0046, point 7).
+        jdbc.sql("UPDATE conversations SET last_server_seq = 1 WHERE id = ?")
+                .param(group)
+                .update();
         TestRelations.leave(jdbc, group, owner.id);
 
         read(reader, serial).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (point 7), API-01 : le certificat d'un membre parti avant l'arrivée du lecteur rend 404")
+    void adr0046MemberGoneBeforeTheReaderArrivedIsNotRead() throws Exception {
+        KeysTestClient admin = KeysTestClient.account(mvc, mail, "cert_admin_av");
+        KeysTestClient owner = KeysTestClient.account(mvc, mail, "cert_parti_av");
+        KeysTestClient reader = KeysTestClient.account(mvc, mail, "cert_arrive_ap");
+        byte[] serial = owner.publishIdentity();
+        UUID group = TestRelations.group(jdbc, admin.id, owner.id);
+        jdbc.sql("UPDATE conversations SET last_server_seq = 2 WHERE id = ?")
+                .param(group)
+                .update();
+        TestRelations.leave(jdbc, group, owner.id);
+        jdbc.sql("INSERT INTO conversation_members (conversation_id, user_id, joined_seq) VALUES (?, ?, 2)")
+                .param(group)
+                .param(reader.id)
+                .update();
+        jdbc.sql("INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 2)")
+                .param(group)
+                .param(reader.id)
+                .update();
+
+        notFound(read(reader, serial));
     }
 
     @Test
