@@ -57,7 +57,7 @@ export function MessageThread({
   const t = useMessages(conversationPanelMessages)
   const now = useNow(MINUTE_MS)
   const { messages, hasOlder, loadOlder } = thread
-  const { ref, onScroll } = useThreadScroll(messages, hasOlder, loadOlder)
+  const { ref, onScroll, loadingOlder } = useThreadScroll(messages, hasOlder, loadOlder, me)
   const group = conversation.type === 'GROUP'
   const arrival = group && !hasOlder && (
     <p className="m-0 max-w-96 self-center rounded-full bg-sunken px-3 py-1.5 text-center text-[12.5px] text-ink-2">
@@ -101,6 +101,7 @@ export function MessageThread({
       <ol
         role="log"
         aria-live="polite"
+        aria-busy={loadingOlder}
         aria-label={t('threadLabel', { title: isolate(title) })}
         className={`m-0 flex min-h-full list-none flex-col justify-end pt-2 ${PADDING[variant]}`}
       >

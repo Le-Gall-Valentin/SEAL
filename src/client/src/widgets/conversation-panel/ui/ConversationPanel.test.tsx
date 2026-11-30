@@ -485,9 +485,62 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
 
     box.scrollTop = 100
     box.dispatchEvent(new Event('scroll'))
-    fake.set({ messages: many(1, 42) })
+    // Un message d'un autre membre : le sien ramènerait en bas.
+    fake.set({ messages: [...many(1, 41), view(42, 'u1', 'Message numéro 42')] })
     await expect.element(screen.getByText('Message numéro 42', { exact: true })).toBeInTheDocument()
     expect(box.scrollTop).toBe(100)
+  })
+
+  it('AUTH-52 : un fil trop court relit la page précédente sous la garde d’activité seulement', async () => {
+    let fail = true
+    const loadOlder = vi.fn(() => (fail ? Promise.reject(new Error('réseau')) : Promise.resolve()))
+    fake.reset(thread({ messages: many(1, 2), hasOlder: true, loadOlder }))
+    await show(GROUP)
+    await expect.poll(() => loadOlder.mock.calls.length).toBe(1)
+    clock.shift = 61_000
+    fail = false
+
+    fake.set({ messages: many(1, 3) })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(loadOlder).toHaveBeenCalledTimes(1)
+
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    await expect.poll(() => loadOlder.mock.calls.length).toBe(2)
+  })
+
+  it('WCAG 4.1.3 : le journal est occupé pendant la lecture d’une page ancienne', async () => {
+    let done: () => void = () => undefined
+    const loadOlder = vi.fn(() => new Promise<void>((resolve) => (done = resolve)))
+    fake.reset(thread({ messages: many(1, 2), hasOlder: true, loadOlder }))
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByRole('log')).toHaveAttribute('aria-busy', 'true')
+    done()
+    await expect.element(screen.getByRole('log')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('CNV-05 : son propre message ramène en bas, même remonté', async () => {
+    fake.reset(thread({ messages: many(1, 40) }))
+    const { screen } = await show(GROUP)
+    const box = scroller(screen)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+    box.scrollTop = 100
+    box.dispatchEvent(new Event('scroll'))
+
+    fake.set({ messages: [...many(1, 40), view(41, ME, 'Le mien')] })
+
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+  })
+
+  it('CNV-05 : en bas, le fil y reste quand la zone rétrécit', async () => {
+    fake.reset(thread({ messages: many(1, 40) }))
+    const { screen } = await show(GROUP)
+    const box = scroller(screen)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+
+    await page.viewport(1280, 500)
+
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
   })
 
   it('7.5 : le composeur envoie le texte avec la vue de la conversation', async () => {
