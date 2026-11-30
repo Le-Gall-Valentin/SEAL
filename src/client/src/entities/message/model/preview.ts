@@ -4,10 +4,18 @@ import type { MessageView } from './verifyIncoming'
 export type PreviewState =
   'pending' | 'key_changed' | 'signature_invalid' | 'integrity_failed' | 'undecryptable'
 
-/** CNV-04 : l'aperçu d'une ligne de la liste. */
+/**
+ * CNV-04 : l'aperçu d'une ligne de la liste. `warning` : une anomalie de 7.7 (rejeu, trou, heure, destinataires), dont
+ * le texte se montre sous l'avertissement ambre, comme dans le fil.
+ */
 export type Preview =
-  | { readonly kind: 'mine'; readonly text: string }
-  | { readonly kind: 'theirs'; readonly name: string | null; readonly text: string }
+  | { readonly kind: 'mine'; readonly text: string; readonly warning: boolean }
+  | {
+      readonly kind: 'theirs'
+      readonly name: string | null
+      readonly text: string
+      readonly warning: boolean
+    }
   | { readonly kind: 'state'; readonly state: PreviewState }
 
 /**
@@ -35,11 +43,17 @@ export function previewOf(
       break
   }
   const { senderId, body } = view
+  const warning = view.status !== 'verified'
   if (senderId === null || body === null) {
     return { kind: 'state', state: 'pending' }
   }
   if (senderId.toLowerCase() === me.toLowerCase()) {
-    return { kind: 'mine', text: body }
+    return { kind: 'mine', text: body, warning }
   }
-  return { kind: 'theirs', name: group ? (firstNameOf(senderId) ?? null) : null, text: body }
+  return {
+    kind: 'theirs',
+    name: group ? (firstNameOf(senderId) ?? null) : null,
+    text: body,
+    warning,
+  }
 }

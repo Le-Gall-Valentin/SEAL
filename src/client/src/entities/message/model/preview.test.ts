@@ -26,16 +26,19 @@ describe('entities/message : aperçu de la liste (CNV-04, ADR 0048 décision 6)'
     expect(previewOf(view('verified', ME, 'Avec plaisir.'), ME, true, firstNameOf)).toEqual({
       kind: 'mine',
       text: 'Avec plaisir.',
+      warning: false,
     })
     expect(previewOf(view('verified', CAMILLE, 'Rappel'), ME, true, firstNameOf)).toEqual({
       kind: 'theirs',
       name: 'Camille',
       text: 'Rappel',
+      warning: false,
     })
     expect(previewOf(view('verified', CAMILLE, 'Rappel'), ME, false, firstNameOf)).toEqual({
       kind: 'theirs',
       name: null,
       text: 'Rappel',
+      warning: false,
     })
   })
 
@@ -45,8 +48,20 @@ describe('entities/message : aperçu de la liste (CNV-04, ADR 0048 décision 6)'
       kind: 'theirs',
       name: null,
       text: 'Et prends ta tuque.',
+      warning: true,
     })
   })
+
+  it.each(['replayed', 'gap', 'clock_skew', 'recipients_mismatch'] as const)(
+    '7.7 : une anomalie (%s) garde son texte, sous l’avertissement ambre',
+    (status) => {
+      expect(previewOf(view(status, ME, 'texte'), ME, true, firstNameOf)).toEqual({
+        kind: 'mine',
+        text: 'texte',
+        warning: true,
+      })
+    },
+  )
 
   it.each([
     'pending',

@@ -142,6 +142,17 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(mathisRow.getByText('sam.')).toBeVisible()
   })
 
+  it('7.7 : l’aperçu d’un message en anomalie garde son texte, en ambre comme l’avertissement du fil', async () => {
+    previews.map = new Map([[MATHIS.id, preview('replayed', 'u2', 'Tu peux relire ?')]])
+    const screen = await show(() =>
+      Promise.resolve({ items: [{ ...MATHIS, lastEnvelope: envelope(5) }], next: null }),
+    )
+
+    const text = screen.getByText('Tu peux relire ?', { exact: true })
+    await expect.element(text).toBeVisible()
+    expect(text.element().closest('.text-warning')).not.toBeNull()
+  })
+
   it('CNV-04 : en directe, le texte de l’autre sans prénom', async () => {
     previews.map = new Map([[MATHIS.id, preview('verified', 'u2', 'Tu peux relire ?')]])
     const screen = await show(() =>

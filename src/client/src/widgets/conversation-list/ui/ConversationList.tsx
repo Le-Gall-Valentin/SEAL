@@ -266,7 +266,10 @@ const TONE = {
   danger: 'font-semibold text-danger',
 } as const
 
-/** CNV-04, ADR 0048 (décision 6) : l'aperçu du dernier message ; échec fermé, un état sans texte. */
+/**
+ * CNV-04, ADR 0048 (décision 6) : l'aperçu du dernier message ; échec fermé, un état sans texte. Une anomalie de 7.7
+ * garde son texte, en ambre comme l'avertissement du fil.
+ */
 function PreviewLine({
   conversation,
   me,
@@ -299,7 +302,9 @@ function PreviewLine({
         ? preview.text
         : t('previewTheirs', { name: isolate(preview.name), text: isolate(preview.text) })
   return (
-    <span className={`${base} ${unread ? 'text-ink-2' : 'text-ink-3'}`}>
+    <span
+      className={`${base} ${preview.warning ? TONE.warning : unread ? 'text-ink-2' : 'text-ink-3'}`}
+    >
       <span dir="auto" className="truncate">
         {text}
       </span>
