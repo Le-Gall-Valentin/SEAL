@@ -1,17 +1,14 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 import { useMessages } from '@/shared/i18n'
-import { isolate, useClock } from '@/shared/lib'
+import { useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
 import type { SendResult } from '../model/sendMessage'
+import { ComposerAlert, DEFAULT_RETRY_SECONDS, type Failure } from './ComposerAlert'
 
-/** SEC-10 : un 429 sans Retry-After lisible vaut une minute, comme ailleurs. */
-const DEFAULT_RETRY_SECONDS = 60
 /** SEC-01 : la saisie est bornée ; 4 000 points de code tiennent en 8 000 unités UTF-16 au plus, NFD compris. */
 const DRAFT_MAX_LENGTH = 16_000
-
-type Failure = Exclude<SendResult, { readonly ok: true }> | { readonly reason: 'too_long' }
 
 interface ComposerProps {
   /** Maquette : « Écrire dans {groupe}… » ou « Écrire à {prénom}… » ; aussi le nom du champ. */
@@ -30,7 +27,8 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
 /**
  * CDC 7.5, maquette Conv-Ordinateur : le composeur. Entrée envoie, Maj+Entrée va à la ligne ; un seul envoi à la fois ;
  * le champ, en lecture seule pendant l'envoi, se vide à l'accusé et garde le texte sur un refus (ADR 0048, décisions
- * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance. Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
+ * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance.
+ * Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
  */
 export function Composer({ placeholder, onSend, firstNameOf, variant }: ComposerProps) {
   const t = useMessages(sendMessageMessages)
@@ -38,28 +36,17 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
-  const clock = useClock()
-  // SEC-10, ADR 0048 décision 16 : après rate_limited, l'envoi reste verrouillé jusqu'à l'échéance.
-  const [lockedUntil, setLockedUntil] = useState<number | null>(null)
-  useEffect(() => {
-    if (lockedUntil === null) {
-      return undefined
-    }
-    const timer = setTimeout(
-      () => {
-        setLockedUntil(null)
-      },
-      Math.max(0, lockedUntil - clock.now()),
-    )
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [lockedUntil, clock])
+  // SEC-10, ADR 0048 décision 16 : après rate_limited, l'envoi reste verrouillé jusqu'à l'échéance, puis l'alerte part.
+  const [lockSeconds, setLockSeconds] = useState<number | null>(null)
+  useTimedRelease(lockSeconds, () => {
+    setLockSeconds(null)
+    setFailure((current) => (current?.reason === 'rate_limited' ? null : current))
+  })
   const closed = failure?.reason === 'not_friends'
-  const ready = !closed && !sending && lockedUntil === null && checkDraft(draft) !== 'empty'
+  const ready = !closed && !sending && lockSeconds === null && checkDraft(draft) !== 'empty'
 
   const submit = async () => {
-    if (busy.current || closed || lockedUntil !== null) {
+    if (busy.current || closed || lockSeconds !== null) {
       return
     }
     const check = checkDraft(draft)
@@ -80,7 +67,7 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
       } else {
         setFailure(result)
         if (result.reason === 'rate_limited') {
-          setLockedUntil(clock.now() + (result.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS) * 1000)
+          setLockSeconds(result.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS)
         }
       }
     } catch {
@@ -96,27 +83,6 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       void submit()
-    }
-  }
-  const message = (current: Failure): string => {
-    switch (current.reason) {
-      case 'too_long':
-        return t('tooLong')
-      case 'key_unavailable':
-        return t('keyUnavailable')
-      case 'key_change_unaccepted':
-        return t('keyChangeUnaccepted', { name: isolate(firstNameOf(current.userId) ?? '') })
-      case 'not_friends':
-        return t('notFriends')
-      case 'rate_limited':
-        return t('rateLimited', {
-          seconds: String(current.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS),
-        })
-      case 'network':
-        return t('network')
-      case 'refused':
-      case 'identity_replaced':
-        return t('refused')
     }
   }
 
@@ -142,7 +108,12 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
             autoComplete="off"
             onChange={(event) => {
               setDraft(event.target.value)
-              if (failure !== null && failure.reason !== 'not_friends') {
+              // CNV-02 : un refus définitif reste ; SEC-10 : l'explication reste tant que le verrou court.
+              if (
+                failure !== null &&
+                failure.reason !== 'not_friends' &&
+                !(failure.reason === 'rate_limited' && lockSeconds !== null)
+              ) {
                 setFailure(null)
               }
             }}
@@ -161,11 +132,7 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
           <SendIcon />
         </button>
       </div>
-      {failure !== null && (
-        <p role="alert" className="m-0 mt-2 px-2 text-[12.5px] leading-[1.4] text-danger">
-          {message(failure)}
-        </p>
-      )}
+      {failure !== null && <ComposerAlert failure={failure} firstNameOf={firstNameOf} />}
       <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
         <span className="inline-flex items-center gap-1">
           <LockIcon size={12} />

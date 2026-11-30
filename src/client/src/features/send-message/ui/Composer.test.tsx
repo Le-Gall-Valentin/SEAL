@@ -97,6 +97,35 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(button, { timeout: 3_000 }).toBeEnabled()
   })
 
+  it('SEC-10 : pendant le verrou, une frappe ne retire pas l’explication', async () => {
+    const { screen, field } = await show(() =>
+      Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 30 } as const),
+    )
+
+    await userEvent.fill(field, 'Mon message')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(screen.getByRole('alert')).toBeVisible()
+    await userEvent.type(field, ' encore')
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('Trop de messages. Réessayez dans 30 s.')
+    await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
+  })
+
+  it('SEC-10 : un Retry-After démesuré garde le verrou (délai de minuteur borné)', async () => {
+    const { screen, field } = await show(() =>
+      Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 3_000_000 } as const),
+    )
+
+    await userEvent.fill(field, 'Mon message')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(screen.getByRole('alert')).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
+  })
+
   it('ADR 0048 décision 2 : le refus s’affiche sous le champ', async () => {
     const { screen, field } = await show(() =>
       Promise.resolve({ ok: false, reason: 'network' } as const),
