@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { compareOwnKeys } from '@/shared/crypto'
 import { useState } from 'react'
 import { useClock, withLock } from '@/shared/lib'
 import { completeKeys, ForeignIdentityError, type KeyOwner, type KeysContext } from './completeKeys'
@@ -18,11 +19,20 @@ export type KeyStatus = 'ready' | 'setup' | 'restore' | 'foreign'
  * KEY-02, KEY-33 : trousseau et certificat sur l'appareil → ready ; trousseau seul → la publication reprend, puis
  * ready ; rien sur l'appareil → setup sans coffre sur le serveur, restore avec.
  */
-export async function keyStatus(context: KeysContext): Promise<KeyStatus> {
+export async function keyStatus(context: KeysContext, verifyServed = false): Promise<KeyStatus> {
   const { api, store, owner } = context
-  if ((await store.loadKeyring(owner.userId)) !== undefined) {
+  const keyring = await store.loadKeyring(owner.userId)
+  if (keyring !== undefined) {
     if ((await store.loadCertificate(owner.userId)) !== undefined) {
-      return 'ready'
+      if (!verifyServed) {
+        return 'ready'
+      }
+      // KEY-34, ADR 0036 point 6 : le serveur a refusé le certificat (CERTIFICATE_REVOKED) ; sans certificat courant,
+      // ou avec celui d'une autre IK, l'identité de cet appareil a été remplacée ailleurs.
+      const served = await api.readOwnKeys(owner.userId)
+      return served === undefined || compareOwnKeys(keyring, served).kind === 'foreign'
+        ? 'foreign'
+        : 'ready'
     }
     try {
       await completeKeys(context)
@@ -46,6 +56,21 @@ export interface KeyStatusState {
   readonly waiting: boolean
   /** Relecture demandée (fin du dialogue, restauration, « Réessayer ») : repart de zéro (ADR 0029, point 10). */
   readonly reread: () => void
+  /** KEY-34 : relecture qui compare aussi le certificat enregistré à celui que sert le serveur. */
+  readonly recheck: () => void
+}
+
+function recheckKey(userId: string) {
+  return ['keyring', userId, 'recheck'] as const
+}
+
+/**
+ * KEY-34, ADR 0036 point 6 : après un refus `CERTIFICATE_REVOKED`, chaque lecture du statut de la session compare le
+ * certificat enregistré à celui que sert le serveur ; un autre mène à `foreign`, donc à IdentityChangedPage.
+ */
+export function recheckKeys(client: QueryClient, userId: string): Promise<void> {
+  client.setQueryData(recheckKey(userId), true)
+  return client.resetQueries({ queryKey: ['keyring', userId], exact: true })
 }
 
 /** Statut relu à chaque entrée dans la zone du compte, sous le verrou des clés ; rien n'est gardé en cache. */
@@ -62,7 +87,12 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
       try {
         return await withLock(
           KEYS_LOCK,
-          () => keyStatus({ api, store, owner, clock }),
+          // Le marqueur reste pour la session : une lecture annulée ne peut pas l'emporter avant la suivante.
+          () =>
+            keyStatus(
+              { api, store, owner, clock },
+              client.getQueryData<boolean>(recheckKey(owner.userId)) === true,
+            ),
           () => {
             setWaiting(true)
           },
@@ -80,6 +110,9 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
     waiting,
     reread: () => {
       void client.resetQueries({ queryKey, exact: true })
+    },
+    recheck: () => {
+      void recheckKeys(client, owner.userId)
     },
   }
 }

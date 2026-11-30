@@ -104,4 +104,31 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
     await expect.poll(() => result.current.failed).toBe(true)
     expect(result.current.status).toBeUndefined()
   })
+
+  it('KEY-34, ADR 0036 point 6 : après CERTIFICATE_REVOKED, la relecture voit un autre certificat servi → foreign', async () => {
+    const { server, store } = await interrupted()
+    const { result } = await renderStatus(server, store)
+    await expect.poll(() => result.current.status).toBe('ready')
+    server.certificate = { ...VECTOR_CERTIFICATE, ikPublic: 'B'.repeat(43) }
+
+    // Une relecture encore en vol, annulée par recheck, ne doit pas emporter la vérification.
+    result.current.reread()
+    result.current.recheck()
+
+    await expect.poll(() => result.current.status).toBe('foreign')
+  })
+
+  it('KEY-34 : la relecture qui trouve le même certificat servi reste ready, en une seule lecture', async () => {
+    const { server, store } = await interrupted()
+    const { result } = await renderStatus(server, store)
+    await expect.poll(() => result.current.status).toBe('ready')
+    const before = server.calls.filter((call) => call === 'readOwnKeys').length
+
+    result.current.recheck()
+
+    await expect
+      .poll(() => server.calls.filter((call) => call === 'readOwnKeys').length)
+      .toBe(before + 1)
+    expect(result.current.status).toBe('ready')
+  })
 })
