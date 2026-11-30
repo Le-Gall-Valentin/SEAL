@@ -584,6 +584,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
           lastSenderSeq: null,
           memberships: [],
           lastEnvelope: null,
+          unreadCount: 0,
         },
       }),
     )

@@ -21,10 +21,21 @@ export function counterpartOf(conversation: Conversation, me: string): Member | 
 export function otherFirstNames(conversation: Conversation, me: string): string[] {
   return conversation.members
     .filter((member) => member.userId !== me)
-    .map(({ displayName }) => {
-      const first = displayName.split(/\s+/u)[0] ?? ''
-      return hasVisibleCharacter(first) ? first : displayName
-    })
+    .map(({ displayName }) => firstNameOf(displayName))
+}
+
+/** ACC-03 : le prénom, premier mot du nom affiché ; s'il ne s'affiche pas, le nom entier. */
+export function firstNameOf(displayName: string): string {
+  const first = displayName.split(/\s+/u)[0] ?? ''
+  return hasVisibleCharacter(first) ? first : displayName
+}
+
+/** CNV-04, CNV-05 : le prénom d'un membre actif, ou rien pour un ancien membre. */
+export function memberFirstName(conversation: Conversation, userId: string): string | undefined {
+  const member = conversation.members.find(
+    (candidate) => candidate.userId.toLowerCase() === userId.toLowerCase(),
+  )
+  return member === undefined ? undefined : firstNameOf(member.displayName)
 }
 
 /** CNV-04 : nom du groupe, ou nom affiché de l'interlocuteur ; une directe sans interlocuteur n'a pas de titre. */
@@ -34,11 +45,15 @@ export function titleOf(conversation: Conversation, me: string): string | undefi
     : counterpartOf(conversation, me)?.displayName
 }
 
-/** ADR 0041 (point 2) : jusqu'aux messages du lot 4, la plus récemment créée d'abord, puis par identifiant. */
+/** CNV-04 : l'instant de la dernière activité, le dernier message ou, sans message, la création. */
+function activityOf(conversation: Conversation): number {
+  return conversation.lastEnvelope?.serverReceivedAt ?? conversation.createdAt.getTime()
+}
+
+/** CNV-04, ADR 0048 : par activité, la plus récente d'abord, puis par identifiant. */
 export function sortConversations(conversations: readonly Conversation[]): Conversation[] {
   return [...conversations].sort(
-    (a, b) =>
-      b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+    (a, b) => activityOf(b) - activityOf(a) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
   )
 }
 

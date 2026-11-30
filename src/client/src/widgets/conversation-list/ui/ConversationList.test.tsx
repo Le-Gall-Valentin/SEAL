@@ -2,15 +2,45 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import {
   type Conversation,
   ConversationsApiProvider,
   type IConversationsApi,
 } from '@/entities/conversation'
-import { isolate } from '@/shared/lib'
+import type { MessageStatus, MessageView } from '@/entities/message'
+import { ClockProvider, isolate } from '@/shared/lib'
 import { ConversationList } from './ConversationList'
+
+// CNV-04 : les aperçus viennent du moteur de l'entité message, éprouvé dans sa tranche ; ici, ce qu'il rend.
+const previews = vi.hoisted(() => ({ map: new Map<string, unknown>() }))
+vi.mock('@/entities/message', async (original) => ({
+  ...(await original<typeof import('@/entities/message')>()),
+  useConversationPreviews: () => previews.map,
+}))
+
+/** Lundi 30 novembre 2026, 14 h, heure locale. */
+const NOW = new Date(2026, 10, 30, 14, 0).getTime()
+
+function preview(status: MessageStatus, senderId: string | null, body: string | null): MessageView {
+  return {
+    messageId: 'm',
+    serverSeq: 1,
+    serverReceivedAt: NOW - 25 * 60_000,
+    status,
+    senderId,
+    claimedSenderId: senderId,
+    body,
+    signerIkPublic: null,
+  }
+}
+
+const envelope = (minutesAgo: number) => ({
+  serverSeq: 1,
+  serverReceivedAt: NOW - minutesAgo * 60_000,
+  envelope: {},
+})
 
 const ME = 'me'
 const member = (userId: string, username: string, displayName: string) => ({
@@ -29,6 +59,7 @@ const SKI: Conversation = {
   lastSenderSeq: null,
   memberships: [],
   lastEnvelope: null,
+  unreadCount: 0,
 }
 const MATHIS: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000002',
@@ -40,6 +71,7 @@ const MATHIS: Conversation = {
   lastSenderSeq: null,
   memberships: [],
   lastEnvelope: null,
+  unreadCount: 0,
 }
 
 async function show(
@@ -54,7 +86,9 @@ async function show(
   const api: IConversationsApi = { list, get: () => Promise.reject(new Error('non attendu')) }
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <ConversationsApiProvider api={api}>{children}</ConversationsApiProvider>
+      <ClockProvider clock={{ now: () => NOW }}>
+        <ConversationsApiProvider api={api}>{children}</ConversationsApiProvider>
+      </ClockProvider>
     </QueryClientProvider>
   )
   const router = createMemoryRouter(
@@ -81,6 +115,66 @@ async function show(
 const both: IConversationsApi['list'] = () => Promise.resolve({ items: [SKI, MATHIS], next: null })
 
 describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, maquette Conv-Ordinateur)', () => {
+  beforeEach(() => {
+    previews.map = new Map()
+  })
+
+  it('CNV-04, ADR 0048 (décision 6) : « Vous : … », « {Prénom} : … » dans un groupe, le texte seul en directe ; heure et non-lus', async () => {
+    const ski = { ...SKI, lastEnvelope: envelope(25), unreadCount: 2 }
+    const mathis = { ...MATHIS, lastEnvelope: envelope(60 * 24 * 2) }
+    previews.map = new Map([
+      [SKI.id, preview('verified', 'u1', 'Rappel : remise du rapport')],
+      [MATHIS.id, preview('verified', ME, 'Avec plaisir.')],
+    ])
+    const screen = await show(() => Promise.resolve({ items: [ski, mathis], next: null }))
+
+    const skiRow = screen.getByRole('link', { name: /Ski du dimanche/ })
+    await expect.element(skiRow).toBeVisible()
+    expect(skiRow.element().textContent.replace(/[\u2068\u2069]/g, '')).toContain(
+      'Camille : Rappel : remise du rapport',
+    )
+    await expect.element(skiRow.getByText('25 min')).toBeVisible()
+    await expect.element(skiRow.getByText('2', { exact: true })).toBeVisible()
+    const mathisRow = screen.getByRole('link', { name: /Mathis Bouchard/ })
+    expect(mathisRow.element().textContent.replace(/[\u2068\u2069]/g, '')).toContain(
+      'Vous : Avec plaisir.',
+    )
+    await expect.element(mathisRow.getByText('sam.')).toBeVisible()
+  })
+
+  it('CNV-04 : en directe, le texte de l’autre sans prénom', async () => {
+    previews.map = new Map([[MATHIS.id, preview('verified', 'u2', 'Tu peux relire ?')]])
+    const screen = await show(() =>
+      Promise.resolve({ items: [{ ...MATHIS, lastEnvelope: envelope(5) }], next: null }),
+    )
+
+    await expect.element(screen.getByText('Tu peux relire ?', { exact: true })).toBeVisible()
+  })
+
+  it.each([
+    ['pending', 'Vérification en cours', null],
+    ['key_changed', 'Clé modifiée — à vérifier', 'Clé modifiée'],
+    ['signature_invalid', 'Signature invalide', 'Signature invalide'],
+    ['integrity_failed', 'Message altéré', 'Signature invalide'],
+    ['undecryptable', 'Message illisible sur cet appareil', null],
+  ] as const)(
+    '7.7, échec fermé : à l’état %s, l’aperçu dit l’état, avec le sceau de la maquette, sans texte',
+    async (status, label, seal) => {
+      previews.map = new Map([[MATHIS.id, preview(status, null, 'SECRET-123')]])
+      const screen = await show(() =>
+        Promise.resolve({ items: [{ ...MATHIS, lastEnvelope: envelope(5) }], next: null }),
+      )
+
+      await expect.element(screen.getByText(label, { exact: true })).toBeVisible()
+      expect(screen.container.textContent).not.toContain('SECRET')
+      expect(
+        screen.container.querySelector(
+          'svg[aria-hidden="true"] path.fill-danger, svg[aria-hidden="true"] path.fill-warning',
+        ) !== null,
+      ).toBe(seal !== null)
+    },
+  )
+
   it('CNV-04, ADR 0041 (points 1 et 2) : la plus récente d’abord, chacune un lien vers son adresse', async () => {
     const screen = await show(both, { selectedId: SKI.id })
 

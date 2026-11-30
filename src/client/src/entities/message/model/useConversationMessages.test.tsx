@@ -1,153 +1,17 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
-import { KeyStoreProvider } from '@/entities/keyring/@x/message'
-import { ClockProvider } from '@/shared/lib'
-import type { ContactEntry, Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
-import type { HistoryPage, IMessagesApi, StoredEnvelope } from '../api/IMessagesApi'
+import type { ContactEntry } from '@/shared/crypto'
 import { messagesKey, receiveRealtime } from './messageCache'
-import { MessagesApiProvider } from './messagesPort'
+import type { HistoryPage } from '../api/IMessagesApi'
+import { BOB, BOB_IK, CAROL, CONV, ME, openings } from './testing/fakeOpen'
+import { item, PERIODS, setup } from './testing/harness'
 import { type OpenConversation, useConversationMessages } from './useConversationMessages'
-
-const ME = '0192f7a1-0000-7000-8000-0000000000a1'
-const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
-const CAROL = '0192f7a1-0000-7000-8000-0000000000c1'
-const CONV = '0193a1b2-0000-7000-8000-0000000000cc'
-const RECEIVED = 1_764_400_000_000
-const BOB_IK = new Uint8Array(32).fill(7)
-
-interface Fake {
-  readonly senderSeq: number
-  readonly recipientIds?: readonly string[]
-  readonly ik?: Uint8Array
-}
-
-const openings = vi.hoisted(() => ({ count: 0 }))
 
 // CDC 7.7 : la cryptographie est éprouvée dans shared/crypto ; ici, l'enveloppe factice dit ce que l'ouverture rend.
 vi.mock('@/shared/crypto', async (original) => ({
   ...(await original<typeof import('@/shared/crypto')>()),
-  openMessage: (
-    _store: unknown,
-    _keyring: unknown,
-    envelope: { fake: Fake },
-  ): Promise<OpenedMessage> => {
-    openings.count += 1
-    return Promise.resolve({
-      status: 'verified',
-      message: {
-        v: 1,
-        suite: 'SEAL1-X25519-A256GCM-ED25519',
-        messageId: 'm',
-        conversationId: CONV,
-        senderId: BOB,
-        senderCertSerial: new Uint8Array(16).fill(1),
-        conversationType: 2,
-        sentAt: RECEIVED,
-        senderSeq: envelope.fake.senderSeq,
-        groupSeq: 0,
-        salt: new Uint8Array(16),
-        recipientIds: [...(envelope.fake.recipientIds ?? [ME, BOB])],
-        contentType: 'text/plain',
-        body: `texte secret ${String(envelope.fake.senderSeq)}`,
-        senderIkPublic: Uint8Array.from(envelope.fake.ik ?? BOB_IK),
-        signedPayload: new Uint8Array(1),
-        signature: new Uint8Array(64),
-      },
-    })
-  },
+  openMessage: (await import('./testing/fakeOpen')).fakeOpenMessage,
 }))
-
-function item(serverSeq: number, fake: Fake = { senderSeq: serverSeq }): StoredEnvelope {
-  return {
-    serverSeq,
-    serverReceivedAt: RECEIVED,
-    envelope: {
-      messageId: `0193a1b2-0000-7000-8000-${String(serverSeq).padStart(12, '0')}`,
-      senderCertSerial: 'EBESExQVFhcYGRobHB0eHw',
-      fake,
-    },
-  }
-}
-
-const PERIODS = [
-  { userId: ME, joinedSeq: 0, leftSeq: null },
-  { userId: BOB, joinedSeq: 0, leftSeq: null },
-]
-
-interface SetupOptions {
-  readonly contacts?: Map<string, ContactEntry>
-  readonly failingSerial?: string
-  readonly missingSerial?: string
-  readonly keyring?: Keyring | undefined
-  readonly history?: IMessagesApi['history']
-}
-
-function setup(pages: HistoryPage[], options: SetupOptions = {}) {
-  const contacts = options.contacts ?? new Map<string, ContactEntry>()
-  const failingSerial = options.failingSerial
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const cursors: unknown[] = []
-  const serials: string[] = []
-  const clock = {
-    at: RECEIVED,
-    now() {
-      return this.at
-    },
-  }
-  const api: IMessagesApi = {
-    history:
-      options.history ??
-      ((_id, cursor) => {
-        cursors.push(cursor)
-        return Promise.resolve(pages.shift() ?? { items: [], next: null })
-      }),
-    certificate: (serial) =>
-      (serials.push(serial), serial === failingSerial)
-        ? Promise.reject(new Error('réseau'))
-        : serial === options.missingSerial
-          ? Promise.resolve(undefined)
-          : Promise.resolve({
-              serial,
-              issuerKeyId: 'If4x36FUomE',
-              subjectId: BOB,
-              username: 'bob',
-              ikPublic: 'A'.repeat(43),
-              notBefore: 0,
-              notAfter: RECEIVED * 2,
-              usage: 1,
-              signature: 'A'.repeat(86),
-              revokedAt: null,
-            }),
-    userKeys: () => Promise.reject(new Error('non attendu')),
-  }
-  const never = () => Promise.reject(new Error('non attendu'))
-  const store: KeyStore = {
-    loadKeyring: () =>
-      Promise.resolve('keyring' in options ? options.keyring : ({ userId: ME } as Keyring)),
-    saveKeyring: never,
-    loadCertificate: never,
-    loadAuthority: never,
-    loadContact: (_ownerId, userId) => Promise.resolve(contacts.get(userId)),
-    updateContact: (_ownerId, userId, change) => {
-      const next = change(contacts.get(userId))
-      contacts.set(userId, next)
-      return Promise.resolve(next)
-    },
-    close: () => undefined,
-  }
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>
-      <ClockProvider clock={clock}>
-        <KeyStoreProvider api={store}>
-          <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
-        </KeyStoreProvider>
-      </ClockProvider>
-    </QueryClientProvider>
-  )
-  return { client, cursors, wrapper, contacts, serials, clock }
-}
 
 const VIEW: OpenConversation = { id: CONV, lastServerSeq: 10, memberships: PERIODS }
 

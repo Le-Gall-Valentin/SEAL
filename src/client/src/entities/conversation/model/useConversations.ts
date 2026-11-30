@@ -57,3 +57,63 @@ export function refetchConversations(client: QueryClient): Promise<void> {
 export function storeConversation(client: QueryClient, conversation: Conversation): void {
   client.setQueryData(conversationKey(conversation.id), conversation)
 }
+
+/** MSG-27 : un message relayé par `msg.new`, la date en millisecondes, l'enveloppe opaque. */
+export interface IncomingMessage {
+  readonly conversationId: string
+  readonly serverSeq: number
+  readonly serverReceivedAt: number
+  readonly envelope: Readonly<Record<string, unknown>>
+}
+
+function withMessage(
+  conversation: Conversation,
+  message: IncomingMessage,
+  countsAsUnread: boolean,
+): Conversation {
+  if (message.serverSeq <= (conversation.lastEnvelope?.serverSeq ?? 0)) {
+    return conversation
+  }
+  // ADR 0046 décision 10 : `lastServerSeq` borne les périodes d'appartenance lues ; il ne bouge qu'avec elles, pour
+  // qu'un message d'un membre arrivé depuis reste à relire (`stale`) plutôt que mal adressé.
+  return {
+    ...conversation,
+    lastEnvelope: {
+      serverSeq: message.serverSeq,
+      serverReceivedAt: message.serverReceivedAt,
+      envelope: message.envelope,
+    },
+    unreadCount: conversation.unreadCount + (countsAsUnread ? 1 : 0),
+  }
+}
+
+/**
+ * CNV-04, MSG-27, AUTH-52 : `msg.new` devient le dernier message de sa conversation, compte un non-lu s'il vient d'un
+ * autre et remonte la conversation, sans requête. Rend `false` si la conversation n'est pas dans la liste lue : elle est
+ * alors à relire.
+ */
+export function recordIncomingMessage(
+  client: QueryClient,
+  message: IncomingMessage,
+  countsAsUnread: boolean,
+): boolean {
+  const list = client.getQueryData<Conversation[]>(CONVERSATIONS_KEY)
+  if (list?.some((conversation) => conversation.id === message.conversationId) !== true) {
+    return false
+  }
+  client.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (current) =>
+    current === undefined
+      ? current
+      : sortConversations(
+          current.map((conversation) =>
+            conversation.id === message.conversationId
+              ? withMessage(conversation, message, countsAsUnread)
+              : conversation,
+          ),
+        ),
+  )
+  client.setQueryData<Conversation>(conversationKey(message.conversationId), (current) =>
+    current === undefined ? current : withMessage(current, message, countsAsUnread),
+  )
+  return true
+}

@@ -2,22 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useContactRegistry } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
-import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
-import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
-import {
-  certificateKey,
-  mergeEnvelopes,
-  type MessagesCache,
-  messagesKey,
-  takeBuffered,
-} from './messageCache'
+import type { StoredEnvelope } from '../api/IMessagesApi'
+import { mergeEnvelopes, type MessagesCache, messagesKey, takeBuffered } from './messageCache'
 import { useMessagesApi } from './messagesPort'
+import { readCertificate, useMountedActivityGate } from './openerSupport'
 import { judgeRecipients, type MembershipPeriod } from './receptionRules'
 import {
-  claimedSenderOf,
   type MessageView,
   type OpenedEntry,
   openEntry,
+  pendingView,
   present,
 } from './verifyIncoming'
 
@@ -39,27 +33,7 @@ export interface ConversationMessages {
   rejudgeSender(senderId: string): Promise<void>
 }
 
-/** AUTH-52 : un certificat inconnu attend une action de l'utilisateur ; le message reste `pending`. */
-class DeferredOpening extends Error {
-  override readonly name = 'DeferredOpening'
-}
-
 const NO_ENTRIES: ReadonlyMap<number, OpenedEntry> = new Map()
-
-function pendingView(item: StoredEnvelope): MessageView {
-  const messageId = item.envelope['messageId']
-  return {
-    messageId:
-      typeof messageId === 'string' ? messageId.toLowerCase() : `#${String(item.serverSeq)}`,
-    serverSeq: item.serverSeq,
-    serverReceivedAt: item.serverReceivedAt,
-    status: 'pending',
-    senderId: null,
-    claimedSenderId: claimedSenderOf(item.envelope),
-    body: null,
-    signerIkPublic: null,
-  }
-}
 
 /**
  * CDC 7.7, CNV-05 : la conversation ouverte. Les enveloppes, chiffrées, vivent dans le cache de requêtes ; le texte
@@ -77,19 +51,10 @@ export function useConversationMessages(
   const store = useKeyStore()
   const contacts = useContactRegistry(userId)
   const client = useQueryClient()
-  const clock = useClock()
   const { id } = conversation
 
   // Ouvrir la conversation est une action de l'utilisateur : la garde la compte dès le montage.
-  const gate = useRef<ActivityGate | null>(null)
-  useEffect(() => {
-    const created = createActivityGate({ now: () => clock.now(), actedAt: clock.now() })
-    gate.current = created
-    return () => {
-      created.dispose()
-      gate.current = null
-    }
-  }, [clock])
+  const gate = useMountedActivityGate()
 
   const query = useQuery({
     queryKey: messagesKey(id),
@@ -114,29 +79,15 @@ export function useConversationMessages(
   const failed = useRef(new Set<string>())
   const [attempt, setAttempt] = useState(0)
   const retryLater = useCallback(() => {
-    gate.current?.run('messages-retry', () => {
+    gate.run('messages-retry', () => {
       failed.current.clear()
       setAttempt((value) => value + 1)
     })
-  }, [])
+  }, [gate])
 
   const certificate = useCallback(
-    async (serial: string): Promise<RecordedCertificate | undefined> => {
-      const key = certificateKey(serial)
-      const state = client.getQueryState(key)
-      const cached = state?.data !== undefined && !state.isInvalidated
-      if (!cached && gate.current?.recent() !== true) {
-        throw new DeferredOpening()
-      }
-      // TanStack refuse `undefined` : un 404 se garde en `null`, puis redevient `undefined` (7.7 étape 6).
-      const recorded = await client.query({
-        queryKey: key,
-        queryFn: async ({ signal }) => (await api.certificate(serial, signal)) ?? null,
-        staleTime: Number.POSITIVE_INFINITY,
-      })
-      return recorded ?? undefined
-    },
-    [api, client],
+    (serial: string) => readCertificate(client, api, serial, gate.recent()),
+    [api, client, gate],
   )
 
   const items = query.data?.items

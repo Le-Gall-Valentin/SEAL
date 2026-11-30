@@ -1,0 +1,100 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { KeyStoreProvider } from '@/entities/keyring/@x/message'
+import { ClockProvider } from '@/shared/lib'
+import type { ContactEntry, Keyring, KeyStore } from '@/shared/crypto'
+import type { HistoryPage, IMessagesApi, StoredEnvelope } from '../../api/IMessagesApi'
+import { MessagesApiProvider } from '../messagesPort'
+import { BOB, type Fake, ME, RECEIVED } from './fakeOpen'
+
+// Harnais des tests du moteur des messages (ADR 0047) : historique, certificats, trousseau et registre factices.
+
+export function item(serverSeq: number, fake: Fake = { senderSeq: serverSeq }): StoredEnvelope {
+  return {
+    serverSeq,
+    serverReceivedAt: RECEIVED,
+    envelope: {
+      messageId: `0193a1b2-0000-7000-8000-${String(serverSeq).padStart(12, '0')}`,
+      senderCertSerial: 'EBESExQVFhcYGRobHB0eHw',
+      fake,
+    },
+  }
+}
+
+export const PERIODS = [
+  { userId: ME, joinedSeq: 0, leftSeq: null },
+  { userId: BOB, joinedSeq: 0, leftSeq: null },
+]
+
+export interface SetupOptions {
+  readonly contacts?: Map<string, ContactEntry>
+  readonly failingSerial?: string
+  readonly missingSerial?: string
+  readonly keyring?: Keyring | undefined
+  readonly history?: IMessagesApi['history']
+}
+
+export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
+  const contacts = options.contacts ?? new Map<string, ContactEntry>()
+  const failingSerial = options.failingSerial
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const cursors: unknown[] = []
+  const serials: string[] = []
+  const clock = {
+    at: RECEIVED,
+    now() {
+      return this.at
+    },
+  }
+  const api: IMessagesApi = {
+    history:
+      options.history ??
+      ((_id, cursor) => {
+        cursors.push(cursor)
+        return Promise.resolve(pages.shift() ?? { items: [], next: null })
+      }),
+    certificate: (serial) =>
+      (serials.push(serial), serial === failingSerial)
+        ? Promise.reject(new Error('réseau'))
+        : serial === options.missingSerial
+          ? Promise.resolve(undefined)
+          : Promise.resolve({
+              serial,
+              issuerKeyId: 'If4x36FUomE',
+              subjectId: BOB,
+              username: 'bob',
+              ikPublic: 'A'.repeat(43),
+              notBefore: 0,
+              notAfter: RECEIVED * 2,
+              usage: 1,
+              signature: 'A'.repeat(86),
+              revokedAt: null,
+            }),
+    userKeys: () => Promise.reject(new Error('non attendu')),
+  }
+  const never = () => Promise.reject(new Error('non attendu'))
+  const store: KeyStore = {
+    loadKeyring: () =>
+      Promise.resolve('keyring' in options ? options.keyring : ({ userId: ME } as Keyring)),
+    saveKeyring: never,
+    loadCertificate: never,
+    loadAuthority: never,
+    loadContact: (_ownerId, userId) => Promise.resolve(contacts.get(userId)),
+    updateContact: (_ownerId, userId, change) => {
+      const next = change(contacts.get(userId))
+      contacts.set(userId, next)
+      return Promise.resolve(next)
+    },
+    close: () => undefined,
+  }
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <ClockProvider clock={clock}>
+        <KeyStoreProvider api={store}>
+          <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
+        </KeyStoreProvider>
+      </ClockProvider>
+    </QueryClientProvider>
+  )
+  return { client, cursors, wrapper, contacts, serials, clock }
+}

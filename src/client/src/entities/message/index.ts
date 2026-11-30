@@ -35,3 +35,6 @@ export {
   threadItems,
 } from './model/thread'
 export { MessageEntry } from './ui/MessageEntry'
+export { type Preview, previewOf, type PreviewState } from './model/preview'
+export { type PreviewSource, useConversationPreviews } from './model/useConversationPreviews'
+export { claimedSenderOf } from './model/verifyIncoming'

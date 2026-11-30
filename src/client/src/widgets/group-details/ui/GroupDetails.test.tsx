@@ -51,6 +51,7 @@ function group(role: Member['role']): Conversation {
     lastSenderSeq: null,
     memberships: [],
     lastEnvelope: null,
+    unreadCount: 0,
   }
 }
 

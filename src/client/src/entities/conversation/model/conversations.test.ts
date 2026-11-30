@@ -34,6 +34,7 @@ function conversation(overrides: Partial<Conversation>): Conversation {
     lastSenderSeq: null,
     memberships: [],
     lastEnvelope: null,
+    unreadCount: 0,
     ...overrides,
   }
 }
@@ -54,12 +55,31 @@ describe('entities/conversation : règles de la liste et des groupes (CNV-04, CN
     expect(titleOf(alone, ME)).toBeUndefined()
   })
 
-  it('CNV-04, ADR 0041 (point 2) : la plus récemment créée d’abord, puis par identifiant', () => {
-    const older = conversation({ id: 'a', createdAt: new Date('2026-11-01T00:00:00Z') })
-    const newer = conversation({ id: 'b', createdAt: new Date('2026-11-23T00:00:00Z') })
-    const tie = conversation({ id: 'c', createdAt: new Date('2026-11-23T00:00:00Z') })
+  it('CNV-04, ADR 0048 : par activité, le dernier message d’abord ; sans message, la date de création ; puis par identifiant', () => {
+    const envelope = (iso: string) => ({
+      serverSeq: 1,
+      serverReceivedAt: Date.parse(iso),
+      envelope: {},
+    })
+    const quiet = conversation({ id: 'a', createdAt: new Date('2026-11-25T00:00:00Z') })
+    const busy = conversation({
+      id: 'b',
+      createdAt: new Date('2026-11-01T00:00:00Z'),
+      lastEnvelope: envelope('2026-11-29T12:00:00Z'),
+    })
+    const older = conversation({
+      id: 'c',
+      createdAt: new Date('2026-11-01T00:00:00Z'),
+      lastEnvelope: envelope('2026-11-20T12:00:00Z'),
+    })
+    const tie = conversation({ id: 'd', createdAt: new Date('2026-11-25T00:00:00Z') })
 
-    expect(sortConversations([older, newer, tie]).map((c) => c.id)).toEqual(['c', 'b', 'a'])
+    expect(sortConversations([older, quiet, busy, tie]).map((c) => c.id)).toEqual([
+      'b',
+      'd',
+      'a',
+      'c',
+    ])
   })
 
   it('CNV-10 : la recherche porte sur le nom du groupe ou sur l’interlocuteur d’une directe, sans accents', () => {

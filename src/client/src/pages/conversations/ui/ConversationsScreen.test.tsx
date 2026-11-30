@@ -9,6 +9,8 @@ import {
   type IConversationsApi,
 } from '@/entities/conversation'
 import { FriendsApiProvider } from '@/entities/friend'
+import { KeyStoreProvider } from '@/entities/keyring'
+import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { AddMembersApiProvider } from '@/features/add-group-members'
 import { CreateGroupApiProvider } from '@/features/create-group'
 import { LeaveGroupApiProvider } from '@/features/leave-group'
@@ -20,6 +22,22 @@ import { ConversationsScreen } from './ConversationsScreen'
 
 const ME = 'me'
 const never = () => Promise.reject(new Error('non attendu'))
+// CNV-04 : le moteur des messages (aperçus, fil) est éprouvé dans l'entité message ; ici, rien à ouvrir.
+const MESSAGES: IMessagesApi = {
+  history: () => Promise.resolve({ items: [], next: null }),
+  certificate: () => Promise.resolve(undefined),
+  userKeys: () => Promise.resolve(undefined),
+}
+// Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis une page (ADR 0012).
+const STORE: Parameters<typeof KeyStoreProvider>[0]['api'] = {
+  loadKeyring: () => Promise.resolve(undefined),
+  saveKeyring: never,
+  loadCertificate: never,
+  loadAuthority: never,
+  loadContact: () => Promise.resolve(undefined),
+  updateContact: never,
+  close: () => undefined,
+}
 const member = (
   userId: string,
   username: string,
@@ -41,6 +59,7 @@ const SKI: Conversation = {
   lastSenderSeq: null,
   memberships: [],
   lastEnvelope: null,
+  unreadCount: 0,
 }
 const RAQUETTE: Conversation = {
   ...SKI,
@@ -86,7 +105,11 @@ async function renderAt(
                 <RenameGroupApiProvider api={{ rename: never }}>
                   <RemoveMemberApiProvider api={{ exclude: never }}>
                     <LeaveGroupApiProvider api={{ leave }}>
-                      <RouterProvider router={router} />
+                      <MessagesApiProvider api={MESSAGES}>
+                        <KeyStoreProvider api={STORE}>
+                          <RouterProvider router={router} />
+                        </KeyStoreProvider>
+                      </MessagesApiProvider>
                     </LeaveGroupApiProvider>
                   </RemoveMemberApiProvider>
                 </RenameGroupApiProvider>

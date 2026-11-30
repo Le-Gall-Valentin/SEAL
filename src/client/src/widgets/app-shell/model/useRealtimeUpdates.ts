@@ -1,11 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
-import { markConversationsStale, refetchConversations } from '@/entities/conversation'
+import {
+  markConversationsStale,
+  recordIncomingMessage,
+  refetchConversations,
+} from '@/entities/conversation'
 import { markFriendsStale, refetchFriends } from '@/entities/friend'
 import { useContactRegistry } from '@/entities/contact'
 import { recheckKeys, useKeyStore } from '@/entities/keyring'
 import {
   catchUpAll,
+  claimedSenderOf,
   markKeysStale,
   readUserKeys,
   receiveRealtime,
@@ -65,15 +70,23 @@ export function useRealtimeUpdates(): RealtimeStatus {
         case 'conv.update':
           conversations()
           break
-        case 'msg.new':
+        case 'msg.new': {
           // MSG-27, AUTH-52 : le message est rangé sans requête ; la conversation ouverte l'ouvre.
-          receiveRealtime(client, {
+          const message = {
             conversationId: event.conversationId,
             serverSeq: event.serverSeq,
             serverReceivedAt: event.serverReceivedAt,
             envelope: event.envelope,
-          })
+          }
+          receiveRealtime(client, message)
+          // CNV-04 : le serveur n'envoie pas conv.update pour un message ; la liste se met à jour d'elle-même. Les
+          // non-lus comptent les messages annoncés par un autre, comme le serveur.
+          const mine = claimedSenderOf(event.envelope) === ownerId?.toLowerCase()
+          if (!recordIncomingMessage(client, message, !mine)) {
+            conversations()
+          }
           break
+        }
         case 'key.changed':
           // KEY-34 : clés et certificats relus au prochain usage ; les conversations, sous la garde d'activité.
           void markKeysStale(client, event.userId)

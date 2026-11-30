@@ -102,6 +102,22 @@ export function claimedSenderOf(envelope: Readonly<Record<string, unknown>>): st
   return value !== null && UUID_FORM.test(value) ? value.toLowerCase() : null
 }
 
+/** CDC 7.7 : un message pas encore jugé, contenu masqué. */
+export function pendingView(item: StoredEnvelope): MessageView {
+  const messageId = item.envelope['messageId']
+  return {
+    messageId:
+      typeof messageId === 'string' ? messageId.toLowerCase() : `#${String(item.serverSeq)}`,
+    serverSeq: item.serverSeq,
+    serverReceivedAt: item.serverReceivedAt,
+    status: 'pending',
+    senderId: null,
+    claimedSenderId: claimedSenderOf(item.envelope),
+    body: null,
+    signerIkPublic: null,
+  }
+}
+
 function refused(item: StoredEnvelope, messageId: string, status: MessageRejection): OpenedEntry {
   return {
     messageId,

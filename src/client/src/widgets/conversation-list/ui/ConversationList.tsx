@@ -4,13 +4,21 @@ import {
   type Conversation,
   ConversationAvatar,
   matchConversation,
+  memberFirstName,
   titleOf,
   useConversations,
 } from '@/entities/conversation'
+import {
+  listTime,
+  type MessageView,
+  type PreviewState,
+  previewOf,
+  useConversationPreviews,
+} from '@/entities/message'
 import { conversationPath } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
-import { isolate } from '@/shared/lib'
-import { CrossIcon, LoadErrorState, Phoque, PlusIcon, SearchIcon } from '@/shared/ui'
+import { isolate, useNow } from '@/shared/lib'
+import { CrossIcon, LoadErrorState, Phoque, PlusIcon, Sceau, SearchIcon } from '@/shared/ui'
 import { conversationListMessages } from '../i18n'
 
 /** Ordinateur (dès 1024 px), tablette (dès 640 px) ou téléphone. */
@@ -35,10 +43,13 @@ const STATE_TEXT = 'm-0 mt-1.5 max-w-65 text-[14px] leading-[1.45] text-pretty t
 const STATE_BUTTON =
   'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 text-[14.5px] font-semibold'
 
+/** CNV-04 : les heures relatives de la liste (« 25 min ») avancent seules, à la minute. */
+const MINUTE_MS = 60_000
+
 /**
- * CNV-04, CNV-10 : liste des conversations de Conv-Ordinateur, Conv-Tablette et Conv-Telephone-Liste. Chaque ligne
- * mène à `/?conversation={id}` (ADR 0041, point 1) ; la recherche porte sur les noms, côté client. Sans message avant
- * le lot 4, une ligne n'a ni aperçu, ni heure, ni non-lus (ADR 0041, point 7).
+ * CNV-04, CNV-10 : liste des conversations de Conv-Ordinateur, Conv-Tablette et Conv-Telephone-Liste, triée par
+ * activité. Chaque ligne mène à `/?conversation={id}` (ADR 0041, point 1) et montre l'aperçu déchiffré du dernier
+ * message, son heure et les non-lus (ADR 0048, décision 6) ; la recherche porte sur les noms, côté client.
  */
 export function ConversationList({
   me,
@@ -57,6 +68,8 @@ export function ConversationList({
     (conversation) => titleOf(conversation, me) !== undefined,
   )
   const shown = loaded?.filter((conversation) => matchConversation(conversation, me, query))
+  const previews = useConversationPreviews(loaded ?? NO_CONVERSATIONS, me)
+  const now = useNow(MINUTE_MS)
 
   return (
     <section aria-label={t('list')} className="flex min-h-0 flex-1 flex-col">
@@ -161,6 +174,8 @@ export function ConversationList({
               conversation={conversation}
               me={me}
               selected={conversation.id === selectedId}
+              preview={previews.get(conversation.id)}
+              now={now}
             />
           ))}
         </ul>
@@ -169,15 +184,28 @@ export function ConversationList({
   )
 }
 
+const NO_CONVERSATIONS: readonly Conversation[] = []
+
+/** CNV-04 : nombre affiché sur la pastille des non-lus, plafonné à « 99+ ». */
+function badgeOf(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
 function Row({
   conversation,
   me,
   selected,
+  preview,
+  now,
 }: {
   readonly conversation: Conversation
   readonly me: string
   readonly selected: boolean
+  readonly preview: MessageView | undefined
+  readonly now: number
 }) {
+  const unread = conversation.unreadCount > 0
+  const at = conversation.lastEnvelope?.serverReceivedAt
   return (
     <li>
       <Link
@@ -188,11 +216,94 @@ function Row({
         }`}
       >
         <ConversationAvatar conversation={conversation} me={me} size={44} onAccent={selected} />
-        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-          {titleOf(conversation, me) ?? ''}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-2">
+            <span
+              className={`min-w-0 flex-1 truncate text-[15px] ${unread ? 'font-bold' : 'font-semibold'}`}
+            >
+              {titleOf(conversation, me) ?? ''}
+            </span>
+            {at !== undefined && (
+              <span
+                className={`flex-none text-[12px] ${unread ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
+              >
+                {listTime(at, now)}
+              </span>
+            )}
+          </span>
+          {(preview !== undefined || unread) && (
+            <span className="flex items-center gap-2">
+              {preview === undefined ? (
+                <span className="flex-1" />
+              ) : (
+                <PreviewLine conversation={conversation} me={me} view={preview} unread={unread} />
+              )}
+              {unread && (
+                <span className="grid h-5 min-w-5 flex-none place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent">
+                  {badgeOf(conversation.unreadCount)}
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </Link>
     </li>
+  )
+}
+
+/** Maquette Conv-Ordinateur : libellé, couleur et sceau de l'aperçu d'un message qui ne montre pas son texte. */
+const STATE_LINE = {
+  pending: { label: 'previewPending', tone: 'quiet', seal: null },
+  key_changed: { label: 'previewKeyChanged', tone: 'warning', seal: 'changed' },
+  signature_invalid: { label: 'previewSignatureInvalid', tone: 'danger', seal: 'failed' },
+  integrity_failed: { label: 'previewIntegrity', tone: 'danger', seal: 'failed' },
+  undecryptable: { label: 'previewUndecryptable', tone: 'quiet', seal: null },
+} as const satisfies Record<PreviewState, unknown>
+
+const TONE = {
+  quiet: 'text-ink-3',
+  warning: 'font-semibold text-warning',
+  danger: 'font-semibold text-danger',
+} as const
+
+/** CNV-04, ADR 0048 (décision 6) : l'aperçu du dernier message ; échec fermé, un état sans texte. */
+function PreviewLine({
+  conversation,
+  me,
+  view,
+  unread,
+}: {
+  readonly conversation: Conversation
+  readonly me: string
+  readonly view: MessageView
+  readonly unread: boolean
+}) {
+  const t = useMessages(conversationListMessages)
+  const group = conversation.type === 'GROUP'
+  const preview = previewOf(view, me, group, (userId) => memberFirstName(conversation, userId))
+  const base =
+    'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
+  if (preview.kind === 'state') {
+    const line = STATE_LINE[preview.state]
+    return (
+      <span className={`${base} ${TONE[line.tone]}`}>
+        {line.seal !== null && <Sceau variant={line.seal} size={14} decorative />}
+        <span className="truncate">{t(line.label)}</span>
+      </span>
+    )
+  }
+  const text =
+    preview.kind === 'mine'
+      ? t('previewMine', { text: isolate(preview.text) })
+      : preview.name === null
+        ? preview.text
+        : t('previewTheirs', { name: isolate(preview.name), text: isolate(preview.text) })
+  return (
+    <span className={`${base} ${unread ? 'text-ink-2' : 'text-ink-3'}`}>
+      <span dir="auto" className="truncate">
+        {text}
+      </span>
+    </span>
   )
 }
 
