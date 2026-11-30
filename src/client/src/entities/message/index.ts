@@ -6,7 +6,15 @@ export type {
   StoredEnvelope,
 } from './api/IMessagesApi'
 export { messagesApi } from './api/messagesApi'
-export { catchUp, MESSAGES_ROOT_KEY, messagesKey, receiveRealtime } from './model/messageCache'
+export {
+  catchUp,
+  catchUpAll,
+  markKeysStale,
+  MESSAGES_ROOT_KEY,
+  messagesKey,
+  receiveRealtime,
+  userKeysKey,
+} from './model/messageCache'
 export { MessagesApiProvider, useMessagesApi } from './model/messagesPort'
 export type { MembershipPeriod, MessageStatus } from './model/receptionRules'
 export {

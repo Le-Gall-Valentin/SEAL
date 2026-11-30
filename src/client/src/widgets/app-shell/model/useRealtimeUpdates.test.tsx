@@ -8,6 +8,7 @@ import {
   type RealtimeListener,
   SessionApiProvider,
 } from '@/entities/session'
+import { type IMessagesApi, MessagesApiProvider, messagesKey } from '@/entities/message'
 import { ClockProvider } from '@/shared/lib'
 import { useRealtimeUpdates } from './useRealtimeUpdates'
 
@@ -32,6 +33,12 @@ async function mount() {
   const realtime = fakeRealtime()
   const client = new QueryClient()
   const reads = { friends: vi.fn(), conversations: vi.fn() }
+  const history = vi.fn<IMessagesApi['history']>(() => Promise.resolve({ items: [], next: null }))
+  const messages: IMessagesApi = {
+    history,
+    certificate: () => Promise.reject(new Error('non attendu')),
+    userKeys: () => Promise.reject(new Error('non attendu')),
+  }
   const clock = {
     at: Date.now(),
     now() {
@@ -45,7 +52,9 @@ async function mount() {
           <SessionApiProvider
             api={{ me: () => Promise.resolve(null), reloadCsrf: () => Promise.resolve() }}
           >
-            <RealtimeApiProvider api={realtime.api}>{children}</RealtimeApiProvider>
+            <RealtimeApiProvider api={realtime.api}>
+              <MessagesApiProvider api={messages}>{children}</MessagesApiProvider>
+            </RealtimeApiProvider>
           </SessionApiProvider>
         </ClockProvider>
       </QueryClientProvider>
@@ -66,7 +75,7 @@ async function mount() {
     expect(reads.friends).toHaveBeenCalledOnce()
     expect(reads.conversations).toHaveBeenCalledOnce()
   })
-  return { realtime, reads, client, clock }
+  return { realtime, reads, client, clock, history }
 }
 
 describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)', () => {
@@ -134,5 +143,50 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
 
     act()
     expect(resume).toHaveBeenCalledOnce()
+  })
+
+  const ENVELOPE = {
+    serverSeq: 4,
+    serverReceivedAt: 1_764_400_000_000,
+    envelope: { messageId: 'm4' },
+  }
+
+  it('MSG-27, AUTH-52 : msg.new range le message dans la conversation chargée, sans aucune lecture', async () => {
+    const { realtime, reads, client, history } = await mount()
+    client.setQueryData(messagesKey('c1'), { items: [], older: null })
+
+    realtime.listener()?.onEvent({ type: 'msg.new', conversationId: 'c1', ...ENVELOPE })
+
+    expect(client.getQueryData(messagesKey('c1'))).toEqual({ items: [ENVELOPE], older: null })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(history).not.toHaveBeenCalled()
+    expect(reads.conversations).toHaveBeenCalledOnce()
+  })
+
+  it('KEY-34 : key.changed rend périmés les certificats et les clés du titulaire, sans les relire', async () => {
+    const { realtime, client } = await mount()
+    client.setQueryData(['certificates', 'AAAA'], {})
+    client.setQueryData(['userKeys', 'u1'], {})
+    client.setQueryData(['userKeys', 'u2'], {})
+
+    realtime.listener()?.onEvent({ type: 'key.changed', userId: 'u1' })
+
+    await vi.waitFor(() => {
+      expect(client.getQueryState(['certificates', 'AAAA'])?.isInvalidated).toBe(true)
+    })
+    expect(client.getQueryState(['userKeys', 'u1'])?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['userKeys', 'u2'])?.isInvalidated).toBe(false)
+  })
+
+  it('TRN-15 : une reconnexion rattrape chaque conversation chargée par after, sous la garde d’activité', async () => {
+    const { realtime, client, history } = await mount()
+    client.setQueryData(messagesKey('c1'), { items: [ENVELOPE], older: null })
+
+    act()
+    realtime.listener()?.onOpen()
+
+    await vi.waitFor(() => {
+      expect(history).toHaveBeenCalledWith('c1', { after: 4 })
+    })
   })
 })

@@ -9,6 +9,7 @@ import { AuthorityApiProvider, type IAuthorityApi } from '@/entities/authority'
 import { ConversationsApiProvider, type IConversationsApi } from '@/entities/conversation'
 import { FriendsApiProvider, type IFriendsApi } from '@/entities/friend'
 import { type IKeysApi, KeysApiProvider } from '@/entities/keyring'
+import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { type IOAuthProvidersApi, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { type IPasswordBlocklist, PasswordBlocklistProvider } from '@/entities/password'
 import {
@@ -77,6 +78,7 @@ export interface Apis {
   readonly removeMember: IRemoveMemberApi
   readonly leaveGroup: ILeaveGroupApi
   readonly realtime: IRealtimeApi
+  readonly messages: IMessagesApi
 }
 
 interface ApiProvidersProps {
@@ -91,6 +93,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
   const layers: readonly Layer[] = [
     (inner) => <SessionApiProvider api={apis.session}>{inner}</SessionApiProvider>,
     (inner) => <RealtimeApiProvider api={apis.realtime}>{inner}</RealtimeApiProvider>,
+    (inner) => <MessagesApiProvider api={apis.messages}>{inner}</MessagesApiProvider>,
     (inner) => <AuthorityApiProvider api={apis.authority}>{inner}</AuthorityApiProvider>,
     (inner) => <KeysApiProvider api={apis.keys}>{inner}</KeysApiProvider>,
     (inner) => (

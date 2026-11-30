@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { markConversationsStale, refetchConversations } from '@/entities/conversation'
 import { markFriendsStale, refetchFriends } from '@/entities/friend'
+import { catchUpAll, markKeysStale, receiveRealtime, useMessagesApi } from '@/entities/message'
 import { type RealtimeEvent, useRealtime } from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
 
@@ -13,6 +14,7 @@ import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
  */
 export function useRealtimeUpdates(): void {
   const client = useQueryClient()
+  const messages = useMessagesApi()
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)
@@ -47,14 +49,26 @@ export function useRealtimeUpdates(): void {
           conversations()
           break
         case 'msg.new':
+          // MSG-27, AUTH-52 : le message est rangé sans requête ; la conversation ouverte l'ouvre.
+          receiveRealtime(client, {
+            conversationId: event.conversationId,
+            serverSeq: event.serverSeq,
+            serverReceivedAt: event.serverReceivedAt,
+            envelope: event.envelope,
+          })
+          break
         case 'key.changed':
-          // Relayés au moteur des messages à la tâche 8 du plan de la PR 3.
+          // KEY-34 : clés et certificats relus au prochain usage ; les conversations, sous la garde d'activité.
+          void markKeysStale(client, event.userId)
+          conversations()
           break
       }
     },
     onOpen: () => {
       friends()
       conversations()
+      // TRN-15 : ce que la coupure a manqué, par after, sous la même garde (AUTH-52).
+      gate.current?.run('messages', () => void catchUpAll(client, messages))
     },
     beforeReconnect: (resume) => {
       if (gate.current === null) {

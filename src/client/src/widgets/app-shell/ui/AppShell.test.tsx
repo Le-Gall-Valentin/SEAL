@@ -1,3 +1,4 @@
+import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -36,6 +37,12 @@ const never = () => Promise.reject(new Error('non attendu'))
 
 // TRN-10 : connexions temps réel ouvertes par la coque, et leurs écouteurs.
 const listeners: RealtimeListener[] = []
+const messages: IMessagesApi = {
+  history: () => Promise.resolve({ items: [], next: null }),
+  certificate: () => Promise.resolve(undefined),
+  userKeys: () => Promise.resolve(undefined),
+}
+
 const realtime: IRealtimeApi = {
   connect: (listener) => {
     listeners.push(listener)
@@ -82,7 +89,9 @@ async function renderAt(
           }}
         >
           <RealtimeApiProvider api={realtime}>
-            <RouterProvider router={router} />
+            <MessagesApiProvider api={messages}>
+              <RouterProvider router={router} />
+            </MessagesApiProvider>
           </RealtimeApiProvider>
         </FriendsApiProvider>
       </SessionApiProvider>

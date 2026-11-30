@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useContactRegistry } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
-import { mergeEnvelopes, type MessagesCache, messagesKey } from './messageCache'
+import { certificateKey, mergeEnvelopes, type MessagesCache, messagesKey } from './messageCache'
 import { useMessagesApi } from './messagesPort'
 import type { MembershipPeriod } from './receptionRules'
 import { type MessageView, type OpenedEntry, openEntry, present } from './verifyIncoming'
@@ -24,10 +24,6 @@ export interface ConversationMessages {
   loadOlder(): Promise<void>
   /** KEY-51 : accepte la nouvelle clé montrée de ce contact, puis rejuge ses messages. */
   acceptKey(senderId: string, shownIkPublic: Uint8Array): Promise<void>
-}
-
-function certificateKey(serial: string) {
-  return ['certificates', serial] as const
 }
 
 function pendingView(item: StoredEnvelope): MessageView {

@@ -58,3 +58,35 @@ export async function catchUp(
     after = page.next ?? undefined
   }
 }
+
+export function certificateKey(serial: string) {
+  return ['certificates', serial] as const
+}
+
+export function userKeysKey(userId: string) {
+  return ['userKeys', userId] as const
+}
+
+/**
+ * KEY-34 : un certificat émis pour `userId` (`key.changed`) rend périmés ses clés et les certificats lus ; ils seront
+ * relus au prochain usage, sans requête ici (AUTH-52).
+ */
+export async function markKeysStale(client: QueryClient, userId: string): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['certificates'], refetchType: 'none' }),
+    client.invalidateQueries({ queryKey: userKeysKey(userId), refetchType: 'none' }),
+  ])
+}
+
+/** TRN-15 : rattrape chaque conversation dont les messages sont en cache. */
+export async function catchUpAll(
+  client: QueryClient,
+  api: Pick<IMessagesApi, 'history'>,
+): Promise<void> {
+  const loaded = client
+    .getQueryCache()
+    .findAll({ queryKey: MESSAGES_ROOT_KEY })
+    .map((query) => query.queryKey[1])
+    .filter((id): id is string => typeof id === 'string')
+  await Promise.all(loaded.map((id) => catchUp(client, api, id)))
+}
