@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fromBase64Url, toBase64Url } from './base64url'
 import { envelopeHash } from './envelopeHash'
-import type { EnvelopeWire } from './messageFormat'
+import { MessageFormatError, type EnvelopeWire } from './messageFormat'
 import { vectorEnvelope } from './testing/envelopeVectorSuite'
 import { record, string } from './testing/vectorReader'
 
@@ -36,5 +36,31 @@ describe('CDC 9, ADR 0046 (point 2) : empreinte de l’enveloppe visible', () =>
 
     expect(altered).toHaveLength(32)
     expect(altered).not.toEqual(await envelopeHash(envelope))
+  })
+
+  it.each<[string, (base: EnvelopeWire) => EnvelopeWire]>([
+    ['une version autre que 1', (base) => ({ ...base, v: 2 })],
+    ['une version hors d’un octet', (base) => ({ ...base, v: 256 })],
+    ['une autre suite', (base) => ({ ...base, suite: 'SEAL2-X25519-A256GCM-ED25519' })],
+    [
+      'un destinataire en double',
+      (base) => ({ ...base, wraps: [...base.wraps, ...base.wraps.slice(0, 1)] }),
+    ],
+    [
+      'un destinataire en double, en majuscules',
+      (base) => ({
+        ...base,
+        wraps: [
+          ...base.wraps,
+          ...base.wraps
+            .slice(0, 1)
+            .map((wrap) => ({ ...wrap, recipientId: wrap.recipientId.toUpperCase() })),
+        ],
+      }),
+    ],
+    ['un identifiant de message mal formé', (base) => ({ ...base, messageId: 'pas-un-uuid' })],
+    ['un chiffré hors de base64url', (base) => ({ ...base, ciphertext: 'a+b/' })],
+  ])('CDC 9, échec fermé : refuse %s par MessageFormatError', async (_cas, alter) => {
+    await expect(envelopeHash(alter(envelope))).rejects.toBeInstanceOf(MessageFormatError)
   })
 })

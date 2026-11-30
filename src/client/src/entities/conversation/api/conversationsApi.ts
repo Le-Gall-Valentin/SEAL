@@ -18,6 +18,14 @@ const MEMBER = z.strictObject({
   role: z.enum(['ADMIN', 'MEMBER']),
 })
 
+const MEMBERSHIP = z
+  .strictObject({
+    userId: UUID,
+    joinedSeq: z.int().min(0),
+    leftSeq: z.int().min(0).nullable(),
+  })
+  .refine((period) => period.leftSeq === null || period.leftSeq >= period.joinedSeq)
+
 const COMMON = {
   id: UUID,
   members: z.array(MEMBER).min(1).max(MAX_MEMBERS),
@@ -25,8 +33,16 @@ const COMMON = {
   lastServerSeq: z.int().min(0),
   unreadCount: z.int().min(0),
   lastSenderSeq: z.int().min(0).nullable(),
-  // ADR 0041 (point 7) : la forme de l'enveloppe arrive au lot 4 ; d'ici là, toute enveloppe est refusée.
-  lastEnvelope: z.null(),
+  // CNV-04, ADR 0046 : le dernier message visible, élément de l'historique ; l'enveloppe est lue par le moteur (PR 3).
+  lastEnvelope: z
+    .strictObject({
+      serverSeq: z.int().min(1),
+      serverReceivedAt: z.iso.datetime(),
+      envelope: z.record(z.string(), z.unknown()),
+    })
+    .nullable(),
+  // ADR 0046 (décisions 6 et 7), 7.7 étape 8 : les périodes d'appartenance que le lecteur voit.
+  memberships: z.array(MEMBERSHIP),
 }
 
 /** SEC-01 : vue d'une conversation (14.5, ADR 0039 point 6), champs inconnus refusés. */

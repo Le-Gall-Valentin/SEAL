@@ -26,6 +26,7 @@ const DIRECT = {
   unreadCount: 0,
   lastSenderSeq: null,
   lastEnvelope: null,
+  memberships: [],
 }
 
 describe('features/start-direct-conversation : adaptateur de direct (CNV-01)', () => {

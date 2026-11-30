@@ -34,6 +34,7 @@ describe('features/add-group-members : adaptateur de l’ajout (GRP-03)', () => 
       unreadCount: 0,
       lastSenderSeq: null,
       lastEnvelope: null,
+      memberships: [],
     })
 
     const group = await addMembersApi.admit(ID, [NEW])

@@ -36,6 +36,7 @@ describe('features/rename-group : adaptateur du renommage (GRP-03)', () => {
       unreadCount: 0,
       lastSenderSeq: null,
       lastEnvelope: null,
+      memberships: [],
     })
 
     const group = await renameGroupApi.rename(

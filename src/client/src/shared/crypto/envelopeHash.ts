@@ -1,6 +1,12 @@
-import { fromBase64Url } from './base64url'
-import { bytes, concat, list, struct, text, u8, uuid } from './canonical'
-import { compareUuids, type EnvelopeWire, type WrapWire } from './messageFormat'
+import { Base64UrlError, fromBase64Url } from './base64url'
+import { bytes, CanonicalEncodingError, concat, list, struct, text, u8, uuid } from './canonical'
+import {
+  compareUuids,
+  MESSAGE_SUITE,
+  MessageFormatError,
+  type EnvelopeWire,
+  type WrapWire,
+} from './messageFormat'
 
 /**
  * CDC 9, ADR 0046 (point 2) : empreinte de l'enveloppe visible, que le serveur stocke avec le message et que le jeton
@@ -9,12 +15,37 @@ import { compareUuids, type EnvelopeWire, type WrapWire } from './messageFormat'
  * `SHA-256(struct("SEAL-env-v1", u8(v), text(suite), uuid(messageId), uuid(conversationId), uuid(senderId),
  * bytes(senderCertSerial), bytes(nonce), bytes(ciphertext), list(wrap, wraps triées par recipientId)))`, où
  * `wrap = uuid(recipientId) || bytes(ekId) || bytes(enc) || bytes(wrappedCek)`.
+ *
+ * Échec fermé : une enveloppe hors du format v1 (version, suite, destinataire en double, champ mal encodé) lève
+ * MessageFormatError, sans empreinte.
  */
 export async function envelopeHash(envelope: EnvelopeWire): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', encodeVisible(envelope)))
+}
+
+function encodeVisible(envelope: EnvelopeWire): Uint8Array<ArrayBuffer> {
+  if (envelope.v !== 1 || envelope.suite !== MESSAGE_SUITE) {
+    throw new MessageFormatError('enveloppe : seule la version 1 et sa suite existent')
+  }
+  try {
+    return encodeChecked(envelope)
+  } catch (error) {
+    if (error instanceof CanonicalEncodingError || error instanceof Base64UrlError) {
+      throw new MessageFormatError(error.message, { cause: error })
+    }
+    throw error
+  }
+}
+
+function encodeChecked(envelope: EnvelopeWire): Uint8Array<ArrayBuffer> {
   const sorted = [...envelope.wraps].sort((left, right) =>
     compareUuids(left.recipientId, right.recipientId),
   )
-  const encoded = struct(
+  const ids = sorted.map((wrap) => wrap.recipientId)
+  if (ids.some((id, i) => i > 0 && compareUuids(ids[i - 1] ?? id, id) === 0)) {
+    throw new MessageFormatError('enveloppe : un destinataire apparaît deux fois')
+  }
+  return struct(
     'SEAL-env-v1',
     u8(envelope.v),
     text(envelope.suite),
@@ -26,7 +57,6 @@ export async function envelopeHash(envelope: EnvelopeWire): Promise<Uint8Array<A
     bytes(fromBase64Url(envelope.ciphertext)),
     list(encodeWrap, sorted),
   )
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', encoded))
 }
 
 function encodeWrap(wrap: WrapWire): Uint8Array<ArrayBuffer> {

@@ -38,6 +38,16 @@ const group = {
   unreadCount: 0,
   lastSenderSeq: null,
   lastEnvelope: null,
+  memberships: [
+    { userId: ME, joinedSeq: 0, leftSeq: null },
+    { userId: FRIEND, joinedSeq: 0, leftSeq: null },
+  ],
+}
+
+const lastEnvelope = {
+  serverSeq: 3,
+  serverReceivedAt: '2026-11-28T14:02:11.123Z',
+  envelope: { v: 1, messageId: CONVERSATION },
 }
 
 const direct = {
@@ -80,10 +90,42 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     expect(conversation.members).toHaveLength(2)
   })
 
+  it('CNV-04, ADR 0046 : la vue porte le dernier message et les périodes d’appartenance', async () => {
+    const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2 }
+    request.mockResolvedValue({ ...group, lastServerSeq: 3, lastEnvelope, memberships: [left] })
+
+    await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({ lastServerSeq: 3 })
+  })
+
   it.each([
     [
-      'une enveloppe avant le lot 4 (ADR 0041, point 7)',
-      { ...group, lastEnvelope: { ciphertext: 'x' } },
+      'un dernier message sans serverSeq',
+      { ...group, lastEnvelope: { ...lastEnvelope, serverSeq: undefined } },
+    ],
+    [
+      'un dernier message à champ inconnu',
+      { ...group, lastEnvelope: { ...lastEnvelope, extra: 1 } },
+    ],
+    [
+      'un dernier message sans enveloppe',
+      { ...group, lastEnvelope: { ...lastEnvelope, envelope: 'x' } },
+    ],
+    [
+      'une date de réception mal formée',
+      { ...group, lastEnvelope: { ...lastEnvelope, serverReceivedAt: 'hier' } },
+    ],
+    ['une vue sans périodes (ADR 0046, décision 6)', { ...group, memberships: undefined }],
+    [
+      'une période à champ inconnu',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, role: 'ADMIN' }] },
+    ],
+    [
+      'une période close avant son ouverture',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 4, leftSeq: 3 }] },
+    ],
+    [
+      'une période d’identifiant mal formé',
+      { ...group, memberships: [{ userId: 'x', joinedSeq: 0, leftSeq: null }] },
     ],
     [
       'un nom de groupe invisible (ADR 0040)',
