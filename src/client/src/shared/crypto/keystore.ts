@@ -7,6 +7,7 @@
  * (KEY-06) les appellent (ADR 0027, point 12).
  */
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
+import { toBase64Url } from './base64url'
 import type { CertificateFields } from './identity'
 import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
 import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
@@ -175,6 +176,18 @@ export async function pinAuthority(
   }
   await transaction.done
   return Uint8Array.from(kept)
+}
+
+/**
+ * CDC 7.5, MSG-24 : le numéro de série, en base64url, du certificat enregistré sur l'appareil, celui de l'IK qui
+ * signe ; jamais celui que sert le serveur, qui pourrait appartenir à une identité remplacée ailleurs (KEY-34).
+ */
+export async function ownCertificateSerial(
+  store: KeyStore,
+  userId: string,
+): Promise<string | undefined> {
+  const certificate = await store.loadCertificate(userId)
+  return certificate === undefined ? undefined : toBase64Url(certificate.serial)
 }
 
 /** KEY-06 : réservé à la vérification du certificat reçu, qui l'appelle après tous ses contrôles. */

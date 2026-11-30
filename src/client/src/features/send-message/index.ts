@@ -1,0 +1,3 @@
+// API publique de la tranche send-message (ADR 0012, ADR 0047) : envoi d'un message (CDC 7.5).
+export type { SendResult, SendTarget } from './model/sendMessage'
+export { useSendMessage } from './model/useSendMessage'

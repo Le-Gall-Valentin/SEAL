@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import type { IRealtimeApi } from '@/entities/session'
+import { createSendMessageApi } from './sendMessageApi'
+
+const MESSAGE = '0193a1b2-0000-7000-8000-000000000001'
+
+function realtime(reply: unknown): IRealtimeApi & { readonly sent: unknown[] } {
+  const sent: unknown[] = []
+  return {
+    sent,
+    connect: () => () => undefined,
+    send: (type, payload) => {
+      sent.push({ type, payload })
+      return Promise.resolve(JSON.parse(JSON.stringify(reply)) as never)
+    },
+  }
+}
+
+const ENVELOPE = { v: 1, messageId: MESSAGE }
+
+describe('features/send-message : trame msg.send (MSG-27, ADR 0046)', () => {
+  it('MSG-27 : msg.send porte l’enveloppe et senderSeq ; msg.ack se lit, date en millisecondes', async () => {
+    const api = realtime({
+      messageId: MESSAGE,
+      serverSeq: 7,
+      serverReceivedAt: '2026-11-29T10:00:00.123Z',
+    })
+
+    await expect(createSendMessageApi(api).transmit(ENVELOPE, 3)).resolves.toEqual({
+      messageId: MESSAGE,
+      serverSeq: 7,
+      serverReceivedAt: Date.parse('2026-11-29T10:00:00.123Z'),
+    })
+    expect(api.sent).toEqual([{ type: 'msg.send', payload: { envelope: ENVELOPE, senderSeq: 3 } }])
+  })
+
+  it.each([
+    [
+      'un champ en trop',
+      { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: '2026-11-29T10:00:00Z', x: 1 },
+    ],
+    [
+      'un serverSeq de 0',
+      { messageId: MESSAGE, serverSeq: 0, serverReceivedAt: '2026-11-29T10:00:00Z' },
+    ],
+    ['une date illisible', { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: 'hier' }],
+  ])('SEC-01 : un msg.ack avec %s est refusé', async (_cas, reply) => {
+    await expect(createSendMessageApi(realtime(reply)).transmit(ENVELOPE, 3)).rejects.toThrow()
+  })
+})

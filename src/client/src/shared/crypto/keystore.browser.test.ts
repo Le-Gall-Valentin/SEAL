@@ -6,6 +6,7 @@ import {
   type ContactEntry,
   type KeyStore,
   openKeyStore,
+  ownCertificateSerial,
   pinAuthority,
   saveCertificate,
 } from './keystore'
@@ -188,6 +189,14 @@ describe('KEY-06 : certificat enregistré', () => {
 
     await expect(store.loadCertificate(USER_ID)).resolves.toEqual(certificate)
     await expect(store.loadCertificate(OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('7.5, MSG-24 : le numéro de série du certificat enregistré se rend en base64url, ou rien sans certificat', async () => {
+    const store = await freshStore()
+    await saveCertificate(store, USER_ID, certificate)
+
+    await expect(ownCertificateSerial(store, USER_ID)).resolves.toBe('AwMDAwMDAwMDAwMDAwMDAw')
+    await expect(ownCertificateSerial(store, OTHER_ID)).resolves.toBeUndefined()
   })
 
   it('KEY-06 : seul un trousseau ouvert par openKeyStore accepte un certificat', async () => {

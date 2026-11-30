@@ -38,6 +38,7 @@ export {
   type KeyStore,
   type ObservedKey,
   openKeyStore,
+  ownCertificateSerial,
   type StoredCertificate,
 } from './keystore'
 export { type AuthorityCheck, checkAuthority, type ServedAuthority } from './authority'

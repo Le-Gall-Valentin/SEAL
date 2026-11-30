@@ -1,0 +1,132 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { renderHook } from 'vitest-browser-react'
+import { KeyStoreProvider } from '@/entities/keyring'
+import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
+import { type IRealtimeApi, RealtimeApiProvider } from '@/entities/session'
+import type { ChosenSubkey, Keyring, KeyStore } from '@/shared/crypto'
+import type { SendTarget } from './sendMessage'
+import { useSendMessage } from './useSendMessage'
+
+const ME = '0192f7a1-0000-7000-8000-0000000000a1'
+const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
+const CONV = '0193a1b2-0000-7000-8000-0000000000cc'
+const MESSAGE = '0193a1b2-0000-7000-8000-000000000001'
+const IK = new Uint8Array(32).fill(1)
+
+// La cryptographie est éprouvée dans shared/crypto ; ici, choix et scellement sont des doublures.
+vi.mock('@/shared/crypto', async (original) => ({
+  ...(await original<typeof import('@/shared/crypto')>()),
+  chooseSubkey: (_store: unknown, _served: unknown, recipientId: string): Promise<ChosenSubkey> =>
+    Promise.resolve({
+      recipientId,
+      certSerial: new Uint8Array(16),
+      ikPublic: new Uint8Array(32).fill(recipientId === ME ? 1 : 2),
+      ekId: new Uint8Array(16),
+      ekPublic: new Uint8Array(32),
+    }),
+  sealMessage: () => Promise.resolve({ v: 1, messageId: MESSAGE }),
+}))
+
+const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: null }
+
+function setup(keyring: Keyring | undefined) {
+  const client = new QueryClient()
+  const sent: unknown[] = []
+  const realtime: IRealtimeApi = {
+    connect: () => () => undefined,
+    send: (type, payload) => {
+      sent.push({ type, payload })
+      return Promise.resolve({
+        messageId: MESSAGE,
+        serverSeq: sent.length,
+        serverReceivedAt: '2026-11-29T10:00:00Z',
+      })
+    },
+  }
+  const certificate = {
+    serial: 'S',
+    issuerKeyId: 'I',
+    subjectId: ME,
+    username: 'moi',
+    ikPublic: 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE',
+    notBefore: 0,
+    notAfter: 1,
+    usage: 1,
+    signature: 'G',
+  }
+  const messages: IMessagesApi = {
+    history: () => Promise.reject(new Error('non attendu')),
+    certificate: () => Promise.reject(new Error('non attendu')),
+    userKeys: () => Promise.resolve({ certificate, subkeys: [] }),
+  }
+  const never = () => Promise.reject(new Error('non attendu'))
+  const store: KeyStore = {
+    loadKeyring: () => Promise.resolve(keyring),
+    saveKeyring: never,
+    loadCertificate: () =>
+      Promise.resolve({
+        serial: new Uint8Array(16).fill(3),
+        issuerKeyId: new Uint8Array(8),
+        subjectId: ME,
+        username: 'moi',
+        ikPublic: IK,
+        notBefore: 0,
+        notAfter: 1,
+        usage: 1,
+        signature: new Uint8Array(64),
+      }),
+    loadAuthority: never,
+    loadContact: () => Promise.resolve(undefined),
+    updateContact: (_userId, change) => Promise.resolve(change(undefined)),
+    close: () => undefined,
+  }
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <RealtimeApiProvider api={realtime}>
+        <MessagesApiProvider api={messages}>
+          <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+        </MessagesApiProvider>
+      </RealtimeApiProvider>
+    </QueryClientProvider>
+  )
+  return { client, sent, wrapper }
+}
+
+describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
+  it('MSG-27, ADR 0046 décision 3 : deux envois de suite prennent senderSeq 1 puis 2, avec le numéro de série enregistré', async () => {
+    const { sent, wrapper } = setup({
+      userId: ME,
+      identityPublicKey: IK,
+      subkeys: [],
+      createdAt: 0,
+    })
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await expect(result.current(TARGET, 'un')).resolves.toMatchObject({ ok: true, senderSeq: 1 })
+    await expect(result.current(TARGET, 'deux')).resolves.toMatchObject({ ok: true, senderSeq: 2 })
+
+    expect(sent).toEqual([
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 1 } },
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 2 } },
+    ])
+  })
+
+  it('KEY-34 : sans trousseau sur l’appareil, rien ne part et la garde des clés est relue', async () => {
+    const { client, sent, wrapper } = setup(undefined)
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await expect(result.current(TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'identity_replaced',
+    })
+
+    expect(sent).toEqual([])
+    expect(client.getQueryData(['keyring', ME, 'recheck'])).toBe(true)
+  })
+})
