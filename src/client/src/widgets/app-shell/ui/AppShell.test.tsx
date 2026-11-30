@@ -199,6 +199,24 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     expect(listeners).toHaveLength(1)
   })
 
+  it('TRN-15, ADR 0044 (décision 6), maquette Etats : coupure → « Reconnexion… », rétablissement → « Connexion rétablie », sans requête', async () => {
+    let reads = 0
+    const { screen } = await renderAt('/', 1440, 900, 0, () => {
+      reads += 1
+    })
+    await expect.element(screen.getByText('Accueil')).toBeVisible()
+    const before = reads
+    await expect.element(screen.getByText('Reconnexion…')).not.toBeInTheDocument()
+
+    listeners.at(-1)?.onStatus('cut')
+    await expect.element(screen.getByRole('status').getByText('Reconnexion…')).toBeVisible()
+    listeners.at(-1)?.onStatus('restored')
+    await expect.element(screen.getByRole('status').getByText('Connexion rétablie')).toBeVisible()
+
+    expect(screen.getByText('Reconnexion…').query()).toBeNull()
+    expect(reads).toBe(before)
+  })
+
   it('FRD-04, ADR 0038 : téléphone, la barre du bas nomme l’entrée Amis avec ses invitations', async () => {
     const { screen } = await renderAt('/', 390, 844, 1)
 

@@ -12,5 +12,8 @@ export const appShellMessages = defineMessages({
     friendsMany: 'Amis, {count} invitations',
     settings: 'Paramètres',
     profile: 'Mon profil',
+    // Maquette Etats, « Connexion temps réel » (ADR 0044 décision 6, ADR 0048 décision 3).
+    reconnecting: 'Reconnexion…',
+    restored: 'Connexion rétablie',
   },
 })

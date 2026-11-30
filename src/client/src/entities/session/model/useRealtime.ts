@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { RealtimeEvent } from '../api/IRealtimeApi'
 import { useRealtimeApi } from './realtimePort'
 import { useSessionApi } from './sessionApiPort'
@@ -15,18 +15,25 @@ interface RealtimeHandlers {
   readonly beforeReconnect: (resume: () => void) => void
 }
 
+/** ADR 0044 (décision 6) : `restored` s'efface seul après ce délai (maquette Etats, « rétablie » s'efface seul). */
+export const RESTORED_SHOWN_MS = 3_000
+
+/** ADR 0044 (décision 6), maquette Etats : état du temps réel montré par le bandeau « Connexion temps réel ». */
+export type RealtimeStatus = 'live' | 'cut' | 'restored'
+
 /**
  * TRN-10, TRN-12 : une connexion temps réel tant que le composant est monté, sous la session complète d'un compte
  * actif. Sa fin côté serveur (AUTH-53) termine la session du client ; des refus (4429) la laissent, sans temps réel ;
  * une connexion injoignable fait relire /me (ADR 0044).
  */
-export function useRealtime(handlers: RealtimeHandlers): void {
+export function useRealtime(handlers: RealtimeHandlers): RealtimeStatus {
   const api = useRealtimeApi()
   const client = useQueryClient()
   const onEvent = useEffectEvent(handlers.onEvent)
   const onOpen = useEffectEvent(handlers.onOpen)
   const beforeReconnect = useEffectEvent(handlers.beforeReconnect)
   const sessionApi = useSessionApi()
+  const [status, setStatus] = useState<RealtimeStatus>('live')
   // ADR 0044 (décision 2), AUTH-53 : /me relu ; une session finie pendant la coupure (null) est terminée, et les
   // données lues sous le compte oubliées. Une erreur réseau laisse la session : la reconnexion continue.
   const unreachable = useEffectEvent(() => {
@@ -65,7 +72,21 @@ export function useRealtime(handlers: RealtimeHandlers): void {
         onUnreachable: () => {
           unreachable()
         },
+        onStatus: setStatus,
       }),
     [api, client],
   )
+  // Rien n'est lu ni envoyé : le bandeau ne fait qu'afficher (AUTH-52).
+  useEffect(() => {
+    if (status !== 'restored') {
+      return
+    }
+    const timer = setTimeout(() => {
+      setStatus((current) => (current === 'restored' ? 'live' : current))
+    }, RESTORED_SHOWN_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [status])
+  return status
 }

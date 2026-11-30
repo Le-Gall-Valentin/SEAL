@@ -9,6 +9,7 @@ import { Avatar, PhoqueHead } from '@/shared/ui'
 import { appShellMessages } from '../i18n'
 import { useRealtimeUpdates } from '../model/useRealtimeUpdates'
 import { ConversationsIcon, FriendsIcon, SettingsIcon } from './icons'
+import { RealtimeBanner } from './RealtimeBanner'
 
 /**
  * Coque du compte actif (ADR 0035, point 3) : navigation principale de la maquette, en rail sur ordinateur (88 px,
@@ -18,7 +19,7 @@ import { ConversationsIcon, FriendsIcon, SettingsIcon } from './icons'
 export function AppShell() {
   const location = useLocation()
   // TRN-10, ADR 0043 : une seule connexion temps réel, pour tous les écrans du compte actif.
-  useRealtimeUpdates()
+  const realtime = useRealtimeUpdates()
   const params = new URLSearchParams(location.search)
   // Parametres-Telephone-Preferences : une sous-page des paramètres occupe tout l'écran, sans la barre du bas ;
   // Conv-Telephone-Fil de même pour un fil ouvert (ADR 0041, point 1).
@@ -29,6 +30,7 @@ export function AppShell() {
     <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
+        <RealtimeBanner status={realtime} />
         <Outlet />
       </div>
       {!fullScreen && <BottomBar />}

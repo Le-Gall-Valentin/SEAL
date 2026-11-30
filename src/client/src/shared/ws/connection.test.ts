@@ -226,6 +226,31 @@ describe('shared/ws : connexion temps réel (TRN-13, TRN-14, TRN-15, ADR 0043, A
     expect(options.onOpen).toHaveBeenCalledOnce()
   })
 
+  it('TRN-15, ADR 0044 (décision 6) : la coupure d’une connexion confirmée appelle onCut une fois ; une ouverture jamais confirmée, non', () => {
+    const onCut = vi.fn()
+    connect({ onCut })
+    last().drop(1006)
+    expect(onCut).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1_000)
+    last().accept()
+
+    last().drop(1006)
+    vi.advanceTimersByTime(1_000)
+    last().drop(1006)
+
+    expect(onCut).toHaveBeenCalledOnce()
+  })
+
+  it('AUTH-53, ADR 0044 (décision 6) : une session finie (4401) n’est pas une coupure', () => {
+    const onCut = vi.fn()
+    connect({ onCut })
+    last().accept()
+
+    last().drop(4401)
+
+    expect(onCut).not.toHaveBeenCalled()
+  })
+
   it('TRN-15 : une réponse remet l’attente à une seconde', () => {
     connect()
     last().drop(1006)

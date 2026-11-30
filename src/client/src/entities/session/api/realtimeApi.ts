@@ -15,10 +15,23 @@ export function createRealtimeApi(
   let current: RealtimeConnection | null = null
   return {
     connect(listener) {
+      let cut = false
       const connection = createRealtimeConnection({
         url: realtimeUrl(location ?? window.location),
         onFrame: listener.onEvent,
-        onOpen: listener.onOpen,
+        onOpen: () => {
+          if (cut) {
+            cut = false
+            listener.onStatus('restored')
+          }
+          listener.onOpen()
+        },
+        onCut: () => {
+          if (!cut) {
+            cut = true
+            listener.onStatus('cut')
+          }
+        },
         onEnd: listener.onEnd,
         beforeReconnect: listener.beforeReconnect,
         onUnreachable: listener.onUnreachable,

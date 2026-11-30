@@ -11,7 +11,12 @@ import {
   receiveRealtime,
   useMessagesApi,
 } from '@/entities/message'
-import { type RealtimeEvent, useCurrentAccount, useRealtime } from '@/entities/session'
+import {
+  type RealtimeEvent,
+  type RealtimeStatus,
+  useCurrentAccount,
+  useRealtime,
+} from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
 import { observeKeyChange } from './keyChange'
 
@@ -21,7 +26,7 @@ import { observeKeyChange } from './keyChange'
  * l'onglet. Une connexion tombée ne rouvre qu'aux mêmes conditions. Une page laissée ouverte expire donc même quand
  * ses amis agissent (AUTH-52, ADR 0043 point 4, ADR 0044 décisions 1 et 2).
  */
-export function useRealtimeUpdates(): void {
+export function useRealtimeUpdates(): RealtimeStatus {
   const client = useQueryClient()
   const messages = useMessagesApi()
   const store = useKeyStore()
@@ -50,7 +55,7 @@ export function useRealtimeUpdates(): void {
     gate.current?.run('conversations', () => void refetchConversations(client))
   }
 
-  useRealtime({
+  return useRealtime({
     onEvent: (event: RealtimeEvent) => {
       switch (event.type) {
         case 'friend.request':
