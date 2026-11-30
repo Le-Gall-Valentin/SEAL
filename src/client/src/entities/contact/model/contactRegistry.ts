@@ -32,7 +32,13 @@ export function createContactRegistry(store: KeyStore, now: () => number): Conta
       return verdict
     },
     async compare(userId, seen, formerAllowed = false) {
-      return observe(userId, await store.loadContact(userId), seen, now(), formerAllowed).verdict
+      const entry = await store.loadContact(userId)
+      // ADR 0047 décision 8 : un premier contact sous un certificat révoqué depuis (date du serveur) n'est pas un
+      // premier usage de confiance.
+      if (entry === undefined && formerAllowed) {
+        return 'changed'
+      }
+      return observe(userId, entry, seen, now(), formerAllowed).verdict
     },
     async accept(userId, shown) {
       if ((await store.loadContact(userId)) === undefined) {

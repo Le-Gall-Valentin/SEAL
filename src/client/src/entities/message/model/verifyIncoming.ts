@@ -75,6 +75,12 @@ const SHOWN: ReadonlySet<MessageStatus> = new Set([
   'clock_skew',
 ])
 
+const SERIAL_FORM = /^[A-Za-z0-9_-]{22}$/
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index])
+}
+
 function field(envelope: Readonly<Record<string, unknown>>, name: string): string | null {
   const value = envelope[name]
   return typeof value === 'string' ? value : null
@@ -104,7 +110,8 @@ export async function openEntry(
 ): Promise<OpenedEntry> {
   const messageId = field(item.envelope, 'messageId')?.toLowerCase() ?? `#${String(item.serverSeq)}`
   const serial = field(item.envelope, 'senderCertSerial')
-  if (serial === null) {
+  // SEC-01 : 16 octets en base64url (22 caractères) avant de servir de segment d'URL.
+  if (serial === null || !SERIAL_FORM.test(serial)) {
     return refused(item, messageId, 'integrity_failed')
   }
   const recorded = await deps.certificate(serial)
@@ -126,16 +133,21 @@ export async function openEntry(
     return refused(item, messageId, 'integrity_failed')
   }
   const seen = { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic }
+  const own = message.senderId === deps.keyring.userId.toLowerCase()
+  // ADR 0047 décision 7 : un message « de soi » n'est signé que par l'IK du trousseau ; toute autre est une
+  // substitution (serveur compromis, Autorité comprise).
+  if (own && !sameBytes(message.senderIkPublic, deps.keyring.identityPublicKey)) {
+    return refused(item, messageId, 'signature_invalid')
+  }
   // KEY-50, KEY-51 (ADR 0047) : seule la clé courante d'un contact, dans un message qui lui est destiné, écrit le
   // registre. Un certificat révoqué depuis (`revokedAt`, donné par le serveur) ou un message transféré
   // (recipients_mismatch) se comparent sans rien écrire : une IK jamais acceptée reste `key_changed`, et l'historique
   // d'avant une réinitialisation, signé par une IK acceptée auparavant, reste connu.
-  const key =
-    message.senderId === deps.keyring.userId.toLowerCase()
-      ? 'known'
-      : revokedAt !== null || result.status === 'recipients_mismatch'
-        ? await deps.contacts.compare(message.senderId, seen, revokedAt !== null)
-        : await deps.contacts.observe(message.senderId, seen)
+  const key = own
+    ? 'known'
+    : revokedAt !== null || result.status === 'recipients_mismatch'
+      ? await deps.contacts.compare(message.senderId, seen, revokedAt !== null)
+      : await deps.contacts.observe(message.senderId, seen)
   return {
     messageId,
     serverSeq: item.serverSeq,

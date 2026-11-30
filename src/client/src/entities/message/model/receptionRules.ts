@@ -90,9 +90,9 @@ export function sequenceVerdicts(
   return verdicts
 }
 
-/** CDC 7.7, étape 10. */
+/** CDC 7.7 étape 10, ADR 0047 décision 10 : « à moins de 5 minutes », comme le serveur. */
 export function judgeClock(sentAt: number, receivedAt: number): 'ok' | 'clock_skew' {
-  return Math.abs(sentAt - receivedAt) > CLOCK_SKEW_MS ? 'clock_skew' : 'ok'
+  return Math.abs(sentAt - receivedAt) >= CLOCK_SKEW_MS ? 'clock_skew' : 'ok'
 }
 
 /** Résultats des étapes de 7.7 pour un message. */
@@ -111,14 +111,15 @@ export function statusOf(steps: ReceptionSteps): MessageStatus {
   if (steps.opened !== 'verified' && steps.opened !== 'recipients_mismatch') {
     return steps.opened
   }
+  // ADR 0046 décision 10 : des périodes à relire laissent le message en attente, contenu masqué, quel qu'il soit.
+  if (steps.recipients === 'stale') {
+    return 'pending'
+  }
   if (steps.key === 'changed') {
     return 'key_changed'
   }
   if (steps.opened === 'recipients_mismatch' || steps.recipients === 'recipients_mismatch') {
     return 'recipients_mismatch'
-  }
-  if (steps.recipients === 'stale') {
-    return 'pending'
   }
   if (steps.sequence !== 'ok') {
     return steps.sequence

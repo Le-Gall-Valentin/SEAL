@@ -89,4 +89,13 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await expect(registry.compare(USER, key(2))).resolves.toBe('changed')
     expect(store.entries.get(USER)?.pending).toBeNull()
   })
+
+  it('ADR 0047 décision 8 : sous un certificat révoqué depuis, un contact sans entrée compare en changed, sans rien écrire', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, () => 1000)
+
+    await expect(registry.compare(USER, key(1), true)).resolves.toBe('changed')
+    await expect(registry.compare(USER, key(1))).resolves.toBe('first')
+    expect(store.entries.size).toBe(0)
+  })
 })

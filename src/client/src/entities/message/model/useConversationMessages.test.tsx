@@ -234,8 +234,15 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
   })
 
   it('A10 : un message en erreur (certificat illisible) reste pending sans bloquer les suivants', async () => {
-    const broken = { ...item(1), envelope: { ...item(1).envelope, senderCertSerial: 'CASSE' } }
-    const { wrapper } = setup([{ items: [broken, item(2)], next: null }], new Map(), 'CASSE')
+    const broken = {
+      ...item(1),
+      envelope: { ...item(1).envelope, senderCertSerial: 'CASSECASSECASSECASSE00' },
+    }
+    const { wrapper } = setup(
+      [{ items: [broken, item(2)], next: null }],
+      new Map(),
+      'CASSECASSECASSECASSE00',
+    )
 
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
 

@@ -82,11 +82,11 @@ describe('entities/message : règles de réception (CDC 7.7)', () => {
     })
   })
 
-  it('7.7 étape 10 : clock_skew au-delà de 5 minutes, dans les deux sens ; 5 minutes exactement passent', () => {
+  it('7.7 étape 10, ADR 0047 décision 10 : clock_skew à 5 minutes ou plus, dans les deux sens, comme le serveur', () => {
     expect(CLOCK_SKEW_MS).toBe(300_000)
-    expect(judgeClock(1_000_000, 1_300_000)).toBe('ok')
-    expect(judgeClock(1_000_000, 1_300_001)).toBe('clock_skew')
-    expect(judgeClock(1_300_001, 1_000_000)).toBe('clock_skew')
+    expect(judgeClock(1_000_000, 1_299_999)).toBe('ok')
+    expect(judgeClock(1_000_000, 1_300_000)).toBe('clock_skew')
+    expect(judgeClock(1_300_000, 1_000_000)).toBe('clock_skew')
   })
 
   it('7.7 : le premier écart dans l’ordre de 7.7 l’emporte', () => {
@@ -109,6 +109,7 @@ describe('entities/message : règles de réception (CDC 7.7)', () => {
     )
     expect(statusOf({ ...fine, recipients: 'recipients_mismatch' })).toBe('recipients_mismatch')
     expect(statusOf({ ...fine, recipients: 'stale', sequence: 'gap' })).toBe('pending')
+    expect(statusOf({ ...fine, key: 'changed', recipients: 'stale' })).toBe('pending')
     expect(statusOf({ ...fine, sequence: 'gap', clock: 'clock_skew' })).toBe('gap')
     expect(statusOf({ ...fine, clock: 'clock_skew' })).toBe('clock_skew')
   })

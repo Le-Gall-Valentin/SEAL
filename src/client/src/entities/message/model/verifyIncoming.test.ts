@@ -90,7 +90,7 @@ function deps(
     observe,
     compare,
     store: {} as KeyStore,
-    keyring: { userId: ME } as Keyring,
+    keyring: { userId: ME, identityPublicKey: new Uint8Array(32).fill(7) } as Keyring,
     contacts,
     certificate: () => Promise.resolve(CERT),
     open: (_store, _keyring, envelope, context) => {
@@ -266,5 +266,33 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
 
     expect(given.observe).not.toHaveBeenCalled()
     expect(view?.status).toBe('key_changed')
+  })
+
+  it('ADR 0047 décision 7, KEY-51 : un message « de soi » signé par une autre IK que celle du trousseau rend signature_invalid', async () => {
+    const forged = await openEntry(
+      deps(verified(1, { senderId: ME }), {
+        keyring: { userId: ME, identityPublicKey: new Uint8Array(32).fill(1) } as Keyring,
+      }),
+      item(1),
+      CONV,
+    )
+    const own = await openEntry(deps(verified(2, { senderId: ME })), item(2), CONV)
+
+    expect(present([forged, own], VIEW).map((view) => [view.status, view.body])).toEqual([
+      ['signature_invalid', null],
+      ['verified', 'bonjour 2'],
+    ])
+  })
+
+  it('SEC-01 : un numéro de série hors de la forme base64url de 16 octets ne part pas dans une URL (integrity_failed)', async () => {
+    const certificate = vi.fn(() => Promise.resolve(CERT))
+    const entry = await openEntry(
+      deps(verified(1), { certificate }),
+      { ...item(1), envelope: { messageId: 'm', senderCertSerial: '..' } },
+      CONV,
+    )
+
+    expect(entry.opened).toBe('integrity_failed')
+    expect(certificate).not.toHaveBeenCalled()
   })
 })
