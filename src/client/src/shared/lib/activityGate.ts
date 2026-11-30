@@ -5,7 +5,13 @@
  * l'onglet compte aussi : `focus` de la fenêtre elle-même (jamais celui qu'un élément reçoit, que le code peut poser)
  * et `visibilitychange` vers visible (ADR 0044).
  */
-const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
+export const ACTIVITY_EVENTS = [
+  'pointerdown',
+  'pointermove',
+  'keydown',
+  'wheel',
+  'touchstart',
+] as const
 
 /** AUTH-52 : une action prolonge la session au plus une fois par minute ; la garde suit la même fenêtre. */
 const RECENT_MS = 60_000

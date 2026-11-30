@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { type ActivityGate, createActivityGate } from './activityGate'
 import { useClock } from './clock'
+import { sinceLastGesture, trackGestures } from './gestureTracker'
+
+trackGestures()
 
 /**
- * AUTH-52 : la garde d'activité d'un écran ouvert par l'utilisateur. L'afficher est une action de l'utilisateur :
- * la garde la compte dès le montage.
+ * AUTH-52 : la garde d'activité d'un écran ouvert par l'utilisateur. Elle part du dernier geste sur la page : un écran
+ * ouvert d'un clic compte comme une action, un écran remonté par une réponse du serveur longtemps après, non. Avant tout
+ * geste (chargement de la page), le montage compte.
  */
 export function useMountedActivityGate(): Pick<ActivityGate, 'run' | 'recent'> {
   const clock = useClock()
   const gate = useRef<ActivityGate | null>(null)
   useEffect(() => {
-    const created = createActivityGate({ now: () => clock.now(), actedAt: clock.now() })
+    const elapsed = sinceLastGesture()
+    const created = createActivityGate({
+      now: () => clock.now(),
+      actedAt: clock.now() - (elapsed ?? 0),
+    })
     gate.current = created
     return () => {
       created.dispose()
