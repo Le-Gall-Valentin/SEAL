@@ -13,7 +13,13 @@ import {
 } from './messageCache'
 import { useMessagesApi } from './messagesPort'
 import { judgeRecipients, type MembershipPeriod } from './receptionRules'
-import { type MessageView, type OpenedEntry, openEntry, present } from './verifyIncoming'
+import {
+  claimedSenderOf,
+  type MessageView,
+  type OpenedEntry,
+  openEntry,
+  present,
+} from './verifyIncoming'
 
 /** Ce que le moteur lit de la conversation ouverte : sa vue la plus récente (ADR 0046). */
 export interface OpenConversation {
@@ -49,6 +55,7 @@ function pendingView(item: StoredEnvelope): MessageView {
     serverReceivedAt: item.serverReceivedAt,
     status: 'pending',
     senderId: null,
+    claimedSenderId: claimedSenderOf(item.envelope),
     body: null,
     signerIkPublic: null,
   }

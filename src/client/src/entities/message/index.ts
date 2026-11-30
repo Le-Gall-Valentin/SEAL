@@ -24,3 +24,13 @@ export {
   useConversationMessages,
 } from './model/useConversationMessages'
 export type { MessageView } from './model/verifyIncoming'
+export {
+  clockLabel,
+  dayLabel,
+  gapBounds,
+  listTime,
+  type SealState,
+  sealOf,
+  type ThreadItem,
+  threadItems,
+} from './model/thread'

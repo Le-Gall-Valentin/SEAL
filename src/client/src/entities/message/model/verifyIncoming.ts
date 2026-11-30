@@ -47,6 +47,8 @@ interface SignedPart {
 /** Un message ouvert : les étapes de 7.7 propres au message ; destinataires et séquence se jugent à la présentation. */
 export interface OpenedEntry {
   readonly messageId: string
+  /** ADR 0048 (décision 8) : l'émetteur annoncé en clair par l'enveloppe ; jamais un auteur vérifié. */
+  readonly claimedSenderId: string | null
   readonly serverSeq: number
   readonly serverReceivedAt: number
   readonly opened: 'verified' | 'recipients_mismatch' | MessageRejection
@@ -62,6 +64,11 @@ export interface MessageView {
   readonly serverReceivedAt: number
   readonly status: MessageStatus
   readonly senderId: string | null
+  /**
+   * ADR 0048 (décision 8) : l'émetteur annoncé en clair par l'enveloppe (contrôlé par le serveur, 7.6), seulement pour
+   * nommer celui dont un message refusé « ne provient peut-être pas » ; `senderId` seul désigne un auteur vérifié.
+   */
+  readonly claimedSenderId: string | null
   readonly body: string | null
   /** KEY-51, ADR 0047 décision 12 : à l'état `key_changed`, l'IK qui a signé, à montrer puis à repasser à l'acceptation. */
   readonly signerIkPublic: Uint8Array | null
@@ -78,6 +85,7 @@ const SHOWN: ReadonlySet<MessageStatus> = new Set([
 ])
 
 const SERIAL_FORM = /^[A-Za-z0-9_-]{22}$/
+const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return left.length === right.length && left.every((byte, index) => byte === right[index])
@@ -88,9 +96,16 @@ function field(envelope: Readonly<Record<string, unknown>>, name: string): strin
   return typeof value === 'string' ? value : null
 }
 
+/** ADR 0048 (décision 8) : `senderId` en clair de l'enveloppe, s'il a la forme d'un UUID ; sinon rien. */
+export function claimedSenderOf(envelope: Readonly<Record<string, unknown>>): string | null {
+  const value = field(envelope, 'senderId')
+  return value !== null && UUID_FORM.test(value) ? value.toLowerCase() : null
+}
+
 function refused(item: StoredEnvelope, messageId: string, status: MessageRejection): OpenedEntry {
   return {
     messageId,
+    claimedSenderId: claimedSenderOf(item.envelope),
     serverSeq: item.serverSeq,
     serverReceivedAt: item.serverReceivedAt,
     opened: status,
@@ -152,6 +167,7 @@ export async function openEntry(
       : await deps.contacts.observe(message.senderId, seen)
   return {
     messageId,
+    claimedSenderId: claimedSenderOf(item.envelope),
     serverSeq: item.serverSeq,
     serverReceivedAt: item.serverReceivedAt,
     opened: result.status,
@@ -227,6 +243,7 @@ export function present(
       serverReceivedAt: entry.serverReceivedAt,
       status,
       senderId: entry.signed?.senderId ?? null,
+      claimedSenderId: entry.claimedSenderId,
       body: SHOWN.has(status) ? (entry.signed?.body ?? null) : null,
       signerIkPublic: status === 'key_changed' ? (entry.signed?.senderKey.ikPublic ?? null) : null,
     }
