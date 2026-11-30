@@ -1,6 +1,6 @@
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useMessages } from '@/shared/i18n'
-import { isolate } from '@/shared/lib'
+import { isolate, useClock } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
@@ -29,8 +29,8 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
 
 /**
  * CDC 7.5, maquette Conv-Ordinateur : le composeur. Entrée envoie, Maj+Entrée va à la ligne ; un seul envoi à la fois ;
- * le champ se vide à l'accusé et garde le texte sur un refus (ADR 0048, décisions 2 et 7). Après NOT_FRIENDS, il se
- * désactive (CNV-02). Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
+ * le champ, en lecture seule pendant l'envoi, se vide à l'accusé et garde le texte sur un refus (ADR 0048, décisions
+ * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance. Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
  */
 export function Composer({ placeholder, onSend, firstNameOf, variant }: ComposerProps) {
   const t = useMessages(sendMessageMessages)
@@ -38,11 +38,28 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
+  const clock = useClock()
+  // SEC-10, ADR 0048 décision 16 : après rate_limited, l'envoi reste verrouillé jusqu'à l'échéance.
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null)
+  useEffect(() => {
+    if (lockedUntil === null) {
+      return undefined
+    }
+    const timer = setTimeout(
+      () => {
+        setLockedUntil(null)
+      },
+      Math.max(0, lockedUntil - clock.now()),
+    )
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [lockedUntil, clock])
   const closed = failure?.reason === 'not_friends'
-  const ready = !closed && !sending && checkDraft(draft) !== 'empty'
+  const ready = !closed && !sending && lockedUntil === null && checkDraft(draft) !== 'empty'
 
   const submit = async () => {
-    if (busy.current || closed) {
+    if (busy.current || closed || lockedUntil !== null) {
       return
     }
     const check = checkDraft(draft)
@@ -62,7 +79,13 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
         setDraft('')
       } else {
         setFailure(result)
+        if (result.reason === 'rate_limited') {
+          setLockedUntil(clock.now() + (result.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS) * 1000)
+        }
       }
+    } catch {
+      // A10 : une erreur inattendue (stockage, accusé illisible) refuse l'envoi, le texte gardé.
+      setFailure({ ok: false, reason: 'refused', code: 'UNEXPECTED' })
     } finally {
       busy.current = false
       setSending(false)
@@ -105,11 +128,6 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
       }}
       className={`flex-none border-t border-line bg-surface ${PADDING[variant]}`}
     >
-      {failure !== null && (
-        <p role="alert" className="m-0 mb-2 px-2 text-[12.5px] leading-[1.4] text-danger">
-          {message(failure)}
-        </p>
-      )}
       <div className="flex items-end gap-1.5">
         <label className="flex min-h-11 min-w-0 flex-1 items-center rounded-[22px] bg-sunken px-3.5 py-2.5 inset-ring inset-ring-line focus-within:ring-3 focus-within:ring-focus-glow focus-within:inset-ring-accent">
           <textarea
@@ -117,6 +135,8 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
             value={draft}
             maxLength={DRAFT_MAX_LENGTH}
             disabled={closed}
+            readOnly={sending}
+            aria-busy={sending}
             aria-label={placeholder}
             placeholder={placeholder}
             autoComplete="off"
@@ -141,9 +161,14 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
           <SendIcon />
         </button>
       </div>
+      {failure !== null && (
+        <p role="alert" className="m-0 mt-2 px-2 text-[12.5px] leading-[1.4] text-danger">
+          {message(failure)}
+        </p>
+      )}
       <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
         <span className="inline-flex items-center gap-1">
-          <LockIcon size={13} />
+          <LockIcon size={12} />
           {t('encrypted')}
         </span>
         {variant === 'large' && <span>{t('keyboardHint')}</span>}

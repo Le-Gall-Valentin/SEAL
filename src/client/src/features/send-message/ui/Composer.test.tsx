@@ -60,6 +60,63 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).toHaveValue('')
   })
 
+  it('ADR 0048 décision 16 : pendant l’envoi, le champ est en lecture seule et occupé ; rien de tapé n’est perdu', async () => {
+    let answer: (result: SendResult) => void = () => undefined
+    const { field } = await show(() => new Promise<SendResult>((resolve) => (answer = resolve)))
+
+    await userEvent.fill(field, 'Premier')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(field).toHaveAttribute('readonly')
+    await expect.element(field).toHaveAttribute('aria-busy', 'true')
+    answer(OK)
+
+    await expect.element(field).toHaveValue('')
+    await expect.element(field).not.toHaveAttribute('readonly')
+  })
+
+  it('A10, ADR 0048 décision 16 : une erreur inattendue s’annonce « Envoi refusé. Réessayez. », le texte gardé', async () => {
+    const { screen, field } = await show(() => Promise.reject(new Error('inattendue')))
+
+    await userEvent.fill(field, 'Mon message')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('Envoi refusé. Réessayez.')
+    await expect.element(field).toHaveValue('Mon message')
+  })
+
+  it('SEC-10, ADR 0048 décision 16 : après rate_limited, « Envoyer » reste verrouillé jusqu’à l’échéance', async () => {
+    const { screen, field } = await show(() =>
+      Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 1 } as const),
+    )
+    const button = screen.getByRole('button', { name: 'Envoyer' })
+
+    await userEvent.fill(field, 'Mon message')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(screen.getByRole('alert')).toBeVisible()
+    await expect.element(button).toBeDisabled()
+
+    await expect.element(button, { timeout: 3_000 }).toBeEnabled()
+  })
+
+  it('ADR 0048 décision 2 : le refus s’affiche sous le champ', async () => {
+    const { screen, field } = await show(() =>
+      Promise.resolve({ ok: false, reason: 'network' } as const),
+    )
+
+    await userEvent.fill(field, 'Mon message')
+    await userEvent.keyboard('{Enter}')
+
+    const alert = screen.getByRole('alert').element()
+    expect(field.element().compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('Maquette Conv-Ordinateur : le cadenas du pied fait 12 px', async () => {
+    const { screen } = await show(() => Promise.resolve(OK))
+
+    const lock = screen.getByText('Chiffré de bout en bout').element().querySelector('svg')
+    expect(lock?.getAttribute('width')).toBe('12')
+  })
+
   it('7.3 : 4 000 points de code après NFC passent ; au-delà, « 4 000 caractères au plus. », sans envoi', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const { screen, field } = await show(onSend)

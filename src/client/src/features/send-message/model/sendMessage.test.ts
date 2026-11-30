@@ -231,6 +231,19 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     },
   )
 
+  it('A10, ADR 0048 décision 16 : une vue relue en erreur (conversation disparue) rend refused, avec son code', async () => {
+    const { deps } = setup({
+      transmit: () => Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH')),
+      readTarget: () => Promise.reject(new ApiError(404, 'NOT_FOUND')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'NOT_FOUND',
+    })
+  })
+
   it('ADR 0047 point 3 : le second refus remonte', async () => {
     const { deps, transmitted } = setup({
       transmit: (_envelope, senderSeq) => {

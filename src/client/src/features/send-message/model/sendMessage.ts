@@ -193,7 +193,15 @@ async function sendWithOneRetry(
       if (attempt > 0 || !RECOVERABLE.has(error.code)) {
         return { ok: false, reason: 'refused', code: error.code }
       }
-      current = await deps.readTarget()
+      try {
+        current = await deps.readTarget()
+      } catch (reread) {
+        // A10 : une vue qui ne se relit plus (conversation disparue entre-temps) refuse l'envoi, avec son code.
+        if (reread instanceof ApiError) {
+          return { ok: false, reason: 'refused', code: reread.code }
+        }
+        throw reread
+      }
     }
   }
 }

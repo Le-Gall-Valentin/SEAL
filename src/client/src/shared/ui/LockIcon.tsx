@@ -1,10 +1,13 @@
 interface LockIconProps {
-  readonly size: 13 | 14 | 18
+  readonly size: 12 | 13 | 14 | 18
   /** Avec un nom, le cadenas se lit (« Identifiant définitif ») ; sans nom, il est décoratif. */
   readonly label?: string | undefined
 }
 
-/** Cadenas de la maquette (Parametres-Ordinateur, Parametres-Telephone) : l'identifiant ne change pas. */
+/**
+ * Cadenas de la maquette : l'identifiant ne change pas (Parametres-Ordinateur, Parametres-Telephone) ; « Chiffré de bout en
+ * bout » sous le composeur (Conv-Ordinateur, 12 px).
+ */
 export function LockIcon({ size, label }: LockIconProps) {
   return (
     <svg
@@ -13,7 +16,7 @@ export function LockIcon({ size, label }: LockIconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={size === 18 ? 1.7 : 1.9}
+      strokeWidth={size === 18 ? 1.7 : size === 12 ? 2 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       {...(label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
