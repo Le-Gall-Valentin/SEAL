@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type RefCallback, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMountedActivityGate } from '@/shared/lib'
 
 /** Distance au bas sous laquelle le lecteur est « en bas » et suit les nouveaux messages. */
@@ -12,7 +12,8 @@ interface Ordered {
 }
 
 interface ThreadScroll {
-  readonly ref: RefObject<HTMLDivElement | null>
+  /** Rappel de ref : la boîte du fil n'existe qu'une fois le fil chargé (après le squelette). */
+  readonly ref: RefCallback<HTMLDivElement>
   readonly onScroll: () => void
   /** WCAG 4.1.3 : une page ancienne est en lecture ; le journal ne l'annonce pas message par message. */
   readonly loadingOlder: boolean
@@ -29,7 +30,14 @@ export function useThreadScroll(
   loadOlder: () => Promise<void>,
   me: string,
 ): ThreadScroll {
-  const ref = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const [box, setBox] = useState<HTMLDivElement | null>(null)
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    boxRef.current = node
+    setBox(node)
+  }, [])
+  // Dernier message à soi déjà ramené en bas : arrivé en attente puis vérifié, il garde son serverSeq.
+  const bottomedOwn = useRef<number | null>(null)
   const gate = useMountedActivityGate()
   const atBottom = useRef(true)
   const loading = useRef(false)
@@ -45,23 +53,25 @@ export function useThreadScroll(
   const ownLast = lastMessage?.senderId?.toLowerCase() === me.toLowerCase()
 
   useLayoutEffect(() => {
-    const box = ref.current
-    if (box === null) {
+    const current = boxRef.current
+    if (current === null) {
       return
     }
     const previous = before.current
     if (previous.first !== null && first !== null && first < previous.first) {
-      box.scrollTop += box.scrollHeight - previous.height
-    } else if (atBottom.current || (ownLast && last !== previous.last)) {
-      box.scrollTop = box.scrollHeight
+      current.scrollTop += current.scrollHeight - previous.height
+    } else if (atBottom.current || (ownLast && last !== bottomedOwn.current)) {
+      current.scrollTop = current.scrollHeight
       atBottom.current = true
     }
-    before.current = { first, last, height: box.scrollHeight }
+    if (ownLast) {
+      bottomedOwn.current = last
+    }
+    before.current = { first, last, height: current.scrollHeight }
   }, [messages, first, last, ownLast])
 
   // La zone rétrécit (alerte, champ qui grandit, fenêtre) : en bas, le fil y reste.
   useEffect(() => {
-    const box = ref.current
     if (box === null) {
       return undefined
     }
@@ -74,7 +84,7 @@ export function useThreadScroll(
     return () => {
       observer.disconnect()
     }
-  }, [])
+  }, [box])
 
   const latest = useRef({ hasOlder, loadOlder })
   useEffect(() => {
@@ -99,20 +109,21 @@ export function useThreadScroll(
   }, [gate])
 
   useEffect(() => {
-    const box = ref.current
-    if (hasOlder && box !== null && box.scrollHeight <= box.clientHeight) {
+    const current = boxRef.current
+    if (hasOlder && current !== null && current.scrollHeight <= current.clientHeight) {
       older()
     }
-  }, [messages, hasOlder, older])
+  }, [messages, hasOlder, older, box])
 
   const onScroll = useCallback(() => {
-    const box = ref.current
-    if (box === null) {
+    const current = boxRef.current
+    if (current === null) {
       return
     }
-    atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < BOTTOM_SLACK_PX
-    before.current = { ...before.current, height: box.scrollHeight }
-    if (box.scrollTop < TOP_SLACK_PX) {
+    atBottom.current =
+      current.scrollHeight - current.scrollTop - current.clientHeight < BOTTOM_SLACK_PX
+    before.current = { ...before.current, height: current.scrollHeight }
+    if (current.scrollTop < TOP_SLACK_PX) {
       older()
     }
   }, [older])

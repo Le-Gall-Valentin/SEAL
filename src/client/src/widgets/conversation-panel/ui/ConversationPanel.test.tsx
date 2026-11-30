@@ -565,6 +565,34 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
   })
 
+  it('CNV-05 : après le squelette, le fil en bas y reste quand la zone rétrécit', async () => {
+    fake.reset(thread({ loading: true }))
+    const { screen } = await show(GROUP)
+    fake.set({ loading: false, messages: many(1, 40) })
+    await expect.element(screen.getByRole('log')).toBeInTheDocument()
+    const box = scroller(screen)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+
+    await page.viewport(1280, 500)
+
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+  })
+
+  it('CNV-05 : son propre message, en attente puis vérifié, ramène en bas', async () => {
+    fake.reset(thread({ messages: many(1, 40) }))
+    const { screen } = await show(GROUP)
+    const box = scroller(screen)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+    box.scrollTop = 100
+    box.dispatchEvent(new Event('scroll'))
+
+    fake.set({ messages: [...many(1, 40), view(41, null, null, 'pending')] })
+    await expect.poll(() => box.scrollTop).toBe(100)
+    fake.set({ messages: [...many(1, 40), view(41, ME, 'Le mien')] })
+
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+  })
+
   it('7.5 : le composeur envoie le texte avec la vue de la conversation', async () => {
     const { screen } = await show(GROUP)
 
