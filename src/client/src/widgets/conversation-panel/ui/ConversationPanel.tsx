@@ -10,6 +10,8 @@ import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Phoque, PlusIcon } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
+import { OpenConversation } from './OpenConversation'
+import { ThreadSkeleton } from './ThreadSkeleton'
 
 interface ConversationPanelProps {
   readonly me: string
@@ -28,9 +30,8 @@ interface ConversationPanelProps {
 const NAMES = new Intl.ListFormat('fr', { style: 'long', type: 'conjunction' })
 
 /**
- * CNV-04 : en-tête d'une conversation (Conv-Ordinateur, Conv-Telephone-Fil) et fil, vide jusqu'aux messages du lot 4,
- * sans composeur (ADR 0041, point 6). GRP-05 : l'annonce de l'arrivée dans un groupe. Sans conversation choisie,
- * l'état « Vos conversations sont scellées » d'Etats.
+ * CNV-04, CNV-05 : en-tête d'une conversation (Conv-Ordinateur, Conv-Telephone-Fil), son fil chiffré et le composeur
+ * (ADR 0048). Sans conversation choisie, l'état « Vos conversations sont scellées » d'Etats.
  */
 export function ConversationPanel({
   me,
@@ -105,17 +106,14 @@ export function ConversationPanel({
           </button>
         )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 py-8 text-center">
-        {group && (
-          <p className="m-0 max-w-96 rounded-full bg-sunken px-3 py-1.5 text-[12.5px] text-ink-2">
-            {t('arrival')}
-          </p>
-        )}
-        <div className="flex flex-col items-center">
-          <p className="m-0 text-[15px] font-semibold">{t('emptyTitle')}</p>
-          <p className="m-0 mt-1 text-[13.5px] text-ink-3">{t('emptyText')}</p>
-        </div>
-      </div>
+      {/* KEY-41 : une autre conversation remonte le fil et le composeur ; textes et brouillon de la précédente partent. */}
+      <OpenConversation
+        key={conversation.id}
+        me={me}
+        conversation={conversation}
+        title={title}
+        variant={variant}
+      />
     </section>
   )
 }
@@ -127,7 +125,7 @@ const HEADER: Record<ConversationPanelProps['variant'], string> = {
   small: 'gap-1.5 pr-2.5 pl-1',
 }
 
-/** Maquette Etats : squelette du fil, sans scintillement quand les animations sont réduites. */
+/** Maquette Etats : squelette du panneau, sans scintillement quand les animations sont réduites. */
 export function ConversationPanelSkeleton() {
   const t = useMessages(conversationPanelMessages)
   const block = 'bg-sunken motion-safe:animate-pulse'
@@ -142,11 +140,7 @@ export function ConversationPanelSkeleton() {
         <span className="flex-1" />
         <span className={`h-6.5 w-23 rounded-full ${block}`} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-5 py-4">
-        <span className={`h-9.5 w-[46%] self-start rounded-[4px_16px_16px_16px] ${block}`} />
-        <span className="h-9.5 w-[34%] self-end rounded-[16px_4px_16px_16px] bg-accent-soft motion-safe:animate-pulse" />
-        <span className={`h-13 w-[58%] self-start rounded-[4px_16px_16px_16px] ${block}`} />
-      </div>
+      <ThreadSkeleton />
     </div>
   )
 }

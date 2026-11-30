@@ -14,6 +14,7 @@ export { GROUP_NAME_MAX_LENGTH, GROUP_NAME_RAW_MAX_LENGTH, MAX_MEMBERS } from '.
 export { ConversationsApiProvider } from './model/conversationsPort'
 export { ReadPointerApiProvider } from './model/readPointerPort'
 export { type ReadTarget, useReadPointer } from './model/useReadPointer'
+export { useConversationReader } from './model/useConversationReader'
 export { conversationFailureOf } from './model/conversationFailure'
 export type { ConversationFailure } from './model/conversationFailure'
 export {

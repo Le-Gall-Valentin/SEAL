@@ -1,7 +1,74 @@
-import { describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation } from '@/entities/conversation'
+import type { ConversationMessages, MessageStatus, MessageView } from '@/entities/message'
+import type { SendResult, SendTarget } from '@/features/send-message'
+import { ClockProvider } from '@/shared/lib'
 import { ConversationPanel } from './ConversationPanel'
+
+// Le moteur des messages, l'envoi, l'acceptation d'une clé et le pointeur sont éprouvés dans leurs tranches ; ici, le
+// panneau les assemble. Le fil factice se met à jour comme le vrai, par un abonnement.
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  let state: Record<string, unknown> = {}
+  return {
+    calls: [] as unknown[][],
+    sends: [] as { target: unknown; body: string; resolve: (result: unknown) => void }[],
+    accepts: [] as [string, Uint8Array][],
+    pointer: [] as [unknown, number | null][],
+    get: () => state,
+    set(next: Record<string, unknown>) {
+      state = { ...state, ...next }
+      listeners.forEach((listener) => {
+        listener()
+      })
+    },
+    reset(next: Record<string, unknown>) {
+      state = next
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+})
+
+vi.mock('@/entities/message', async (original) => {
+  const react = await import('react')
+  return {
+    ...(await original<typeof import('@/entities/message')>()),
+    useConversationMessages: (...args: unknown[]) => {
+      fake.calls.push(args)
+      return react.useSyncExternalStore(fake.subscribe, fake.get)
+    },
+  }
+})
+vi.mock('@/features/send-message', async (original) => ({
+  ...(await original<typeof import('@/features/send-message')>()),
+  useSendMessage: () => (target: unknown, body: string) =>
+    new Promise((resolve) => {
+      fake.sends.push({ target, body, resolve })
+    }),
+}))
+vi.mock('@/features/accept-key-change', async (original) => ({
+  ...(await original<typeof import('@/features/accept-key-change')>()),
+  useAcceptKeyChange: () => (senderId: string, ik: Uint8Array) => {
+    fake.accepts.push([senderId, ik])
+    return Promise.resolve(true)
+  },
+}))
+vi.mock('@/entities/conversation', async (original) => ({
+  ...(await original<typeof import('@/entities/conversation')>()),
+  useReadPointer: (conversation: unknown, upTo: number | null) => {
+    fake.pointer.push([conversation, upTo])
+  },
+  useConversationReader: () => () => Promise.reject(new Error('non attendu')),
+}))
 
 const ME = 'me'
 const member = (userId: string, username: string, displayName: string) => ({
@@ -22,7 +89,7 @@ const GROUP: Conversation = {
   ],
   createdAt: new Date(0),
   lastServerSeq: 0,
-  lastSenderSeq: null,
+  lastSenderSeq: 4,
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
@@ -36,8 +103,122 @@ const DIRECT: Conversation = {
 }
 
 const noop = () => undefined
+/** Lundi 30 novembre 2026, 14 h, heure locale. */
+const NOW = new Date(2026, 10, 30, 14, 0).getTime()
 
-describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041 point 6)', () => {
+function view(
+  serverSeq: number,
+  senderId: string | null,
+  body: string | null,
+  status: MessageStatus = 'verified',
+  extra: Partial<MessageView> = {},
+): MessageView {
+  return {
+    messageId: `m${String(serverSeq)}`,
+    serverSeq,
+    serverReceivedAt: NOW - (100 - serverSeq) * 60_000,
+    status,
+    senderId,
+    claimedSenderId: senderId,
+    body,
+    signerIkPublic: null,
+    ...extra,
+  }
+}
+
+function thread(overrides: Partial<ConversationMessages> = {}): Record<string, unknown> {
+  return {
+    messages: [],
+    loading: false,
+    failed: false,
+    hasOlder: false,
+    loadOlder: () => Promise.resolve(),
+    reload: noop,
+    rejudgeSender: () => Promise.resolve(),
+    ...overrides,
+  }
+}
+
+const clock = {
+  shift: 0,
+  now() {
+    return NOW + this.shift
+  },
+}
+
+function providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <ClockProvider clock={clock}>{children}</ClockProvider>
+    </QueryClientProvider>
+  )
+}
+
+function Panel({
+  conversation,
+  variant = 'large',
+}: {
+  readonly conversation: Conversation | null
+  readonly variant?: 'large' | 'medium' | 'small'
+}) {
+  return (
+    <ConversationPanel
+      me={ME}
+      conversation={conversation}
+      variant={variant}
+      infoOpen={false}
+      onToggleInfo={noop}
+      onBack={noop}
+      onNew={noop}
+    />
+  )
+}
+
+async function show(conversation: Conversation | null, client = new QueryClient()) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <ClockProvider clock={clock}>
+        <div className="flex h-screen flex-col">{children}</div>
+      </ClockProvider>
+    </QueryClientProvider>
+  )
+  const screen = await render(<Panel conversation={conversation} />, { wrapper })
+  return { screen, client }
+}
+
+const many = (from: number, count: number, earlier = 0) =>
+  Array.from({ length: count }, (_, index) => {
+    const message = view(
+      from + index,
+      index % 2 === 0 ? 'u1' : ME,
+      `Message numéro ${String(from + index)}`,
+    )
+    return { ...message, serverReceivedAt: message.serverReceivedAt - earlier }
+  })
+
+/** Les messages plus anciens d'un autre jour : le séparateur « Aujourd’hui » reste au-dessus du lecteur. */
+const DAY_MS = 24 * 3_600_000
+
+function scroller(screen: Awaited<ReturnType<typeof show>>['screen']): HTMLElement {
+  const log = screen.getByRole('log').element()
+  const parent = log.parentElement
+  if (parent === null) {
+    throw new Error('fil sans défilement')
+  }
+  return parent
+}
+
+describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-05, 7.7, GRP-05)', () => {
+  beforeEach(async () => {
+    fake.reset(thread())
+    fake.calls.length = 0
+    fake.sends.length = 0
+    fake.accepts.length = 0
+    fake.pointer.length = 0
+    clock.shift = 0
+    await page.viewport(1280, 800)
+  })
+
   it('CNV-04, ADR 0017 : des prénoms écrits de droite à gauche restent isolés dans « … et vous »', async () => {
     const rtl: Conversation = {
       ...GROUP,
@@ -57,6 +238,7 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
         onBack={noop}
         onNew={noop}
       />,
+      { wrapper: providers },
     )
 
     const subtitle = screen.getByText(/et vous$/u).element()
@@ -77,6 +259,7 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
         onBack={noop}
         onNew={noop}
       />,
+      { wrapper: providers },
     )
 
     await expect
@@ -94,18 +277,8 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
     await expect.element(screen.getByRole('button', { name: 'Retour' })).not.toBeInTheDocument()
   })
 
-  it('GRP-05, ADR 0041 (points 4 et 6) : fil vide, annonce de l’arrivée dans un groupe, aucun composeur', async () => {
-    const screen = await render(
-      <ConversationPanel
-        me={ME}
-        conversation={GROUP}
-        variant="large"
-        infoOpen={false}
-        onToggleInfo={noop}
-        onBack={noop}
-        onNew={noop}
-      />,
-    )
+  it('GRP-05 : fil vide, annonce de l’arrivée dans un groupe, et le composeur « Écrire dans Équipe 8INF138… »', async () => {
+    const { screen } = await show(GROUP)
 
     await expect.element(screen.getByText('Aucun message')).toBeVisible()
     await expect
@@ -118,7 +291,197 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
         ),
       )
       .toBeVisible()
-    await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('textbox', { name: /Écrire dans .*Équipe 8INF138.*…/ }))
+      .toBeVisible()
+  })
+
+  it('CNV-05, maquette Conv-Telephone-Fil : en directe, « Écrire à Mathis… »', async () => {
+    const { screen } = await show(DIRECT)
+
+    await expect
+      .element(screen.getByRole('textbox', { name: /Écrire à .*Mathis.*…/ }))
+      .toBeVisible()
+  })
+
+  it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {
+    const reload = vi.fn()
+    fake.reset(thread({ loading: true }))
+    const { screen } = await show(GROUP)
+    await expect
+      .element(screen.getByRole('img', { name: 'Fil de messages en cours de chargement' }))
+      .toBeVisible()
+
+    fake.set({ loading: false, failed: true, reload })
+    await screen.getByRole('button', { name: 'Réessayer' }).click()
+
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('CNV-05, maquette Conv-Ordinateur : « Messages avec … » en journal, par jour et par auteur, l’auteur en tête de son groupe', async () => {
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u3', 'Je finis les maquettes d’écrans d’ici jeudi.', 'verified', {
+            serverReceivedAt: NOW - 24 * 3_600_000,
+          }),
+          view(2, 'u2', 'J’ai poussé la première version.'),
+          view(3, 'u2', 'On part sur X25519 ?'),
+          view(4, ME, 'Oui, et AES-256-GCM.'),
+        ],
+      }),
+    )
+    const { screen } = await show(GROUP)
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log).toHaveAttribute('aria-live', 'polite')
+    await expect.element(log.getByText('Hier')).toBeVisible()
+    await expect.element(log.getByText('Aujourd’hui')).toBeVisible()
+    await expect.element(log.getByText('Inès Côté')).toBeVisible()
+    await expect.element(log.getByText('Mathis Bouchard')).toBeVisible()
+    expect(log.getByText('Mathis Bouchard').elements()).toHaveLength(1)
+    await expect.element(log.getByText('Oui, et AES-256-GCM.')).toBeVisible()
+    await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
+  })
+
+  it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
+    const shown = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u1', 'Rappel : remise du rapport le 22 décembre.', 'key_changed', {
+            signerIkPublic: shown,
+          }),
+        ],
+      }),
+    )
+    const { screen } = await show(GROUP)
+
+    const notice = screen.getByText(/La clé de .*Camille.* a changé/)
+    await expect.element(notice).toBeVisible()
+    await screen.getByRole('button', { name: 'Accepter' }).click()
+
+    expect(fake.accepts).toEqual([['u1', shown]])
+  })
+
+  it('CNV-08 : le pointeur avance jusqu’au dernier message jugé, pas au-delà d’un message en attente', async () => {
+    fake.reset(
+      thread({
+        messages: [view(1, 'u1', 'a'), view(2, 'u1', 'b'), view(3, null, null, 'pending')],
+      }),
+    )
+    await show(GROUP)
+
+    await expect.poll(() => fake.pointer.at(-1)?.[1]).toBe(2)
+    expect((fake.pointer.at(-1)?.[0] as Conversation | undefined)?.id).toBe(GROUP.id)
+  })
+
+  it('CNV-05 : le fil s’ouvre en bas ; remonter en haut charge la page précédente sans sauter', async () => {
+    const loadOlder = vi.fn(() => {
+      fake.set({ messages: [...many(1, 30, DAY_MS), ...many(31, 40)], hasOlder: false })
+      return Promise.resolve()
+    })
+    fake.reset(thread({ messages: many(31, 40), hasOlder: true, loadOlder }))
+    const { screen } = await show(GROUP)
+    const box = scroller(screen)
+    expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+    const anchor = screen.getByText('Message numéro 31', { exact: true }).element()
+    const offsetOf = () => anchor.getBoundingClientRect().top - box.getBoundingClientRect().top
+
+    box.scrollTop = 0
+    const before = offsetOf()
+    box.dispatchEvent(new Event('scroll'))
+
+    await expect.poll(() => loadOlder.mock.calls.length).toBe(1)
+    await expect.element(screen.getByText('Message numéro 1', { exact: true })).toBeInTheDocument()
+    expect(Math.abs(offsetOf() - before)).toBeLessThan(2)
+  })
+
+  it('CNV-05 : un message reçu suit le bas ; remonté, le lecteur reste en place', async () => {
+    fake.reset(thread({ messages: many(1, 40) }))
+    const { screen } = await show(GROUP)
+    const box = scroller(screen)
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+
+    fake.set({ messages: many(1, 41) })
+    await expect.element(screen.getByText('Message numéro 41', { exact: true })).toBeInTheDocument()
+    await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+
+    box.scrollTop = 100
+    box.dispatchEvent(new Event('scroll'))
+    fake.set({ messages: many(1, 42) })
+    await expect.element(screen.getByText('Message numéro 42', { exact: true })).toBeInTheDocument()
+    expect(box.scrollTop).toBe(100)
+  })
+
+  it('7.5 : le composeur envoie le texte avec la vue de la conversation', async () => {
+    const { screen } = await show(GROUP)
+
+    await userEvent.fill(screen.getByRole('textbox'), 'Bonjour')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.poll(() => fake.sends.length).toBe(1)
+    const sent = fake.sends[0]
+    expect(sent?.body).toBe('Bonjour')
+    expect(sent?.target).toEqual({
+      id: GROUP.id,
+      type: 'GROUP',
+      memberIds: ['u1', ME, 'u2', 'u3'],
+      lastSenderSeq: 4,
+    } satisfies SendTarget)
+  })
+
+  it('Review Focus 4 : changer de conversation pendant un envoi n’affiche ni le texte ni l’erreur dans l’autre', async () => {
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ClockProvider clock={clock}>{children}</ClockProvider>
+      </QueryClientProvider>
+    )
+    const screen = await render(<Panel conversation={GROUP} />, { wrapper })
+    await userEvent.fill(screen.getByRole('textbox'), 'Pour le groupe')
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => fake.sends.length).toBe(1)
+
+    await screen.rerender(<Panel conversation={DIRECT} />)
+    fake.sends[0]?.resolve({ ok: false, reason: 'network' } satisfies SendResult)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    await expect.element(screen.getByRole('textbox', { name: /Écrire à/ })).toHaveValue('')
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('ADR 0046 décision 10 : des périodes à relire font relire la vue, sous la garde d’activité', async () => {
+    const client = new QueryClient()
+    let reads = 0
+    function Observer() {
+      useQuery({
+        queryKey: ['conversations', 'detail', GROUP.id],
+        queryFn: () => ((reads += 1), GROUP),
+        staleTime: Number.POSITIVE_INFINITY,
+      })
+      return null
+    }
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ClockProvider clock={clock}>
+          <Observer />
+          {children}
+        </ClockProvider>
+      </QueryClientProvider>
+    )
+    await render(<Panel conversation={GROUP} />, { wrapper })
+    await expect.poll(() => reads).toBe(1)
+    const onPeriodsStale = fake.calls.at(-1)?.[2] as () => void
+    clock.shift = 61_000
+
+    onPeriodsStale()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(reads).toBe(1)
+
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    await expect.poll(() => reads).toBe(2)
   })
 
   it('CNV-04, maquette Conv-Telephone-Fil : une directe montre l’identifiant, « Retour » sur téléphone, sans annonce ni infos', async () => {
@@ -133,6 +496,7 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
         onBack={onBack}
         onNew={noop}
       />,
+      { wrapper: providers },
     )
 
     await expect
@@ -165,6 +529,7 @@ describe('widgets/conversation-panel : en-tête et fil (CNV-04, GRP-05, ADR 0041
         onBack={noop}
         onNew={onNew}
       />,
+      { wrapper: providers },
     )
 
     await expect

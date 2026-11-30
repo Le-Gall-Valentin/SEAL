@@ -30,6 +30,25 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     expect(cursors).toEqual([{}])
   })
 
+  it('A10, maquette Etats : un historique en échec se relit par reload', async () => {
+    let fail = true
+    const { wrapper } = setup([], {
+      history: () =>
+        fail
+          ? Promise.reject(new Error('réseau'))
+          : Promise.resolve({ items: [item(1)], next: null }),
+    })
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => result.current.failed).toBe(true)
+
+    fail = false
+    result.current.reload()
+
+    await expect
+      .poll(() => result.current.messages.map((message) => message.status))
+      .toEqual(['verified'])
+  })
+
   it('MSG-27, 7.7 étape 2 : msg.new s’ajoute sans requête ; reçu deux fois, il n’apparaît qu’une fois', async () => {
     const { client, cursors, wrapper } = setup([{ items: [item(1)], next: null }])
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })

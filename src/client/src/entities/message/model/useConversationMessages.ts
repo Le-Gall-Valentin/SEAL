@@ -29,9 +29,11 @@ export interface ConversationMessages {
   readonly loading: boolean
   readonly failed: boolean
   readonly hasOlder: boolean
-  loadOlder(): Promise<void>
+  readonly loadOlder: () => Promise<void>
+  /** A10 : relit la dernière page après un échec (« Réessayer »). */
+  readonly reload: () => void
   /** KEY-51, ADR 0047 décision 12 : rejuge les messages d'un émetteur, après une acceptation de sa clé. */
-  rejudgeSender(senderId: string): Promise<void>
+  readonly rejudgeSender: (senderId: string) => Promise<void>
 }
 
 const NO_ENTRIES: ReadonlyMap<number, OpenedEntry> = new Map()
@@ -191,6 +193,11 @@ export function useConversationMessages(
     return loadingOlder.current
   }, [api, client, id, older])
 
+  const { refetch } = query
+  const reload = useCallback(() => {
+    void refetch()
+  }, [refetch])
+
   const rejudgeSender = useCallback(
     async (senderId: string) => {
       const rejudged = new Map<number, OpenedEntry>()
@@ -216,6 +223,7 @@ export function useConversationMessages(
     failed: query.isError,
     hasOlder: older !== null,
     loadOlder,
+    reload,
     rejudgeSender,
   }
 }

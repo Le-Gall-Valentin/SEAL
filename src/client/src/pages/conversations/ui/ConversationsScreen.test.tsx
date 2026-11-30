@@ -7,6 +7,7 @@ import {
   type Conversation,
   ConversationsApiProvider,
   type IConversationsApi,
+  ReadPointerApiProvider,
 } from '@/entities/conversation'
 import { FriendsApiProvider } from '@/entities/friend'
 import { KeyStoreProvider } from '@/entities/keyring'
@@ -16,6 +17,7 @@ import { CreateGroupApiProvider } from '@/features/create-group'
 import { LeaveGroupApiProvider } from '@/features/leave-group'
 import { RemoveMemberApiProvider } from '@/features/remove-group-member'
 import { RenameGroupApiProvider } from '@/features/rename-group'
+import { SendMessageApiProvider } from '@/features/send-message'
 import { StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { ApiError, NetworkError } from '@/shared/lib'
 import { ConversationsScreen } from './ConversationsScreen'
@@ -107,7 +109,11 @@ async function renderAt(
                     <LeaveGroupApiProvider api={{ leave }}>
                       <MessagesApiProvider api={MESSAGES}>
                         <KeyStoreProvider api={STORE}>
-                          <RouterProvider router={router} />
+                          <SendMessageApiProvider api={{ transmit: never }}>
+                            <ReadPointerApiProvider api={{ markRead: never }}>
+                              <RouterProvider router={router} />
+                            </ReadPointerApiProvider>
+                          </SendMessageApiProvider>
                         </KeyStoreProvider>
                       </MessagesApiProvider>
                     </LeaveGroupApiProvider>

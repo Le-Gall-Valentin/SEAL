@@ -13,5 +13,9 @@ export const conversationPanelMessages = defineMessages({
     sealedText: 'Choisissez une conversation, ou commencez-en une nouvelle avec un ami.',
     newConversation: 'Nouvelle conversation',
     loading: 'Fil de messages en cours de chargement',
+    // Maquettes Conv-Ordinateur et Conv-Telephone-Fil (CNV-05, 7.5).
+    threadLabel: 'Messages avec {title}',
+    composeGroup: 'Écrire dans {name}…',
+    composeDirect: 'Écrire à {name}…',
   },
 })
