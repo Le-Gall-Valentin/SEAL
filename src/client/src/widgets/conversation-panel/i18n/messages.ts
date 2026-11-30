@@ -17,5 +17,8 @@ export const conversationPanelMessages = defineMessages({
     threadLabel: 'Messages avec {title}',
     composeGroup: 'Écrire dans {name}…',
     composeDirect: 'Écrire à {name}…',
+    // Maquette Conv-Ordinateur, KEY-51 (ADR 0048, décision 11).
+    keyReset:
+      '{name} a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',
   },
 })

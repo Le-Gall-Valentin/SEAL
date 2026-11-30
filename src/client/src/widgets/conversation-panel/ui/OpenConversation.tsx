@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { usePendingKeyChanges } from '@/entities/contact'
 import { useCallback, useMemo } from 'react'
 import {
   type Conversation,
@@ -16,6 +17,7 @@ import { Composer, type SendTarget, useSendMessage } from '@/features/send-messa
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
 import { conversationPanelMessages } from '../i18n'
+import { KeyChangeAlert } from './KeyChangeAlert'
 import { MessageThread } from './MessageThread'
 
 interface OpenConversationProps {
@@ -64,6 +66,13 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   )
   useReadPointer(conversation, judged.at(-1)?.serverSeq ?? null)
 
+  // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11).
+  const others = useMemo(
+    () => conversation.members.map((member) => member.userId).filter((userId) => userId !== me),
+    [conversation.members, me],
+  )
+  const changedKeys = usePendingKeyChanges(me, others)
+
   const counterpart = counterpartOf(conversation, me)
   const placeholder =
     conversation.type === 'GROUP'
@@ -71,6 +80,9 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       : t('composeDirect', { name: isolate(firstNameOf(counterpart?.displayName ?? title)) })
   return (
     <>
+      {changedKeys.map((userId) => (
+        <KeyChangeAlert key={userId} name={memberFirstName(conversation, userId) ?? ''} />
+      ))}
       <MessageThread
         me={me}
         conversation={conversation}

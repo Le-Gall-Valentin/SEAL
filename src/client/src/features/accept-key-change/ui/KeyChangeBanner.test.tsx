@@ -58,4 +58,28 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     expect(onAccept).toHaveBeenCalledOnce()
     await expect.element(accept).toBeEnabled()
   })
+
+  it('ADR 0048 décision 12 : pour un ancien membre, « La clé d’un ancien membre a changé »', async () => {
+    const screen = await render(
+      <KeyChangeBanner name={undefined} onAccept={() => Promise.resolve(true)}>
+        <p>texte</p>
+      </KeyChangeBanner>,
+    )
+
+    await expect.element(screen.getByText('La clé d’un ancien membre a changé')).toBeVisible()
+  })
+
+  it('ADR 0048 décision 11 : une clé qui n’est plus celle en attente le dit sous « Accepter »', async () => {
+    const screen = await render(
+      <KeyChangeBanner name="Camille" onAccept={() => Promise.resolve(false)}>
+        <p>texte</p>
+      </KeyChangeBanner>,
+    )
+
+    await screen.getByRole('button', { name: 'Accepter' }).click()
+
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Cette clé n’est plus celle en attente.')
+  })
 })

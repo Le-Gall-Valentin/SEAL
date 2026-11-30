@@ -4,6 +4,9 @@ import { defineMessages } from '@/shared/i18n'
 export const acceptKeyChangeMessages = defineMessages({
   fr: {
     changed: 'La clé de {name} a changé',
+    // ADR 0048, décisions 11 et 12.
+    changedFormer: 'La clé d’un ancien membre a changé',
     accept: 'Accepter',
+    stale: 'Cette clé n’est plus celle en attente.',
   },
 })

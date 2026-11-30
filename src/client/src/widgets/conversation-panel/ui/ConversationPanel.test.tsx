@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => {
     sends: [] as { target: unknown; body: string; resolve: (result: unknown) => void }[],
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
+    pendingKeys: [] as string[],
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -61,6 +62,10 @@ vi.mock('@/features/accept-key-change', async (original) => ({
     fake.accepts.push([senderId, ik])
     return Promise.resolve(true)
   },
+}))
+vi.mock('@/entities/contact', async (original) => ({
+  ...(await original<typeof import('@/entities/contact')>()),
+  usePendingKeyChanges: () => fake.pendingKeys,
 }))
 vi.mock('@/entities/conversation', async (original) => ({
   ...(await original<typeof import('@/entities/conversation')>()),
@@ -215,6 +220,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.sends.length = 0
     fake.accepts.length = 0
     fake.pointer.length = 0
+    fake.pendingKeys = []
     clock.shift = 0
     await page.viewport(1280, 800)
   })
@@ -375,6 +381,39 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await screen.getByRole('button', { name: 'Accepter' }).click()
 
     expect(fake.accepts).toEqual([['u1', shown]])
+  })
+
+  it('KEY-51, ADR 0048 décision 11 : plusieurs messages à la nouvelle clé d’un contact, une seule pastille et un seul « Accepter », pour le dernier', async () => {
+    const older = new Uint8Array(32).fill(8)
+    const latest = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u1', 'Premier', 'key_changed', { signerIkPublic: older }),
+          view(2, 'u1', 'Second', 'key_changed', { signerIkPublic: latest }),
+        ],
+      }),
+    )
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByText('Second')).toBeVisible()
+    expect(screen.getByText(/La clé de .*Camille.* a changé/).elements()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Accepter' }).elements()).toHaveLength(1)
+    await screen.getByRole('button', { name: 'Accepter' }).click()
+
+    expect(fake.accepts).toEqual([['u1', latest]])
+  })
+
+  it('KEY-51, ADR 0048 décision 11, maquette Conv-Ordinateur : un membre dont la clé attend, le bandeau en tête du fil', async () => {
+    fake.pendingKeys = ['u1']
+    const { screen } = await show(GROUP)
+
+    const alert = screen.getByRole('alert')
+    await expect.element(alert).toBeVisible()
+    expect(alert.element().textContent.replace(/[\u2068\u2069]/g, '')).toBe(
+      'Camille a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',
+    )
+    await expect.element(screen.getByText('Comparer les empreintes')).not.toBeInTheDocument()
   })
 
   it('CNV-08 : le pointeur avance jusqu’au dernier message jugé, pas au-delà d’un message en attente', async () => {

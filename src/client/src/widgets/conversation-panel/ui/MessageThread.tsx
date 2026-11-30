@@ -79,6 +79,15 @@ export function MessageThread({
     )
   }
   const items = threadItems(messages, me, now)
+  // KEY-51, ADR 0048 décision 11 : une pastille et un « Accepter » par contact, pour son dernier message à la nouvelle
+  // clé (celle à adopter).
+  const lastKeyChange = new Map(
+    messages.flatMap((message) =>
+      message.status === 'key_changed' && message.senderId !== null
+        ? [[message.senderId, message.messageId] as const]
+        : [],
+    ),
+  )
   return (
     <div ref={ref} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
       <ol
@@ -104,6 +113,7 @@ export function MessageThread({
               item={item}
               conversation={conversation}
               messages={messages}
+              lastKeyChange={lastKeyChange}
               onAccept={onAccept}
             />
           ),
@@ -117,11 +127,13 @@ function MessageGroup({
   item,
   conversation,
   messages,
+  lastKeyChange,
   onAccept,
 }: {
   readonly item: Extract<ThreadItem, { kind: 'group' }>
   readonly conversation: Conversation
   readonly messages: readonly MessageView[]
+  readonly lastKeyChange: ReadonlyMap<string, string>
   readonly onAccept: MessageThreadProps['onAccept']
 }) {
   const group = conversation.type === 'GROUP'
@@ -167,10 +179,13 @@ function MessageGroup({
             />
           )
           const { senderId, signerIkPublic } = view
-          return view.status === 'key_changed' && senderId !== null && signerIkPublic !== null ? (
+          return view.status === 'key_changed' &&
+            senderId !== null &&
+            signerIkPublic !== null &&
+            lastKeyChange.get(senderId) === view.messageId ? (
             <KeyChangeBanner
               key={view.messageId}
-              name={nameOf(senderId) ?? ''}
+              name={nameOf(senderId)}
               onAccept={() => onAccept(senderId, signerIkPublic)}
             >
               {entry}
