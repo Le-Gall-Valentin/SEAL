@@ -31,7 +31,7 @@ async function renderStatus(server: FakeKeysServer, store: KeyStore) {
       </ClockProvider>
     </QueryClientProvider>
   )
-  return renderHook(() => useKeyStatus(VECTOR_OWNER), { wrapper })
+  return { client, ...(await renderHook(() => useKeyStatus(VECTOR_OWNER), { wrapper })) }
 }
 
 /** Trousseau des vecteurs sur l'appareil, rien de publié : le statut reprend la publication. */
@@ -107,29 +107,33 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
 
   it('KEY-34, ADR 0036 point 6 : après CERTIFICATE_REVOKED, la relecture voit un autre certificat servi → foreign', async () => {
     const { server, store } = await interrupted()
-    const { result } = await renderStatus(server, store)
+    const { client, result } = await renderStatus(server, store)
     await expect.poll(() => result.current.status).toBe('ready')
     server.certificate = { ...VECTOR_CERTIFICATE, ikPublic: 'B'.repeat(43) }
 
     // Une relecture encore en vol, annulée par recheck, ne doit pas emporter la vérification.
     result.current.reread()
-    result.current.recheck()
+    void recheckKeys(client, VECTOR_OWNER.userId)
 
     await expect.poll(() => result.current.status).toBe('foreign')
   })
 
-  it('KEY-34 : la relecture qui trouve le même certificat servi reste ready, en une seule lecture', async () => {
+  it('ADR 0047 décision 11, KEY-06 : la même IK servie repasse par la vérification et l’enregistrement du certificat, puis ready', async () => {
     const { server, store } = await interrupted()
-    const { result } = await renderStatus(server, store)
+    const { client, result } = await renderStatus(server, store)
     await expect.poll(() => result.current.status).toBe('ready')
     const before = server.calls.filter((call) => call === 'readOwnKeys').length
 
-    result.current.recheck()
+    await recheckKeys(client, VECTOR_OWNER.userId)
 
+    // Une lecture pour comparer, une pour completeKeys (KEY-06 : vérifié, puis enregistré).
     await expect
       .poll(() => server.calls.filter((call) => call === 'readOwnKeys').length)
-      .toBe(before + 1)
-    expect(result.current.status).toBe('ready')
+      .toBe(before + 2)
+    await expect.poll(() => result.current.status).toBe('ready')
+    await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toMatchObject({
+      username: VECTOR_CERTIFICATE.username,
+    })
   })
 
   it('KEY-34 : le marqueur de relecture n’est jamais ramassé par le cache (la fin de session retire toutes les requêtes)', async () => {

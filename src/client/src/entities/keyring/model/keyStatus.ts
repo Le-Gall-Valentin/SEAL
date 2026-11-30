@@ -30,21 +30,29 @@ export async function keyStatus(context: KeysContext, verifyServed = false): Pro
       // KEY-34, ADR 0036 point 6 : le serveur a refusé le certificat (CERTIFICATE_REVOKED) ; sans certificat courant,
       // ou avec celui d'une autre IK, l'identité de cet appareil a été remplacée ailleurs.
       const served = await api.readOwnKeys(owner.userId)
-      return served === undefined || compareOwnKeys(keyring, served).kind === 'foreign'
-        ? 'foreign'
-        : 'ready'
-    }
-    try {
-      await completeKeys(context)
-      return 'ready'
-    } catch (error) {
-      if (error instanceof ForeignIdentityError) {
+      if (served === undefined || compareOwnKeys(keyring, served).kind === 'foreign') {
         return 'foreign'
       }
-      throw error
+      // ADR 0047 décision 11 : même IK, certificat réémis (ADR 0025, point 4) : il est vérifié puis enregistré par le
+      // chemin de KEY-06, et l'appareil reprend l'envoi.
+      return completedOrForeign(context)
     }
+    return completedOrForeign(context)
   }
   return (await api.readVault()) === undefined ? 'setup' : 'restore'
+}
+
+/** KEY-06 : publie ce qui manque et enregistre le certificat servi, vérifié ; une autre IK donne `foreign`. */
+async function completedOrForeign(context: KeysContext): Promise<KeyStatus> {
+  try {
+    await completeKeys(context)
+    return 'ready'
+  } catch (error) {
+    if (error instanceof ForeignIdentityError) {
+      return 'foreign'
+    }
+    throw error
+  }
 }
 
 export interface KeyStatusState {
@@ -56,8 +64,6 @@ export interface KeyStatusState {
   readonly waiting: boolean
   /** Relecture demandée (fin du dialogue, restauration, « Réessayer ») : repart de zéro (ADR 0029, point 10). */
   readonly reread: () => void
-  /** KEY-34 : relecture qui compare aussi le certificat enregistré à celui que sert le serveur. */
-  readonly recheck: () => void
 }
 
 function recheckKey(userId: string) {
@@ -112,9 +118,6 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
     waiting,
     reread: () => {
       void client.resetQueries({ queryKey, exact: true })
-    },
-    recheck: () => {
-      void recheckKeys(client, owner.userId)
     },
   }
 }
