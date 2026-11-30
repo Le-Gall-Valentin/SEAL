@@ -18,6 +18,7 @@ import fr.vlegall.archfixture.alpha.infrastructure.persistence.adapter.AlphaStor
 import fr.vlegall.archfixture.alpha.infrastructure.persistence.entity.AlphaEntity;
 import fr.vlegall.archfixture.alpha.infrastructure.persistence.repository.AlphaJpaRepository;
 import fr.vlegall.archfixture.alpha.infrastructure.web.ControllerUsingUseCase;
+import fr.vlegall.archfixture.alpha.infrastructure.ws.AlphaFrame;
 import fr.vlegall.archfixture.authentication.infrastructure.HashingAdapter;
 import fr.vlegall.archfixture.authentication.infrastructure.identity.AccountLookupAdapter;
 import fr.vlegall.archfixture.authentication.infrastructure.security.PepperedHasher;
@@ -26,10 +27,12 @@ import fr.vlegall.archfixture.beta.infrastructure.alpha.AlphaAdapter;
 import fr.vlegall.archfixture.common.FixtureProperties;
 import fr.vlegall.archfixture.common.TimeConfiguration;
 import fr.vlegall.archfixture.common.mail.FixtureMailer;
+import fr.vlegall.archfixture.conversations.infrastructure.messaging.StoringBridge;
 import fr.vlegall.archfixture.crypto.PureCrypto;
 import fr.vlegall.archfixture.keys.infrastructure.pki.CertificationAdapter;
 import fr.vlegall.archfixture.security.FixtureJournal;
 import fr.vlegall.archfixture.security.session.FixtureSessionWriter;
+import fr.vlegall.archfixture.ws.application.port.in.InboundFrameHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -254,5 +257,19 @@ class ContextRulesTest {
                 ContextRules.onlySecuritySessionStoresTheSecurityContext(ROOT),
                 FixtureSessionWriter.class,
                 AlphaThing.class);
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (audit, B6) : seul conversations/infrastructure/messaging atteint les ports de messaging")
+    void adr0046OnlyConversationsReachesMessaging() {
+        expectViolations(ContextRules.onlyConversationsReachesMessaging(ROOT), "StoringClient");
+        expectAllowed(ContextRules.onlyConversationsReachesMessaging(ROOT), StoringBridge.class, AlphaThing.class);
+    }
+
+    @Test
+    @DisplayName("TRN-14, ADR 0043 (audit, B23) : une trame reçue se traite dans infrastructure/ws de son contexte")
+    void trn14FrameHandlersLiveInWsAdapters() {
+        expectViolations(ContextRules.frameHandlersLiveInWsAdapters(ROOT), "StrayFrame");
+        expectAllowed(ContextRules.frameHandlersLiveInWsAdapters(ROOT), AlphaFrame.class, InboundFrameHandler.class);
     }
 }

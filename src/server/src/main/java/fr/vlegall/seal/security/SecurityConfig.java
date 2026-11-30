@@ -193,16 +193,22 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/friends/*", "/api/v1/friend-requests/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
-                        // Section 14.5, ADR 0039 : conversations, pour la seule session complète ; l'appartenance est
-                        // contrôlée par chaque handler (CNV-06, SEC-03). L'historique et les routes P1 restent fermés.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/conversations", "/api/v1/conversations/*")
+                        // Section 14.5, ADR 0039, ADR 0046 : conversations, historique et pointeur de lecture, pour la
+                        // seule session complète ; l'appartenance est contrôlée par chaque handler (CNV-06, SEC-03).
+                        // Les routes P1 restent fermées.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/conversations",
+                                "/api/v1/conversations/*",
+                                "/api/v1/conversations/*/messages")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/conversations/direct",
                                 "/api/v1/conversations/group",
                                 "/api/v1/conversations/*/members",
-                                "/api/v1/conversations/*/leave")
+                                "/api/v1/conversations/*/leave",
+                                "/api/v1/conversations/*/read")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/conversations/*/members/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
@@ -231,6 +237,10 @@ class SecurityConfig {
                         // membre d'un groupe commun (ADR 0029, point 4 ; ADR 0037 et 0039, point 7), session complète ;
                         // contrôle dans le handler.
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/*/keys")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // 14.3, ADR 0043 (point 10), ADR 0046 (point 5) : certificat par numéro de série, session
+                        // complète ; l'appelant ou ses correspondants, contrôle dans le handler.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/keys/certificates/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers("/error")
                         .permitAll()

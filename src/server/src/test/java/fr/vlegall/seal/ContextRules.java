@@ -328,7 +328,32 @@ final class ContextRules {
                 .should()
                 .dependOnClassesThat()
                 .haveNameMatching("(" + Pattern.quote(ports + "IssueCertificateUseCase") + "|"
-                        + Pattern.quote(ports + "ReplaceCertificateUseCase") + ")(\\$.*)?");
+                        + Pattern.quote(ports + "ReplaceCertificateUseCase") + "|"
+                        // ADR 0046 (point 5) : ce port lit tout certificat sans contrôle ; keys décide qui le lit.
+                        + Pattern.quote(ports + "CertificateBySerialQuery") + ")(\\$.*)?");
+    }
+
+    // ADR 0046 (audit, B6) : les ports de messaging font confiance à leur appelant (serverSeq alloué, appartenance et
+    // GRP-05 vérifiés, verrou tenu) ; seul conversations, qui fait ces contrôles, les atteint.
+    static ArchRule onlyConversationsReachesMessaging(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(root + ".messaging..", root + ".conversations.infrastructure.messaging..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(root + ".messaging.application.port.in..");
+    }
+
+    // TRN-14, ADR 0043 : une trame reçue est un adaptateur entrant ; elle se traite dans infrastructure/ws de son
+    // contexte, qui n'appelle que ses propres ports.
+    static ArchRule frameHandlersLiveInWsAdapters(String root) {
+        return classes()
+                .that()
+                .implement(root + ".ws.application.port.in.InboundFrameHandler")
+                .should()
+                .resideInAPackage(root + ".*.infrastructure.ws..");
     }
 
     // ADR 0026, point 10 : le poivre des mots de passe ne sert qu'au hacheur d'authentication (moindre privilège).

@@ -10,6 +10,7 @@ import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.IdentityReset;
 import fr.vlegall.seal.keys.domain.model.ProofOfPossession;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.Vault;
 import fr.vlegall.seal.keys.domain.port.out.CertificateReplacementPort;
@@ -25,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ class ResetIdentityHandlerTest {
     private static final UserId USER = new UserId(UUID.fromString("0192f7a1-ffff-7000-8000-00000000a11c"));
     private static final Instant NOW = Instant.parse("2026-11-22T12:00:00Z");
 
+    private static final UserId FRIEND = new UserId(UUID.fromString("0192f7a1-0000-7000-8000-0000000000f1"));
     private final InMemoryChallenges challenges = new InMemoryChallenges();
     private final InMemoryVaults vaults = new InMemoryVaults();
     private final FakeCertification certification = new FakeCertification();
@@ -43,6 +46,7 @@ class ResetIdentityHandlerTest {
     private final Map<UserId, String> usernames = new HashMap<>(Map.of(USER, "valentin"));
     private final List<String> events = new ArrayList<>();
     private final Ed25519.GeneratedKey newIk = Ed25519.generate();
+    private final List<String> announced = new ArrayList<>();
     private boolean sudo = true;
     private int nextByte = 1;
 
@@ -96,6 +100,8 @@ class ResetIdentityHandlerTest {
                 certification,
                 replacement,
                 journal,
+                new KeyChangeAnnouncer(
+                        List.of(owner -> Set.of(owner, FRIEND)), (owner, told) -> announced.add(owner + "->" + told)),
                 clock());
     }
 
@@ -130,6 +136,8 @@ class ResetIdentityHandlerTest {
         assertThat(vaults.stored.get(USER).blob()[0]).isEqualTo((byte) 2);
         // SEC-20 : la rotation note le nouveau certificat et l'ancien, révoqué.
         assertThat(events).containsExactly("reset/9/3");
+        // KEY-34, ADR 0046 : key.changed aux contacts, le titulaire exclu.
+        assertThat(announced).containsExactly(USER + "->" + Set.of(FRIEND));
     }
 
     @Test
@@ -193,6 +201,7 @@ class ResetIdentityHandlerTest {
         byte[] challenge = challenge();
 
         assertThat(reset(challenge, vault(2, 2))).isInstanceOf(IdentityReset.SameKey.class);
+        assertThat(announced).as("aucune annonce sur un refus").isEmpty();
         assertThat(challenges.live).doesNotContainKey(USER);
         assertThat(vaults.stored.get(USER).version()).isEqualTo(1);
         assertThat(replacement.replaced).isEmpty();
@@ -209,6 +218,7 @@ class ResetIdentityHandlerTest {
 
         assertThat(handler().reset(USER, newIk.publicKey(), challenge, forged, vault(2, 2)))
                 .isInstanceOf(IdentityReset.InvalidSignature.class);
+        assertThat(announced).as("aucune annonce sur un refus").isEmpty();
         assertThat(events).containsExactly("rejected/RESET_PROOF_OF_POSSESSION");
         assertThat(challenges.live).doesNotContainKey(USER);
         assertThat(vaults.stored.get(USER).version()).isEqualTo(1);
@@ -222,6 +232,7 @@ class ResetIdentityHandlerTest {
 
         assertThat(reset(challenge(), vault(3, 2))).isInstanceOf(IdentityReset.VaultConflict.class);
         assertThat(reset(challenge(), vault(5, 2))).isInstanceOf(IdentityReset.VaultConflict.class);
+        assertThat(announced).as("aucune annonce sur un refus").isEmpty();
         assertThat(vaults.stored.get(USER).blob()[0]).isEqualTo((byte) 1);
         assertThat(replacement.replaced).isEmpty();
     }
@@ -289,6 +300,11 @@ class ResetIdentityHandlerTest {
         @Override
         public Optional<IdentityCertificate> certify(UserId subject, String username, byte[] ikPublic) {
             throw new AssertionError("KEY-34 : la réinitialisation remplace, elle ne publie pas");
+        }
+
+        @Override
+        public Optional<RecordedIdentity> bySerial(byte[] serial) {
+            return Optional.empty();
         }
 
         @Override

@@ -33,6 +33,7 @@ public class ResetIdentityHandler implements ResetIdentityUseCase {
     private final CertificationPort certification;
     private final CertificateReplacementPort replacement;
     private final KeyEventPort events;
+    private final KeyChangeAnnouncer announcer;
     private final Clock clock;
 
     public ResetIdentityHandler(
@@ -43,6 +44,7 @@ public class ResetIdentityHandler implements ResetIdentityUseCase {
             CertificationPort certification,
             CertificateReplacementPort replacement,
             KeyEventPort events,
+            KeyChangeAnnouncer announcer,
             Clock clock) {
         this.sudo = sudo;
         this.accounts = accounts;
@@ -51,6 +53,7 @@ public class ResetIdentityHandler implements ResetIdentityUseCase {
         this.certification = certification;
         this.replacement = replacement;
         this.events = events;
+        this.announcer = announcer;
         this.clock = clock;
     }
 
@@ -90,6 +93,7 @@ public class ResetIdentityHandler implements ResetIdentityUseCase {
                 .supersede(user, username, ikPublic)
                 .orElseThrow(() -> new SealException(ErrorCode.FORBIDDEN));
         events.identityReset(user, certificate.serial(), current.map(IdentityCertificate::serial));
+        announcer.certificateIssued(user); // KEY-34, ADR 0046 : key.changed
         return new IdentityReset.Reset(certificate);
     }
 }

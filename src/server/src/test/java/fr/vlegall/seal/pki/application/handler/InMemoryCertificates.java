@@ -4,6 +4,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
 import fr.vlegall.seal.pki.domain.model.CertificateRecords;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
+import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import java.time.Instant;
@@ -37,6 +38,19 @@ final class InMemoryCertificates implements CertificateRepository {
                 .flatMap(certificate -> inserted.stream()
                         .filter(issued -> Arrays.equals(issued.certificate().serial(), certificate.serial()))
                         .findFirst());
+    }
+
+    @Override
+    public Optional<RecordedCertificate> findBySerial(byte[] serial) {
+        return inserted.stream()
+                .filter(issued -> Arrays.equals(issued.certificate().serial(), serial))
+                .findFirst()
+                .map(issued -> new RecordedCertificate(
+                        issued,
+                        revoked.stream()
+                                .filter(revocation -> Arrays.equals(revocation.serial(), serial))
+                                .map(Revocation::at)
+                                .findFirst()));
     }
 
     @Override

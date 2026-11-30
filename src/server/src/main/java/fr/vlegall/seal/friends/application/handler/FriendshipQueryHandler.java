@@ -30,4 +30,10 @@ public class FriendshipQueryHandler implements FriendshipQuery {
         Set<UserId> distinct = Set.copyOf(others);
         return !distinct.contains(user) && friendships.countAmong(user, distinct) == distinct.size();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UserId> friendsOf(UserId user) {
+        return friendships.friendsOf(user);
+    }
 }

@@ -170,6 +170,10 @@ public final class SealWebSocketHandler extends TextWebSocketHandler {
             JsonNode result = handler.handle(connection.user(), frame.payload());
             return frames.frame(handler.replyType(), frame.id(), result);
         } catch (SealException refused) {
+            // MSG-26 (ADR 0046) : un refus de limite porte retryAfter, comme celui de la limite de trames.
+            if (refused.code() == ErrorCode.RATE_LIMITED && refused.retryAfter().isPresent()) {
+                return frames.rateLimited(frame.id(), refused.retryAfter().get());
+            }
             return frames.error(frame.id(), refused.code().name());
         } catch (RuntimeException unexpected) {
             // A10 : l'échec reste fermé ; le détail ne quitte pas le serveur.

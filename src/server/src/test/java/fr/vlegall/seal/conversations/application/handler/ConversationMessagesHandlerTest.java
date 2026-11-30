@@ -1,0 +1,96 @@
+package fr.vlegall.seal.conversations.application.handler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import fr.vlegall.seal.common.ErrorCode;
+import fr.vlegall.seal.common.SealException;
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.conversations.domain.model.ConversationException;
+import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.DirectKey;
+import fr.vlegall.seal.conversations.domain.model.MessagesPage;
+import fr.vlegall.seal.conversations.domain.port.out.MessageHistoryPort;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.OptionalLong;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+@DisplayName("CNV-05, CNV-06 : historique d'une conversation")
+class ConversationMessagesHandlerTest {
+
+    private static final MessagesPage EMPTY = new MessagesPage(List.of(), OptionalLong.empty());
+
+    private final InMemoryConversations store = new InMemoryConversations();
+    private final List<String> calls = new ArrayList<>();
+    private final ConversationMessagesHandler handler =
+            new ConversationMessagesHandler(store.repository(), new MessageHistoryPort() {
+                @Override
+                public MessagesPage latest(ConversationId id, long floorSeq, int limit) {
+                    calls.add("latest/" + floorSeq + "/" + limit);
+                    return EMPTY;
+                }
+
+                @Override
+                public MessagesPage before(ConversationId id, long floorSeq, long before, int limit) {
+                    calls.add("before/" + floorSeq + "/" + before + "/" + limit);
+                    return EMPTY;
+                }
+
+                @Override
+                public MessagesPage after(ConversationId id, long floorSeq, long after, int limit) {
+                    calls.add("after/" + floorSeq + "/" + after + "/" + limit);
+                    return EMPTY;
+                }
+            });
+    private final UserId alice = store.person("alice");
+    private final UserId bob = store.person("bob");
+
+    private ConversationId direct() {
+        store.repository().createDirect(DirectKey.of(alice, bob), alice, bob, InMemoryConversations.NOW);
+        return store.repository()
+                .findDirect(DirectKey.of(alice, bob))
+                .orElseThrow()
+                .id();
+    }
+
+    @Test
+    @DisplayName("CNV-05, GRP-05 : chaque sens part de l'arrivée du lecteur ; sans curseur, les derniers")
+    void cnv05EachDirectionFromTheArrival() {
+        ConversationId id = direct();
+        store.joinedSeqs.put(List.of(id, alice), 4L);
+
+        handler.page(alice, id, OptionalLong.empty(), OptionalLong.empty(), 50);
+        handler.page(alice, id, OptionalLong.of(9), OptionalLong.empty(), 20);
+        handler.page(alice, id, OptionalLong.empty(), OptionalLong.of(6), 10);
+
+        assertThat(calls).containsExactly("latest/4/50", "before/4/9/20", "after/4/6/10");
+    }
+
+    @Test
+    @DisplayName("CNV-06 : un non-membre ou une conversation inconnue rendent NotFound, sans lecture")
+    void cnv06NonMemberIsNotFound() {
+        ConversationId id = direct();
+        UserId mallory = store.person("mallory");
+
+        assertThatThrownBy(() -> handler.page(mallory, id, OptionalLong.empty(), OptionalLong.empty(), 50))
+                .isInstanceOf(ConversationException.NotFound.class);
+        assertThatThrownBy(() -> handler.page(
+                        alice, store.repository().nextId(), OptionalLong.empty(), OptionalLong.empty(), 50))
+                .isInstanceOf(ConversationException.NotFound.class);
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CNV-05, SEC-01 : before et after ensemble refusés par VALIDATION_FAILED, sans lecture")
+    void cnv05BothCursorsAreRefused() {
+        ConversationId id = direct();
+
+        assertThatThrownBy(() -> handler.page(alice, id, OptionalLong.of(9), OptionalLong.of(2), 50))
+                .isInstanceOfSatisfying(
+                        SealException.class,
+                        refused -> assertThat(refused.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        assertThat(calls).isEmpty();
+    }
+}

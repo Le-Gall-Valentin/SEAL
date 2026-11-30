@@ -10,6 +10,7 @@ import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -36,16 +37,17 @@ class ConversationSummariesTest {
         List<UserId> askedFor = new ArrayList<>();
         ConversationActivityPort activity = (member, conversations) -> {
             askedFor.add(member);
-            return Map.of(busy, new Activity(3, OptionalLong.of(7)));
+            return Map.of(busy, new Activity(3, OptionalLong.of(7), Optional.empty()));
         };
-        ConversationSummaries summaries = new ConversationSummaries(store.directory(), activity);
+        ConversationSummaries summaries = new ConversationSummaries(store.directory(), activity, store.repository());
 
         List<ConversationSummary> listed = summaries.listed(me, List.of(store.byId.get(busy), store.byId.get(quiet)));
 
         assertThat(listed)
                 .extracting(ConversationSummary::activity)
-                .containsExactly(new Activity(3, OptionalLong.of(7)), Activity.NONE);
-        assertThat(summaries.of(me, store.byId.get(busy)).activity()).isEqualTo(new Activity(3, OptionalLong.of(7)));
+                .containsExactly(new Activity(3, OptionalLong.of(7), Optional.empty()), Activity.NONE);
+        assertThat(summaries.of(me, store.byId.get(busy)).activity())
+                .isEqualTo(new Activity(3, OptionalLong.of(7), Optional.empty()));
         assertThat(askedFor).containsOnly(me);
     }
 }

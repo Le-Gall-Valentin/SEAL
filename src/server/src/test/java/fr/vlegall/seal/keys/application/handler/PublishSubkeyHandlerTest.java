@@ -6,6 +6,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
+import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
 import fr.vlegall.seal.keys.domain.model.SubkeyPolicy;
@@ -61,6 +62,11 @@ class PublishSubkeyHandlerTest {
             @Override
             public Optional<IdentityCertificate> certify(UserId subject, String username, byte[] ikPublic) {
                 throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Optional<RecordedIdentity> bySerial(byte[] serial) {
+                return Optional.empty();
             }
 
             @Override

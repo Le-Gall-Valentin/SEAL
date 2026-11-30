@@ -396,9 +396,8 @@ class ConversationsIT {
         mvc.perform(me.unsafe(put(path), Map.of("name", "Autre")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        mvc.perform(me.safe(get(path + "/messages")))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        // ADR 0046 : l'historique est ouvert au lot 4 ; lecture sûre, sans jeton CSRF, pour un membre.
+        mvc.perform(me.safe(get(path + "/messages"))).andExpect(status().isOk());
     }
 
     @Test

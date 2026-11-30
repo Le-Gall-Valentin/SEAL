@@ -3,6 +3,7 @@ package fr.vlegall.seal.pki.infrastructure.persistence.adapter;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
+import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
@@ -45,6 +46,17 @@ public class CertificateRepositoryAdapter implements CertificateRepository {
                 .param("at", Timestamp.from(at))
                 .query((row, number) -> new IssuedCertificate(
                         SealCertificate.decode(row.getBytes("cert_bytes")), row.getBytes("signature")))
+                .optional();
+    }
+
+    @Override
+    public Optional<RecordedCertificate> findBySerial(byte[] serial) {
+        return jdbc.sql("SELECT cert_bytes, signature, revoked_at FROM identity_certificates WHERE serial = :serial")
+                .param("serial", serial)
+                .query((row, number) -> new RecordedCertificate(
+                        new IssuedCertificate(
+                                SealCertificate.decode(row.getBytes("cert_bytes")), row.getBytes("signature")),
+                        Optional.ofNullable(row.getTimestamp("revoked_at")).map(Timestamp::toInstant)))
                 .optional();
     }
 

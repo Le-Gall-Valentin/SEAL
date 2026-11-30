@@ -26,7 +26,7 @@ public final class Base64Url {
     }
 
     /** Vide si {@code value} n'est pas l'encodage canonique de ses octets. Linéaire, sans exception. */
-    static Optional<byte[]> parse(String value) {
+    public static Optional<byte[]> parse(String value) {
         Objects.requireNonNull(value, "value");
         if (!value.chars().allMatch(Base64Url::isAlphabet) || value.length() % 4 == 1) {
             return Optional.empty();

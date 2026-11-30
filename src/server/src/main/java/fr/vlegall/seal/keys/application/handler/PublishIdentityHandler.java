@@ -23,6 +23,7 @@ public class PublishIdentityHandler implements PublishIdentityUseCase {
     private final AccountPort accounts;
     private final CertificationPort certification;
     private final KeyEventPort events;
+    private final KeyChangeAnnouncer announcer;
     private final Clock clock;
 
     public PublishIdentityHandler(
@@ -30,11 +31,13 @@ public class PublishIdentityHandler implements PublishIdentityUseCase {
             AccountPort accounts,
             CertificationPort certification,
             KeyEventPort events,
+            KeyChangeAnnouncer announcer,
             Clock clock) {
         this.challenges = challenges;
         this.accounts = accounts;
         this.certification = certification;
         this.events = events;
+        this.announcer = announcer;
         this.clock = clock;
     }
 
@@ -59,6 +62,7 @@ public class PublishIdentityHandler implements PublishIdentityUseCase {
             return new IdentityPublication.Refused();
         }
         events.identityPublished(user, certificate.get().serial());
+        announcer.certificateIssued(user); // KEY-34, ADR 0046 : key.changed
         return new IdentityPublication.Published(certificate.get());
     }
 }

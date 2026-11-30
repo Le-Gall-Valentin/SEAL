@@ -103,6 +103,34 @@
       }
     ]
   },
+  "envelopeHash": "UpLKWpTv6RPg7L6RUH7IDHuMyOHTylGV_Sw3yAzteiM",
+  "envelopeHashSorting": {
+    "envelope": {
+      "v": 1,
+      "suite": "SEAL1-X25519-A256GCM-ED25519",
+      "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+      "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+      "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+      "senderCertSerial": "EBESExQVFhcYGRobHB0eHw",
+      "nonce": "gIGCg4SFhoeIiYqL",
+      "ciphertext": "Ij_cG3-DVOrDKcSv36IoqUNg2w9vj2P1pbxXZn5v_0ax3jJE9_Jg3GgUTnjukALl4UdqM9tWEujtF7s805WfWVtJFEL47893ZeojlEtDXBDlFgr7L-C6iBrExHK64ym-nPLkzNtIR_jGhBnTBGRkMYmHseKy3W8yMWMHxT2w0qoSkJemHRGEM7V8Wg_NO6x56kYjAPrAA_mhEo1fPJIAiO6HR_D5AS1q7RVnLVtMGKnpOg9kr7sm_yPOmcj1405cTovvdoYdWc3aC8Q2qJAzssvVuFZAgsl25brhwSeYzEe0eWoYi9_NaV0Ao43OY8qpSq7JGOK2sKLrRkWiv1CiFfX4kSugBeyzw_v1G0J-Nc9CxmLfWC0yeMWdVNjvmB-XAAR8OwBeuKASLov3ZUcgGuwNw18nUhPvlF4Yz4jitqhZMlUmA99kpVAAPvo9_rXVI4RRvgnDX9eImmRzmME",
+      "wraps": [
+        {
+          "recipientId": "80000000-0000-7000-8000-000000000000",
+          "ekId": "wMHCw8TFxsfIycrLzM3Ozw",
+          "enc": "C40PzzBWAjD5mVV-6rj7e_1HiEgc2cNO4NccnJf0e3Y",
+          "wrappedCek": "63rrmIE0z43kl4AWStyjsJY0OXlMazq2xzUQlBoSeIzxEdSvborKWO4Dvnm7zDhN"
+        },
+        {
+          "recipientId": "7fffffff-ffff-7fff-bfff-ffffffffffff",
+          "ekId": "wMHCw8TFxsfIycrLzM3Ozw",
+          "enc": "C40PzzBWAjD5mVV-6rj7e_1HiEgc2cNO4NccnJf0e3Y",
+          "wrappedCek": "63rrmIE0z43kl4AWStyjsJY0OXlMazq2xzUQlBoSeIzxEdSvborKWO4Dvnm7zDhN"
+        }
+      ]
+    },
+    "envelopeHash": "P9ILO1YEA1IUxqLJKdRyIbIxxX0URM07JT5TC8HBNJo"
+  },
   "accepted": [
     {
       "name": "padding de 7 octets, ignor\u00e9 (ADR 0030, point 7)",

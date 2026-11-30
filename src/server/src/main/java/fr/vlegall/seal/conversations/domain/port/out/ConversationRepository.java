@@ -4,9 +4,14 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.Conversation;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.DirectKey;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
+import fr.vlegall.seal.conversations.domain.model.ReadState;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Conversations et membres ({@code conversations}, {@code conversation_members}, ADR 0039). */
 public interface ConversationRepository {
@@ -39,4 +44,31 @@ public interface ConversationRepository {
 
     /** API-02 : vrai si les deux comptes sont membres actifs d'un même groupe ; une directe ne compte pas. */
     boolean shareActiveGroup(UserId a, UserId b);
+
+    /**
+     * ADR 0046 (points 5 et 7) : vrai si {@code owner} est ou a été membre d'une conversation où {@code caller} est actif,
+     * directe comprise, pendant une période qui recoupe ce que {@code caller} voit.
+     */
+    boolean everShared(UserId caller, UserId owner);
+
+    /** KEY-34 : les membres actifs des conversations où {@code user} est actif, lui excepté. */
+    Set<UserId> contactsOf(UserId user);
+
+    /** FRD-10 : la conversation directe de {@code user} avec chacun de {@code others} qui en a une. */
+    Map<UserId, ConversationId> directsWith(UserId user, Collection<UserId> others);
+
+    /** DATA-02 : le {@code serverSeq} suivant, par {@code UPDATE … RETURNING}, dans la transaction de l'envoi. */
+    long allocateServerSeq(ConversationId id);
+
+    /** CNV-04 : arrivée et pointeur de lecture de {@code member} dans chaque conversation où il est actif. */
+    Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids);
+
+    /**
+     * CNV-08 en P0 (ADR 0043, point 8) : avance le pointeur de {@code member}, sans jamais le reculer ni dépasser
+     * {@code lastServerSeq}. Faux si {@code member} n'est pas membre actif.
+     */
+    boolean markRead(ConversationId id, UserId member, long upToServerSeq);
+
+    /** ADR 0046 (point 4) : périodes d'appartenance de chaque conversation, anciens membres compris. */
+    Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids);
 }

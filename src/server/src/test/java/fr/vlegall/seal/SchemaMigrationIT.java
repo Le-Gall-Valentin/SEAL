@@ -56,9 +56,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V4, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V5, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -272,5 +272,102 @@ class SchemaMigrationIT {
         assertThat(jdbc.queryForObject(
                         "SELECT indexdef FROM pg_indexes WHERE indexname = 'key_challenges_user_id'", String.class))
                 .isEqualTo("CREATE UNIQUE INDEX key_challenges_user_id ON public.key_challenges USING btree (user_id)");
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-27, ADR 0043 (point 6) : senderSeq vaut au moins 1 et ne se répète pas par conversation et émetteur (V5)")
+    void msg27SenderSeqIsUniquePerConversationAndSender() {
+        assertThat(columnsOf("messages")).contains("sender_seq");
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE indexname = 'messages_sender_seq'", String.class))
+                .isEqualTo("CREATE UNIQUE INDEX messages_sender_seq ON public.messages"
+                        + " USING btree (conversation_id, sender_id, sender_seq)");
+        assertThat(jdbc.queryForObject(
+                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'messages_sender_seq_check'",
+                        String.class))
+                .isEqualTo("CHECK ((sender_seq >= 1))");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("ADR 0046 (point 4) : la V5 reprend chaque appartenance, présente ou passée, en période")
+    void adr0046VersionFiveCopiesMembershipPeriods() {
+        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
+        jdbc.execute("CREATE DATABASE seal_upgrade");
+        HikariDataSource main = (HikariDataSource) dataSource;
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .target("4")
+                    .load()
+                    .migrate();
+            JdbcTemplate v4 = new JdbcTemplate(upgrade);
+            UUID alice = v4.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
+            UUID bob = v4.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            UUID group = v4.queryForObject(
+                    "INSERT INTO conversations (type, name, created_by, last_server_seq) VALUES ('GROUP', 'G', ?, 9)"
+                            + " RETURNING id",
+                    UUID.class,
+                    alice);
+            v4.update(
+                    "INSERT INTO conversation_members (conversation_id, user_id, role, joined_seq) VALUES (?, ?, 'ADMIN', 0)",
+                    group,
+                    alice);
+            v4.update(
+                    "INSERT INTO conversation_members (conversation_id, user_id, joined_seq, left_at, left_seq)"
+                            + " VALUES (?, ?, 3, now(), 7)",
+                    group,
+                    bob);
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .load()
+                    .migrate();
+
+            assertThat(v4.queryForList(
+                            "SELECT user_id::text || ':' || joined_seq || ':' || coalesce(left_seq::text, '-')"
+                                    + " FROM membership_periods WHERE conversation_id = ? ORDER BY joined_seq",
+                            String.class,
+                            group))
+                    .containsExactly(alice + ":0:-", bob + ":3:7");
+        } finally {
+            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @DisplayName("FRD-10, ADR 0046 : les statistiques lisent l'index (conversation_id, server_received_at) (V5)")
+    void frd10StatsIndex() {
+        assertThat(jdbc.queryForObject(
+                        "SELECT indexdef FROM pg_indexes WHERE indexname = 'messages_received'", String.class))
+                .isEqualTo("CREATE INDEX messages_received ON public.messages"
+                        + " USING btree (conversation_id, server_received_at)");
+    }
+
+    @Test
+    @DisplayName("ADR 0046 (point 4) : une seule période ouverte par membre, garantie par la base (V5)")
+    void adr0046OneOpenPeriodPerMember() {
+        UUID alice = insertUser("periode_unique");
+        UUID group = jdbc.queryForObject(
+                "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id",
+                UUID.class,
+                alice);
+        jdbc.update(
+                "INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 0)", group, alice);
+
+        assertThatThrownBy(() -> jdbc.update(
+                        "INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 3)",
+                        group,
+                        alice))
+                .isInstanceOf(DataAccessException.class);
     }
 }

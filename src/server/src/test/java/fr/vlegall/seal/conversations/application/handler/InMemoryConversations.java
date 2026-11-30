@@ -6,6 +6,8 @@ import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.DirectKey;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
+import fr.vlegall.seal.conversations.domain.model.ReadState;
 import fr.vlegall.seal.conversations.domain.model.TestConversations;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationNotificationPort;
@@ -130,8 +132,79 @@ final class InMemoryConversations {
                         .anyMatch(
                                 c -> c.type() == ConversationType.GROUP && c.isActiveMember(a) && c.isActiveMember(b));
             }
+
+            /** Le domaine ne garde pas les anciens membres : seuls les actifs comptent ici. */
+            @Override
+            public boolean everShared(UserId caller, UserId owner) {
+                return byId.values().stream().anyMatch(c -> c.isActiveMember(caller) && c.isActiveMember(owner));
+            }
+
+            @Override
+            public Set<UserId> contactsOf(UserId user) {
+                return byId.values().stream()
+                        .filter(c -> c.isActiveMember(user))
+                        .flatMap(c -> c.memberIds().stream())
+                        .filter(member -> !member.equals(user))
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+
+            @Override
+            public Map<UserId, ConversationId> directsWith(UserId user, Collection<UserId> others) {
+                Map<UserId, ConversationId> found = new HashMap<>();
+                others.forEach(other -> Optional.ofNullable(directs.get(DirectKey.of(user, other)))
+                        .ifPresent(id -> found.put(other, id)));
+                return found;
+            }
+
+            @Override
+            public long allocateServerSeq(ConversationId id) {
+                Conversation c = byId.get(id);
+                Conversation next = new Conversation(
+                        c.id(),
+                        c.type(),
+                        c.name(),
+                        c.createdBy(),
+                        c.createdAt(),
+                        c.lastServerSeq() + 1,
+                        c.activeMembers());
+                byId.put(id, next);
+                return next.lastServerSeq();
+            }
+
+            @Override
+            public Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids) {
+                Map<ConversationId, ReadState> states = new HashMap<>();
+                // Comme la base : un état pour les seules conversations où le membre est actif.
+                ids.stream()
+                        .filter(id -> findForMember(id, member).isPresent())
+                        .forEach(id -> states.put(
+                                id,
+                                new ReadState(
+                                        joinedSeqs.getOrDefault(List.of(id, member), 0L),
+                                        readPointers.getOrDefault(List.of(id, member), 0L))));
+                return states;
+            }
+
+            @Override
+            public boolean markRead(ConversationId id, UserId member, long upToServerSeq) {
+                Optional<Conversation> conversation = findForMember(id, member);
+                conversation.ifPresent(c ->
+                        readPointers.merge(List.of(id, member), Math.min(upToServerSeq, c.lastServerSeq()), Math::max));
+                return conversation.isPresent();
+            }
+
+            @Override
+            public Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids) {
+                return Map.of();
+            }
         };
     }
+
+    /** GRP-05 : {@code serverSeq} d'arrivée, par conversation et membre (0 par défaut). */
+    final Map<List<Object>, Long> joinedSeqs = new HashMap<>();
+
+    /** CNV-08 : pointeurs de lecture, par conversation et membre. */
+    final Map<List<Object>, Long> readPointers = new HashMap<>();
 
     FriendshipPort friendshipPort() {
         return new FriendshipPort() {
@@ -157,6 +230,6 @@ final class InMemoryConversations {
     }
 
     ConversationSummaries summaries() {
-        return new ConversationSummaries(directory(), activity());
+        return new ConversationSummaries(directory(), activity(), repository());
     }
 }

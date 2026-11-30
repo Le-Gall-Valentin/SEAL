@@ -8,8 +8,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * CNV-04, ADR 0039 (point 6) : vue d'une conversation. {@code lastEnvelope} reste {@code null} jusqu'à la messagerie du
- * lot 4, qui en fixera la forme ; le client déchiffre l'aperçu, le serveur ne le peut pas.
+ * CNV-04, ADR 0039 (point 6), ADR 0046 : vue d'une conversation. {@code lastEnvelope} est le dernier message visible
+ * du lecteur, ou {@code null} ; le client déchiffre l'aperçu, le serveur ne le peut pas. {@code memberships} donne les
+ * périodes d'appartenance, anciens membres compris (7.7, étape 8).
  */
 public record ConversationView(
         UUID id,
@@ -20,10 +21,12 @@ public record ConversationView(
         long lastServerSeq,
         long unreadCount,
         @Nullable Long lastSenderSeq,
-        @Nullable Object lastEnvelope) {
+        @Nullable MessageView lastEnvelope,
+        List<MembershipView> memberships) {
 
     public ConversationView {
         members = List.copyOf(members);
+        memberships = List.copyOf(memberships);
     }
 
     public static ConversationView of(ConversationSummary conversation) {
@@ -38,6 +41,7 @@ public record ConversationView(
                 conversation.activity().lastSenderSeq().isPresent()
                         ? conversation.activity().lastSenderSeq().getAsLong()
                         : null,
-                null);
+                conversation.activity().last().map(MessageView::of).orElse(null),
+                conversation.memberships().stream().map(MembershipView::of).toList());
     }
 }

@@ -10,12 +10,16 @@ import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.Member;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
+import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
+import fr.vlegall.seal.conversations.domain.model.ReadState;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
+import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * CNV-04, ADR 0039 (point 6) : vue d'une conversation pour un membre : profils des membres actifs aux comptes actifs,
@@ -26,10 +30,13 @@ public class ConversationSummaries {
 
     private final MemberDirectoryPort directory;
     private final ConversationActivityPort activity;
+    private final ConversationRepository conversations;
 
-    public ConversationSummaries(MemberDirectoryPort directory, ConversationActivityPort activity) {
+    public ConversationSummaries(
+            MemberDirectoryPort directory, ConversationActivityPort activity, ConversationRepository conversations) {
         this.directory = directory;
         this.activity = activity;
+        this.conversations = conversations;
     }
 
     /** Détail : la conversation telle que {@code viewer} la voit. */
@@ -49,8 +56,11 @@ public class ConversationSummaries {
                 .toList();
         Map<UserId, MemberProfile> profiles = directory.activeProfiles(users).stream()
                 .collect(Collectors.toMap(MemberProfile::user, Function.identity()));
-        Map<ConversationId, Activity> activities = activity.activityOf(
-                viewer, conversations.stream().map(Conversation::id).toList());
+        List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
+        // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur ; périodes d'appartenance.
+        Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
+        Map<ConversationId, Activity> activities = activity.activityOf(viewer, states);
+        Map<ConversationId, List<MembershipPeriod>> periods = this.conversations.periods(ids);
         return conversations.stream()
                 .filter(c -> !listing || c.type() != ConversationType.DIRECT || counterpartActive(viewer, c, profiles))
                 .map(c -> new ConversationSummary(
@@ -63,7 +73,8 @@ public class ConversationSummaries {
                                 .toList(),
                         c.createdAt(),
                         c.lastServerSeq(),
-                        activities.getOrDefault(c.id(), Activity.NONE)))
+                        activities.getOrDefault(c.id(), Activity.NONE),
+                        seenBy(states.get(c.id()), periods.getOrDefault(c.id(), List.of()))))
                 .toList();
     }
 
@@ -72,5 +83,18 @@ public class ConversationSummaries {
                 .map(Member::user)
                 .filter(user -> !user.equals(viewer))
                 .allMatch(profiles::containsKey);
+    }
+
+    /**
+     * ADR 0046 (point 7), API-01 : les seules périodes qui recoupent ce que le lecteur voit, les messages postérieurs à
+     * son arrivée : ouvertes, ou closes après elle. Un membre parti avant lui reste inconnu.
+     */
+    private static List<MembershipPeriod> seenBy(@Nullable ReadState viewer, List<MembershipPeriod> periods) {
+        if (viewer == null) {
+            return List.of();
+        }
+        return periods.stream()
+                .filter(period -> period.leftSeq().isEmpty() || period.leftSeq().getAsLong() > viewer.joinedSeq())
+                .toList();
     }
 }

@@ -33,13 +33,14 @@ class ConversationViewTest {
                 List.of(new MemberSummary(new MemberProfile(me, "moi", "Moi"), Role.ADMIN)),
                 AT,
                 12,
-                activity);
+                activity,
+                List.of());
     }
 
     @Test
-    @DisplayName("CNV-04 : non-lus et dernier senderSeq repris de l'activité ; lastEnvelope null avant le lot 4")
+    @DisplayName("CNV-04 : non-lus et dernier senderSeq repris de l'activité ; lastEnvelope null sans message visible")
     void cnv04ActivityIsCarriedToTheView() {
-        ConversationView view = ConversationView.of(summary(new Activity(3, OptionalLong.of(7))));
+        ConversationView view = ConversationView.of(summary(new Activity(3, OptionalLong.of(7), Optional.empty())));
 
         assertThat(view.unreadCount()).isEqualTo(3);
         assertThat(view.lastSenderSeq()).isEqualTo(7L);

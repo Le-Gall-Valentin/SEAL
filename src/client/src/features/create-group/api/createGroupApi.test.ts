@@ -26,6 +26,7 @@ const VIEW = {
   unreadCount: 0,
   lastSenderSeq: null,
   lastEnvelope: null,
+  memberships: [],
 }
 
 describe('features/create-group : adaptateur de la création (CNV-03, GRP-02)', () => {

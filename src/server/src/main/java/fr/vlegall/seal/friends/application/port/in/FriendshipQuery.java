@@ -2,6 +2,7 @@ package fr.vlegall.seal.friends.application.port.in;
 
 import fr.vlegall.seal.common.UserId;
 import java.util.Collection;
+import java.util.Set;
 
 /**
  * API-02, FRD-21 : deux comptes sont-ils amis ? Demandé par les contextes {@code keys} (lecture des clés) et
@@ -18,4 +19,7 @@ public interface FriendshipQuery {
      * liste contient {@code user}. Demandé par le contexte {@code conversations}.
      */
     boolean areAllFriends(UserId user, Collection<UserId> others);
+
+    /** KEY-34, ADR 0046 : les amis de {@code user}, à qui annoncer un changement de sa clé ({@code key.changed}). */
+    Set<UserId> friendsOf(UserId user);
 }

@@ -75,6 +75,11 @@ class SendFriendRequestHandlerTest {
             }
 
             @Override
+            public java.util.Set<UserId> friendsOf(UserId user) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public boolean dissolve(UserPair pair) {
                 throw new UnsupportedOperationException();
             }

@@ -161,8 +161,10 @@ final class KeysTestClient {
     }
 
     /** KEY-05 : publie une sous-clé du certificat {@code serial}, signée par la clé d'identité de ce compte. */
-    void publishSubkey(byte[] serial, Instant now) throws Exception {
-        mvc.perform(unsafe(post(SUBKEYS), binding(id, serial, freshEkId(), now, now.plus(SubkeyBinding.VALIDITY), ik)))
+    byte[] publishSubkey(byte[] serial, Instant now) throws Exception {
+        byte[] ekId = freshEkId();
+        mvc.perform(unsafe(post(SUBKEYS), binding(id, serial, ekId, now, now.plus(SubkeyBinding.VALIDITY), ik)))
                 .andExpect(status().isNoContent());
+        return ekId;
     }
 }

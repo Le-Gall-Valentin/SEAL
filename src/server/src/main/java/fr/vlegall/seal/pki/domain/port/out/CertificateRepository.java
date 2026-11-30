@@ -3,6 +3,7 @@ package fr.vlegall.seal.pki.domain.port.out;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
+import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import java.time.Instant;
 import java.util.Optional;
@@ -19,6 +20,12 @@ public interface CertificateRepository {
      * certificat et sa relecture (ADR 0025, médiation complète).
      */
     Optional<IssuedCertificate> findCurrentIssued(UserId subject, Instant at);
+
+    /**
+     * 14.3 : le certificat de ce numéro de série, révoqué ou non, relu depuis ses octets signés avec la signature de la
+     * CA et sa date de révocation (ADR 0043, point 10).
+     */
+    Optional<RecordedCertificate> findBySerial(byte[] serial);
 
     /** Faux si le titulaire a déjà un certificat non révoqué : une publication concurrente l'a devancé. */
     boolean save(IssuedCertificate certificate);

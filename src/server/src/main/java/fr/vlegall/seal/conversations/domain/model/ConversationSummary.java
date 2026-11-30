@@ -16,7 +16,8 @@ public record ConversationSummary(
         List<MemberSummary> members,
         Instant createdAt,
         long lastServerSeq,
-        Activity activity) {
+        Activity activity,
+        List<MembershipPeriod> memberships) {
 
     public ConversationSummary {
         Objects.requireNonNull(id, "id");
@@ -25,5 +26,6 @@ public record ConversationSummary(
         members = List.copyOf(members);
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(activity, "activity");
+        memberships = List.copyOf(memberships);
     }
 }
