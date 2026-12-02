@@ -46,6 +46,12 @@ public record Crl(Instant issuedAt, Instant nextUpdate, List<Entry> revoked) {
         return new Crl(issuedAt, issuedAt.plus(VALIDITY), revoked);
     }
 
+    /** Entrées triées par numéro de série, en liste non modifiable. */
+    @Override
+    public List<Entry> revoked() {
+        return List.copyOf(revoked);
+    }
+
     /** Octets signés par l'Autorité. */
     public byte[] encode() {
         return Canonical.struct(
