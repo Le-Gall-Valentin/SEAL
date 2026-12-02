@@ -641,3 +641,62 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | 1011 | Envoi impossible : client trop lent (plus de 10 secondes ou de 512 Kio en attente) (ADR 0044) |
 | 1009 | Trame de plus de 64 Kio |
 | 1008 | Trame illisible, à champ inconnu ou binaire |
+
+## 8. Jeton d'horodatage (CDC 9 ; NR-03, KEY-14, ADR 0049)
+
+L'Autorité signe, pour chaque message accepté, un jeton qui atteste que son enveloppe existait à `serverReceivedAt`,
+au rang `serverSeq` de sa conversation :
+
+```
+TimestampToken = struct("SEAL-tsa-v1", uuid(messageId), uuid(conversationId), uuid(senderId),
+    bytes(envelopeHash), u64(serverReceivedAt), u64(serverSeq))
+signature = Ed25519.sign(clé CA, TimestampToken)
+```
+
+- `envelopeHash` est l'empreinte de 6.7 ; `serverReceivedAt` est en millisecondes Unix, celle que le serveur stocke.
+- Le jeton est émis dans la transaction qui accepte le message ; aucun message n'est stocké sans jeton (ADR 0049,
+  décisions 5 et 6 : colonnes `timestamp_token` et `timestamp_signature`).
+- À la réception, l'étape 6 de 7.7 vérifie d'abord le jeton avec la clé de l'Autorité épinglée (KEY-11), compare ses
+  champs à ceux du message et recalcule `envelopeHash` ; un jeton absent ou faux donne `integrity_failed`. Le
+  `serverReceivedAt` signé décide ensuite de la validité et de la révocation du certificat de l'émetteur (KEY-14).
+
+## 9. Liste de révocation (CDC 6.2 ; KEY-13, KEY-14, ADR 0049)
+
+```
+Crl = struct("SEAL-crl-v1", u64(issuedAt), u64(nextUpdate), list(revoked))
+revoked = bytes(serial) || u64(revokedAt) || u8(reason)
+signature = Ed25519.sign(clé CA, Crl)
+```
+
+- Les entrées sont triées par ordre des octets de `serial` : l'ordre reçu ne compte pas. `reason` est le code
+  CRLReason de X.509 (4, remplacé : KEY-12, KEY-34 ; 5, cessation : suppression du compte, ACC-07).
+- `nextUpdate = issuedAt + 1 h`. `GET /api/v1/pki/crl` sert la liste sans session, comme `/pki/ca`.
+- Le client la lit une fois connecté, puis toutes les heures si l'utilisateur a agi depuis moins d'une minute, sinon
+  à sa prochaine action (AUTH-52). Une liste de signature invalide bloque l'application comme un changement
+  d'Autorité ; une liste périmée laisse les nouveaux messages en attente jusqu'à sa relecture.
+- La révocation retenue pour un certificat est la plus ancienne entre `revokedAt` (servi avec le certificat) et son
+  entrée dans la liste vérifiée.
+
+## 10. Accusé signé (CDC 9 ; NR-04, NR-05, ADR 0049)
+
+```
+Receipt = struct("SEAL-receipt-v1", u8(kind), uuid(messageId), uuid(conversationId), uuid(recipientId),
+    bytes(recipientCertSerial), bytes(SHA-256(SignedPayload)), u64(at))
+signature = Ed25519.sign(IK du destinataire, Receipt)
+```
+
+- `kind` : 1 DELIVERED (déchiffré et vérifié), 2 READ (affiché). `SignedPayload` est celui de 6.2, déchiffré : le
+  serveur ne peut pas contrôler son empreinte, l'émetteur si.
+- Le serveur vérifie la signature avec le certificat `recipientCertSerial`, qui doit appartenir au destinataire, puis
+  stocke l'accusé et le relaie à l'émetteur (NR-05). L'émetteur revérifie chaque accusé avant d'en tenir compte.
+
+### 10.1 Vecteurs (QA-02, QA-04)
+
+`vectors/non-repudiation.json` donne, pour le message principal de `envelope.json` :
+- le jeton, deux CRL (vide, puis deux entrées données dans l'ordre inverse du tri) et deux accusés de Bob (DELIVERED,
+  READ), chacun avec ses octets canoniques et sa signature ;
+- des falsifications refusées : jeton daté d'une milliseconde plus tard, présenté pour un autre `serverSeq` ou signé
+  par une autre clé ; CRL privée d'une entrée ou prolongée d'une heure ; accusé DELIVERED présenté comme READ ou pour
+  un autre `SignedPayload`.
+
+Les deux suites (Java et TypeScript) relisent ces vecteurs.

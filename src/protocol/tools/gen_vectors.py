@@ -11,7 +11,9 @@
 - vectors/hkdf-rfc5869.json et vectors/x25519-rfc7748.json : vecteurs officiels de HKDF-SHA256 (RFC 5869, annexe A,
   cas 1 à 3) et de X25519 (RFC 7748, section 6.1) (QA-01, ADR 0027) ;
 - vectors/envelope.json : enveloppe d'un message, encapsulations HPKE et falsifications (PROTOCOL.md, section 6 ;
-  CDC 7, QA-02 à QA-04, ADR 0030).
+  CDC 7, QA-02 à QA-04, ADR 0030) ;
+- vectors/non-repudiation.json : jeton d'horodatage, liste de révocation et accusé signé (PROTOCOL.md, sections 8 à 10 ;
+  CDC 9, NR-03, NR-04, KEY-13, ADR 0049).
 
 Troisième implémentation, indépendante de Java et de TypeScript : les deux suites de tests relisent ces
 vecteurs, aucune ne se valide elle-même. Bibliothèque standard de Python, plus `cryptography` pour signer en
@@ -46,6 +48,7 @@ VAULT_OUTPUT = PROTOCOL_DIR / "vectors" / "vault.json"
 HKDF_OUTPUT = PROTOCOL_DIR / "vectors" / "hkdf-rfc5869.json"
 X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
+NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -1956,6 +1959,161 @@ def build_envelope() -> str:
 
 
 # U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
+# ---------------------------------------------------------------------------------------------
+# Non-répudiation (CDC 9, KEY-13 ; PROTOCOL.md sections 8 à 10 ; ADR 0049) : jeton d'horodatage signé par l'Autorité,
+# liste de révocation signée et accusé signé par le destinataire. Le message est celui de envelope.json.
+# ---------------------------------------------------------------------------------------------
+
+RECIPIENT_SERIAL = bytes(range(0x30, 0x40))  # certificat de Bob, signataire « other »
+REVOKED_SERIAL = bytes(range(0xE0, 0xF0))
+SERVER_SEQ = 42
+HOUR_MS = 3_600_000  # KEY-13 : une CRL vaut une heure
+RECEIPT_KINDS = {"DELIVERED": 1, "READ": 2}
+REASON_SUPERSEDED = 4  # X.509, CRLReason superseded (KEY-12, KEY-34)
+REASON_CESSATION = 5  # X.509, CRLReason cessationOfOperation (suppression du compte, ACC-07)
+
+
+def timestamp_struct(f: dict) -> dict:
+    return STRUCT(
+        "SEAL-tsa-v1",
+        UUID(f["messageId"]),
+        UUID(f["conversationId"]),
+        UUID(f["senderId"]),
+        BYTES(from_b64url(f["envelopeHash"])),
+        U64(int(f["serverReceivedAt"])),
+        U64(int(f["serverSeq"])),
+    )
+
+
+def crl_struct(f: dict) -> dict:
+    """Les entrées sont triées par octets de `serial` à l'encodage : l'ordre donné ne compte pas (ADR 0049)."""
+    entries = sorted(f["revoked"], key=lambda entry: from_b64url(entry["serial"]))
+    return STRUCT(
+        "SEAL-crl-v1",
+        U64(int(f["issuedAt"])),
+        U64(int(f["nextUpdate"])),
+        LIST(
+            *[
+                CONCAT(BYTES(from_b64url(entry["serial"])), U64(int(entry["revokedAt"])), U8(entry["reason"]))
+                for entry in entries
+            ]
+        ),
+    )
+
+
+def receipt_struct(f: dict) -> dict:
+    return STRUCT(
+        "SEAL-receipt-v1",
+        U8(f["kind"]),
+        UUID(f["messageId"]),
+        UUID(f["conversationId"]),
+        UUID(f["recipientId"]),
+        BYTES(from_b64url(f["recipientCertSerial"])),
+        BYTES(from_b64url(f["payloadHash"])),
+        U64(int(f["at"])),
+    )
+
+
+STRUCTURES.update({"timestampToken": timestamp_struct, "crl": crl_struct, "receipt": receipt_struct})
+
+
+def reference_message() -> tuple[dict, bytes]:
+    """Le message principal de envelope.json : son enveloppe visible et les octets de son SignedPayload."""
+    fields = signed_payload_fields()
+    signed_payload = encode(signed_payload_struct(fields))
+    sealed = seal_message(message_header(), signed_payload, sign(IK_SEED, signed_payload), fields["recipientIds"],
+                          "message", cek=MESSAGE_CEK, nonce=MESSAGE_NONCE)
+    return sealed["envelope"], signed_payload
+
+
+def timestamp_fields(envelope: dict, **changes) -> dict:
+    fields = {
+        "messageId": envelope["messageId"],
+        "conversationId": envelope["conversationId"],
+        "senderId": envelope["senderId"],
+        "envelopeHash": b64url(envelope_hash(envelope)),
+        "serverReceivedAt": str(RECEIVED_AT),
+        "serverSeq": str(SERVER_SEQ),
+    }
+    fields.update(changes)
+    return fields
+
+
+def crl_fields(revoked: list[dict]) -> dict:
+    issued_at = RECEIVED_AT + DAY_MS
+    return {"issuedAt": str(issued_at), "nextUpdate": str(issued_at + HOUR_MS), "revoked": revoked}
+
+
+def receipt_fields(envelope: dict, signed_payload: bytes, label: str, **changes) -> dict:
+    fields = {
+        "kind": RECEIPT_KINDS[label],
+        "messageId": envelope["messageId"],
+        "conversationId": envelope["conversationId"],
+        "recipientId": VICTIM_ID,
+        "recipientCertSerial": b64url(RECIPIENT_SERIAL),
+        "payloadHash": b64url(sha256(signed_payload)),
+        "at": str(RECEIVED_AT + (2_000 if label == "DELIVERED" else 60_000)),
+    }
+    fields.update(changes)
+    return fields
+
+
+def build_non_repudiation() -> str:
+    envelope, signed_payload = reference_message()
+    token = timestamp_fields(envelope)
+    token_bytes = encode(timestamp_struct(token))
+    # Deux entrées données dans l'ordre inverse du tri : l'encodeur doit les trier lui-même.
+    revoked = [
+        {"serial": b64url(REVOKED_SERIAL), "revokedAt": str(RECEIVED_AT + 5_000), "reason": REASON_CESSATION},
+        {"serial": b64url(SERIAL), "revokedAt": str(RECEIVED_AT + 3_000), "reason": REASON_SUPERSEDED},
+    ]
+    crl = crl_fields(revoked)
+    crl_bytes = encode(crl_struct(crl))
+    delivered = receipt_fields(envelope, signed_payload, "DELIVERED")
+    receipt_bytes = encode(receipt_struct(delivered))
+    if crl_bytes != encode(crl_struct(crl_fields(list(reversed(revoked))))):
+        raise SystemExit("gen_vectors.py : l'encodage de la CRL dépend de l'ordre des entrées")
+    document = {
+        "format": "seal-non-repudiation-v1",
+        "subject": "Jeton d'horodatage, liste de révocation et accusé signé : PROTOCOL.md, sections 8 à 10"
+        " (CDC 9, NR-03, NR-04, KEY-13, ADR 0049)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "keys": {
+            role: {"seed": b64url(seed), "publicKey": b64url(public_key(seed))} for role, seed in SIGNERS.items()
+        },
+        "message": {"envelope": envelope, "signedPayload": b64url(signed_payload),
+                    "envelopeHash": b64url(envelope_hash(envelope))},
+        "timestampTokens": [signed("jeton du message de envelope.json", "timestampToken", token, "ca")],
+        "crls": [
+            signed("CRL vide", "crl", crl_fields([]), "ca"),
+            signed("CRL de deux entrées, données dans l'ordre inverse du tri", "crl", crl, "ca"),
+        ],
+        "receipts": [
+            signed("accusé DELIVERED de Bob", "receipt", delivered, "other"),
+            signed("accusé READ de Bob", "receipt", receipt_fields(envelope, signed_payload, "READ"), "other"),
+        ],
+        "forgeries": [
+            forgery("jeton dont serverReceivedAt est avancé d'une milliseconde", "timestampToken",
+                    timestamp_fields(envelope, serverReceivedAt=str(RECEIVED_AT + 1)), sign(CA_SEED, token_bytes), "ca"),
+            forgery("jeton présenté pour un autre serverSeq", "timestampToken",
+                    timestamp_fields(envelope, serverSeq=str(SERVER_SEQ + 1)), sign(CA_SEED, token_bytes), "ca"),
+            forgery("jeton signé par une autre clé que la CA", "timestampToken", token, sign(OTHER_SEED, token_bytes),
+                    "ca"),
+            forgery("CRL dont une entrée est retirée après signature", "crl", crl_fields(revoked[:1]),
+                    sign(CA_SEED, crl_bytes), "ca"),
+            forgery("CRL prolongée d'une heure après signature", "crl",
+                    dict(crl, nextUpdate=str(int(crl["nextUpdate"]) + HOUR_MS)), sign(CA_SEED, crl_bytes), "ca"),
+            forgery("accusé DELIVERED présenté comme READ", "receipt",
+                    receipt_fields(envelope, signed_payload, "DELIVERED", kind=RECEIPT_KINDS["READ"]),
+                    sign(OTHER_SEED, receipt_bytes), "other"),
+            forgery("accusé présenté pour un autre SignedPayload", "receipt",
+                    receipt_fields(envelope, signed_payload, "DELIVERED", payloadHash=b64url(sha256(b"autre"))),
+                    sign(OTHER_SEED, receipt_bytes), "other"),
+        ],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
 UNASSIGNED_PROBE = "seal\ufdd0"
 
 
@@ -1987,6 +2145,7 @@ def main() -> int:
         (HKDF_OUTPUT, build_hkdf(), f"{len(HKDF_TESTS)} cas"),
         (X25519_OUTPUT, build_x25519(), "Alice, Bob et leur secret partagé"),
         (ENVELOPE_OUTPUT, build_envelope(), "message, encapsulations et falsifications"),
+        (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]
