@@ -34,4 +34,7 @@ public interface UserDirectoryQuery {
 
     /** FRD-03 : faux si le compte a fermé ses invitations (politique {@code NOBODY}, ACC-06). */
     boolean acceptsInvitations(UserId user);
+
+    /** NR-04, ACC-06 : faux si le compte a désactivé ses accusés de lecture (ADR 0049, décision 12). */
+    boolean sendsReadReceipts(UserId user);
 }

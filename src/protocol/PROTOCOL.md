@@ -695,6 +695,30 @@ signature = Ed25519.sign(IK du destinataire, Receipt)
 - Le serveur vérifie la signature avec le certificat `recipientCertSerial`, qui doit appartenir au destinataire, puis
   stocke l'accusé et le relaie à l'émetteur (NR-05). L'émetteur revérifie chaque accusé avant d'en tenir compte.
 
+### 10.2 Trames et route (ADR 0049, décisions 9 à 13)
+
+```json
+{ "type": "receipt.send", "id": "r-1", "payload": { "receipts": [ { "kind": 1, "messageId": "…",
+  "conversationId": "…", "recipientCertSerial": "…", "payloadHash": "…", "at": "2026-…Z", "signature": "…" } ] } }
+{ "type": "ack", "id": "r-1", "payload": {} }
+{ "type": "receipt.new", "id": "…", "payload": { "receipts": [ { …, "recipientId": "…" } ] } }
+```
+
+- `receipt.send` porte de 1 à 50 accusés ; le destinataire est le compte de la session, jamais un champ de la trame.
+  `at` est en ISO 8601 à la milliseconde, les octets en base64url.
+- Le serveur contrôle chaque accusé, puis refuse la trame entière au premier écart :
+  - `at` à plus de 5 minutes de son horloge, accusé de son propre message, champ mal formé : `VALIDATION_FAILED` ;
+  - message inconnu, d'une autre conversation, ou dont le compte n'est pas destinataire de l'enveloppe : `NOT_FOUND` ;
+  - READ d'un compte qui a désactivé les accusés de lecture (ACC-06) : `FORBIDDEN` ;
+  - certificat qui n'est pas un certificat courant du compte : `KEY_NOT_FOUND`, ou `CERTIFICATE_REVOKED` s'il est
+    révoqué ;
+  - signature fausse : `INVALID_SIGNATURE`.
+- Un accusé déjà reçu (même message, destinataire et type) est ignoré sans erreur et n'est pas relayé une seconde fois.
+- `receipt.new` porte les accusés nouveaux, à toutes les connexions de l'émetteur du message, après la transaction.
+- `receipt.send` ne prolonge jamais la session (AUTH-52) : une réception n'est pas une action de l'utilisateur.
+- `GET /api/v1/messages/{id}/receipts` rend `{ items }`, aux mêmes champs que `receipt.new`, au seul émetteur du
+  message ; tout autre compte reçoit 404.
+
 ### 10.1 Vecteurs (QA-02, QA-04)
 
 `vectors/non-repudiation.json` donne, pour le message principal de `envelope.json` :

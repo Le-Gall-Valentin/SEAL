@@ -75,4 +75,16 @@ class ReceiptTest {
         assertThatThrownBy(() -> new Receipt(ReceiptKind.READ, id, id, id, new byte[15], new byte[32], at))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @TestFactory
+    @DisplayName("NR-05 : un accusé stocké se relit depuis ses octets, et seule la forme canonique passe")
+    Stream<DynamicTest> nr05ReceiptDecodesFromItsBytes() {
+        return VECTORS.cases("receipts")
+                .map(vector -> DynamicTest.dynamicTest(vector.get("name").asString(), () -> {
+                    byte[] encoded = bytes(vector, "encoded");
+                    assertThat(Receipt.decode(encoded)).isEqualTo(receipt(vector.get("fields")));
+                    byte[] longer = java.util.Arrays.copyOf(encoded, encoded.length + 1);
+                    assertThatThrownBy(() -> Receipt.decode(longer)).isInstanceOf(IllegalArgumentException.class);
+                }));
+    }
 }

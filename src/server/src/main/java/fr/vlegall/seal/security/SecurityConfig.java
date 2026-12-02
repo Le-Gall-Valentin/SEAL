@@ -202,6 +202,9 @@ class SecurityConfig {
                                 "/api/v1/conversations/*",
                                 "/api/v1/conversations/*/messages")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // NR-05, ADR 0049 (décision 13) : accusés d'un message, pour son émetteur seul.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/messages/*/receipts")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/conversations/direct",

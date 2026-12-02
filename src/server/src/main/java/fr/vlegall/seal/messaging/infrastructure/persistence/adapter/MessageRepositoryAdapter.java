@@ -59,6 +59,14 @@ public class MessageRepositoryAdapter implements MessageRepository {
         return last == null ? OptionalLong.empty() : OptionalLong.of(last);
     }
 
+    @Override
+    public Optional<Message> find(UUID messageId) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM messages WHERE id = :id")
+                .param("id", messageId)
+                .query(MessageRepositoryAdapter::message)
+                .optional();
+    }
+
     /** MSG-25 : les unicités de la table départagent un rejeu, même concurrent, sans erreur qui annulerait tout. */
     @Override
     public boolean store(Message message) {

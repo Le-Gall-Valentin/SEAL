@@ -1,6 +1,7 @@
 package fr.vlegall.seal.messaging.domain.model;
 
 import fr.vlegall.seal.crypto.Canonical;
+import fr.vlegall.seal.crypto.CanonicalReader;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
@@ -43,6 +44,24 @@ public record Receipt(
         recipientCertSerial = recipientCertSerial.clone();
         payloadHash = payloadHash.clone();
         Objects.requireNonNull(at, "at");
+    }
+
+    /** NR-05 : relit un accusé depuis ses octets stockés ; une forme non canonique lève {@link IllegalArgumentException}. */
+    public static Receipt decode(byte[] encoded) {
+        CanonicalReader reader = CanonicalReader.of(encoded, LABEL);
+        Receipt receipt = new Receipt(
+                ReceiptKind.fromCode(reader.u8()),
+                reader.uuid(),
+                reader.uuid(),
+                reader.uuid(),
+                reader.bytes(),
+                reader.bytes(),
+                Instant.ofEpochMilli(reader.u64()));
+        reader.end();
+        if (!Arrays.equals(receipt.encode(), encoded)) {
+            throw new IllegalArgumentException("accusé hors de la forme canonique");
+        }
+        return receipt;
     }
 
     /** Octets signés par le destinataire. */

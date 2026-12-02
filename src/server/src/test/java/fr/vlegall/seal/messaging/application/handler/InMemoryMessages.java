@@ -37,6 +37,13 @@ final class InMemoryMessages implements MessageRepository {
     }
 
     @Override
+    public Optional<Message> find(UUID messageId) {
+        return stored.stream()
+                .filter(message -> message.messageId().equals(messageId))
+                .findFirst();
+    }
+
+    @Override
     public boolean store(Message message) {
         boolean duplicate = stored.stream()
                 .anyMatch(existing -> existing.messageId().equals(message.messageId())

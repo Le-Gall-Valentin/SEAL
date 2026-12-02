@@ -45,6 +45,32 @@ class SenderKeysIT {
 
     @Test
     @DisplayName(
+            "NR-05 : l'IK d'un certificat courant du compte vérifie ses accusés ; d'un autre compte ou révoqué, rien")
+    void nr05IdentityKeyOfACurrentCertificate() throws Exception {
+        KeysTestClient reader = KeysTestClient.account(mvc, mail, "accuse_cert");
+        KeysTestClient other = KeysTestClient.account(mvc, mail, "accuse_autre");
+        byte[] serial = reader.publishIdentity();
+        byte[] otherSerial = other.publishIdentity();
+        UserId id = new UserId(reader.id);
+        Instant now = clock.instant();
+        byte[] ikPublic = jdbc.sql("SELECT ik_public FROM identity_certificates WHERE serial = ?")
+                .param(serial)
+                .query(byte[].class)
+                .single();
+
+        assertThat(keys.identityKey(id, serial, now))
+                .hasValueSatisfying(ik -> assertThat(ik).isEqualTo(ikPublic));
+        assertThat(keys.identityKey(id, otherSerial, now)).isEmpty();
+
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(serial)
+                .update();
+
+        assertThat(keys.identityKey(id, serial, now)).isEmpty();
+    }
+
+    @Test
+    @DisplayName(
             "MSG-24 : le certificat courant de l'émetteur passe ; celui d'un autre ou un inconnu, non ; révoqué, il est dit révoqué")
     void msg24SenderCertificate() throws Exception {
         KeysTestClient sender = KeysTestClient.account(mvc, mail, "envoi_cert");

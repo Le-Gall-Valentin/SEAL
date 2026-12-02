@@ -37,6 +37,14 @@ public class SenderKeysHandler implements SenderKeysQuery {
                 .isPresent();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<byte[]> identityKey(UserId owner, byte[] serial, Instant at) {
+        return owned(owner, serial)
+                .filter(recorded -> recorded.currentAt(at))
+                .map(recorded -> recorded.certificate().ikPublic());
+    }
+
     /** Une sous-clé d'un certificat révoqué ou d'un autre compte ne compte pas (KEY-34, ADR 0025, point 15). */
     @Override
     @Transactional(readOnly = true)

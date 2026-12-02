@@ -35,12 +35,17 @@ public final class TestMessages {
 
     /** Certificat non révoqué de {@code user}, émis il y a une heure, bien encodé (la signature est au hasard). */
     public static byte[] certify(JdbcClient jdbc, UUID user) {
+        return certify(jdbc, user, random(SealCertificate.PUBLIC_KEY_BYTES));
+    }
+
+    /** NR-05 : le même, pour une IK dont le test garde la clé privée (accusés signés). */
+    public static byte[] certify(JdbcClient jdbc, UUID user, byte[] ikPublic) {
         SealCertificate certificate = SealCertificate.issue(
                 random(SealCertificate.SERIAL_BYTES),
                 random(SealCertificate.ISSUER_KEY_ID_BYTES),
                 new UserId(user),
                 "titulaire",
-                random(SealCertificate.PUBLIC_KEY_BYTES),
+                ikPublic,
                 Instant.now().minus(Duration.ofHours(1)));
         jdbc.sql("INSERT INTO identity_certificates (serial, user_id, ik_public, not_before, not_after, cert_bytes,"
                         + " signature) VALUES (?, ?, ?, ?, ?, ?, ?)")
