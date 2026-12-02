@@ -68,6 +68,8 @@ export interface ReceivedMessage extends SignedPayloadFields {
   readonly senderIkPublic: Uint8Array<ArrayBuffer>
   readonly signedPayload: Uint8Array<ArrayBuffer>
   readonly signature: Uint8Array<ArrayBuffer>
+  /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signe l'accusé du lecteur (ADR 0049). */
+  readonly payloadHash: Uint8Array<ArrayBuffer>
 }
 
 /**
@@ -137,7 +139,8 @@ export async function openMessage(
         if (!(await verifyEd25519(certificate.ikPublic, parts.signedPayload, parts.signature))) {
           throw new Rejected('signature_invalid')
         }
-        return delivered(fields, certificate.ikPublic, parts, keyring)
+        // Attendu ici : les vues sur Plaintext ne sont effacées (finally) qu'une fois copiées.
+        return await delivered(fields, certificate.ikPublic, parts, keyring)
       } catch (error) {
         // PROTOCOL.md 6.2 : sur un refus, les champs relus (sel, numéro de série) ne survivent pas.
         fields.salt.fill(0)
@@ -156,12 +159,14 @@ export async function openMessage(
 }
 
 /** Le message rendu au lecteur, avec ses propres copies de SignedPayload et de la signature. */
-function delivered(
+async function delivered(
   fields: SignedPayloadFields,
   ikPublic: Uint8Array,
   parts: { readonly signedPayload: Uint8Array; readonly signature: Uint8Array },
   keyring: Keyring,
-): OpenedMessage {
+): Promise<OpenedMessage> {
+  const signedPayload = Uint8Array.from(parts.signedPayload)
+  const signature = Uint8Array.from(parts.signature)
   return {
     // Étape 8 : la signature est valide, mais le lecteur n'est pas destinataire (transfert subreptice).
     status: fields.recipientIds.includes(keyring.userId.toLowerCase())
@@ -170,8 +175,9 @@ function delivered(
     message: {
       ...fields,
       senderIkPublic: Uint8Array.from(ikPublic),
-      signedPayload: Uint8Array.from(parts.signedPayload),
-      signature: Uint8Array.from(parts.signature),
+      signedPayload,
+      signature,
+      payloadHash: new Uint8Array(await crypto.subtle.digest('SHA-256', signedPayload)),
     },
   }
 }

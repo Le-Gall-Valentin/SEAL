@@ -48,6 +48,7 @@ export function fakeOpenMessage(
       senderIkPublic: Uint8Array.from(envelope.fake.ik ?? BOB_IK),
       signedPayload: new Uint8Array(1),
       signature: new Uint8Array(64),
+      payloadHash: new Uint8Array(32),
     },
   })
 }

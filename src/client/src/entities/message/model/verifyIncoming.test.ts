@@ -63,6 +63,7 @@ function verified(
       senderIkPublic: new Uint8Array(32).fill(7),
       signedPayload: new Uint8Array(1),
       signature: new Uint8Array(64),
+      payloadHash: new Uint8Array(32),
     },
   }
 }
