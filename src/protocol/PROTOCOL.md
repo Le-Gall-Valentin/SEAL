@@ -674,7 +674,8 @@ signature = Ed25519.sign(clé CA, Crl)
 
 - Les entrées sont triées par ordre des octets de `serial` : l'ordre reçu ne compte pas. `reason` est le code
   CRLReason de X.509 (4, remplacé : KEY-12, KEY-34 ; 5, cessation : suppression du compte, ACC-07).
-- `nextUpdate = issuedAt + 1 h`. `GET /api/v1/pki/crl` sert la liste sans session, comme `/pki/ca`.
+- `nextUpdate = issuedAt + 1 h`. `GET /api/v1/pki/crl` sert la liste à la session complète, comme `/pki/ca`
+  (QA-05).
 - Le client la lit une fois connecté, puis toutes les heures si l'utilisateur a agi depuis moins d'une minute, sinon
   à sa prochaine action (AUTH-52). Une liste de signature invalide bloque l'application comme un changement
   d'Autorité ; une liste périmée laisse les nouveaux messages en attente jusqu'à sa relecture.

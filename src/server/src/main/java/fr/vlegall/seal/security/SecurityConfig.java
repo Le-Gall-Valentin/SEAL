@@ -217,6 +217,9 @@ class SecurityConfig {
                         // KEY-10, KEY-11, ADR 0025 (point 9) : clé de l'Autorité, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/pki/ca")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // KEY-13, ADR 0049 (décision 7) : liste de révocation, session complète comme /pki/ca.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/pki/crl")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-03, KEY-04, ADR 0025 (point 9) : défi et publication de l'identité, session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/keys/challenge")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)

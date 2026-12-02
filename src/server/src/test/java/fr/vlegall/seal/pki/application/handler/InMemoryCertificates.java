@@ -3,6 +3,7 @@ package fr.vlegall.seal.pki.application.handler;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
 import fr.vlegall.seal.pki.domain.model.CertificateRecords;
+import fr.vlegall.seal.pki.domain.model.Crl;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
 import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
@@ -60,6 +61,16 @@ final class InMemoryCertificates implements CertificateRepository {
         }
         inserted.add(certificate);
         return true;
+    }
+
+    @Override
+    public List<Crl.Entry> revoked() {
+        return revoked.stream()
+                .map(revocation -> new Crl.Entry(
+                        revocation.serial(),
+                        revocation.at(),
+                        revocation.reason().code()))
+                .toList();
     }
 
     @Override

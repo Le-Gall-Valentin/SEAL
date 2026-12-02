@@ -2,6 +2,7 @@ package fr.vlegall.seal.pki.infrastructure.persistence.adapter;
 
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
+import fr.vlegall.seal.pki.domain.model.Crl;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
 import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
@@ -9,6 +10,8 @@ import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,6 +61,18 @@ public class CertificateRepositoryAdapter implements CertificateRepository {
                                 SealCertificate.decode(row.getBytes("cert_bytes")), row.getBytes("signature")),
                         Optional.ofNullable(row.getTimestamp("revoked_at")).map(Timestamp::toInstant)))
                 .optional();
+    }
+
+    /** KEY-13 : la date est ramenée à la milliseconde, celle de la structure signée. */
+    @Override
+    public List<Crl.Entry> revoked() {
+        return jdbc.sql("SELECT serial, revoked_at, revocation_reason FROM identity_certificates"
+                        + " WHERE revoked_at IS NOT NULL ORDER BY serial")
+                .query((row, number) -> new Crl.Entry(
+                        row.getBytes("serial"),
+                        row.getTimestamp("revoked_at").toInstant().truncatedTo(ChronoUnit.MILLIS),
+                        row.getInt("revocation_reason")))
+                .list();
     }
 
     /**
