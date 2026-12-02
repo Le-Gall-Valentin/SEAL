@@ -1,6 +1,7 @@
 package fr.vlegall.seal.messaging.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.messaging.application.port.in.ConversationActivityQuery;
@@ -12,6 +13,7 @@ import fr.vlegall.seal.messaging.application.port.in.MessagePage;
 import fr.vlegall.seal.messaging.application.port.in.ReadWindow;
 import fr.vlegall.seal.messaging.application.port.in.StoredMessage;
 import fr.vlegall.seal.messaging.domain.model.Message;
+import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import fr.vlegall.seal.support.TestRelations;
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** CNV-04, CNV-05, FRD-10, MSG-25 : table messages et lectures du contexte messaging, sur PostgreSQL. */
@@ -91,7 +94,8 @@ class MessagingIT {
                 sender.equals(alice) ? aliceSerial : bobSerial,
                 "{\"n\": " + serverSeq + "}",
                 new byte[32],
-                at);
+                at,
+                new MessageTimestamp(new byte[] {(byte) serverSeq}, new byte[64]));
     }
 
     /** Messages 1 à {@code count}, alternés : Alice aux impairs, Bob aux pairs. */
@@ -108,14 +112,51 @@ class MessagingIT {
     }
 
     @Test
+    @DisplayName("NR-03 : un message est stocké et relu avec son jeton et sa signature")
+    void nr03TokenIsStoredAndReadBack() {
+        Message stored = message(group, 1, alice, 1, NOW);
+        assertThat(messages.store(stored)).isTrue();
+
+        Message read = messages.oldestAfter(group, 0, 1).getFirst();
+
+        assertThat(read.timestamp()).isEqualTo(stored.timestamp());
+        assertThat(history.latest(group, 0, 1).items().getFirst().timestampSignature())
+                .isEqualTo(stored.timestamp().signature());
+    }
+
+    @Test
+    @DisplayName("NR-03, ADR 0049 (décision 5) : la base refuse un message sans jeton ou sans signature du jeton")
+    void nr03DatabaseRefusesAMessageWithoutToken() {
+        assertThat(messages.store(message(group, 1, alice, 1, NOW))).isTrue();
+
+        assertThatThrownBy(() -> jdbc.sql("UPDATE messages SET timestamp_token = NULL WHERE conversation_id = ?")
+                        .param(group)
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE messages SET timestamp_signature = NULL WHERE conversation_id = ?")
+                        .param(group)
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     @DisplayName(
             "MSG-25, ADR 0046 (point 3) : un messageId ou un senderSeq déjà stockés ne s'insèrent pas, sans erreur")
     void msg25DuplicatesAreNotInserted() {
         Message first = message(group, 1, alice, 1, NOW);
         assertThat(messages.store(first)).isTrue();
 
-        assertThat(messages.store(
-                        new Message(first.messageId(), group, 2, alice, 2, aliceSerial, "{}", new byte[32], NOW)))
+        assertThat(messages.store(new Message(
+                        first.messageId(),
+                        group,
+                        2,
+                        alice,
+                        2,
+                        aliceSerial,
+                        "{}",
+                        new byte[32],
+                        NOW,
+                        new MessageTimestamp(new byte[] {2}, new byte[64]))))
                 .as("messageId rejoué")
                 .isFalse();
         assertThat(messages.store(message(group, 2, alice, 1, NOW)))

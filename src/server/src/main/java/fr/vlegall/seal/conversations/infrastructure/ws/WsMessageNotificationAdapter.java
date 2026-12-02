@@ -3,6 +3,7 @@ package fr.vlegall.seal.conversations.infrastructure.ws;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
 import fr.vlegall.seal.conversations.domain.port.out.MessageNotificationPort;
+import fr.vlegall.seal.conversations.infrastructure.web.dto.TimestampTokenView;
 import fr.vlegall.seal.ws.application.port.in.NotifyUsersUseCase;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -33,6 +34,7 @@ public class WsMessageNotificationAdapter implements MessageNotificationPort {
         payload.put("serverSeq", message.serverSeq());
         payload.put("serverReceivedAt", message.serverReceivedAt().toString());
         payload.set("envelope", json.readTree(message.envelopeJson()));
+        payload.set("timestampToken", TimestampTokenView.of(message).toJson()); // NR-03
         notifications.announce(members, TYPE, payload);
     }
 }

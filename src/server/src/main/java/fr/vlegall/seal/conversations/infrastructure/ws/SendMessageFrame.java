@@ -5,6 +5,7 @@ import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.SendMessageUseCase;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
+import fr.vlegall.seal.conversations.infrastructure.web.dto.TimestampTokenView;
 import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.ws.application.port.in.InboundFrameHandler;
@@ -16,7 +17,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 7.5 (étape 8), MSG-20 à MSG-27, ADR 0046 : la trame {@code msg.send}, {@code {envelope, senderSeq}}, à laquelle le
- * serveur répond {@code msg.ack} {@code {messageId, serverSeq, serverReceivedAt}} (ADR 0044, décision 3). Née d'une
+ * serveur répond {@code msg.ack} {@code {messageId, serverSeq, serverReceivedAt, timestampToken}} (ADR 0044, décision 3 ; NR-03,
+ * ADR 0049). Née d'une
  * action de l'utilisateur, elle prolonge la session (AUTH-52, ADR 0043, point 4).
  */
 @Component
@@ -76,6 +78,7 @@ public class SendMessageFrame implements InboundFrameHandler {
         ack.put("messageId", posted.messageId().toString());
         ack.put("serverSeq", posted.serverSeq());
         ack.put("serverReceivedAt", posted.serverReceivedAt().toString());
+        ack.set("timestampToken", TimestampTokenView.of(posted).toJson()); // NR-03, 7.5 étape 8
         return ack;
     }
 }

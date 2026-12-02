@@ -8,6 +8,7 @@ import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.MessageStamp;
 import fr.vlegall.seal.conversations.domain.model.OutgoingMessage;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
 import fr.vlegall.seal.conversations.domain.port.out.MessageArchivePort;
@@ -31,8 +32,13 @@ class SendMessageHandlerTest {
         if (archiveRefusal != null) {
             throw archiveRefusal;
         }
-        PostedMessage posted =
-                new PostedMessage(message.messageId(), message.conversationId(), serverSeq, at, message.envelopeJson());
+        PostedMessage posted = new PostedMessage(
+                message.messageId(),
+                message.conversationId(),
+                serverSeq,
+                at,
+                message.envelopeJson(),
+                new MessageStamp(message.messageId(), new byte[32], new byte[64]));
         archived.add(posted);
         return posted;
     };

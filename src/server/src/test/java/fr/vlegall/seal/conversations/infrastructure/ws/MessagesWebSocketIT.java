@@ -2,11 +2,13 @@ package fr.vlegall.seal.conversations.infrastructure.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fr.vlegall.seal.pki.application.port.in.AuthorityQuery;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealServerTest;
 import fr.vlegall.seal.support.TestAccount;
 import fr.vlegall.seal.support.TestMessages;
 import fr.vlegall.seal.support.TestRelations;
+import fr.vlegall.seal.support.TestTimestamps;
 import fr.vlegall.seal.support.TestWebSocketClient;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,6 +44,9 @@ class MessagesWebSocketIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private AuthorityQuery authority;
 
     private record Member(TestAccount account, byte[] serial, byte[] ekId) {}
 
@@ -116,6 +121,31 @@ class MessagesWebSocketIT {
             assertThat(relayed.get("envelope").get("messageId").asString())
                     .isEqualTo(envelope.get("messageId").asString());
         }
+    }
+
+    @Test
+    @DisplayName("NR-03 : msg.ack et msg.new portent le même jeton, signé par l'Autorité")
+    void nr03AckAndRelayCarryTheSameToken() throws Exception {
+        Member alice = member("wsta");
+        Member bob = member("wstb");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id);
+        TestWebSocketClient.Connection aliceSends = connect(alice);
+        TestWebSocketClient.Connection bobReceives = connect(bob);
+        ObjectNode envelope = envelope(group, alice, List.of(alice, bob));
+
+        aliceSends.send(send("t-1", envelope, 1));
+
+        JsonNode ack = await(aliceSends, "msg.ack", "t-1").get("payload");
+        JsonNode relayed = await(bobReceives, "msg.new", null).get("payload");
+        String receivedAt = ack.get("serverReceivedAt").asString();
+        TestTimestamps.assertSigned(
+                ack.get("timestampToken"),
+                envelope,
+                1,
+                receivedAt,
+                authority.authority().publicKey());
+        assertThat(relayed.get("timestampToken")).isEqualTo(ack.get("timestampToken"));
+        assertThat(relayed.get("serverReceivedAt").asString()).isEqualTo(receivedAt);
     }
 
     @Test

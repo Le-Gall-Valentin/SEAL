@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * MSG-27, CDC 13 : un message accepté, tel que la table {@code messages} le garde : son enveloppe opaque, son
- * empreinte (ADR 0046, point 2), le {@code senderSeq} déclaré (ADR 0043, point 6) et l'heure de réception du serveur.
+ * empreinte (ADR 0046, point 2), son jeton d'horodatage (NR-03), le {@code senderSeq} déclaré (ADR 0043, point 6) et l'heure de réception du serveur.
  */
 public record Message(
         UUID messageId,
@@ -17,7 +17,8 @@ public record Message(
         byte[] senderCertSerial,
         String envelopeJson,
         byte[] envelopeHash,
-        Instant serverReceivedAt) {
+        Instant serverReceivedAt,
+        MessageTimestamp timestamp) {
 
     public Message {
         Objects.requireNonNull(messageId, "messageId");
@@ -25,6 +26,7 @@ public record Message(
         Objects.requireNonNull(senderId, "senderId");
         Objects.requireNonNull(envelopeJson, "envelopeJson");
         Objects.requireNonNull(serverReceivedAt, "serverReceivedAt");
+        Objects.requireNonNull(timestamp, "timestamp"); // NR-03 : aucun message sans jeton (ADR 0049, décision 5)
         if (serverSeq < 1 || senderSeq < 1) {
             throw new IllegalArgumentException("serverSeq et senderSeq commencent à 1");
         }

@@ -588,7 +588,8 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 
 ```json
 { "type": "msg.send", "id": "m-1", "payload": { "envelope": { … }, "senderSeq": 1 } }
-{ "type": "msg.ack", "id": "m-1", "payload": { "messageId": "…", "serverSeq": 7, "serverReceivedAt": "2026-…Z" } }
+{ "type": "msg.ack", "id": "m-1", "payload": { "messageId": "…", "serverSeq": 7, "serverReceivedAt": "2026-…Z",
+  "timestampToken": { … } } }
 ```
 
 - `envelope` est l'enveloppe de 6.1, lue strictement (clés en double refusées avec la trame : 1008) ; `senderSeq`, le
@@ -600,9 +601,12 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
   destinataires égaux aux membres actifs (`RECIPIENTS_MISMATCH`) ; le certificat de l'émetteur (`CERTIFICATE_REVOKED`
   s'il est révoqué, sinon `KEY_NOT_FOUND`) et chaque `ekId` (`KEY_NOT_FOUND`) ; le rejeu (`DUPLICATE_MESSAGE`).
 - Accepté, le message reçoit le `serverSeq` suivant de la conversation et l'heure du serveur, à la milliseconde.
-  `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope }` à toutes les connexions des
-  membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046, point 1). Le jeton
-  d'horodatage (NR-03) arrivera au lot 5. Une trame `msg.send` prolonge la session (AUTH-52).
+  `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope, timestampToken }` à toutes les
+  connexions des membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046,
+  point 1). Une trame `msg.send` prolonge la session (AUTH-52).
+- `timestampToken` (NR-03, section 8, ADR 0049) : `{ messageId, conversationId, senderId, envelopeHash,
+  serverReceivedAt, serverSeq, signature }`, l'heure en ISO 8601 et les octets en base64url ; `msg.ack`, `msg.new`, les
+  éléments de l'historique et `lastEnvelope` portent le même.
 - Sur la connexion qui envoie, `msg.new` peut arriver avant `msg.ack` : le client dédoublonne par `messageId`.
 - Le client ne garde aucun compteur (ADR 0047, point 1) : dans la fenêtre chargée, triée par `serverSeq`, un message se
   juge contre le précédent du même émetteur (`replayed` si `senderSeq` ne le dépasse pas, `gap` s'il saute) ; le plus
@@ -617,7 +621,7 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 - Un rejeu plus de 5 minutes après l'envoi reçoit `VALIDATION_FAILED` (fenêtre de MSG-25, contrôlée d'abord), et non
   `DUPLICATE_MESSAGE` (ADR 0046, décision 9).
 - La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste
-  (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope }`.
+  (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope, timestampToken }`.
 - Étape 8 de 7.7 : la vue d'une conversation rend `memberships`, les périodes `{ userId, joinedSeq, leftSeq }` qui
   recoupent ce que le lecteur voit. Un membre est destinataire du message s si `joinedSeq < s` et, s'il est parti,
   `s ≤ leftSeq`. Un retour sans message depuis le départ rouvre la même période (ADR 0046, décisions 4, 6 et 7).
@@ -630,7 +634,7 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | `friend.request` | `{ "requestId" }` | Le destinataire d'une invitation (FRD-04) |
 | `friend.update` | `{ "userId" }`, l'autre compte | Les deux comptes : acceptation, révocation, retrait (FRD-11) ; un refus, au seul compte qui refuse (10.1, ADR 0044) |
 | `conv.update` | `{ "conversationId" }` | Chaque membre, anciens compris : création, ajout, retrait, départ, renommage (CNV-04, GRP-03) |
-| `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
+| `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope", "timestampToken" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
 | `key.changed` | `{ "userId" }`, le titulaire | Ses amis et les membres actifs de ses conversations, à chaque certificat émis : première publication, réémission, réinitialisation (KEY-34, ADR 0046) |
 
 | Code de fermeture | Cause |

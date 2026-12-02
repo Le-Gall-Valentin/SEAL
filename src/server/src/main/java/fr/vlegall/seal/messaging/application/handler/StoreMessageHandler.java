@@ -8,10 +8,12 @@ import fr.vlegall.seal.messaging.application.port.in.StoredMessage;
 import fr.vlegall.seal.messaging.domain.model.EnvelopeHash;
 import fr.vlegall.seal.messaging.domain.model.Message;
 import fr.vlegall.seal.messaging.domain.model.MessageException;
+import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.messaging.domain.model.Wrap;
 import fr.vlegall.seal.messaging.domain.port.out.KeyCheckPort;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
+import fr.vlegall.seal.messaging.domain.port.out.TimestampPort;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.OptionalLong;
@@ -24,11 +26,14 @@ public class StoreMessageHandler implements StoreMessageUseCase {
 
     private final MessageRepository messages;
     private final KeyCheckPort keys;
+    private final TimestampPort timestamps;
     private final JsonMapper json;
 
-    public StoreMessageHandler(MessageRepository messages, KeyCheckPort keys, JsonMapper json) {
+    public StoreMessageHandler(
+            MessageRepository messages, KeyCheckPort keys, TimestampPort timestamps, JsonMapper json) {
         this.messages = messages;
         this.keys = keys;
+        this.timestamps = timestamps;
         this.json = EnvelopeReader.strict(json);
     }
 
@@ -60,6 +65,16 @@ public class StoreMessageHandler implements StoreMessageUseCase {
         if (last.isPresent() && senderSeq <= last.getAsLong()) {
             throw new MessageException.Duplicate();
         }
+        byte[] envelopeHash = EnvelopeHash.of(envelope);
+        // NR-03 : jeton signé dans la transaction de l'insertion, après l'allocation de serverSeq (ADR 0049, décision
+        // 5).
+        MessageTimestamp timestamp = timestamps.stamp(
+                envelope.messageId(),
+                envelope.conversationId(),
+                envelope.senderId(),
+                envelopeHash,
+                receivedAt,
+                serverSeq);
         Message message = new Message(
                 envelope.messageId(),
                 envelope.conversationId(),
@@ -68,8 +83,9 @@ public class StoreMessageHandler implements StoreMessageUseCase {
                 senderSeq,
                 envelope.senderCertSerial(),
                 envelopeJson,
-                EnvelopeHash.of(envelope),
-                receivedAt);
+                envelopeHash,
+                receivedAt,
+                timestamp);
         if (!messages.store(message)) {
             throw new MessageException.Duplicate();
         }

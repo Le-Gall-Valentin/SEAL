@@ -32,4 +32,19 @@ record StoredMessageView(Message message) implements StoredMessage {
     public String envelopeJson() {
         return message.envelopeJson();
     }
+
+    @Override
+    public UUID senderId() {
+        return message.senderId();
+    }
+
+    @Override
+    public byte[] envelopeHash() {
+        return message.envelopeHash();
+    }
+
+    @Override
+    public byte[] timestampSignature() {
+        return message.timestamp().signature();
+    }
 }

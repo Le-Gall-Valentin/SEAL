@@ -4,6 +4,7 @@ import fr.vlegall.seal.messaging.domain.model.ActivityWindow;
 import fr.vlegall.seal.messaging.domain.model.ConversationActivity;
 import fr.vlegall.seal.messaging.domain.model.ConversationStats;
 import fr.vlegall.seal.messaging.domain.model.Message;
+import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
 public class MessageRepositoryAdapter implements MessageRepository {
 
     private static final String COLUMNS = "id, conversation_id, server_seq, sender_id, sender_seq, sender_cert_serial,"
-            + " envelope::text AS envelope, envelope_hash, server_received_at";
+            + " envelope::text AS envelope, envelope_hash, server_received_at, timestamp_token, timestamp_signature";
 
     private final JdbcClient jdbc;
 
@@ -42,7 +43,8 @@ public class MessageRepositoryAdapter implements MessageRepository {
                 row.getBytes("sender_cert_serial"),
                 row.getString("envelope"),
                 row.getBytes("envelope_hash"),
-                row.getTimestamp("server_received_at").toInstant());
+                row.getTimestamp("server_received_at").toInstant(),
+                new MessageTimestamp(row.getBytes("timestamp_token"), row.getBytes("timestamp_signature")));
     }
 
     @Override
@@ -61,9 +63,10 @@ public class MessageRepositoryAdapter implements MessageRepository {
     @Override
     public boolean store(Message message) {
         return jdbc.sql("INSERT INTO messages (id, conversation_id, server_seq, sender_id, sender_seq,"
-                                + " sender_cert_serial, envelope, envelope_hash, server_received_at)"
-                                + " VALUES (:id, :conversation, :serverSeq, :sender, :senderSeq, :serial,"
-                                + " CAST(:envelope AS jsonb), :hash, :receivedAt) ON CONFLICT DO NOTHING")
+                                + " sender_cert_serial, envelope, envelope_hash, server_received_at, timestamp_token,"
+                                + " timestamp_signature) VALUES (:id, :conversation, :serverSeq, :sender, :senderSeq,"
+                                + " :serial, CAST(:envelope AS jsonb), :hash, :receivedAt, :token, :tokenSignature)"
+                                + " ON CONFLICT DO NOTHING")
                         .param("id", message.messageId())
                         .param("conversation", message.conversationId())
                         .param("serverSeq", message.serverSeq())
@@ -73,6 +76,8 @@ public class MessageRepositoryAdapter implements MessageRepository {
                         .param("envelope", message.envelopeJson())
                         .param("hash", message.envelopeHash())
                         .param("receivedAt", Timestamp.from(message.serverReceivedAt()))
+                        .param("token", message.timestamp().token())
+                        .param("tokenSignature", message.timestamp().signature())
                         .update()
                 == 1;
     }
