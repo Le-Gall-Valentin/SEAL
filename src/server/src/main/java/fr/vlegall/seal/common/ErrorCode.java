@@ -67,7 +67,9 @@ public enum ErrorCode {
     /** ADR 0039 (point 3) : le compte visé n'est pas membre actif de la conversation. */
     NOT_A_MEMBER(404),
     /** GRP-01 : un groupe compte 50 membres actifs au plus. */
-    GROUP_FULL(409);
+    GROUP_FULL(409),
+    /** GRP-11, ADR 0051 : l'opération de groupe ne suit pas la dernière (seq, prevHash) ou l'identifiant est pris. */
+    STALE_GROUP_STATE(409);
 
     private final int status;
 

@@ -14,7 +14,9 @@ public abstract sealed class ConversationException extends SealException
                 ConversationException.NotAMember,
                 ConversationException.GroupFull,
                 ConversationException.InvalidName,
-                ConversationException.RecipientsMismatch {
+                ConversationException.RecipientsMismatch,
+                ConversationException.StaleGroupState,
+                ConversationException.InvalidOp {
 
     private static final long serialVersionUID = 1L;
 
@@ -82,6 +84,24 @@ public abstract sealed class ConversationException extends SealException
 
         public RecipientsMismatch() {
             super(ErrorCode.RECIPIENTS_MISMATCH);
+        }
+    }
+
+    /** GRP-11, ADR 0051 : l'opération ne suit pas la dernière du journal ; le client relit, recalcule et renvoie. */
+    public static final class StaleGroupState extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public StaleGroupState() {
+            super(ErrorCode.STALE_GROUP_STATE);
+        }
+    }
+
+    /** ADR 0051 (décisions 2 et 3) : opération de groupe hors de sa forme, ou qui ne correspond pas à sa route. */
+    public static final class InvalidOp extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public InvalidOp() {
+            super(ErrorCode.VALIDATION_FAILED, "op");
         }
     }
 }
