@@ -9,9 +9,11 @@ import {
   openMessage,
 } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
+import type { GroupState } from './groupChain'
 import {
   earliestRevocation,
   judgeClock,
+  judgeGroupRecipients,
   judgeRecipients,
   type MembershipPeriod,
   type MessageStatus,
@@ -49,6 +51,8 @@ interface SignedPart {
   readonly revoked: boolean
   readonly senderSeq: number
   readonly recipientIds: readonly string[]
+  /** GRP-12 : la dernière opération de groupe que l'émetteur connaissait ; 0 en conversation directe. */
+  readonly groupSeq: number
   readonly body: string
   /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signent les accusés de ce message. */
   readonly payloadHash: Uint8Array
@@ -217,16 +221,45 @@ export async function openEntry(
       revoked: revokedAt !== null,
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
+      groupSeq: message.groupSeq,
       body: message.body,
       payloadHash: message.payloadHash,
     },
   }
 }
 
-/** La vue lue de la conversation : ses périodes et le `serverSeq` jusqu'où elles valent (ADR 0046). */
+/**
+ * La vue lue de la conversation : ses périodes et le `serverSeq` jusqu'où elles valent (ADR 0046). Pour un groupe,
+ * `group` porte l'état du journal signé après chaque opération, `null` tant qu'il n'est pas vérifié : l'étape 8 juge
+ * alors les destinataires à `groupSeq`, non par les périodes (GRP-12, ADR 0051, décision 9).
+ */
 export interface PeriodsView {
   readonly memberships: readonly MembershipPeriod[]
   readonly lastServerSeq: number
+  readonly group?: { readonly history: readonly GroupState[] | null }
+}
+
+/** CDC 7.7 étape 8 : les destinataires d'un message ouvert, par le journal en groupe, par les périodes sinon. */
+export function judgeEntryRecipients(
+  entry: OpenedEntry,
+  view: PeriodsView,
+): 'ok' | 'recipients_mismatch' | 'stale' {
+  if (entry.signed === null) {
+    return 'ok'
+  }
+  if (view.group !== undefined) {
+    return judgeGroupRecipients(
+      entry.signed.recipientIds,
+      view.group.history,
+      entry.signed.groupSeq,
+    )
+  }
+  return judgeRecipients(
+    entry.signed.recipientIds,
+    view.memberships,
+    view.lastServerSeq,
+    entry.serverSeq,
+  )
 }
 
 /**
@@ -264,15 +297,7 @@ export function present(
     const status = statusOf({
       opened: entry.opened,
       key: entry.key,
-      recipients:
-        entry.signed === null
-          ? 'ok'
-          : judgeRecipients(
-              entry.signed.recipientIds,
-              view.memberships,
-              view.lastServerSeq,
-              entry.serverSeq,
-            ),
+      recipients: judgeEntryRecipients(entry, view),
       sequence: sequences.get(entry.messageId) ?? 'ok',
       clock: entry.clock,
     })

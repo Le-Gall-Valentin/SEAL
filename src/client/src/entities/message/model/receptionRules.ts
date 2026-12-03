@@ -1,5 +1,6 @@
 import type { MembershipPeriod } from '@/entities/conversation/@x/message'
 import type { MessageRejection, MessageWarning } from '@/shared/crypto'
+import type { GroupState } from './groupChain'
 
 /** CDC 7.7 : états d'un message reçu ; le contenu n'est rendu qu'aux états qui suivent `verified`. */
 export type MessageStatus =
@@ -54,6 +55,30 @@ export function judgeRecipients(
     return 'ok'
   }
   return serverSeq > periodsKnownUpTo ? 'stale' : 'recipients_mismatch'
+}
+
+/**
+ * CDC 7.7 étape 8, GRP-12 (ADR 0051, décision 9) : en groupe, `recipientIds` égal aux membres que le journal signé
+ * établit à `groupSeq` (`history[groupSeq - 1]`). `groupSeq` 0 donne `recipients_mismatch` ; un `groupSeq` au-delà du
+ * journal vérifié, ou un journal pas encore vérifié (`null`), rend `stale` : le journal est à relire, le message attend.
+ */
+export function judgeGroupRecipients(
+  recipientIds: readonly string[],
+  history: readonly GroupState[] | null,
+  groupSeq: number,
+): 'ok' | 'recipients_mismatch' | 'stale' {
+  if (groupSeq < 1) {
+    return 'recipients_mismatch'
+  }
+  const state = history?.[groupSeq - 1]
+  if (state === undefined) {
+    return 'stale'
+  }
+  const given = new Set(recipientIds.map((id) => id.toLowerCase()))
+  return given.size === state.arrivals.size &&
+    [...state.arrivals.keys()].every((id) => given.has(id))
+    ? 'ok'
+    : 'recipients_mismatch'
 }
 
 /** `waiting` : un message encore en attente pourrait combler le trou ; le jugement attend (échec fermé). */

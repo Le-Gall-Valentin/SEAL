@@ -18,7 +18,13 @@ const NOW = 1_764_400_000_000
 const OWN_IK = new Uint8Array(32).fill(1)
 const ACK = { messageId: 'm', serverSeq: 7, serverReceivedAt: NOW }
 
-const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: 4 }
+const TARGET: SendTarget = {
+  id: CONV,
+  type: 'DIRECT',
+  memberIds: [ME, BOB],
+  lastSenderSeq: 4,
+  groupSeq: 0,
+}
 
 function served(ik: number): ServedUserKeys {
   return {
@@ -118,6 +124,25 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     })
     expect(drafts[0]?.recipients.map((recipient) => recipient.recipientId)).toEqual([ME, BOB])
     expect(transmitted).toEqual([5])
+  })
+
+  it('GRP-12 : en groupe, l’envoi encapsule pour les membres du journal et signe son groupSeq', async () => {
+    const { deps, drafts } = setup()
+
+    await sendMessage(deps, { ...TARGET, type: 'GROUP', groupSeq: 3 }, 'bonjour')
+
+    expect(drafts[0]).toMatchObject({ conversationType: 2, groupSeq: 3 })
+    expect(drafts[0]?.recipients.map((recipient) => recipient.recipientId)).toEqual([ME, BOB])
+  })
+
+  it('GRP-13 : rien ne part d’un groupe dont le journal n’est pas vérifié (groupSeq 0)', async () => {
+    const { deps, drafts, transmitted } = setup()
+
+    const result = await sendMessage(deps, { ...TARGET, type: 'GROUP', groupSeq: 0 }, 'bonjour')
+
+    expect(result).toEqual({ ok: false, reason: 'refused', code: 'GROUP_UNVERIFIED' })
+    expect(drafts).toHaveLength(0)
+    expect(transmitted).toHaveLength(0)
   })
 
   it('ADR 0046 décision 3 : senderSeq dépasse aussi le dernier réservé par cet appareil', async () => {

@@ -45,7 +45,7 @@ export { useReceiptMarks } from './model/useReceiptMarks'
 export { useProofSource } from './model/useProofSource'
 // GRP-12, GRP-13 : journal de groupe signé, vérifié et confronté à la vue du serveur (ADR 0051).
 export type { GroupState } from './model/groupChain'
-export { receiveGroupOp } from './model/groupOpsCache'
+export { markGroupOpsStale, receiveGroupOp } from './model/groupOpsCache'
 export { type GroupVerdict, type GroupView, useGroupJournal } from './model/useGroupJournal'
 export { GroupActionUnavailable, type IGroupOpSigner } from './model/groupOpSigner'
 export {

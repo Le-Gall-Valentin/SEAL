@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { usePendingKeyChanges } from '@/entities/contact'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   type Conversation,
   counterpartOf,
@@ -11,7 +11,14 @@ import {
   useConversationReader,
   useReadPointer,
 } from '@/entities/conversation'
-import { readUpTo, useConversationMessages, useReceiptMarks } from '@/entities/message'
+import {
+  type GroupVerdict,
+  markGroupOpsStale,
+  readUpTo,
+  useConversationMessages,
+  useGroupJournal,
+  useReceiptMarks,
+} from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
 import { useReceiptSender } from '@/features/send-receipts'
@@ -28,14 +35,23 @@ interface OpenConversationProps {
   readonly variant: 'large' | 'medium' | 'small'
 }
 
-/** CDC 7.5 étape 1 : la conversation telle que l'envoi la lit (membres actifs, dernier `senderSeq`). */
-function targetOf(conversation: Conversation): SendTarget {
-  return {
+/**
+ * CDC 7.5 étape 1 : la conversation telle que l'envoi la lit (membres actifs, dernier `senderSeq`). En groupe, les
+ * membres et `groupSeq` viennent du journal signé vérifié ; tant qu'il ne l'est pas, `groupSeq` vaut 0 et rien ne part
+ * (GRP-12, GRP-13, ADR 0051).
+ */
+function targetOf(conversation: Conversation, journal: GroupVerdict): SendTarget {
+  const base = {
     id: conversation.id,
     type: conversation.type,
-    memberIds: conversation.members.map((member) => member.userId),
     lastSenderSeq: conversation.lastSenderSeq,
   }
+  if (conversation.type === 'DIRECT') {
+    return { ...base, memberIds: conversation.members.map((member) => member.userId), groupSeq: 0 }
+  }
+  return journal.state === 'verified'
+    ? { ...base, memberIds: [...journal.group.arrivals.keys()], groupSeq: journal.group.seq }
+    : { ...base, memberIds: [], groupSeq: 0 }
 }
 
 /**
@@ -49,15 +65,41 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   const client = useQueryClient()
   const gate = useMountedActivityGate()
   const reader = useConversationReader()
-  const { id, lastServerSeq, memberships } = conversation
-  const view = useMemo(() => ({ id, lastServerSeq, memberships }), [id, lastServerSeq, memberships])
+  const { id, lastServerSeq, memberships, type, name, members } = conversation
+  // GRP-12, GRP-13 (ADR 0051) : le journal signé d'un groupe, vérifié et confronté à sa vue.
+  const groupView = useMemo(
+    () => (type === 'GROUP' ? { id, name, members } : null),
+    [type, id, name, members],
+  )
+  const refreshView = useCallback(() => reader(id), [reader, id])
+  const journal = useGroupJournal(groupView, me, refreshView)
+  const latestJournal = useRef(journal)
+  useEffect(() => {
+    latestJournal.current = journal
+  }, [journal])
+  const history = journal.state === 'verified' ? journal.history : null
+  const view = useMemo(
+    () => ({
+      id,
+      lastServerSeq,
+      memberships,
+      ...(type === 'GROUP' ? { group: { history } } : {}),
+    }),
+    [id, lastServerSeq, memberships, type, history],
+  )
   const onPeriodsStale = useCallback(() => {
     void markConversationsStale(client)
+    if (type === 'GROUP') {
+      void markGroupOpsStale(client, id)
+    }
     gate.run('periods', () => void refetchConversations(client))
-  }, [client, gate])
+  }, [client, gate, type, id])
   const thread = useConversationMessages(view, me, onPeriodsStale)
   const accept = useAcceptKeyChange(me, thread.rejudgeSender)
-  const readTarget = useCallback(async () => targetOf(await reader(id)), [reader, id])
+  const readTarget = useCallback(
+    async () => targetOf(await reader(id), latestJournal.current),
+    [reader, id],
+  )
   const send = useSendMessage(me, readTarget)
 
   const upTo = readUpTo(thread.messages)
@@ -95,7 +137,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       />
       <Composer
         placeholder={placeholder}
-        onSend={(body) => send(targetOf(conversation), body)}
+        onSend={(body) => send(targetOf(conversation, journal), body)}
         firstNameOf={(userId) => memberFirstName(conversation, userId)}
         variant={variant}
       />

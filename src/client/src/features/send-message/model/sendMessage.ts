@@ -17,9 +17,11 @@ import type { SendAck } from '../api/sendMessageApi'
 export interface SendTarget {
   readonly id: string
   readonly type: 'DIRECT' | 'GROUP'
-  /** Membres actifs, émetteur compris. */
+  /** Membres actifs, émetteur compris ; en groupe, ceux du journal signé vérifié (GRP-12, ADR 0051). */
   readonly memberIds: readonly string[]
   readonly lastSenderSeq: number | null
+  /** GRP-12 : en groupe, le dernier `seq` du journal vérifié ; 0 en directe, et 0 en groupe tant qu'il ne l'est pas. */
+  readonly groupSeq: number
 }
 
 export type SendFailure =
@@ -150,6 +152,10 @@ async function sendWithOneRetry(
 ): Promise<SendResult> {
   let current = target
   for (let attempt = 0; ; attempt += 1) {
+    // GRP-13 : un groupe dont le journal n'est pas vérifié ne reçoit rien (ADR 0051, décision 9).
+    if (current.type === 'GROUP' && current.groupSeq < 1) {
+      return { ok: false, reason: 'refused', code: 'GROUP_UNVERIFIED' }
+    }
     const prepared = await prepare(deps, current, attempt > 0)
     if (!prepared.ok) {
       if (prepared.reason === 'identity_replaced') {
@@ -165,7 +171,7 @@ async function sendWithOneRetry(
       senderCertSerial: prepared.serial,
       sentAt: deps.now(),
       senderSeq,
-      groupSeq: 0,
+      groupSeq: current.type === 'GROUP' ? current.groupSeq : 0,
       body,
       recipients: prepared.recipients,
     })

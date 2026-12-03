@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { GroupState } from './groupChain'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useContactRegistry } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
@@ -7,11 +8,12 @@ import type { StoredEnvelope } from '../api/IMessagesApi'
 import { mergeEnvelopes, type MessagesCache, messagesKey, takeBuffered } from './messageCache'
 import { useMessagesApi } from './messagesPort'
 import { useOpeningSources } from './useOpeningSources'
-import { judgeRecipients, type MembershipPeriod } from './receptionRules'
+import type { MembershipPeriod } from './receptionRules'
 import {
   type MessageView,
   type OpenedEntry,
   openEntry,
+  judgeEntryRecipients,
   pendingView,
   present,
 } from './verifyIncoming'
@@ -21,6 +23,8 @@ export interface OpenConversation {
   readonly id: string
   readonly lastServerSeq: number
   readonly memberships: readonly MembershipPeriod[]
+  /** GRP-12 : pour un groupe, l'état du journal vérifié après chaque opération, ou `null` (ADR 0051). */
+  readonly group?: { readonly history: readonly GroupState[] | null }
 }
 
 export interface ConversationMessages {
@@ -150,16 +154,10 @@ export function useConversationMessages(
     )
   }, [entries, items, conversation])
 
-  // ADR 0046 décision 10 : seuls des destinataires hors des périodes lues demandent une relecture de la vue.
+  // ADR 0046 décision 10 : seuls des destinataires hors des périodes lues demandent une relecture de la vue ; en
+  // groupe, un groupSeq au-delà du journal vérifié demande de relire le journal (ADR 0051, décision 9).
   const stale = [...entries.values()].some(
-    (entry) =>
-      entry.signed !== null &&
-      judgeRecipients(
-        entry.signed.recipientIds,
-        conversation.memberships,
-        conversation.lastServerSeq,
-        entry.serverSeq,
-      ) === 'stale',
+    (entry) => judgeEntryRecipients(entry, conversation) === 'stale',
   )
   const notify = useEffectEvent(() => onPeriodsStale?.())
   useEffect(() => {

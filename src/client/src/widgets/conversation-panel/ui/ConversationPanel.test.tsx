@@ -21,6 +21,24 @@ const fake = vi.hoisted(() => {
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
     receipts: new Map<string, 'delivered' | 'read'>(),
+    // GRP-12 : le journal du groupe, vérifié, de mêmes membres que sa vue (ADR 0051).
+    journal: {
+      state: 'verified' as const,
+      group: {
+        conversationId: 'g',
+        seq: 3,
+        opHash: 'A'.repeat(43),
+        arrivals: new Map([
+          ['u1', 1],
+          ['me', 1],
+          ['u2', 2],
+          ['u3', 3],
+        ]),
+        admin: 'u1',
+        name: 'Ski',
+      },
+      history: [],
+    },
     receiptSender: [] as unknown[][],
     get: () => state,
     set(next: Record<string, unknown>) {
@@ -50,6 +68,7 @@ vi.mock('@/entities/message', async (original) => {
       return react.useSyncExternalStore(fake.subscribe, fake.get)
     },
     useReceiptMarks: () => fake.receipts,
+    useGroupJournal: () => fake.journal,
   }
 })
 vi.mock('@/features/send-receipts', async (original) => ({
@@ -632,7 +651,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
   })
 
-  it('7.5 : le composeur envoie le texte avec la vue de la conversation', async () => {
+  it('7.5, GRP-12 : le composeur envoie le texte aux membres du journal vérifié, avec son groupSeq', async () => {
     const { screen } = await show(GROUP)
 
     await userEvent.fill(screen.getByRole('textbox'), 'Bonjour')
@@ -646,6 +665,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       type: 'GROUP',
       memberIds: ['u1', ME, 'u2', 'u3'],
       lastSenderSeq: 4,
+      groupSeq: 3,
     } satisfies SendTarget)
   })
 

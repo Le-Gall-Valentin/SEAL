@@ -90,3 +90,8 @@ export function receiveGroupOp(client: QueryClient, relayed: unknown): string | 
   }
   return key[1]
 }
+
+/** ADR 0051 (décision 9) : un message au-delà du journal connu le rend à relire, à la prochaine action (AUTH-52). */
+export function markGroupOpsStale(client: QueryClient, conversationId: string): Promise<void> {
+  return client.invalidateQueries({ queryKey: groupOpsKey(conversationId), refetchType: 'none' })
+}

@@ -31,7 +31,13 @@ vi.mock('@/shared/crypto', async (original) => ({
   sealMessage: () => Promise.resolve({ v: 1, messageId: MESSAGE }),
 }))
 
-const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: null }
+const TARGET: SendTarget = {
+  id: CONV,
+  type: 'DIRECT',
+  memberIds: [ME, BOB],
+  lastSenderSeq: null,
+  groupSeq: 0,
+}
 
 function setup(keyring: Keyring | undefined, missingMember?: string) {
   const client = new QueryClient()

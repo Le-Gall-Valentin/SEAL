@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { GroupState } from './groupChain'
 import {
+  judgeGroupRecipients,
   CLOCK_SKEW_MS,
   expectedRecipients,
   judgeClock,
@@ -124,5 +126,39 @@ describe('entities/message : règles de réception (CDC 7.7)', () => {
     expect(sequenceVerdicts(loaded, [2]).get('m3')).toBe('waiting')
     expect(sequenceVerdicts(loaded, [4]).get('m3')).toBe('gap')
     expect(sequenceVerdicts(loaded).get('m3')).toBe('gap')
+  })
+})
+
+describe('entities/message : destinataires d’un message de groupe (CDC 7.7 étape 8, GRP-12, ADR 0051)', () => {
+  const ALICE = '0192f7a1-ffff-7000-8000-00000000a11c'
+  const BOB = '0192f7a1-ffff-7000-8000-000000000b0b'
+  const CAROL = '0192f7a1-ffff-7000-8000-0000000ca201'
+  const state = (seq: number, members: readonly string[]): GroupState => ({
+    conversationId: '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9',
+    seq,
+    opHash: 'A'.repeat(43),
+    arrivals: new Map(members.map((member) => [member, 1])),
+    admin: ALICE,
+    name: 'Ski',
+  })
+  const history = [state(1, [ALICE, BOB]), state(2, [ALICE, BOB, CAROL])]
+
+  it('GRP-12 : recipientIds égal aux membres du journal à groupSeq, quelle que soit la casse', () => {
+    expect(judgeGroupRecipients([BOB, ALICE.toUpperCase()], history, 1)).toBe('ok')
+    expect(judgeGroupRecipients([ALICE, BOB, CAROL], history, 2)).toBe('ok')
+  })
+
+  it('GRP-12 : un destinataire en trop ou en moins à groupSeq donne recipients_mismatch', () => {
+    expect(judgeGroupRecipients([ALICE, BOB, CAROL], history, 1)).toBe('recipients_mismatch')
+    expect(judgeGroupRecipients([ALICE, BOB], history, 2)).toBe('recipients_mismatch')
+  })
+
+  it('ADR 0051 (décision 9) : groupSeq 0 en groupe donne recipients_mismatch', () => {
+    expect(judgeGroupRecipients([ALICE, BOB], history, 0)).toBe('recipients_mismatch')
+  })
+
+  it('ADR 0051 (décision 9) : un groupSeq au-delà du journal connu, ou un journal non vérifié, fait relire', () => {
+    expect(judgeGroupRecipients([ALICE, BOB, CAROL], history, 3)).toBe('stale')
+    expect(judgeGroupRecipients([ALICE, BOB], null, 1)).toBe('stale')
   })
 })
