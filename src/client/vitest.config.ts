@@ -35,7 +35,8 @@ export default mergeConfig(
             name: 'node',
             // Node fournit WebCrypto (Ed25519, X25519, AES-GCM) : le noyau cryptographique s'y teste tel quel.
             // eslint.config.test.ts éprouve les règles de l'ADR 0012 sur le mini-projet eslint-fixtures/.
-            include: ['src/**/*.test.ts', 'eslint.config.test.ts'],
+            // tools/ : la porte npm audit de la CI (ADR 0050).
+            include: ['src/**/*.test.ts', 'eslint.config.test.ts', 'tools/**/*.test.ts'],
             exclude: ['src/**/*.browser.test.ts'],
             environment: 'node',
           },
