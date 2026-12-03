@@ -123,8 +123,9 @@ export function useReceiptMarks(
       for (const [index, message] of own.entries()) {
         const verified: ReceiptView[] = []
         for (const receipt of cached[index] ?? []) {
-          // KEY-51 : une acceptation de clé change la version du registre, et chaque accusé se rejuge.
-          const key = `${String(version)}:${receipt.recipientId}:${String(receipt.kind)}:${receipt.signature}`
+          // KEY-51 : une acceptation de clé change la version du registre, et chaque accusé se rejuge. NR-04 : le
+          // verdict vaut pour ce message seul ; servi pour un autre, l'accusé y est rejugé (décision 19).
+          const key = `${String(version)}:${message.messageId}:${receipt.recipientId}:${String(receipt.kind)}:${receipt.signature}`
           let believed = verdicts.current.get(key)
           if (believed === undefined) {
             try {

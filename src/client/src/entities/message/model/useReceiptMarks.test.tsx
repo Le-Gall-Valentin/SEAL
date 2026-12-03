@@ -114,6 +114,21 @@ describe('entities/message : « Distribué » et « Lu » de ses messages (NR-04
     expect(result.current.get(MESSAGE)).toBeUndefined()
   })
 
+  it('NR-04, ADR 0049 (décision 19) : l’accusé cru d’un message, servi aussi pour un autre, ne marque que le sien', async () => {
+    const other = '0193a1b2-0000-7000-8000-000000000002'
+    const { wrapper } = setup([], {
+      receipts: new Map([
+        [MESSAGE, [receipt(2)]],
+        [other, [receipt(2)]],
+      ]),
+    })
+    const messages = [MINE, { ...MINE, messageId: other, serverSeq: 2 }]
+    const { result } = await renderHook(() => useReceiptMarks(messages, ME), { wrapper })
+
+    await expect.poll(() => result.current.get(MESSAGE)).toBe('read')
+    expect(result.current.get(other)).toBeUndefined()
+  })
+
   it('NR-04, ADR 0049 (décision 19) : un accusé daté avant l’arrivée du message ne montre rien', async () => {
     const { wrapper } = setup([], {
       receipts: new Map([[MESSAGE, [{ ...receipt(2), at: RECEIVED - 1 }]]]),
