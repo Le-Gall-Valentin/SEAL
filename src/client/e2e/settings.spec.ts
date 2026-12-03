@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import { mailMatch, registerAccount } from './support/account'
 
@@ -301,4 +306,50 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arriv
   await expect(phone.getByRole('log').getByText(text, { exact: true })).toBeVisible()
   await phone.getByRole('button', { name: 'Retour' }).click()
   await expect(phone.getByRole('link', { name: 'Conversations', exact: true })).toBeVisible()
+})
+
+test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte une preuve que le vérificateur valide', async () => {
+  // Le téléphone a ouvert le message au test précédent, après une action : ses accusés DELIVERED et READ sont partis.
+  await desktop.goto('/')
+  await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
+  await desktop.mouse.move(20, 20)
+  const log = desktop.getByRole('log')
+  await expect(log.getByRole('img', { name: 'Lu' })).toBeVisible()
+
+  // Maquette Signes : le sceau de son message ouvre la carte « Message scellé ».
+  const seal = log.getByRole('button', { name: 'Signature vérifiée' }).last()
+  await seal.click()
+  const card = desktop.getByRole('group', { name: 'Message scellé' })
+  await expect(card.getByText('Chiffré de bout en bout')).toBeVisible()
+  await expect(card.getByText('Signature vérifiée')).toBeVisible()
+
+  // NR-06 : le fichier se télécharge, sans requête qui emporterait la CEK.
+  const requests: string[] = []
+  desktop.on('request', (sent) => {
+    requests.push(sent.postData() ?? '')
+  })
+  const [download] = await Promise.all([
+    desktop.waitForEvent('download'),
+    card.getByRole('button', { name: 'Exporter une preuve' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^seal-preuve-[0-9a-f-]{36}\.json$/u)
+  const file = path.join(os.tmpdir(), download.suggestedFilename())
+  await download.saveAs(file)
+  const proof = JSON.parse(await readFile(file, 'utf8')) as { readonly cek: string }
+  expect(requests.filter((body) => body.includes(proof.cek))).toEqual([])
+
+  // NR-07, KEY-10 : le vérificateur indépendant valide la preuve sous l'empreinte de l'Autorité, prise hors du fichier.
+  const authority = await desktop.evaluate(async () => {
+    const response = await fetch('/api/v1/pki/ca')
+    return (await response.json()) as { readonly fingerprint: string }
+  })
+  const verifier = fileURLToPath(new URL('../../protocol/tools/verify_proof.py', import.meta.url))
+  const output = execFileSync(
+    process.env.SEAL_PYTHON ?? 'python3',
+    [verifier, file, '--ca-fingerprint', authority.fingerprint],
+    { encoding: 'utf8' },
+  )
+  expect(output).toContain('Preuve valide.')
+  expect(output).toContain('Texte : Bonjour <img src=x onerror=alert(1)>, tout est scellé ?')
+  expect(output).toMatch(/Accusé READ de /u)
 })
