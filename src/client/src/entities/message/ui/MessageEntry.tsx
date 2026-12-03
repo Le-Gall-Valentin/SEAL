@@ -1,4 +1,3 @@
-import { useEffect, useId, useRef, useState } from 'react'
 import { useMessages } from '@/shared/i18n'
 import { messageMessages } from '../i18n'
 import { Sceau, type SceauVariant } from '@/shared/ui'
@@ -6,6 +5,7 @@ import { clockLabel, type SealState, sealOf } from '../model/thread'
 import { AnomalyWarning } from './AnomalyWarning'
 import { RefusedMessage, UnreadableMessage } from './HiddenMessage'
 import { SealDetails } from './SealDetails'
+import { SealTrigger, useSealCard } from './SealTrigger'
 import type { MessageEntryProps } from './messageEntryProps'
 
 const SCEAU: Record<SealState, SceauVariant> = {
@@ -119,39 +119,13 @@ function Bubble({
 }: MessageEntryProps & { readonly body: string | null }) {
   const t = useMessages(messageMessages)
   const seal = sealOf(view.status)
-  const [open, setOpen] = useState(false)
-  const detailsId = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
+  const { open, toggle, detailsId, trigger } = useSealCard()
   // Maquette Signes, NR-06 : seul un message vérifié ouvre la carte du sceau (ADR 0049, décision 14).
   const detailed = view.status === 'verified'
-  // WCAG 2.1.2 : Échap ferme la carte ouverte, où que soit le focus, et le rend au sceau.
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }
-    globalThis.document.addEventListener('keydown', close)
-    return () => {
-      globalThis.document.removeEventListener('keydown', close)
-    }
-  }, [open])
   const side = mine ? 'mine' : 'theirs'
   const clip = first ? (mine ? 'bubble-clip-out' : 'bubble-clip-in') : ''
   return (
     <div className={`relative max-w-full bubble-edge ${mine ? 'self-end' : 'self-start'}`}>
-      {open && (
-        <SealDetails
-          id={detailsId}
-          authorUsername={authorUsername}
-          receivedAt={view.serverReceivedAt}
-          actions={sealActions}
-        />
-      )}
       <div
         className={`relative box-border max-w-full px-3 pb-1.5 text-[15px] leading-[1.42] ${body === null ? 'pt-2.5' : 'pt-2'} ${mine ? 'bg-bubble-out' : 'bg-bubble-in'} ${RADIUS[side][shapeOf(first, last)]} ${clip}`}
       >
@@ -187,18 +161,13 @@ function Bubble({
         >
           {clockLabel(view.serverReceivedAt)}
           {detailed ? (
-            <button
+            <SealTrigger
               ref={trigger}
-              type="button"
-              aria-expanded={open}
-              aria-controls={open ? detailsId : undefined}
-              onClick={() => {
-                setOpen((value) => !value)
-              }}
-              className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <Sceau variant={SCEAU.verifie} size={13} />
-            </button>
+              open={open}
+              detailsId={detailsId}
+              onToggle={toggle}
+              mine={mine}
+            />
           ) : (
             seal !== null && <Sceau variant={SCEAU[seal]} size={13} />
           )}
@@ -206,6 +175,17 @@ function Bubble({
           {mine && receipt === 'delivered' && <DeliveredIcon label={t('receiptDelivered')} />}
         </span>
       </div>
+      {/* WCAG 2.4.3 : la carte suit le sceau dans l'ordre du clavier ; hors de la bulle, que son découpage tronquerait. */}
+      {open && (
+        <SealDetails
+          id={detailsId}
+          mine={mine}
+          receiptShown={mine && receipt !== undefined}
+          authorUsername={authorUsername}
+          receivedAt={view.serverReceivedAt}
+          actions={sealActions}
+        />
+      )}
     </div>
   )
 }

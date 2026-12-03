@@ -5,7 +5,8 @@ import type { ServedCertificate } from './certificate'
 import { authorityStore, messageParties } from './testing/messageParties'
 import { record, records } from './testing/vectorReader'
 
-// NR-06 : la preuve de Bob pour le message de envelope.json égale vectors/proof.json, champ par champ.
+// NR-06 : la preuve de l'émetteur, seul à lire les accusés, pour le message de envelope.json égale vectors/proof.json,
+// champ par champ.
 const read = async (file: string) =>
   record(JSON.parse(await commands.readFile(`../protocol/vectors/${file}`)))
 const proof = await read('proof.json')
@@ -22,9 +23,9 @@ const servedToken = {
 const receipts = records(proof.receipts) as unknown as ProofReceipt[]
 
 describe('NR-06 : fichier de preuve (PROTOCOL.md 11, ADR 0049 décisions 14 et 15)', () => {
-  it('NR-06 : la preuve de Bob égale vectors/proof.json, CEK rouverte par son trousseau', async () => {
+  it('NR-06 : la preuve de l’émetteur égale vectors/proof.json, accusés de Bob compris, CEK rouverte par son trousseau', async () => {
     const built = JSON.parse(
-      await buildProof(authorityStore(parties.authorityPublicKey), await parties.bobKeyring(), {
+      await buildProof(authorityStore(parties.authorityPublicKey), await parties.senderKeyring(), {
         envelope: proof.envelope,
         timestampToken: servedToken,
         senderCertificate: proof.senderCertificate as ServedCertificate,

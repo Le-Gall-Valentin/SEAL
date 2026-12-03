@@ -82,13 +82,52 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(seal).toHaveAttribute('aria-expanded', 'true')
     await expect.element(screen.getByText('Message scellé')).toBeVisible()
     await expect.element(screen.getByText('Chiffré de bout en bout')).toBeVisible()
-    await expect.element(screen.getByText('Auteur authentifié ·')).toBeVisible()
+    // Maquette Signes : « Auteur authentifié · » et l'identifiant forment une seule ligne, coupée comme un texte.
+    await expect.element(screen.getByText('Auteur authentifié · @lea_t')).toBeVisible()
     await expect.element(screen.getByText('@lea_t')).toBeVisible()
     await expect.element(screen.getByText('5 nov. 2026 · 13:02:41')).toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Action du sceau' })).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await expect.element(seal).toHaveAttribute('aria-expanded', 'false')
     await expect.element(seal).toHaveFocus()
+  })
+
+  it('WCAG 2.4.3 (audit F8) : carte ouverte au clavier, Tab passe du sceau à ses actions', async () => {
+    const screen = await render(
+      <MessageEntry
+        view={view('verified')}
+        {...COMMON}
+        authorUsername="lea_t"
+        sealActions={<button type="button">Action du sceau</button>}
+      />,
+    )
+    const seal = screen.getByRole('button', { name: 'Signature vérifiée' })
+    await seal.click()
+
+    await userEvent.tab()
+
+    await expect.element(screen.getByRole('button', { name: 'Action du sceau' })).toHaveFocus()
+  })
+
+  it('Maquette Signes (audit F1, F9) : la carte d’un message reçu court reste à l’écran, flèche vers la bulle, sceau cerclé', async () => {
+    const screen = await render(
+      <div className="w-[390px] pt-[260px] pl-4">
+        <MessageEntry view={view('verified', { body: 'Ok' })} {...COMMON} authorUsername="lea_t" />
+      </div>,
+    )
+    const seal = screen.getByRole('button', { name: 'Signature vérifiée' })
+    expect(getComputedStyle(seal.element()).boxShadow).toBe('none')
+
+    await seal.click()
+
+    const card = screen
+      .getByRole('group', { name: 'Message scellé' })
+      .element()
+      .getBoundingClientRect()
+    expect(card.left).toBeGreaterThanOrEqual(16)
+    expect(card.right).toBeLessThanOrEqual(390)
+    expect(screen.container.querySelector('[data-seal-arrow]')).not.toBeNull()
+    expect(getComputedStyle(seal.element()).boxShadow).not.toBe('none')
   })
 
   it('NR-03 : le sceau d’un message en attente ou en anomalie n’ouvre aucune carte', async () => {

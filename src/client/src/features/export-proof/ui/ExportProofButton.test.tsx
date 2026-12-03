@@ -33,4 +33,19 @@ describe('features/export-proof : bouton « Exporter une preuve » (NR-06, ADR 0
     await expect.element(button).toHaveAttribute('aria-busy', 'false')
     exports.fail = false
   })
+
+  it('NR-06, ADR 0049 (décision 20) : un export impossible est annoncé, et l’annonce s’efface au nouvel essai réussi', async () => {
+    exports.fail = true
+    const screen = await render(<ExportProofButton conversationId="c" me="me" view={VIEW} />)
+    const button = screen.getByRole('button', { name: 'Exporter une preuve' })
+
+    await button.click()
+
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Impossible d’exporter la preuve. Réessayez.')
+    exports.fail = false
+    await button.click()
+    await expect.element(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
 })
