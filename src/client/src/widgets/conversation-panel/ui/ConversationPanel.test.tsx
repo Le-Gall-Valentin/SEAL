@@ -127,6 +127,8 @@ function view(
     claimedSenderId: senderId,
     body,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
     ...extra,
   }
 }
@@ -405,6 +407,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         messages: [
           view(1, 'u1', 'Rappel : remise du rapport le 22 décembre.', 'key_changed', {
             signerIkPublic: shown,
+            payloadHash: null,
+            recipientIds: null,
           }),
         ],
       }),

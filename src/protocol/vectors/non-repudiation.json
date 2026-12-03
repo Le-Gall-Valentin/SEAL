@@ -44,6 +44,17 @@
     "signedPayload": "AAAAC1NFQUwtbXNnLXYxAQAAABxTRUFMMS1YMjU1MTktQTI1NkdDTS1FRDI1NTE5AaGzTvpgcNGS09TV1tfY2QGS96H__3AAgAAAAAAAwMABAZL3of__cACAAAAAAAChHAAAABAQERITFBUWFxgZGhscHR4fAAABobNO-mAAAAAAAAAAAQAAAAAAAAAAAAAAEFBRUlNUVVZXWFlaW1xdXl8AAAACAZL3of__cACAAAAAAAALCwGS96H__3AAgAAAAAAAoRwAAAAKdGV4dC9wbGFpbgAAACtSZW5kZXotdm91cyDDoCBs4oCZVVFBQyBkZW1haW4sIDkgaCAzMCDwn6at",
     "envelopeHash": "UpLKWpTv6RPg7L6RUH7IDHuMyOHTylGV_Sw3yAzteiM"
   },
+  "recipientCertificate": {
+    "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+    "issuerKeyId": "If4x36FUomE",
+    "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+    "username": "bob",
+    "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+    "notBefore": "1794009600000",
+    "notAfter": "1828310400000",
+    "usage": 3,
+    "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+  },
   "timestampTokens": [
     {
       "name": "jeton du message de envelope.json",

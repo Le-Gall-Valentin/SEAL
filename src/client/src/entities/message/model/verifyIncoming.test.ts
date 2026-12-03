@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ContactRegistry } from '@/entities/contact/@x/message'
 import type { Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
-import { type OpenDeps, openEntry, present } from './verifyIncoming'
+import { type OpenDeps, openEntry, pendingView, present } from './verifyIncoming'
 
 const ME = '0192f7a1-0000-7000-8000-0000000000a1'
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
@@ -195,8 +195,17 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
         claimedSenderId: null,
         body: 'bonjour 1',
         signerIkPublic: null,
+        payloadHash: new Uint8Array(32),
+        recipientIds: [ME, BOB],
       },
     ])
+  })
+
+  it('NR-04 : un message refusé ou en attente n’a ni empreinte à accuser ni destinataires', async () => {
+    const refusedEntry = await openEntry(deps({ status: 'signature_invalid' }), item(1), CONV)
+
+    expect(present([refusedEntry], VIEW)[0]).toMatchObject({ payloadHash: null, recipientIds: null })
+    expect(pendingView(item(2))).toMatchObject({ payloadHash: null, recipientIds: null })
   })
 
   it.each([

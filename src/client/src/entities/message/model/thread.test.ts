@@ -23,6 +23,8 @@ function view(senderId: string | null, receivedAt: number, overrides: Partial<Me
     claimedSenderId: senderId,
     body: 'texte',
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
     ...overrides,
   } satisfies MessageView
 }

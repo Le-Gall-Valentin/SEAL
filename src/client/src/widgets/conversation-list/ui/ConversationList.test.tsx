@@ -33,6 +33,8 @@ function preview(status: MessageStatus, senderId: string | null, body: string | 
     claimedSenderId: senderId,
     body,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
   }
 }
 

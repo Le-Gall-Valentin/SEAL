@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fromBase64Url } from './base64url'
 import { verifyEd25519 } from './ed25519'
-import { encodeReceipt, type ServedReceipt, verifyReceipt } from './receipt'
+import type { ServedCertificate } from './certificate'
+import type { KeyStore } from './keystore'
+import { encodeReceipt, type ServedReceipt, verifyReceipt, verifyReceiptFrom } from './receipt'
 import { cases, forgeries, publicKeyOf, receiptFields } from './testing/nonRepudiationVectors'
-import { base64url, record, string } from './testing/vectorReader'
+import { base64url, decimal, record, string } from './testing/vectorReader'
 
 const document = record(
   JSON.parse(
@@ -75,4 +77,92 @@ describe('NR-04 : vérification d’un accusé par l’émetteur (ADR 0049, déc
   ])('NR-04 : un accusé %s est refusé', async (_name, verify) => {
     expect(await verify()).toBe(false)
   })
+})
+
+describe('NR-04, ADR 0049 (décision 13) : un accusé ne compte qu’avec le certificat vérifié de son signataire', () => {
+  const vector = cases(document, 'receipts')[0] ?? {}
+  const fields = record(vector.fields)
+  const payloadHash = base64url(fields, 'payloadHash')
+  // Dates du certificat en chaînes décimales dans les vecteurs (ADR 0006, point 5) : remises en nombres.
+  const raw = record(document.recipientCertificate)
+  const certificate = {
+    ...raw,
+    notBefore: decimal(raw, 'notBefore'),
+    notAfter: decimal(raw, 'notAfter'),
+  } as unknown as ServedCertificate
+  const store = {
+    loadAuthority: () => Promise.resolve(publicKeyOf(document, 'ca')),
+  } as unknown as KeyStore
+  const served: ServedReceipt = {
+    kind: 1,
+    messageId: string(fields, 'messageId'),
+    conversationId: string(fields, 'conversationId'),
+    recipientId: string(fields, 'recipientId'),
+    recipientCertSerial: string(fields, 'recipientCertSerial'),
+    payloadHash: string(fields, 'payloadHash'),
+    at: Number(string(fields, 'at')),
+    signature: string(vector, 'signature'),
+  }
+  const recipient = {
+    certificate,
+    revokedAt: null,
+  }
+
+  it('NR-04 : certificat de Bob signé par l’Autorité, valable et non révoqué à la date de l’accusé : accepté', async () => {
+    expect(await verifyReceiptFrom(store, served, recipient, payloadHash)).toBe(true)
+  })
+
+  it.each<[string, () => Promise<boolean>]>([
+    [
+      'révoqué avant l’accusé',
+      () =>
+        verifyReceiptFrom(store, served, { ...recipient, revokedAt: served.at - 1 }, payloadHash),
+    ],
+    [
+      'd’un autre titulaire',
+      () =>
+        verifyReceiptFrom(
+          store,
+          { ...served, recipientId: string(fields, 'messageId') },
+          recipient,
+          payloadHash,
+        ),
+    ],
+    [
+      'd’un autre numéro de série',
+      () =>
+        verifyReceiptFrom(
+          store,
+          { ...served, recipientCertSerial: 'AAAAAAAAAAAAAAAAAAAAAA' },
+          recipient,
+          payloadHash,
+        ),
+    ],
+    [
+      'signé par une autre Autorité',
+      () =>
+        verifyReceiptFrom(
+          { loadAuthority: () => Promise.resolve(bobKey()) } as unknown as KeyStore,
+          served,
+          recipient,
+          payloadHash,
+        ),
+    ],
+    [
+      'daté hors de la validité',
+      () =>
+        verifyReceiptFrom(
+          store,
+          { ...served, at: recipient.certificate.notAfter },
+          recipient,
+          payloadHash,
+        ),
+    ],
+  ])('NR-04 : un certificat %s refuse l’accusé', async (_name, verify) => {
+    expect(await verify()).toBe(false)
+  })
+
+  function bobKey(): Uint8Array {
+    return publicKeyOf(document, 'other')
+  }
 })

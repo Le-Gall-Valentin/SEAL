@@ -84,7 +84,9 @@ export { type ServedCrl, type VerifiedCrl, verifyCrl } from './crl'
 export {
   type ReceiptKind,
   type ReceiptRequest,
+  type RecipientCertificate,
   type ServedReceipt,
   signReceipt,
   verifyReceipt,
+  verifyReceiptFrom,
 } from './receipt'

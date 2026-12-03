@@ -20,6 +20,8 @@ function view(status: MessageStatus, overrides: Partial<MessageView> = {}): Mess
     claimedSenderId: LEA,
     body: shown ? 'Et prends ta tuque.' : null,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
     ...overrides,
   }
 }

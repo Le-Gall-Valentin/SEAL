@@ -1,8 +1,10 @@
 import { fromBase64Url, toBase64Url } from './base64url'
 import { equalBytes } from './bytes'
+import { type ServedCertificate, verifyCertificate } from './certificate'
 import { bytes, struct, u64, u8, uuid } from './canonical'
 import { verifyEd25519 } from './ed25519'
 import { type Keyring, signWithIdentity } from './keyring'
+import type { KeyStore } from './keystore'
 
 /** NR-04 : 1 DELIVERED (déchiffré et vérifié), 2 READ (affiché). */
 export type ReceiptKind = 1 | 2
@@ -97,6 +99,43 @@ export async function verifyReceipt(
       payloadHash,
     })
     return await verifyEd25519(recipientIk, encoded, fromBase64Url(receipt.signature))
+  } catch {
+    return false
+  }
+}
+
+/** Certificat du destinataire d'un accusé, tel que servi par `keys/certificates/{serial}`, et sa révocation. */
+export interface RecipientCertificate {
+  readonly certificate: ServedCertificate
+  readonly revokedAt: number | null
+}
+
+/**
+ * NR-04, ADR 0049 (décision 13) : l'émetteur ne croit un accusé que si le certificat qui le vérifie est celui du
+ * destinataire, signé par l'Autorité épinglée, valable et non révoqué à la date de l'accusé, et si sa signature porte
+ * sur le `SignedPayload` envoyé. Un serveur compromis ne peut donc pas fabriquer un « Lu ». Tout écart donne faux.
+ */
+export async function verifyReceiptFrom(
+  store: KeyStore,
+  receipt: ServedReceipt,
+  recipient: RecipientCertificate,
+  expectedPayloadHash: Uint8Array,
+): Promise<boolean> {
+  if (
+    recipient.certificate.serial !== receipt.recipientCertSerial ||
+    (recipient.revokedAt !== null && recipient.revokedAt <= receipt.at)
+  ) {
+    return false
+  }
+  try {
+    const verified = await verifyCertificate(
+      store,
+      recipient.certificate,
+      receipt.recipientId,
+      receipt.at,
+      0,
+    )
+    return await verifyReceipt(receipt, verified.ikPublic, expectedPayloadHash)
   } catch {
     return false
   }

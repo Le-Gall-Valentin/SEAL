@@ -49,6 +49,8 @@ interface SignedPart {
   readonly senderSeq: number
   readonly recipientIds: readonly string[]
   readonly body: string
+  /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signent les accusés de ce message. */
+  readonly payloadHash: Uint8Array
 }
 
 /** Un message ouvert : les étapes de 7.7 propres au message ; destinataires et séquence se jugent à la présentation. */
@@ -79,6 +81,10 @@ export interface MessageView {
   readonly body: string | null
   /** KEY-51, ADR 0047 décision 12 : à l'état `key_changed`, l'IK qui a signé, à montrer puis à repasser à l'acceptation. */
   readonly signerIkPublic: Uint8Array | null
+  /** NR-04 : empreinte du `SignedPayload`, pour tout message dont la signature est vérifiée ; sinon `null`. */
+  readonly payloadHash: Uint8Array | null
+  /** NR-04 : destinataires signés, pour juger « Distribué » et « Lu » de ses propres messages ; sinon `null`. */
+  readonly recipientIds: readonly string[] | null
 }
 
 /** CDC 7.7 : états dont le contenu, bien signé, s'affiche (sous un avertissement ambre hors de `verified`). */
@@ -122,6 +128,8 @@ export function pendingView(item: StoredEnvelope): MessageView {
     claimedSenderId: claimedSenderOf(item.envelope),
     body: null,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
   }
 }
 
@@ -208,6 +216,7 @@ export async function openEntry(
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
       body: message.body,
+      payloadHash: message.payloadHash,
     },
   }
 }
@@ -282,6 +291,8 @@ export function present(
       claimedSenderId: entry.claimedSenderId,
       body: SHOWN.has(status) ? (entry.signed?.body ?? null) : null,
       signerIkPublic: status === 'key_changed' ? (entry.signed?.senderKey.ikPublic ?? null) : null,
+      payloadHash: entry.signed?.payloadHash ?? null,
+      recipientIds: entry.signed?.recipientIds ?? null,
     }
   })
 }

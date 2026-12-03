@@ -2058,6 +2058,16 @@ def receipt_fields(envelope: dict, signed_payload: bytes, label: str, **changes)
     return fields
 
 
+def recipient_certificate() -> dict:
+    fields = dict(
+        certificate_fields("bob"),
+        serial=b64url(RECIPIENT_SERIAL),
+        subjectId=VICTIM_ID,
+        ikPublic=b64url(public_key(OTHER_SEED)),
+    )
+    return dict(fields, signature=b64url(sign(CA_SEED, encode(certificate_struct(fields)))))
+
+
 def build_non_repudiation() -> str:
     envelope, signed_payload = reference_message()
     token = timestamp_fields(envelope)
@@ -2083,6 +2093,8 @@ def build_non_repudiation() -> str:
         },
         "message": {"envelope": envelope, "signedPayload": b64url(signed_payload),
                     "envelopeHash": b64url(envelope_hash(envelope))},
+        # Certificat de Bob, signataire des accusés : l'émetteur le vérifie avant de croire un accusé (ADR 0049).
+        "recipientCertificate": recipient_certificate(),
         "timestampTokens": [signed("jeton du message de envelope.json", "timestampToken", token, "ca")],
         "crls": [
             signed("CRL vide", "crl", crl_fields([]), "ca"),
