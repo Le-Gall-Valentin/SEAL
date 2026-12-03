@@ -95,6 +95,7 @@ function fakeApis(account: Account | null): Apis {
       history: () => Promise.resolve({ items: [], next: null }),
       certificate: () => Promise.resolve(undefined),
       receipts: () => Promise.resolve([]),
+      groupOps: () => Promise.resolve({ items: [], next: null }),
       userKeys: () => Promise.resolve(undefined),
     },
     realtime: {

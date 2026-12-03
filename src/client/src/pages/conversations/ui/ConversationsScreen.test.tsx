@@ -31,6 +31,7 @@ const MESSAGES: IMessagesApi = {
   history: () => Promise.resolve({ items: [], next: null }),
   certificate: () => Promise.resolve(undefined),
   receipts: () => Promise.resolve([]),
+  groupOps: () => Promise.resolve({ items: [], next: null }),
   userKeys: () => Promise.resolve(undefined),
 }
 // Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis une page (ADR 0012).

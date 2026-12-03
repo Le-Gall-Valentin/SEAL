@@ -63,6 +63,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
     history: () => Promise.reject(new Error('non attendu')),
     certificate: () => Promise.reject(new Error('non attendu')),
     receipts: () => Promise.resolve([]),
+    groupOps: () => Promise.resolve({ items: [], next: null }),
     userKeys: (userId) =>
       Promise.resolve(userId === missingMember ? undefined : { certificate, subkeys: [] }),
   }

@@ -51,6 +51,8 @@ const EVENT = z.discriminatedUnion('type', [
   frame('key.changed', z.strictObject({ userId: UUID })),
   // NR-05, ADR 0049 : accusés relayés à l'émetteur, opaques ici, lus et vérifiés par le moteur des messages.
   frame('receipt.new', z.strictObject({ receipts: z.array(JSON_OBJECT).min(1).max(50) })),
+  // GRP-10, ADR 0051 : une opération du journal de groupe, opaque ici, lue et vérifiée par le moteur des messages.
+  frame('group.op', JSON_OBJECT),
 ])
 
 export type ServerEvent =
@@ -69,6 +71,7 @@ export type ServerEvent =
     }
   | { readonly type: 'key.changed'; readonly userId: string }
   | { readonly type: 'receipt.new'; readonly receipts: readonly JsonObject[] }
+  | { readonly type: 'group.op'; readonly op: JsonObject }
 
 export type ReplyOutcome =
   | { readonly ok: true; readonly payload: JsonObject }
@@ -145,5 +148,7 @@ function eventOf(frame: z.infer<typeof EVENT>): ServerEvent {
       return { type: frame.type, userId: frame.payload.userId }
     case 'receipt.new':
       return { type: frame.type, receipts: frame.payload.receipts }
+    case 'group.op':
+      return { type: frame.type, op: frame.payload }
   }
 }

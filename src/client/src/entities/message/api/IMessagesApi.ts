@@ -34,6 +34,8 @@ export interface IMessagesApi {
   userKeys(userId: string, signal?: AbortSignal): Promise<OwnKeysView | undefined>
   /** NR-05 : accusés signés de l'un de ses messages, date en millisecondes ; le serveur les réserve à l'émetteur. */
   receipts(messageId: string, signal?: AbortSignal): Promise<readonly ReceiptView[]>
+  /** GRP-12, ADR 0051 (décision 5) : une page du journal signé d'un groupe, après `after`, 50 opérations au plus. */
+  groupOps(conversationId: string, after: number, signal?: AbortSignal): Promise<GroupOpsPage>
 }
 
 /** NR-04, NR-05 : un accusé servi (PROTOCOL.md 10.2), date en millisecondes, octets en base64url. */
@@ -46,4 +48,27 @@ export interface ReceiptView {
   readonly payloadHash: string
   readonly at: number
   readonly signature: string
+}
+
+/**
+ * GRP-12 : une opération du journal telle que la sert le serveur (ADR 0051, décision 5), date en millisecondes, octets
+ * en base64url ; de même forme que `ServedGroupOp` de shared/crypto, que `api/` n'importe pas (ADR 0012).
+ */
+export interface GroupOpView {
+  readonly conversationId: string
+  readonly seq: number
+  readonly actorId: string
+  readonly type: 1 | 2 | 3 | 4 | 5
+  readonly prevHash: string
+  readonly actorCertSerial: string
+  readonly targets: readonly string[]
+  readonly name: string
+  readonly at: number
+  readonly signature: string
+}
+
+/** GRP-12 : une page du journal d'un groupe, par `seq` croissant, et le `seq` après lequel lire la suite. */
+export interface GroupOpsPage {
+  readonly items: readonly GroupOpView[]
+  readonly next: number | null
 }

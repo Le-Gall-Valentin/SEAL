@@ -49,6 +49,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
       certificate: () => Promise.resolve(undefined),
       userKeys: () => Promise.resolve(undefined),
       receipts: () => Promise.resolve([]),
+      groupOps: () => Promise.resolve({ items: [], next: null }),
     },
     realtime: {
       connect: () => () => undefined,

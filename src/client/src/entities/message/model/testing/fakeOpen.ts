@@ -96,3 +96,11 @@ export function fakeVerifyReceiptFrom(
 ): Promise<typeof BOB_RECEIPT_KEY | null> {
   return Promise.resolve(receipt.signature === 'forged' ? null : BOB_RECEIPT_KEY)
 }
+
+/** GRP-12 : la vérification d'une opération de groupe, factice : une signature `forged` est refusée. */
+export function fakeVerifyGroupOpFrom(
+  _store: unknown,
+  op: { readonly signature: string },
+): Promise<typeof BOB_RECEIPT_KEY | null> {
+  return Promise.resolve(op.signature === 'forged' ? null : BOB_RECEIPT_KEY)
+}

@@ -1,0 +1,86 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import type { ServedGroupOp } from '@/shared/crypto'
+import { applyGroupOp, GroupChainError, replayGroup } from './groupChain'
+
+type Json = Record<string, unknown>
+
+const document = JSON.parse(
+  readFileSync(new URL('../../../../../protocol/vectors/group-ops.json', import.meta.url), 'utf8'),
+) as { chain: Json[]; forgeries: Json[] }
+
+function served(fields: Json, signature: string): ServedGroupOp {
+  return {
+    conversationId: fields.conversationId as string,
+    seq: Number(fields.seq),
+    actorId: fields.actorId as string,
+    type: fields.type as ServedGroupOp['type'],
+    prevHash: fields.prevHash as string,
+    actorCertSerial: fields.actorCertSerial as string,
+    targets: fields.targets as string[],
+    name: fields.name as string,
+    at: Number(fields.at),
+    signature,
+  }
+}
+
+const chain = document.chain.map((vector) =>
+  served(vector.fields as Json, vector.signature as string),
+)
+
+describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () => {
+  it('GRP-12 : chaque état des vecteurs (membres et arrivées, administrateur, nom, seq, opHash) est retrouvé', async () => {
+    const states = await replayGroup(chain)
+
+    document.chain.forEach((vector, index) => {
+      const expected = vector.state as {
+        members: { userId: string; arrivalSeq: string }[]
+        admin: string
+        name: string
+        seq: string
+        opHash: string
+      }
+      const state = states[index]
+      expect(state && Object.fromEntries(state.arrivals)).toEqual(
+        Object.fromEntries(expected.members.map((m) => [m.userId, Number(m.arrivalSeq)])),
+      )
+      expect(state?.admin).toBe(expected.admin)
+      expect(state?.name).toBe(expected.name)
+      expect(state?.seq).toBe(Number(expected.seq))
+      expect(state?.opHash).toBe(expected.opHash)
+    })
+  })
+
+  it.each(
+    document.forgeries
+      .filter((forgery) => forgery.rejectedBy !== 'signature')
+      .map((forgery) => [forgery.name as string, forgery] as const),
+  )('GRP-13 : %s est refusée pour la bonne raison', async (_name, forgery) => {
+    const replaces = forgery.replaces as number
+    const before =
+      replaces === 1 ? null : ((await replayGroup(chain.slice(0, replaces - 1))).at(-1) ?? null)
+
+    const refused = await applyGroupOp(
+      before,
+      served(forgery.fields as Json, forgery.signature as string),
+    ).catch((error: unknown) => error)
+
+    expect(refused).toBeInstanceOf(GroupChainError)
+    expect((refused as GroupChainError).fault).toBe(forgery.rejectedBy)
+  })
+
+  it('GRP-12 : une chaîne vide, ou qui ne commence pas par CREATE, ne fonde aucun groupe', async () => {
+    await expect(replayGroup([])).rejects.toBeInstanceOf(GroupChainError)
+    await expect(replayGroup(chain.slice(1))).rejects.toBeInstanceOf(GroupChainError)
+  })
+
+  it('GRP-12 : une opération d’une autre conversation casse la chaîne', async () => {
+    const [create] = await replayGroup(chain.slice(0, 1))
+    const other = {
+      ...chain[1],
+      conversationId: '0192f7a1-ffff-7000-8000-00000000c0c1',
+    } as ServedGroupOp
+
+    await expect(applyGroupOp(create ?? null, other)).rejects.toMatchObject({ fault: 'chain' })
+  })
+})

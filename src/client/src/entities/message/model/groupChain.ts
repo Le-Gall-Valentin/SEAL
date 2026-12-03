@@ -1,0 +1,142 @@
+import { GroupOpFormatError, type ServedGroupOp, servedGroupOpHash } from '@/shared/crypto'
+
+/** GRP-13 : la raison d'un refus : forme de l'opération, chaînage, ou droits de GRP-03. */
+export type GroupChainFault = 'shape' | 'chain' | 'rights'
+
+/** GRP-13 : une opération que la chaîne refuse ; le groupe est alors « intégrité compromise ». */
+export class GroupChainError extends Error {
+  override readonly name = 'GroupChainError'
+  readonly fault: GroupChainFault
+
+  constructor(fault: GroupChainFault, message: string) {
+    super(message)
+    this.fault = fault
+  }
+}
+
+/**
+ * GRP-12 : l'état d'un groupe déduit de son journal signé (ADR 0051) ; mêmes règles que le serveur (`GroupJournal`)
+ * et que le générateur de vecteurs.
+ */
+export interface GroupState {
+  readonly conversationId: string
+  readonly seq: number
+  /** `opHash` de la dernière opération, en base64url : le `prevHash` de la suivante. */
+  readonly opHash: string
+  /** Chaque membre actif et le `seq` de sa dernière arrivée. */
+  readonly arrivals: ReadonlyMap<string, number>
+  /** `null` quand le dernier membre est parti. */
+  readonly admin: string | null
+  readonly name: string
+}
+
+/** 32 octets nuls en base64url : le `prevHash` de CREATE. */
+const ZERO_HASH = 'A'.repeat(43)
+
+/** GRP-01 : 50 membres, créateur compris. */
+const MAX_MEMBERS = 50
+
+/** ADR 0051, décision 6 : l'arrivée au plus petit `seq`, puis le plus petit identifiant (ordre des octets). */
+function successor(arrivals: ReadonlyMap<string, number>): string | null {
+  let best: [string, number] | null = null
+  for (const entry of arrivals) {
+    if (best === null || entry[1] < best[1] || (entry[1] === best[1] && entry[0] < best[0])) {
+      best = entry
+    }
+  }
+  return best?.[0] ?? null
+}
+
+/**
+ * GRP-12, GRP-13 : l'état après `op`, qui doit suivre `state` (`null` avant CREATE) ; sinon {@link GroupChainError}.
+ * La signature se vérifie à part ({@link verifyGroupOpFrom}) : ici, la forme, le chaînage puis les droits. Les
+ * identifiants se comparent en minuscules : leur ordre de chaînes est alors celui des octets.
+ */
+export async function applyGroupOp(
+  state: GroupState | null,
+  op: ServedGroupOp,
+): Promise<GroupState> {
+  let opHash: string
+  try {
+    opHash = await servedGroupOpHash(op)
+  } catch (error) {
+    if (error instanceof GroupOpFormatError) {
+      throw new GroupChainError('shape', error.message)
+    }
+    throw error
+  }
+  const conversationId = op.conversationId.toLowerCase()
+  const chained =
+    state === null
+      ? op.seq === 1 && op.prevHash === ZERO_HASH
+      : op.seq === state.seq + 1 &&
+        op.prevHash === state.opHash &&
+        conversationId === state.conversationId
+  if (!chained) {
+    throw new GroupChainError('chain', 'opération qui ne suit pas la précédente')
+  }
+  const actor = op.actorId.toLowerCase()
+  const targets = op.targets.map((target) => target.toLowerCase())
+  const arrivals = new Map(state?.arrivals ?? [])
+  let admin = state?.admin ?? null
+  let name = state?.name ?? ''
+  const refuse = (message: string): never => {
+    throw new GroupChainError('rights', message)
+  }
+  switch (op.type) {
+    case 1:
+      if (state !== null || !targets.includes(actor)) {
+        refuse('CREATE : le créateur fait partie des membres initiaux')
+      }
+      targets.forEach((target) => arrivals.set(target, op.seq))
+      admin = actor
+      name = op.name.normalize('NFC')
+      break
+    case 2:
+      if (!arrivals.has(actor) || targets.some((target) => arrivals.has(target))) {
+        refuse('ADD : par un membre, d’arrivants qui ne le sont pas')
+      }
+      if (arrivals.size + targets.length > MAX_MEMBERS) {
+        refuse('ADD : 50 membres au plus')
+      }
+      targets.forEach((target) => arrivals.set(target, op.seq))
+      break
+    case 3: {
+      const target = targets[0] ?? ''
+      if (actor !== admin || target === actor || !arrivals.has(target)) {
+        refuse('REMOVE : l’administrateur retire un autre membre actif')
+      }
+      arrivals.delete(target)
+      break
+    }
+    case 4:
+      if (!arrivals.delete(actor)) {
+        refuse('LEAVE : par un membre')
+      }
+      if (admin === actor) {
+        admin = successor(arrivals)
+      }
+      break
+    case 5:
+      if (actor !== admin) {
+        refuse('RENAME : par l’administrateur')
+      }
+      name = op.name.normalize('NFC')
+      break
+  }
+  return { conversationId, seq: op.seq, opHash, arrivals, admin, name }
+}
+
+/** GRP-12 : l'état après chaque opération d'une chaîne entière, depuis CREATE ; vide ou cassée, {@link GroupChainError}. */
+export async function replayGroup(ops: readonly ServedGroupOp[]): Promise<readonly GroupState[]> {
+  if (ops.length === 0) {
+    throw new GroupChainError('chain', 'journal vide : aucun CREATE')
+  }
+  const states: GroupState[] = []
+  let state: GroupState | null = null
+  for (const op of ops) {
+    state = await applyGroupOp(state, op)
+    states.push(state)
+  }
+  return states
+}

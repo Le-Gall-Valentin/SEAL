@@ -61,6 +61,7 @@ async function mount() {
     history,
     certificate: () => Promise.reject(new Error('non attendu')),
     receipts: () => Promise.resolve([]),
+    groupOps: () => Promise.resolve({ items: [], next: null }),
     userKeys: (userId) => {
       keyReads.push(userId)
       return Promise.resolve(undefined)
@@ -294,6 +295,33 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
         { ...relayed, at: Date.parse(relayed.at) },
       ])
     })
+  })
+
+  it('GRP-10, ADR 0051 : group.op range l’opération au journal en cache et rend la liste à relire', async () => {
+    const { realtime, client } = await mount()
+    const group = '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9'
+    client.setQueryData(['group-ops', group], [])
+    const relayed = {
+      conversationId: group,
+      seq: 1,
+      actorId: ME,
+      type: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      targets: [ME, '0192f7a1-ffff-7000-8000-000000000b0b'],
+      name: 'Ski',
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }
+
+    realtime.listener()?.onEvent({ type: 'group.op', op: relayed })
+
+    await vi.waitFor(() => {
+      expect(client.getQueryData(['group-ops', group])).toEqual([
+        { ...relayed, at: Date.parse(relayed.at) },
+      ])
+    })
+    expect(client.getQueryState(['conversations'])?.isInvalidated ?? true).toBe(true)
   })
 
   it('KEY-34 : key.changed pour soi relance la vérification des clés de l’appareil', async () => {
