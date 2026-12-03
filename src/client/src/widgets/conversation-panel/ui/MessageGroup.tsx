@@ -9,6 +9,7 @@ import {
   type ReceiptMark,
   type ThreadItem,
 } from '@/entities/message'
+import { ExportProofButton } from '@/features/export-proof'
 import { KeyChangeBanner } from '@/features/accept-key-change'
 import { Avatar } from '@/shared/ui'
 
@@ -25,6 +26,7 @@ const COLUMN_WIDTH = {
  * nom en tête. KEY-51 : la pastille et « Accepter » sous le dernier message de l'auteur à la nouvelle clé.
  */
 export function MessageGroup({
+  me,
   item,
   conversation,
   messages,
@@ -33,6 +35,7 @@ export function MessageGroup({
   onAccept,
   variant,
 }: {
+  readonly me: string
   readonly item: Extract<ThreadItem, { kind: 'group' }>
   readonly conversation: Conversation
   readonly messages: readonly MessageView[]
@@ -81,6 +84,12 @@ export function MessageGroup({
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}
               receipt={receipts.get(view.messageId)}
+              authorUsername={usernameOf(view.senderId)}
+              sealActions={
+                view.status === 'verified' ? (
+                  <ExportProofButton conversationId={conversation.id} me={me} view={view} />
+                ) : undefined
+              }
               variant={variant}
             />
           )

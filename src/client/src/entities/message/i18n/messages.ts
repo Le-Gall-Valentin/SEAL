@@ -5,6 +5,11 @@ import { defineMessages } from '@/shared/i18n'
 export const messageMessages = defineMessages({
   fr: {
     signatureInvalidTitle: 'Signature invalide — contenu masqué',
+    // Maquette Signes : carte « Message scellé » d'un message vérifié (NR-03).
+    sealTitle: 'Message scellé',
+    sealEncrypted: 'Chiffré de bout en bout',
+    sealSignature: 'Signature vérifiée',
+    sealAuthor: 'Auteur authentifié ·',
     // Maquette Conv-Ordinateur : accusés de son message (NR-04).
     receiptDelivered: 'Distribué',
     receiptRead: 'Lu',

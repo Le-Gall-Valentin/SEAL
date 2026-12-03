@@ -116,6 +116,7 @@ export function MessageThread({
           ) : (
             <MessageGroup
               key={item.key}
+              me={me}
               item={item}
               conversation={conversation}
               messages={messages}

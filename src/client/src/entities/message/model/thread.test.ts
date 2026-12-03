@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { clockLabel, dayLabel, gapBounds, listTime, readUpTo, sealOf, threadItems } from './thread'
+import {
+  clockLabel,
+  dayLabel,
+  gapBounds,
+  listTime,
+  readUpTo,
+  sealOf,
+  threadItems,
+  sealDateLabel,
+} from './thread'
 import type { MessageView } from './verifyIncoming'
 
 const ME = '0192f7a1-0000-7000-8000-00000000000a'
@@ -144,5 +153,13 @@ describe('entities/message : règles d’affichage du fil (CNV-05, 7.7, maquette
     const keys = threadItems([first, pending], ME, NOW).map((item) => item.key)
 
     expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('entities/message : date de la carte du sceau (maquette Signes, NR-03)', () => {
+  it('Maquette Signes : « 5 nov. 2026 · 13:02:41 », à l’heure locale, à la seconde', () => {
+    expect(sealDateLabel(new Date(2026, 10, 5, 13, 2, 41).getTime())).toBe('5 nov. 2026 · 13:02:41')
+    expect(sealDateLabel(new Date(2026, 6, 1, 9, 5, 7).getTime())).toBe('1 juil. 2026 · 09:05:07')
+    expect(sealDateLabel(new Date(2027, 4, 31, 0, 0, 0).getTime())).toBe('31 mai 2027 · 00:00:00')
   })
 })

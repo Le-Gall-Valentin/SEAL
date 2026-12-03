@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { MessageStatus } from '../model/receptionRules'
 import type { MessageView } from '../model/verifyIncoming'
@@ -62,6 +63,42 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
 
     await expect.element(screen.getByText('12 h 40')).toBeVisible()
     expect(screen.container.querySelector('[aria-label="Lu"], [aria-label="Distribué"]')).toBeNull()
+  })
+
+  it('NR-03, maquette Signes : le sceau d’un message vérifié ouvre la carte « Message scellé » et ses actions', async () => {
+    const screen = await render(
+      <MessageEntry
+        view={view('verified', { serverReceivedAt: new Date(2026, 10, 5, 13, 2, 41).getTime() })}
+        {...COMMON}
+        authorUsername="lea_t"
+        sealActions={<button type="button">Action du sceau</button>}
+      />,
+    )
+    const seal = screen.getByRole('button', { name: 'Signature vérifiée' })
+    await expect.element(seal).toHaveAttribute('aria-expanded', 'false')
+
+    await seal.click()
+
+    await expect.element(seal).toHaveAttribute('aria-expanded', 'true')
+    await expect.element(screen.getByText('Message scellé')).toBeVisible()
+    await expect.element(screen.getByText('Chiffré de bout en bout')).toBeVisible()
+    await expect.element(screen.getByText('Auteur authentifié ·')).toBeVisible()
+    await expect.element(screen.getByText('@lea_t')).toBeVisible()
+    await expect.element(screen.getByText('5 nov. 2026 · 13:02:41')).toBeVisible()
+    await expect.element(screen.getByRole('button', { name: 'Action du sceau' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(seal).toHaveAttribute('aria-expanded', 'false')
+    await expect.element(seal).toHaveFocus()
+  })
+
+  it('NR-03 : le sceau d’un message en attente ou en anomalie n’ouvre aucune carte', async () => {
+    for (const status of ['pending', 'replayed'] as const) {
+      const screen = await render(
+        <MessageEntry view={view(status)} {...COMMON} authorUsername="lea_t" />,
+      )
+      expect(screen.container.querySelector('button')).toBeNull()
+      await screen.unmount()
+    }
   })
 
   it('7.7 : en attente, le sceau en pointillés et aucun texte', async () => {

@@ -44,6 +44,30 @@ export function clockLabel(at: number): string {
   return `${String(date.getHours())} h ${String(date.getMinutes()).padStart(2, '0')}`
 }
 
+/** Maquette Signes : mois abrégés de la date du sceau. */
+const SHORT_MONTHS = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+] as const
+
+/** Maquette Signes : date du sceau, « 5 nov. 2026 · 13:02:41 », à l'heure locale ; `at` est le serverReceivedAt signé. */
+export function sealDateLabel(at: number): string {
+  const date = new Date(at)
+  const two = (value: number) => String(value).padStart(2, '0')
+  const month = SHORT_MONTHS[date.getMonth()] ?? ''
+  return `${String(date.getDate())} ${month} ${String(date.getFullYear())} · ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+}
+
 /** Maquette Conv-Ordinateur : séparateur de jour du fil, « Aujourd’hui », « Hier », puis « lundi 23 novembre ». */
 export function dayLabel(at: number, now: number): string {
   const days = daysBetween(at, now)

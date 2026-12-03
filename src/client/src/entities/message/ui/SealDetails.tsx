@@ -1,0 +1,76 @@
+import type { ReactNode } from 'react'
+import { useMessages } from '@/shared/i18n'
+import { Sceau } from '@/shared/ui'
+import { messageMessages } from '../i18n'
+import { sealDateLabel } from '../model/thread'
+
+interface SealDetailsProps {
+  readonly id: string
+  /** Identifiant définitif de l'auteur vérifié, sans @ ; absent pour un ancien membre. */
+  readonly authorUsername: string | undefined
+  /** `serverReceivedAt` signé par le jeton d'horodatage (NR-03). */
+  readonly receivedAt: number
+  /** NR-06 : « Exporter une preuve », fourni par la tranche qui l'implémente (ADR 0049, décision 14). */
+  readonly actions?: ReactNode
+}
+
+const ICON = {
+  width: 14,
+  height: 14,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const
+
+/** Maquette Signes : la carte « Message scellé » d'un message vérifié, ouverte depuis son sceau. */
+export function SealDetails({ id, authorUsername, receivedAt, actions }: SealDetailsProps) {
+  const t = useMessages(messageMessages)
+  return (
+    <div
+      id={id}
+      role="group"
+      aria-label={t('sealTitle')}
+      className="absolute right-0 bottom-full z-10 mb-2 box-border flex w-72.5 max-w-[80vw] flex-col gap-1.75 rounded-xl bg-ink px-3.5 py-3 text-[13px] leading-[1.35] text-bg"
+    >
+      <div className="flex items-center gap-2 text-[13.5px] font-[650]">
+        <Sceau variant="verified" size={16} />
+        {t('sealTitle')}
+      </div>
+      <div className="flex items-center gap-2">
+        <svg {...ICON}>
+          <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+          <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
+        </svg>
+        {t('sealEncrypted')}
+      </div>
+      <div className="flex items-center gap-2">
+        <svg {...ICON}>
+          <path d="M3.5 8.5l3 3 6-6.5" />
+        </svg>
+        {t('sealSignature')}
+      </div>
+      {authorUsername !== undefined && (
+        <div className="flex items-center gap-2">
+          <svg {...ICON}>
+            <circle cx="8" cy="5.5" r="2.5" />
+            <path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" />
+          </svg>
+          <span>{t('sealAuthor')}</span>
+          <span className="font-mono text-[12.5px]">@{authorUsername}</span>
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <svg {...ICON}>
+          <circle cx="8" cy="8" r="5.8" />
+          <path d="M8 4.8V8l2.2 1.5" />
+        </svg>
+        <span className="font-mono text-[12.5px]">{sealDateLabel(receivedAt)}</span>
+      </div>
+      {actions}
+    </div>
+  )
+}
