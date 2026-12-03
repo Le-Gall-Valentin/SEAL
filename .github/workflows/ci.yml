@@ -63,6 +63,10 @@ jobs:
       # le générateur Python indépendant.
       - run: python3 tools/gen_vectors.py --check
 
+      # NR-07, ADR 0049 : le vérificateur indépendant accepte la preuve des vecteurs et refuse chaque falsification à
+      # l'étape de CDC 9 qu'elle vise.
+      - run: python3 tools/test_verify_proof.py
+
   client:
     name: Client (lint, tests, audit)
     timeout-minutes: 15

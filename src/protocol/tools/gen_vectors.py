@@ -51,6 +51,7 @@ X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
+PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -2167,6 +2168,69 @@ def proof_document() -> dict:
     }
 
 
+def signed_token(envelope: dict, signer: bytes = CA_SEED) -> dict:
+    token = timestamp_fields(envelope)
+    return dict(
+        with_millis(token, "serverReceivedAt", "serverSeq"),
+        signature=b64url(sign(signer, encode(timestamp_struct(token)))),
+    )
+
+
+def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) -> dict:
+    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête ou la signature varient, le jeton suit."""
+    fields = signed_payload_fields()
+    payload = encode(signed_payload_struct(fields))
+    header = dict(message_header(), **header_changes)
+    envelope = seal_message(header, payload, sign(signature_seed, payload), fields["recipientIds"], label,
+                            cek=MESSAGE_CEK, nonce=sha256(("SEAL vecteurs, preuve : " + label).encode())[:12])["envelope"]
+    return dict(proof_document(), envelope=envelope, timestampToken=signed_token(envelope))
+
+
+def build_proof_forgeries() -> str:
+    """NR-07 : une preuve falsifiée par étape de CDC 9 ; le vérificateur doit la refuser à cette étape-là."""
+    base = proof_document()
+    envelope = base["envelope"]
+    altered = dict(envelope, ciphertext=flip(envelope["ciphertext"], 40))
+    other_message = uuid_v7(SENT_AT, bytes(range(0xE0, 0xEA)))
+    bob = recipient_certificate()
+    _, signed_payload = reference_message()
+    wrong_receipt = receipt_fields(envelope, signed_payload, "READ", payloadHash=b64url(sha256(b"autre texte")))
+    crl = crl_fields([{"serial": b64url(SERIAL), "revokedAt": str(RECEIVED_AT - 1), "reason": REASON_SUPERSEDED}])
+    revoking_crl = dict(
+        with_millis(crl, "issuedAt", "nextUpdate"),
+        revoked=[with_millis(entry, "revokedAt") for entry in crl["revoked"]],
+        signature=b64url(sign(CA_SEED, encode(crl_struct(crl)))),
+    )
+    cases = [
+        ("jeton signé par une autre clé que l'Autorité", 1, dict(base, timestampToken=signed_token(envelope, OTHER_SEED)), None),
+        ("un octet du chiffré inversé : l'enveloppe n'est plus celle horodatée", 1, dict(base, envelope=altered), None),
+        ("CEK d'un autre message", 2, dict(base, cek=b64url(bytes(32))), None),
+        ("messageId de l'en-tête différent du messageId signé", 3, resealed("en-tête", {"messageId": other_message}), None),
+        ("certificat de l'émetteur révoqué avant serverReceivedAt, liste fournie", 4, base, revoking_crl),
+        ("SignedPayload signé par une autre clé que l'IK du certificat", 5, resealed("signature", {}, OTHER_SEED), None),
+        (
+            "accusé READ signé par Bob pour un autre SignedPayload",
+            6,
+            dict(base, receipts=[dict(
+                with_millis(wrong_receipt, "at"),
+                signature=b64url(sign(OTHER_SEED, encode(receipt_struct(wrong_receipt)))),
+                recipientCertificate=with_millis(bob, "notBefore", "notAfter"),
+            )]),
+            None,
+        ),
+    ]
+    document = {
+        "format": "seal-proof-forgeries-v1",
+        "subject": "Preuves falsifiées, refusées par tools/verify_proof.py à l'étape annoncée (CDC 9, NR-07, ADR 0049)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "forgeries": [
+            {"name": name, "step": step, "proof": proof} | ({} if crl is None else {"crl": crl})
+            for name, step, proof, crl in cases
+        ],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
 def build_proof() -> str:
     return json.dumps(proof_document(), ensure_ascii=True, indent=2) + "\n"
 
@@ -2204,6 +2268,7 @@ def main() -> int:
         (ENVELOPE_OUTPUT, build_envelope(), "message, encapsulations et falsifications"),
         (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
         (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),
+        (PROOF_FORGERIES_OUTPUT, build_proof_forgeries(), "preuves falsifiées, une par étape du vérificateur"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

@@ -756,5 +756,9 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   exportée par un destinataire n'en contient aucun.
 - Le vérificateur `tools/verify_proof.py` suit les sept étapes de CDC 9 ; pour l'étape 6, il vérifie d'abord le
   certificat de chaque accusé (Autorité, titulaire, validité, révocation à la date de l'accusé), puis sa signature.
-- `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, lu par lui-même par les tests
-  du client et par ceux du vérificateur.
+- `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, égalé par la preuve que
+  construit le client et accepté par le vérificateur ; `vectors/proof-forgeries.json` en donne une falsification par
+  étape (jeton, déchiffrement, champs signés, certificat révoqué selon la liste fournie, signature, accusé), que le
+  vérificateur doit refuser à cette étape-là (`tools/test_verify_proof.py`, lancé par la CI).
+- Usage : `python3 tools/verify_proof.py seal-preuve-….json [--crl liste.json]` ; code 0 si la preuve tient (auteur,
+  destinataires, date, texte et accusés affichés), 1 avec l'étape en échec, 2 pour un fichier illisible.
