@@ -287,7 +287,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toHaveLength(1)
   })
 
-  it.each([
+  it.each<[string, Error, unknown]>([
     [
       'CNV-02 : NOT_FRIENDS',
       new ApiError(403, 'NOT_FRIENDS'),

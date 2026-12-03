@@ -278,7 +278,7 @@ describe('Identifiant-OAuth : formulaire', () => {
     await expect.poll(() => checked.length).toBeGreaterThan(before)
   })
 
-  it.each([
+  it.each<[Error, string]>([
     [new NetworkError(), 'Connexion impossible. Vérifiez votre réseau puis réessayez.'],
     [new ApiError(403, 'FORBIDDEN'), 'Une erreur inattendue est survenue. Réessayez.'],
   ])('AUTH-32, A10 : %o s’affiche en alerte au-dessus du formulaire', async (error, text) => {

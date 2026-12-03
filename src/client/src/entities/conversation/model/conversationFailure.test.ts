@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError, NetworkError } from '@/shared/lib'
-import { conversationFailureOf } from './conversationFailure'
+import { type ConversationFailure, conversationFailureOf } from './conversationFailure'
 
 describe('entities/conversation : refus des conversations (14.6, ADR 0041 point 4)', () => {
-  it.each([
+  it.each<[Error, ConversationFailure]>([
     [new ApiError(403, 'NOT_FRIENDS'), { kind: 'not-friends' }],
     [new ApiError(409, 'GROUP_FULL'), { kind: 'group-full' }],
     [new ApiError(403, 'FORBIDDEN'), { kind: 'forbidden' }],
