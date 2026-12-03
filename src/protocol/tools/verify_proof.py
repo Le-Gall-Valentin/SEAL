@@ -22,6 +22,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import struct
 import sys
 import unicodedata
@@ -39,6 +40,9 @@ SUITE = "SEAL1-X25519-A256GCM-ED25519"
 VERSION = 1
 CERTIFICATE_USAGE = 0b11
 VALIDITY_MS = 397 * 86_400_000
+# 9999-12-31T23:59:59.999Z : au-delà, une date ne s'affiche pas (datetime) ; la preuve est illisible.
+MAX_DATE_MS = 253_402_300_799_999
+KINDS = {1: "DELIVERED", 2: "READ"}
 U64_MAX = 2**63 - 1
 
 # Ed25519 : une clé publique ou un R d'ordre faible, ou non canonique, est refusé avant toute vérification (CDC 6).
@@ -82,7 +86,15 @@ class ProofError(Exception):
 # --- Encodage canonique (PROTOCOL.md, section 2) -----------------------------------------------------------------
 
 
+def integer(value: object) -> int:
+    """Un entier JSON, jamais un booléen (que Python tient pour un entier)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("entier attendu")
+    return value
+
+
 def u8(value: int) -> bytes:
+    value = integer(value)
     if not 0 <= value <= 0xFF:
         raise ValueError("u8 hors bornes")
     return bytes([value])
@@ -93,7 +105,7 @@ def u32(value: int) -> bytes:
 
 
 def u64(value: int) -> bytes:
-    if not 0 <= value <= U64_MAX:
+    if not 0 <= integer(value) <= U64_MAX:
         raise ValueError("u64 hors bornes")
     return struct.pack(">Q", value)
 
@@ -108,7 +120,13 @@ def text(value: str) -> bytes:
     return raw(value.encode("utf-8"))
 
 
+CANONICAL_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
 def uuid(value: str) -> bytes:
+    """La seule forme écrite par SEAL : minuscules et tirets. Toute autre (espace, accolades, urn:) est refusée."""
+    if not isinstance(value, str) or CANONICAL_UUID.fullmatch(value) is None:
+        raise ValueError("UUID hors de la forme canonique")
     return uuidlib.UUID(value).bytes
 
 
@@ -208,13 +226,15 @@ def printable(value: str) -> str:
     """Le texte d'un tiers, sans caractère de contrôle ni de direction : il ne peut ni effacer ni maquiller la sortie."""
     return "".join(
         f"\\u{ord(character):04x}"
-        if unicodedata.category(character) in ("Cc", "Cf") and character not in "\u200c\u200d"
+        if unicodedata.category(character) in ("Cc", "Cf", "Zl", "Zp") and character not in "\u200c\u200d"
         else character
         for character in value
     )
 
 
 def iso(ms: int) -> str:
+    if not 0 <= ms <= MAX_DATE_MS:
+        raise ValueError("date hors des dates représentables")
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
@@ -365,12 +385,12 @@ class Verdict:
             f"Autorité : {self.authority_fingerprint}"
             + ("" if anchored else " (à comparer avec l'empreinte publiée par SEAL, KEY-10)"),
             f"Auteur : @{printable(self.author)} ({self.author_id})",
-            f"Destinataires : {', '.join(self.recipients)}",
+            f"Destinataires : {', '.join(printable(recipient) for recipient in self.recipients)}",
             f"Date : {iso(self.received_at)} (jeton d'horodatage de l'Autorité)",
             f"Texte : {printable(self.body)}",
         ]
         for recipient, kind, at in self.receipts:
-            lines.append(f"Accusé {kind} de {recipient} : {iso(at)}")
+            lines.append(f"Accusé {kind} de {printable(recipient)} : {iso(at)}")
         return "\n".join(lines)
 
 
@@ -449,8 +469,22 @@ def verify(proof: dict, crl: dict | None = None, ca_fingerprint: str | None = No
     # Étape 6 : chaque accusé, par le certificat de son destinataire (ADR 0049, décision 15), sur ce SignedPayload.
     payload_hash = hashlib.sha256(payload_bytes).digest()
     receipts = []
-    for receipt in proof.get("receipts", []):
+    listed = proof.get("receipts", [])
+    if not isinstance(listed, list):
+        raise ValueError("accusés attendus en liste")
+    for receipt in listed:
         at = millis(receipt["at"])
+        iso(at)
+        if integer(receipt["kind"]) not in KINDS:
+            raise ProofError(6, "type d'accusé inconnu")
+        recipient = receipt["recipientId"]
+        uuid(recipient)
+        # ADR 0049, décision 19 : un accusé tient à son message, signé par un destinataire autre que l'émetteur, au
+        # plus tôt à son arrivée.
+        if recipient == envelope["senderId"] or recipient not in fields["recipientIds"]:
+            raise ProofError(6, "accusé d'un compte qui n'est pas destinataire du message")
+        if at < received_at:
+            raise ProofError(6, "accusé daté avant l'arrivée du message")
         recipient_ik = check_certificate(
             receipt["recipientCertificate"],
             authority,
@@ -476,7 +510,7 @@ def verify(proof: dict, crl: dict | None = None, ca_fingerprint: str | None = No
         )
         if not ed25519_ok(recipient_ik, receipt_bytes, b64(receipt["signature"])):
             raise ProofError(6, "signature d'un accusé invalide")
-        receipts.append((receipt["recipientId"], {1: "DELIVERED", 2: "READ"}.get(receipt["kind"], "?"), at))
+        receipts.append((recipient, KINDS[receipt["kind"]], at))
 
     # Étape 7 : ce que la preuve établit.
     return Verdict(
@@ -507,8 +541,8 @@ def main(argv: list[str] | None = None) -> int:
     except ProofError as error:
         print(f"Preuve refusée. {error}", file=sys.stderr)
         return 1
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"Preuve illisible : {error}", file=sys.stderr)
+    except Exception as error:  # noqa: BLE001  A10 : toute autre erreur rend la preuve illisible (code 2), jamais valide.
+        print(f"Preuve illisible : {printable(type(error).__name__ + ' ' + str(error))}", file=sys.stderr)
         return 2
 
 

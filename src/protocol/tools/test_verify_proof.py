@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import io
 import json
+import copy
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -74,6 +76,64 @@ class TrustAnchorTest(unittest.TestCase):
         shown = verify_proof.printable("ok\x1b[2J\u202eevil\u200d")
 
         self.assertEqual(shown, "ok\\u001b[2J\\u202eevil\u200d")
+
+    def test_nr07_line_and_paragraph_separators_are_escaped_in_the_output(self) -> None:
+        self.assertEqual(verify_proof.printable("a\u2028b\u2029c"), "a\\u2028b\\u2029c")
+
+    def test_nr07_only_the_canonical_lowercase_uuid_is_read(self) -> None:
+        canonical = "0192f7a1-ffff-7000-8000-00000000a11c"
+        self.assertEqual(len(verify_proof.uuid(canonical)), 16)
+        for variant in ("\r" + canonical[1:], " " + canonical, canonical.upper(), "urn:uuid:" + canonical,
+                        "{" + canonical + "}", canonical.replace("-", ""), 42):
+            with self.subTest(repr(variant)), self.assertRaises(ValueError):
+                verify_proof.uuid(variant)
+
+
+class MalformedProofTest(unittest.TestCase):
+    """A10, PROTOCOL.md 11 : une preuve mal formée est illisible (code 2), jamais une étape refusée ni une preuve valide."""
+
+    def run_main(self, document: object) -> int:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as handle:
+            handle.write(document if isinstance(document, str) else json.dumps(document))
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            code = verify_proof.main([handle.name, "--ca-fingerprint", CA_FINGERPRINT])
+        Path(handle.name).unlink()
+        return code
+
+    def altered(self, change) -> dict:
+        proof = copy.deepcopy(load("proof.json"))
+        change(proof)
+        return proof
+
+    def test_nr07_malformed_documents_exit_with_code_2(self) -> None:
+        cases = {
+            "tableau au lieu d'un objet": [],
+            "imbrication profonde": "[" * 100_000 + "]" * 100_000,
+            "type d'accusé booléen": self.altered(lambda proof: proof["receipts"][0].update(kind=True)),
+            "date d'accusé hors des dates représentables": self.altered(
+                lambda proof: proof["receipts"][0].update(at=2**63)
+            ),
+            "identifiant d'accusé qui n'est pas une chaîne": self.altered(
+                lambda proof: proof["receipts"][0].update(recipientId=["x"])
+            ),
+            "accusés qui ne sont pas une liste": self.altered(lambda proof: proof.update(receipts={"a": 1})),
+        }
+        for name, document in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_main(document), 2)
+
+    def test_nr07_a_boolean_token_rank_is_an_unreadable_token_at_step_1(self) -> None:
+        proof = self.altered(lambda proof: proof["timestampToken"].update(serverSeq=True))
+        with self.assertRaises(verify_proof.ProofError) as refused:
+            verify_proof.verify(proof)
+        self.assertEqual(refused.exception.step, 1)
+
+    def test_nr07_unknown_receipt_kind_is_refused_at_step_6(self) -> None:
+        proof = self.altered(lambda proof: proof["receipts"][0].update(kind=3))
+        with self.assertRaises(verify_proof.ProofError) as refused:
+            verify_proof.verify(proof)
+        self.assertEqual(refused.exception.step, 6)
 
 
 if __name__ == "__main__":

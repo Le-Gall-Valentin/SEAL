@@ -1961,7 +1961,6 @@ def build_envelope() -> str:
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
 
 
-# U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
 # ---------------------------------------------------------------------------------------------
 # Non-répudiation (CDC 9, KEY-13 ; PROTOCOL.md sections 8 à 10 ; ADR 0049) : jeton d'horodatage signé par l'Autorité,
 # liste de révocation signée et accusé signé par le destinataire. Le message est celui de envelope.json.
@@ -2141,7 +2140,6 @@ def with_millis(fields: dict, *names: str) -> dict:
 
 def proof_document() -> dict:
     envelope, signed_payload = reference_message()
-    token = timestamp_fields(envelope)
     certificate = sender_certificate()
     bob = recipient_certificate()
     receipts = []
@@ -2160,10 +2158,7 @@ def proof_document() -> dict:
         "cek": b64url(MESSAGE_CEK),
         "senderCertificate": with_millis(certificate, "notBefore", "notAfter"),
         "caPublicKey": b64url(public_key(CA_SEED)),
-        "timestampToken": dict(
-            with_millis(token, "serverReceivedAt", "serverSeq"),
-            signature=b64url(sign(CA_SEED, encode(timestamp_struct(token)))),
-        ),
+        "timestampToken": signed_token(envelope),
         "receipts": receipts,
     }
 
@@ -2186,6 +2181,31 @@ def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) 
     return dict(proof_document(), envelope=envelope, timestampToken=signed_token(envelope))
 
 
+OUTSIDER_SEED = sha256(b"SEAL vecteurs, preuve : tiers hors des destinataires")
+OUTSIDER_ID = uuid_v7(SENT_AT, bytes(range(0xD0, 0xDA)))
+OUTSIDER_SERIAL = bytes(range(0x60, 0x70))
+
+
+def outsider_certificate() -> dict:
+    """Certificat valide d'un compte absent des destinataires signés du message (ADR 0049, décision 19)."""
+    fields = dict(
+        certificate_fields("mallory"),
+        serial=b64url(OUTSIDER_SERIAL),
+        subjectId=OUTSIDER_ID,
+        ikPublic=b64url(public_key(OUTSIDER_SEED)),
+    )
+    return dict(fields, signature=b64url(sign(CA_SEED, encode(certificate_struct(fields)))))
+
+
+def proof_receipt(fields: dict, seed: bytes, certificate: dict) -> dict:
+    """Un accusé du fichier de preuve : ses champs en millisecondes, sa signature et le certificat de son signataire."""
+    return dict(
+        with_millis(fields, "at"),
+        signature=b64url(sign(seed, encode(receipt_struct(fields)))),
+        recipientCertificate=with_millis(certificate, "notBefore", "notAfter"),
+    )
+
+
 def build_proof_forgeries() -> str:
     """NR-07 : une preuve falsifiée par étape de CDC 9 ; le vérificateur doit la refuser à cette étape-là."""
     base = proof_document()
@@ -2195,6 +2215,10 @@ def build_proof_forgeries() -> str:
     bob = recipient_certificate()
     _, signed_payload = reference_message()
     wrong_receipt = receipt_fields(envelope, signed_payload, "READ", payloadHash=b64url(sha256(b"autre texte")))
+    backdated = receipt_fields(envelope, signed_payload, "READ", at=str(RECEIVED_AT - 1))
+    outsiders = receipt_fields(envelope, signed_payload, "READ", recipientId=OUTSIDER_ID,
+                               recipientCertSerial=b64url(OUTSIDER_SERIAL))
+    senders = receipt_fields(envelope, signed_payload, "READ", recipientId=USER_ID, recipientCertSerial=b64url(SERIAL))
     crl = crl_fields([{"serial": b64url(SERIAL), "revokedAt": str(RECEIVED_AT - 1), "reason": REASON_SUPERSEDED}])
     revoking_crl = dict(
         with_millis(crl, "issuedAt", "nextUpdate"),
@@ -2208,16 +2232,15 @@ def build_proof_forgeries() -> str:
         ("messageId de l'en-tête différent du messageId signé", 3, resealed("en-tête", {"messageId": other_message}), None),
         ("certificat de l'émetteur révoqué avant serverReceivedAt, liste fournie", 4, base, revoking_crl),
         ("SignedPayload signé par une autre clé que l'IK du certificat", 5, resealed("signature", {}, OTHER_SEED), None),
-        (
-            "accusé READ signé par Bob pour un autre SignedPayload",
-            6,
-            dict(base, receipts=[dict(
-                with_millis(wrong_receipt, "at"),
-                signature=b64url(sign(OTHER_SEED, encode(receipt_struct(wrong_receipt)))),
-                recipientCertificate=with_millis(bob, "notBefore", "notAfter"),
-            )]),
-            None,
-        ),
+        ("accusé READ signé par Bob pour un autre SignedPayload", 6,
+         dict(base, receipts=[proof_receipt(wrong_receipt, OTHER_SEED, bob)]), None),
+        # ADR 0049, décision 19 : un accusé tient à son message.
+        ("accusé READ de Bob daté avant serverReceivedAt", 6,
+         dict(base, receipts=[proof_receipt(backdated, OTHER_SEED, bob)]), None),
+        ("accusé READ d'un compte absent des destinataires signés", 6,
+         dict(base, receipts=[proof_receipt(outsiders, OUTSIDER_SEED, outsider_certificate())]), None),
+        ("accusé READ de l'émetteur pour son propre message", 6,
+         dict(base, receipts=[proof_receipt(senders, IK_SEED, sender_certificate())]), None),
     ]
     document = {
         "format": "seal-proof-forgeries-v1",
@@ -2235,6 +2258,7 @@ def build_proof() -> str:
     return json.dumps(proof_document(), ensure_ascii=True, indent=2) + "\n"
 
 
+# U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
 UNASSIGNED_PROBE = "seal\ufdd0"
 
 
