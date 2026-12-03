@@ -82,3 +82,11 @@ export function fakeVerifyCrl(served: {
       served.revoked.find((entry) => entry.serial === serial)?.revokedAt,
   })
 }
+
+/** Doublure de verifyReceiptFrom (NR-04) : un accusé de signature « forged » est refusé, tout autre accepté. */
+export function fakeVerifyReceiptFrom(
+  _store: unknown,
+  receipt: { readonly signature: string },
+): Promise<boolean> {
+  return Promise.resolve(receipt.signature !== 'forged')
+}

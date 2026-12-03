@@ -4,7 +4,7 @@ import { AuthorityApiProvider, type IAuthorityApi } from '@/entities/authority/@
 import { KeyStoreProvider } from '@/entities/keyring/@x/message'
 import { ClockProvider } from '@/shared/lib'
 import type { ContactEntry, Keyring, KeyStore } from '@/shared/crypto'
-import type { HistoryPage, IMessagesApi, StoredEnvelope } from '../../api/IMessagesApi'
+import type { HistoryPage, IMessagesApi, ReceiptView, StoredEnvelope } from '../../api/IMessagesApi'
 import { MessagesApiProvider } from '../messagesPort'
 import { BOB, type Fake, ME, RECEIVED } from './fakeOpen'
 
@@ -35,6 +35,8 @@ export interface SetupOptions {
   readonly missingSerial?: string
   readonly keyring?: Keyring | undefined
   readonly history?: IMessagesApi['history']
+  /** NR-05 : accusés servis par GET /messages/{id}/receipts, par message. */
+  readonly receipts?: ReadonlyMap<string, readonly ReceiptView[]>
   /** KEY-13 : entrées de la liste de révocation servie. */
   readonly revoked?: readonly {
     readonly serial: string
@@ -49,6 +51,7 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const cursors: unknown[] = []
   const serials: string[] = []
+  const receiptReads: string[] = []
   const clock = {
     at: RECEIVED,
     now() {
@@ -79,6 +82,10 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
               signature: 'A'.repeat(86),
               revokedAt: null,
             }),
+    receipts: (messageId) => {
+      receiptReads.push(messageId)
+      return Promise.resolve(options.receipts?.get(messageId) ?? [])
+    },
     userKeys: () => Promise.reject(new Error('non attendu')),
   }
   const never = () => Promise.reject(new Error('non attendu'))
@@ -121,5 +128,5 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
       </ClockProvider>
     </QueryClientProvider>
   )
-  return { client, cursors, wrapper, contacts, serials, clock, crlReads }
+  return { client, cursors, wrapper, contacts, serials, clock, crlReads, receiptReads }
 }

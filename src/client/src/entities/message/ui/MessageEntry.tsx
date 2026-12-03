@@ -1,3 +1,5 @@
+import { useMessages } from '@/shared/i18n'
+import { messageMessages } from '../i18n'
 import { Sceau, type SceauVariant } from '@/shared/ui'
 import { clockLabel, type SealState, sealOf } from '../model/thread'
 import { AnomalyWarning } from './AnomalyWarning'
@@ -57,6 +59,47 @@ const RADIUS = {
   },
 } as const
 
+/** Maquette Conv-Ordinateur : l'œil de « Lu », à la teinte d'accent. */
+function ReadIcon({ label }: { readonly label: string }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role="img"
+      aria-label={label}
+      className="stroke-accent-text"
+    >
+      <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </svg>
+  )
+}
+
+/** Maquette Conv-Ordinateur : la double coche de « Distribué », à la teinte du texte. */
+function DeliveredIcon({ label }: { readonly label: string }) {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role="img"
+      aria-label={label}
+    >
+      <path d="M2.5 12.8l4.3 4.3L16 7.8M11.6 16.4l.7.7 9.2-9.3" />
+    </svg>
+  )
+}
+
 function shapeOf(first: boolean, last: boolean): keyof (typeof RADIUS)['mine'] {
   return first ? (last ? 'firstLast' : 'first') : last ? 'last' : 'middle'
 }
@@ -68,7 +111,9 @@ function Bubble({
   last,
   author,
   body,
+  receipt,
 }: MessageEntryProps & { readonly body: string | null }) {
+  const t = useMessages(messageMessages)
   const seal = sealOf(view.status)
   const side = mine ? 'mine' : 'theirs'
   const clip = first ? (mine ? 'bubble-clip-out' : 'bubble-clip-in') : ''
@@ -109,6 +154,8 @@ function Bubble({
         >
           {clockLabel(view.serverReceivedAt)}
           {seal !== null && <Sceau variant={SCEAU[seal]} size={13} />}
+          {mine && receipt === 'read' && <ReadIcon label={t('receiptRead')} />}
+          {mine && receipt === 'delivered' && <DeliveredIcon label={t('receiptDelivered')} />}
         </span>
       </div>
     </div>

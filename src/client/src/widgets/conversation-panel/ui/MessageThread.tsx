@@ -1,5 +1,5 @@
 import type { Conversation } from '@/entities/conversation'
-import { type ConversationMessages, threadItems } from '@/entities/message'
+import { type ConversationMessages, type ReceiptMark, threadItems } from '@/entities/message'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useNow } from '@/shared/lib'
 import { LoadErrorState } from '@/shared/ui'
@@ -13,6 +13,8 @@ interface MessageThreadProps {
   readonly conversation: Conversation
   readonly title: string
   readonly thread: ConversationMessages
+  /** NR-04 : « Distribué » ou « Lu » de ses messages, d'après les accusés vérifiés (ADR 0049, décision 13). */
+  readonly receipts: ReadonlyMap<string, ReceiptMark>
   /** KEY-51 : la clé en attente de chaque membre, la seule qu'« Accepter » peut adopter. */
   readonly pendingKeys: ReadonlyMap<string, Uint8Array>
   /** KEY-51 : accepte la clé montrée par un message `key_changed`. */
@@ -37,6 +39,7 @@ export function MessageThread({
   conversation,
   title,
   thread,
+  receipts,
   pendingKeys,
   onAccept,
   variant,
@@ -116,6 +119,7 @@ export function MessageThread({
               item={item}
               conversation={conversation}
               messages={messages}
+              receipts={receipts}
               lastKeyChange={lastKeyChange}
               onAccept={onAccept}
               variant={variant}

@@ -42,6 +42,28 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
   })
 
+  it('NR-04, maquette Conv-Ordinateur : sur son message, « Distribué » puis « Lu » après le sceau', async () => {
+    const delivered = await render(
+      <MessageEntry view={view('verified')} {...COMMON} mine receipt="delivered" />,
+    )
+    await expect.element(delivered.getByRole('img', { name: 'Distribué' })).toBeVisible()
+    expect(delivered.container.querySelector('[aria-label="Lu"]')).toBeNull()
+    await delivered.unmount()
+
+    const read = await render(
+      <MessageEntry view={view('verified')} {...COMMON} mine receipt="read" />,
+    )
+    await expect.element(read.getByRole('img', { name: 'Lu' })).toBeVisible()
+    expect(read.container.querySelector('[aria-label="Distribué"]')).toBeNull()
+  })
+
+  it('NR-04 : sans accusé vérifié, ni « Distribué » ni « Lu »', async () => {
+    const screen = await render(<MessageEntry view={view('verified')} {...COMMON} mine />)
+
+    await expect.element(screen.getByText('12 h 40')).toBeVisible()
+    expect(screen.container.querySelector('[aria-label="Lu"], [aria-label="Distribué"]')).toBeNull()
+  })
+
   it('7.7 : en attente, le sceau en pointillés et aucun texte', async () => {
     const screen = await render(<MessageEntry view={view('pending')} {...COMMON} />)
 

@@ -62,6 +62,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
   const messages: IMessagesApi = {
     history: () => Promise.reject(new Error('non attendu')),
     certificate: () => Promise.reject(new Error('non attendu')),
+    receipts: () => Promise.resolve([]),
     userKeys: (userId) =>
       Promise.resolve(userId === missingMember ? undefined : { certificate, subkeys: [] }),
   }

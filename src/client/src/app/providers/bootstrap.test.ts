@@ -43,10 +43,12 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     removeMember: { exclude: never },
     leaveGroup: { leave: never },
     sendMessage: { transmit: () => Promise.reject(new Error('non attendu')) },
+    sendReceipts: { send: () => Promise.resolve() },
     messages: {
       history: () => Promise.resolve({ items: [], next: null }),
       certificate: () => Promise.resolve(undefined),
       userKeys: () => Promise.resolve(undefined),
+      receipts: () => Promise.resolve([]),
     },
     realtime: {
       connect: () => () => undefined,

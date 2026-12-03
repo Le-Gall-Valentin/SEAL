@@ -60,6 +60,7 @@ async function mount() {
   const messages: IMessagesApi = {
     history,
     certificate: () => Promise.reject(new Error('non attendu')),
+    receipts: () => Promise.resolve([]),
     userKeys: (userId) => {
       keyReads.push(userId)
       return Promise.resolve(undefined)
@@ -268,6 +269,30 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
 
     await vi.waitFor(() => {
       expect(keyReads).toEqual(['u1'])
+    })
+  })
+
+  it('NR-05 : receipt.new ajoute les accusés relayés à ceux d’un message déjà lus', async () => {
+    const { realtime, client } = await mount()
+    const message = '0193a1b2-0000-7000-8000-000000000009'
+    client.setQueryData(['receipts', message], [])
+    const relayed = {
+      kind: 1,
+      messageId: message,
+      conversationId: '0193a1b2-0000-7000-8000-000000000003',
+      recipientId: '0192f7a1-ffff-7000-8000-00000000a11c',
+      recipientCertSerial: 'A'.repeat(22),
+      payloadHash: 'A'.repeat(43),
+      at: '2026-12-02T10:00:00Z',
+      signature: 'A'.repeat(86),
+    }
+
+    realtime.listener()?.onEvent({ type: 'receipt.new', receipts: [relayed] })
+
+    await vi.waitFor(() => {
+      expect(client.getQueryData(['receipts', message])).toEqual([
+        { ...relayed, at: Date.parse(relayed.at) },
+      ])
     })
   })
 

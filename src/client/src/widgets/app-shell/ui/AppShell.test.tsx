@@ -42,6 +42,7 @@ const listeners: RealtimeListener[] = []
 const messages: IMessagesApi = {
   history: () => Promise.resolve({ items: [], next: null }),
   certificate: () => Promise.resolve(undefined),
+  receipts: () => Promise.resolve([]),
   userKeys: () => Promise.resolve(undefined),
 }
 

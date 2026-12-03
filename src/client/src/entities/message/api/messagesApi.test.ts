@@ -115,3 +115,39 @@ describe('entities/message : adaptateur des messages (CNV-05, 14.3, API-02)', ()
     expect(calls).toEqual([`/api/v1/users/${USER_ID}/keys`])
   })
 })
+
+describe('entities/message : accusés d’un message (NR-05, ADR 0049 décision 13)', () => {
+  const MESSAGE = '0193a1b2-0000-7000-8000-000000000009'
+  const RECEIPT = {
+    kind: 2,
+    messageId: MESSAGE,
+    conversationId: CONVERSATION,
+    recipientId: USER_ID,
+    recipientCertSerial: B16,
+    payloadHash: B32,
+    at: '2026-12-02T10:00:00Z',
+    signature: B64,
+  }
+
+  it('NR-05 : les accusés se lisent, date en millisecondes', async () => {
+    response = { items: [RECEIPT] }
+    failure = undefined
+    calls.length = 0
+
+    await expect(messagesApi.receipts(MESSAGE)).resolves.toEqual([
+      { ...RECEIPT, at: Date.parse('2026-12-02T10:00:00Z') },
+    ])
+    expect(calls).toEqual([`/api/v1/messages/${MESSAGE}/receipts`])
+  })
+
+  it.each([
+    ['un type inconnu', { ...RECEIPT, kind: 3 }],
+    ['un champ en trop', { ...RECEIPT, x: 1 }],
+    ['une empreinte tronquée', { ...RECEIPT, payloadHash: 'AAAA' }],
+  ])('SEC-01 : %s est refusé', async (_name, receipt) => {
+    response = { items: [receipt] }
+    failure = undefined
+
+    await expect(messagesApi.receipts(MESSAGE)).rejects.toThrow()
+  })
+})

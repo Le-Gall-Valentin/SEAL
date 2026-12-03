@@ -5,6 +5,9 @@ import { defineMessages } from '@/shared/i18n'
 export const messageMessages = defineMessages({
   fr: {
     signatureInvalidTitle: 'Signature invalide — contenu masqué',
+    // Maquette Conv-Ordinateur : accusés de son message (NR-04).
+    receiptDelivered: 'Distribué',
+    receiptRead: 'Lu',
     signatureInvalidBefore: 'Ce message ne provient peut-être pas de ',
     signatureInvalidAfter: '. Il ne sera pas affiché.',
     signatureInvalidUnknown:

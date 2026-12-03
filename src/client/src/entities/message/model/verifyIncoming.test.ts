@@ -204,7 +204,10 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
   it('NR-04 : un message refusé ou en attente n’a ni empreinte à accuser ni destinataires', async () => {
     const refusedEntry = await openEntry(deps({ status: 'signature_invalid' }), item(1), CONV)
 
-    expect(present([refusedEntry], VIEW)[0]).toMatchObject({ payloadHash: null, recipientIds: null })
+    expect(present([refusedEntry], VIEW)[0]).toMatchObject({
+      payloadHash: null,
+      recipientIds: null,
+    })
     expect(pendingView(item(2))).toMatchObject({ payloadHash: null, recipientIds: null })
   })
 

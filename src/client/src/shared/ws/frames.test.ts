@@ -113,6 +113,35 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     })
   })
 
+  it('NR-03, ADR 0049 : msg.new transmet le jeton d’horodatage, opaque', () => {
+    const token = { messageId: UUID, signature: 'jeton' }
+
+    expect(
+      parseServerFrame(
+        JSON.stringify({
+          type: 'msg.new',
+          id: 's7',
+          payload: { ...relayed, timestampToken: token },
+        }),
+      ),
+    ).toMatchObject({ kind: 'event', event: { type: 'msg.new', timestampToken: token } })
+  })
+
+  it('NR-05, ADR 0049 : receipt.new porte de 1 à 50 accusés, opaques ici', () => {
+    const receipt = { kind: 2, messageId: UUID }
+
+    expect(
+      parseServerFrame(
+        JSON.stringify({ type: 'receipt.new', id: 's8', payload: { receipts: [receipt] } }),
+      ),
+    ).toEqual({ kind: 'event', event: { type: 'receipt.new', receipts: [receipt] } })
+    expect(
+      parseServerFrame(
+        JSON.stringify({ type: 'receipt.new', id: 's9', payload: { receipts: [] } }),
+      ),
+    ).toBeNull()
+  })
+
   it('KEY-34, ADR 0046 : key.changed porte le titulaire', () => {
     expect(
       parseServerFrame(

@@ -1,3 +1,4 @@
+import type { ReceiptMark } from '../model/receiptMarks'
 import type { MessageView } from '../model/verifyIncoming'
 
 /** Ce qu'un message du fil reçoit de son groupe (CDC 7.7, maquette Conv-Ordinateur). */
@@ -18,4 +19,6 @@ export interface MessageEntryProps {
   readonly gap?: { readonly from: number; readonly to: number } | null | undefined
   /** Ordinateur, tablette ou téléphone : le bloc rouge du téléphone est plus large (Conv-Telephone-Fil). */
   readonly variant?: 'large' | 'medium' | 'small' | undefined
+  /** NR-04 : sur son propre message, « Distribué » ou « Lu » d'après les accusés vérifiés (ADR 0049, décision 13). */
+  readonly receipt?: ReceiptMark | undefined
 }

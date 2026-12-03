@@ -27,6 +27,23 @@ const RECORDED_CERTIFICATE = z.strictObject({
   revokedAt: isoMillis.nullable(),
 })
 
+const UUID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+
+/** NR-04, SEC-01 : un accusé servi, strict (PROTOCOL.md 10.2) ; la date passe en millisecondes. */
+export const RECEIPT = z.strictObject({
+  kind: z.union([z.literal(1), z.literal(2)]),
+  messageId: UUID,
+  conversationId: UUID,
+  recipientId: UUID,
+  recipientCertSerial: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+  payloadHash: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  at: isoMillis,
+  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+})
+
+/** NR-05 : au plus un accusé par destinataire et par type ; un groupe compte 50 membres au plus. */
+const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })
+
 /** Rend `undefined` pour 404 KEY_NOT_FOUND ; toute autre erreur remonte telle quelle. */
 async function unlessNotFound<T>(pending: Promise<T>): Promise<T | undefined> {
   try {
@@ -55,6 +72,14 @@ function historyPath(conversationId: string, cursor: HistoryCursor): string {
 }
 
 export const messagesApi: IMessagesApi = {
+  receipts: async (messageId, signal) =>
+    (
+      await request(
+        `/api/v1/messages/${encodeURIComponent(messageId)}/receipts`,
+        RECEIPTS,
+        signal === undefined ? {} : { signal },
+      )
+    ).items,
   history: (conversationId, cursor, signal) =>
     request(
       historyPath(conversationId, cursor),
