@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import type { ServedCertificate } from '@/shared/crypto'
 import type { IMessagesApi, RecordedCertificate } from '../api/IMessagesApi'
 import { certificateKey } from './messageCache'
 
@@ -30,4 +31,12 @@ export async function readCertificate(
     staleTime: Number.POSITIVE_INFINITY,
   })
   return recorded ?? undefined
+}
+
+/** Le certificat signé, tel que l'Autorité l'a émis, et à part la révocation que le serveur sert avec lui. */
+export function splitRevocation({ revokedAt, ...certificate }: RecordedCertificate): {
+  readonly certificate: ServedCertificate
+  readonly revokedAt: number | null
+} {
+  return { certificate, revokedAt }
 }

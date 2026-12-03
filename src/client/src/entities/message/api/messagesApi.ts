@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { CERTIFICATE, isoMillis, OWN_KEYS } from '@/entities/keyring/@x/message'
-import { PAGE_LIMIT, request } from '@/shared/api'
+import { CERTIFICATE, OWN_KEYS } from '@/entities/keyring/@x/message'
+import { base64url, isoMillis, lowercaseUuid, PAGE_LIMIT, request } from '@/shared/api'
 import { ApiError } from '@/shared/lib'
-import type { HistoryCursor, IMessagesApi } from './IMessagesApi'
+import type { HistoryCursor, IMessagesApi, ReceiptView } from './IMessagesApi'
 
 /**
  * CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope, timestampToken}` ; l'enveloppe et le jeton (NR-03, ADR
@@ -27,7 +27,7 @@ const RECORDED_CERTIFICATE = z.strictObject({
   revokedAt: isoMillis.nullable(),
 })
 
-const UUID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+const UUID = lowercaseUuid
 
 /** NR-04, SEC-01 : un accusé servi, strict (PROTOCOL.md 10.2) ; la date passe en millisecondes. */
 export const RECEIPT = z.strictObject({
@@ -35,11 +35,19 @@ export const RECEIPT = z.strictObject({
   messageId: UUID,
   conversationId: UUID,
   recipientId: UUID,
-  recipientCertSerial: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
-  payloadHash: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  recipientCertSerial: base64url(16),
+  payloadHash: base64url(32),
   at: isoMillis,
-  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+  signature: base64url(64),
 })
+
+/** NR-05, SEC-01 : accusés de `receipt.new`, lus strictement un par un ; un accusé hors schéma est écarté. */
+export function parseRelayedReceipts(relayed: readonly unknown[]): ReceiptView[] {
+  return relayed.flatMap((raw) => {
+    const parsed = RECEIPT.safeParse(raw)
+    return parsed.success ? [parsed.data] : []
+  })
+}
 
 /** NR-05 : au plus un accusé par destinataire et par type ; un groupe compte 50 membres au plus. */
 const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })

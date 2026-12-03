@@ -33,8 +33,11 @@ const LOWERCASE_UUID = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 
-/** CDC 7.7, étape 1 : schéma de l'enveloppe, sans champ inconnu ; les octets sont relus ensuite par `sized`. */
-const EnvelopeSchema = z.strictObject({
+/**
+ * CDC 7.7, étape 1 : schéma de l'enveloppe, sans champ inconnu ; les octets sont relus ensuite par `sized`. Interne à
+ * shared/crypto : le jeton d'horodatage (NR-03) s'en sert aussi.
+ */
+export const EnvelopeSchema = z.strictObject({
   v: z.literal(1),
   suite: z.literal(MESSAGE_SUITE),
   messageId: LOWERCASE_UUID,
@@ -224,10 +227,6 @@ export function decodeEnvelope(envelope: unknown): DecodedEnvelope {
 }
 
 /**
- * Étapes 3 et 4 : l'encapsulation pour soi, dont la sous-clé est dans le trousseau, ouverte par HPKE (sinon
- * `undecryptable`) ; puis `Plaintext` déchiffré par AES-GCM sous l'AAD (sinon `integrity_failed`).
- */
-/**
  * Étape 3 : la CEK du message, rouverte par la sous-clé du trousseau désignée par sa propre encapsulation ; sans
  * encapsulation ni sous-clé, ou encapsulation altérée, `undecryptable`. Interne à shared/crypto : la preuve (NR-06) la
  * réutilise, et l'appelant l'efface après usage.
@@ -261,6 +260,10 @@ export async function unwrapCek(
   }
 }
 
+/**
+ * Étapes 3 et 4 : l'encapsulation pour soi, dont la sous-clé est dans le trousseau, ouverte par HPKE (sinon
+ * `undecryptable`) ; puis `Plaintext` déchiffré par AES-GCM sous l'AAD (sinon `integrity_failed`).
+ */
 async function decrypted(
   keyring: Keyring,
   envelope: DecodedEnvelope,

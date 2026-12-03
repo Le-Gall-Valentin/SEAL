@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
-import type { ReceiptView } from '../api/IMessagesApi'
-import { receiptsKey, receiveRelayedReceipts } from './receiptsCache'
+import type { IMessagesApi, ReceiptView } from '../api/IMessagesApi'
+import { readReceipts, receiptsKey, receiveRelayedReceipts } from './receiptsCache'
 
 const MESSAGE = '0193a1b2-0000-7000-8000-000000000009'
 const RELAYED = {
@@ -38,5 +38,48 @@ describe('entities/message : accusés relayés (NR-05, receipt.new)', () => {
 
     expect(client.getQueryData(receiptsKey(MESSAGE))).toEqual([])
     expect(client.getQueryData(receiptsKey('0193a1b2-0000-7000-8000-00000000000a'))).toBeUndefined()
+  })
+
+  it('NR-05, TRN-15 : un accusé relayé pendant la première lecture des accusés s’ajoute à ce qu’elle rend', async () => {
+    const client = new QueryClient()
+    let answer: (items: readonly ReceiptView[]) => void = () => undefined
+    const api = {
+      receipts: () =>
+        new Promise<readonly ReceiptView[]>((resolve) => {
+          answer = resolve
+        }),
+    } as unknown as IMessagesApi
+    const reading = client.query({
+      queryKey: receiptsKey(MESSAGE),
+      queryFn: ({ signal }) => readReceipts(client, api, MESSAGE, signal),
+    })
+    await Promise.resolve()
+
+    receiveRelayedReceipts(client, [RELAYED])
+    answer([])
+
+    expect(await reading).toEqual([{ ...RELAYED, at: Date.parse(RELAYED.at) }])
+  })
+
+  it('NR-05 : un accusé relayé et aussi rendu par la lecture ne compte qu’une fois', async () => {
+    const client = new QueryClient()
+    const read = { ...RELAYED, at: Date.parse(RELAYED.at) } as ReceiptView
+    let answer: (items: readonly ReceiptView[]) => void = () => undefined
+    const api = {
+      receipts: () =>
+        new Promise<readonly ReceiptView[]>((resolve) => {
+          answer = resolve
+        }),
+    } as unknown as IMessagesApi
+    const reading = client.query({
+      queryKey: receiptsKey(MESSAGE),
+      queryFn: ({ signal }) => readReceipts(client, api, MESSAGE, signal),
+    })
+    await Promise.resolve()
+
+    receiveRelayedReceipts(client, [RELAYED])
+    answer([read])
+
+    expect(await reading).toEqual([read])
   })
 })

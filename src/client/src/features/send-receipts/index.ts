@@ -5,4 +5,4 @@ export {
   type OutgoingReceipt,
 } from './api/sendReceiptsApi'
 export { SendReceiptsApiProvider } from './model/sendReceiptsPort'
-export { useReceiptSender } from './model/useReceiptSender'
+export { usePreviewReceipts, useReceiptSender } from './model/useReceiptSender'

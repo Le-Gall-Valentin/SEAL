@@ -1,7 +1,5 @@
 import type { MessageStatus, MessageView } from '@/entities/message'
-
-/** NR-04 : 1 DELIVERED (déchiffré et vérifié), 2 READ (affiché). */
-export type ReceiptKind = 1 | 2
+import type { ReceiptKind } from '@/shared/crypto'
 
 /** Un accusé à envoyer, pour un message dont la signature est vérifiée. */
 export interface DueReceipt {

@@ -4,7 +4,7 @@ import { equalBytes } from './bytes'
 import { bytes, struct, u64, uuid } from './canonical'
 import { verifyEd25519 } from './ed25519'
 import { envelopeHash } from './envelopeHash'
-import type { EnvelopeWire } from './messageFormat'
+import { EnvelopeSchema } from './openMessage'
 
 /**
  * NR-03 : champs du jeton d'horodatage signé par l'Autorité (CDC 9, PROTOCOL.md section 8, ADR 0049). Dates en
@@ -87,11 +87,13 @@ export async function verifyTimestampToken(
     return false
   }
   const token = parsed.data
-  const envelope = expected.envelope as EnvelopeWire
+  const wire = EnvelopeSchema.safeParse(expected.envelope)
+  if (!wire.success) {
+    return false
+  }
+  const envelope = wire.data
   const serverReceivedAt = Date.parse(token.serverReceivedAt)
   if (
-    typeof expected.envelope !== 'object' ||
-    expected.envelope === null ||
     token.messageId !== envelope.messageId ||
     token.conversationId !== envelope.conversationId ||
     token.senderId !== envelope.senderId ||

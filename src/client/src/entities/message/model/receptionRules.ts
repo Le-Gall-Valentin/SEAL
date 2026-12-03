@@ -142,3 +142,11 @@ export function statusOf(steps: ReceptionSteps): MessageStatus {
   }
   return steps.clock === 'clock_skew' ? 'clock_skew' : 'verified'
 }
+
+/** KEY-14, ADR 0049 (décisions 8 et 22) : la plus ancienne des deux révocations connues, ou `null`. */
+export function earliestRevocation(served: number | null, listed: number | null): number | null {
+  if (served === null) {
+    return listed
+  }
+  return listed === null ? served : Math.min(served, listed)
+}

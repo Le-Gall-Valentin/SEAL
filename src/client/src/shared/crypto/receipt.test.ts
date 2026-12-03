@@ -109,10 +109,14 @@ describe('NR-04, ADR 0049 (décision 13) : un accusé ne compte qu’avec le cer
   }
 
   it('NR-04 : certificat de Bob signé par l’Autorité, valable et non révoqué à la date de l’accusé : accepté', async () => {
-    expect(await verifyReceiptFrom(store, served, recipient, payloadHash)).toBe(true)
+    // ADR 0049 (décision 22) : la clé qui a signé, à comparer au registre des contacts.
+    expect(await verifyReceiptFrom(store, served, recipient, payloadHash)).toEqual({
+      certSerial: fromBase64Url(certificate.serial),
+      ikPublic: fromBase64Url(certificate.ikPublic),
+    })
   })
 
-  it.each<[string, () => Promise<boolean>]>([
+  it.each<[string, () => Promise<unknown>]>([
     [
       'révoqué avant l’accusé',
       () =>
@@ -159,7 +163,7 @@ describe('NR-04, ADR 0049 (décision 13) : un accusé ne compte qu’avec le cer
         ),
     ],
   ])('NR-04 : un certificat %s refuse l’accusé', async (_name, verify) => {
-    expect(await verify()).toBe(false)
+    expect(await verify()).toBeNull()
   })
 
   function bobKey(): Uint8Array {

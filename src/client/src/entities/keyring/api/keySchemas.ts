@@ -1,18 +1,5 @@
 import { z } from 'zod'
-
-/** Base64url sans remplissage d'exactement `bytes` octets ; shared/crypto en vérifie ensuite la forme canonique. */
-export const base64url = (bytes: number) =>
-  z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${String(Math.ceil((bytes * 4) / 3))}}$`))
-
-/**
- * ISO 8601 en UTC, à la milliseconde au plus, converti en millisecondes Unix : les structures signées portent des
- * millisecondes, et une précision plus fine ne se retrouverait pas dans la signature.
- */
-export const isoMillis = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/)
-  .transform((text) => Date.parse(text))
-  .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
+import { base64url, isoMillis } from '@/shared/api'
 
 const KEM = z.literal('DHKEM-X25519-HKDF-SHA256')
 

@@ -4,7 +4,7 @@ import { type ServedCertificate, verifyCertificate } from './certificate'
 import { bytes, struct, u64, u8, uuid } from './canonical'
 import { verifyEd25519 } from './ed25519'
 import { type Keyring, signWithIdentity } from './keyring'
-import type { KeyStore } from './keystore'
+import type { KeyStore, ObservedKey } from './keystore'
 
 /** NR-04 : 1 DELIVERED (déchiffré et vérifié), 2 READ (affiché). */
 export type ReceiptKind = 1 | 2
@@ -111,21 +111,22 @@ export interface RecipientCertificate {
 }
 
 /**
- * NR-04, ADR 0049 (décision 13) : l'émetteur ne croit un accusé que si le certificat qui le vérifie est celui du
+ * NR-04, ADR 0049 (décisions 13 et 22) : la clé qui a signé l'accusé, si le certificat qui le vérifie est celui du
  * destinataire, signé par l'Autorité épinglée, valable et non révoqué à la date de l'accusé, et si sa signature porte
- * sur le `SignedPayload` envoyé. Un serveur compromis ne peut donc pas fabriquer un « Lu ». Tout écart donne faux.
+ * sur le `SignedPayload` envoyé ; sinon `null`. L'appelant compare cette clé au registre des contacts : l'Autorité seule
+ * ne suffit pas, un serveur compromis pouvant émettre un certificat neuf.
  */
 export async function verifyReceiptFrom(
   store: KeyStore,
   receipt: ServedReceipt,
   recipient: RecipientCertificate,
   expectedPayloadHash: Uint8Array,
-): Promise<boolean> {
+): Promise<ObservedKey | null> {
   if (
     recipient.certificate.serial !== receipt.recipientCertSerial ||
     (recipient.revokedAt !== null && recipient.revokedAt <= receipt.at)
   ) {
-    return false
+    return null
   }
   try {
     const verified = await verifyCertificate(
@@ -135,8 +136,10 @@ export async function verifyReceiptFrom(
       receipt.at,
       0,
     )
-    return await verifyReceipt(receipt, verified.ikPublic, expectedPayloadHash)
+    return (await verifyReceipt(receipt, verified.ikPublic, expectedPayloadHash))
+      ? { certSerial: verified.serial, ikPublic: verified.ikPublic }
+      : null
   } catch {
-    return false
+    return null
   }
 }

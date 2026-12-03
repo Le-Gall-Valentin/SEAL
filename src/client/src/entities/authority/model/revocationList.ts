@@ -5,7 +5,7 @@ import { type KeyStore, type VerifiedCrl, verifyCrl } from '@/shared/crypto'
 import { useKeyStore } from '@/entities/keyring/@x/authority'
 import type { IAuthorityApi } from '../api/IAuthorityApi'
 import { useAuthorityApi } from './authorityApiPort'
-import { AUTHORITY_QUERY_KEY } from './useAuthorityCheck'
+import { blockOnInvalidList } from './authorityState'
 
 export const REVOCATION_LIST_KEY = ['authority', 'crl'] as const
 
@@ -19,10 +19,23 @@ export class InvalidRevocationListError extends Error {
   override readonly name = 'InvalidRevocationListError'
 }
 
+/** La liste vérifiée et l'heure de l'appareil à sa lecture (ADR 0049, décision 21). */
+interface ReadList {
+  readonly crl: VerifiedCrl
+  readonly readAt: number
+}
+
+/** ADR 0049 (décision 21) : fraîche pendant sa durée signée, comptée sur l'horloge de l'appareil depuis sa lecture. */
+function fresh(read: ReadList, now: number): boolean {
+  return now >= read.readAt && now - read.readAt < read.crl.nextUpdate - read.crl.issuedAt
+}
+
 /**
- * KEY-13, ADR 0049 (décisions 7 et 8) : la liste de révocation vérifiée. Gardée en cache jusqu'à son `nextUpdate` ;
- * absente ou périmée, elle ne se relit qu'après une action de moins d'une minute (`recent`, AUTH-52), sinon
- * {@link StaleRevocationListError}. Une liste mal signée marque l'Autorité `invalid`, ce qui bloque l'application.
+ * KEY-13, ADR 0049 (décisions 7, 8, 18 et 21) : la liste de révocation vérifiée, lue quand une vérification en a
+ * besoin. Gardée en cache pendant sa durée signée, comptée depuis sa lecture sur l'horloge de l'appareil (une horloge
+ * décalée ne la rend pas périmée) ; absente ou périmée, elle ne se relit qu'après une action de moins d'une minute
+ * (`recent`, AUTH-52), sinon {@link StaleRevocationListError}. Une liste mal signée marque l'Autorité `invalid`, ce qui
+ * bloque l'application pour toute la page.
  */
 export async function readRevocationList(
   client: QueryClient,
@@ -31,33 +44,35 @@ export async function readRevocationList(
   recent: boolean,
   now: number,
 ): Promise<VerifiedCrl> {
-  const cached = client.getQueryData<VerifiedCrl>(REVOCATION_LIST_KEY)
-  if (cached !== undefined && now < cached.nextUpdate) {
-    return cached
+  const cached = client.getQueryData<ReadList>(REVOCATION_LIST_KEY)
+  if (cached !== undefined && fresh(cached, now)) {
+    return cached.crl
   }
   if (!recent) {
     throw new StaleRevocationListError()
   }
-  const crl = await client.query({
+  const read = await client.query({
     queryKey: REVOCATION_LIST_KEY,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }): Promise<ReadList> => {
       const authority = await store.loadAuthority()
       if (authority === undefined) {
         throw new StaleRevocationListError()
       }
       const verified = await verifyCrl(await api.fetchRevocationList(signal), authority)
       if (verified === undefined) {
-        client.setQueryData(AUTHORITY_QUERY_KEY, 'invalid')
+        blockOnInvalidList(client)
         throw new InvalidRevocationListError()
       }
-      return verified
+      return { crl: verified, readAt: now }
     },
     staleTime: 0,
+    // Audit F5 : sans écran qui l'observe, TanStack la supprimerait après cinq minutes ; elle vaut une heure.
+    gcTime: Number.POSITIVE_INFINITY,
   })
-  if (now >= crl.nextUpdate) {
+  if (!fresh(read, now)) {
     throw new StaleRevocationListError()
   }
-  return crl
+  return read.crl
 }
 
 /** KEY-13 : la lecture ci-dessus, liée au cache, au port et au trousseau de l'application. */

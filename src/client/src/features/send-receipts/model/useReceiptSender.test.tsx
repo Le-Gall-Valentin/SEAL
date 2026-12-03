@@ -8,7 +8,7 @@ import type { Keyring, KeyStore } from '@/shared/crypto'
 import { ClockProvider } from '@/shared/lib'
 import type { ISendReceiptsApi, OutgoingReceipt } from '../api/sendReceiptsApi'
 import { SendReceiptsApiProvider } from './sendReceiptsPort'
-import { useReceiptSender } from './useReceiptSender'
+import { usePreviewReceipts, useReceiptSender } from './useReceiptSender'
 
 // NR-04 : la signature est éprouvée dans shared/crypto ; ici, l'accusé signé dit ce qui a été demandé.
 vi.mock('@/shared/crypto', async (original) => ({
@@ -25,7 +25,7 @@ const START = 1_764_400_000_000
 
 function view(serverSeq: number, senderId = BOB): MessageView {
   return {
-    messageId: `0193a1b2-0000-7000-8000-00000000000${String(serverSeq)}`,
+    messageId: `0193a1b2-0000-7000-8000-${String(serverSeq).padStart(12, '0')}`,
     serverSeq,
     serverReceivedAt: START,
     status: 'verified',
@@ -156,5 +156,80 @@ describe('features/send-receipts : le lecteur accuse ses messages (NR-04, ADR 00
     await expect.poll(() => batches.length, { timeout: 5_000 }).toBe(4)
     await new Promise((resolve) => setTimeout(resolve, 1_000))
     expect(batches).toHaveLength(4)
+  })
+
+  it('NR-04, ADR 0049 (décision 10) : 51 accusés partent en deux lots, de 50 puis de 1', async () => {
+    const { batches, wrapper } = setup()
+    const messages = Array.from({ length: 51 }, (_, index) => view(index + 1))
+
+    await renderHook(
+      () => {
+        useReceiptSender(CONV, messages, ME, null)
+      },
+      { wrapper },
+    )
+
+    await expect.poll(() => batches.map((batch) => batch.length)).toEqual([50, 1])
+  })
+
+  it('NR-04 (audit F15) : ce qu’un compte a accusé n’empêche pas un autre compte du même onglet d’accuser', async () => {
+    const { batches, wrapper } = setup()
+    const OTHER = '0192f7a1-0000-7000-8000-0000000000c1'
+    const message = { ...view(1), recipientIds: [ME, BOB, OTHER] }
+    const first = await renderHook(
+      () => {
+        useReceiptSender(CONV, [message], ME, null)
+      },
+      { wrapper },
+    )
+    await expect.poll(() => batches.length).toBe(1)
+    await first.unmount()
+
+    await renderHook(
+      () => {
+        useReceiptSender(CONV, [message], OTHER, null)
+      },
+      { wrapper },
+    )
+
+    await expect.poll(() => batches.length).toBe(2)
+  })
+
+  it('NR-04, ADR 0049 (décision 19) : une horloge d’appareil en retard date l’accusé de l’arrivée signée du message', async () => {
+    const { batches, clock, wrapper } = setup()
+    clock.at = START - 10_000
+
+    await renderHook(
+      () => {
+        useReceiptSender(CONV, [view(1)], ME, null)
+      },
+      { wrapper },
+    )
+
+    await expect.poll(() => batches[0]?.[0]?.at).toBe(START)
+  })
+
+  it('NR-04, ADR 0049 (décision 17) : le dernier message vérifié d’un aperçu reçoit DELIVERED, jamais READ', async () => {
+    const { batches, wrapper } = setup()
+    const OTHER_CONV = '0193a1b2-0000-7000-8000-0000000000dd'
+    const previews = new Map([
+      [CONV, view(1)],
+      [OTHER_CONV, view(2)],
+      ['mien', view(3, ME)],
+    ])
+
+    await renderHook(
+      () => {
+        usePreviewReceipts(previews, ME)
+      },
+      { wrapper },
+    )
+
+    await expect
+      .poll(() => batches.flat().map((receipt) => [receipt.kind, receipt.conversationId]))
+      .toEqual([
+        [1, CONV],
+        [1, OTHER_CONV],
+      ])
   })
 })

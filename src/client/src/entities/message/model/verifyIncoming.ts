@@ -10,6 +10,7 @@ import {
 } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
 import {
+  earliestRevocation,
   judgeClock,
   judgeRecipients,
   type MembershipPeriod,
@@ -148,8 +149,9 @@ function refused(item: StoredEnvelope, messageId: string, status: MessageRejecti
 
 /**
  * CDC 7.7, étapes 1 et 3 à 7, et 10 : vérifie le jeton d'horodatage (NR-03), charge le certificat de l'émetteur par
- * son numéro de série (étape 6, révocation du serveur ou de la CRL jugée à `serverReceivedAt`), ouvre l'enveloppe, consulte le registre des contacts (KEY-50, KEY-51) et juge
- * l'horloge. Échoue fermé : sans certificat lisible, aucune ouverture.
+ * son numéro de série (étape 6, révocation du serveur ou de la CRL jugée à `serverReceivedAt`), ouvre l'enveloppe,
+ * consulte le registre des contacts (KEY-50, KEY-51) et juge l'horloge. Échoue fermé : sans certificat lisible, aucune
+ * ouverture.
  */
 export async function openEntry(
   deps: OpenDeps,
@@ -171,7 +173,7 @@ export async function openEntry(
     return refused(item, messageId, 'signature_invalid')
   }
   const { revokedAt: servedRevokedAt, ...senderCertificate } = recorded
-  const revokedAt = earliest(servedRevokedAt, await deps.revocation(serial))
+  const revokedAt = earliestRevocation(servedRevokedAt, await deps.revocation(serial))
   const result = await (deps.open ?? openMessage)(deps.store, deps.keyring, item.envelope, {
     senderCertificate,
     receivedAt: item.serverReceivedAt,
@@ -219,14 +221,6 @@ export async function openEntry(
       payloadHash: message.payloadHash,
     },
   }
-}
-
-/** KEY-14, ADR 0049 (décision 8) : la plus ancienne des deux révocations connues, ou `null`. */
-function earliest(served: number | null, listed: number | null): number | null {
-  if (served === null) {
-    return listed
-  }
-  return listed === null ? served : Math.min(served, listed)
 }
 
 /** La vue lue de la conversation : ses périodes et le `serverSeq` jusqu'où elles valent (ADR 0046). */

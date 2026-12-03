@@ -12,6 +12,7 @@ import type { MessageView } from './verifyIncoming'
 vi.mock('@/shared/crypto', async (original) => ({
   ...(await original<typeof import('@/shared/crypto')>()),
   verifyReceiptFrom: (await import('./testing/fakeOpen')).fakeVerifyReceiptFrom,
+  verifyCrl: (await import('./testing/fakeOpen')).fakeVerifyCrl,
 }))
 
 const MESSAGE = '0193a1b2-0000-7000-8000-000000000001'

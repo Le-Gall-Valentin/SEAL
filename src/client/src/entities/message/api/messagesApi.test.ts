@@ -7,7 +7,8 @@ let response: unknown
 let failure: Error | undefined
 
 // Doublure de shared/api fidèle à request() : la réponse passe par le schéma de l'adaptateur (SEC-01).
-vi.mock('@/shared/api', () => ({
+vi.mock('@/shared/api', async (original) => ({
+  ...(await original<typeof import('@/shared/api')>()),
   PAGE_LIMIT: 50,
   request: (path: string, schema: z.ZodType) => {
     calls.push(path)

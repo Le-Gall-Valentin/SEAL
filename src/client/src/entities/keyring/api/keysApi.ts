@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { request, requestNoContent } from '@/shared/api'
+import { base64url, request, requestNoContent } from '@/shared/api'
 import { ApiError } from '@/shared/lib'
 import type { IKeysApi, SubkeyBody } from './IKeysApi'
-import { base64url, CERTIFICATE, CHALLENGE, OWN_KEYS } from './keySchemas'
+import { CERTIFICATE, CHALLENGE, OWN_KEYS } from './keySchemas'
 
 /** ADR 0025, point 6 : blob de 16 octets à 32 Kio. */
 const VAULT = z.strictObject({

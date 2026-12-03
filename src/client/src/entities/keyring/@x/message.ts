@@ -3,4 +3,4 @@
 export type { CertificateView, OwnKeysView } from '../api/IKeysApi'
 // KeyStoreProvider : réservé aux tests du moteur, qui fournissent leur trousseau ; le code n'utilise que useKeyStore.
 export { KeyStoreProvider, useKeyStore } from '../model/keyStorePort'
-export { CERTIFICATE, isoMillis, OWN_KEYS } from '../api/keySchemas'
+export { CERTIFICATE, OWN_KEYS } from '../api/keySchemas'

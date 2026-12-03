@@ -15,9 +15,17 @@ import { ConversationList } from './ConversationList'
 
 // CNV-04 : les aperçus viennent du moteur de l'entité message, éprouvé dans sa tranche ; ici, ce qu'il rend.
 const previews = vi.hoisted(() => ({ map: new Map<string, unknown>() }))
+const accused = vi.hoisted(() => ({ calls: [] as unknown[][] }))
 vi.mock('@/entities/message', async (original) => ({
   ...(await original<typeof import('@/entities/message')>()),
   useConversationPreviews: () => previews.map,
+}))
+
+// NR-04 : l'envoi des accusés est éprouvé dans features/send-receipts ; ici, la liste lui confie ses aperçus.
+vi.mock('@/features/send-receipts', () => ({
+  usePreviewReceipts: (...args: unknown[]) => {
+    accused.calls.push(args)
+  },
 }))
 
 /** Lundi 30 novembre 2026, 14 h, heure locale. */
@@ -132,6 +140,8 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
 
     const skiRow = screen.getByRole('link', { name: /Ski du dimanche/ })
     await expect.element(skiRow).toBeVisible()
+    // NR-04, ADR 0049 (décision 17) : les aperçus vérifiés reçoivent leur DELIVERED depuis la liste.
+    expect(accused.calls.at(-1)).toEqual([previews.map, ME])
     expect(skiRow.element().textContent.replace(/[\u2068\u2069]/g, '')).toContain(
       'Camille : Rappel : remise du rapport',
     )

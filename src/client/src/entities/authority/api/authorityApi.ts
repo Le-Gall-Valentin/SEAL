@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { isoMillis } from '@/entities/keyring/@x/authority'
-import { request } from '@/shared/api'
+import { base64url, isoMillis, request } from '@/shared/api'
 import type { IAuthorityApi } from './IAuthorityApi'
 
 /**
@@ -8,8 +7,8 @@ import type { IAuthorityApi } from './IAuthorityApi'
  * en hexadécimal majuscule ; leur cohérence est vérifiée par shared/crypto avant tout épinglage (ADR 0027, point 5).
  */
 const AUTHORITY = z.strictObject({
-  publicKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  keyId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+  publicKey: base64url(32),
+  keyId: base64url(8),
   fingerprint: z.string().regex(/^[0-9A-F]{64}$/),
 })
 
@@ -22,12 +21,12 @@ const REVOCATION_LIST = z.strictObject({
   nextUpdate: isoMillis,
   revoked: z.array(
     z.strictObject({
-      serial: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+      serial: base64url(16),
       revokedAt: isoMillis,
       reason: z.int().min(0).max(255),
     }),
   ),
-  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+  signature: base64url(64),
 })
 
 /** Adaptateur HTTP du port IAuthorityApi. */

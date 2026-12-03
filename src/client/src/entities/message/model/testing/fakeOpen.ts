@@ -84,9 +84,15 @@ export function fakeVerifyCrl(served: {
 }
 
 /** Doublure de verifyReceiptFrom (NR-04) : un accusé de signature « forged » est refusé, tout autre accepté. */
+/** NR-04 : la clé de Bob qui signe ses accusés factices, ou rien pour la signature « forged ». */
+export const BOB_RECEIPT_KEY = {
+  certSerial: new Uint8Array(16),
+  ikPublic: new Uint8Array(32).fill(0x0b),
+}
+
 export function fakeVerifyReceiptFrom(
   _store: unknown,
   receipt: { readonly signature: string },
-): Promise<boolean> {
-  return Promise.resolve(receipt.signature !== 'forged')
+): Promise<typeof BOB_RECEIPT_KEY | null> {
+  return Promise.resolve(receipt.signature === 'forged' ? null : BOB_RECEIPT_KEY)
 }
