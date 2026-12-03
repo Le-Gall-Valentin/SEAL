@@ -11,7 +11,10 @@
 - vectors/hkdf-rfc5869.json et vectors/x25519-rfc7748.json : vecteurs officiels de HKDF-SHA256 (RFC 5869, annexe A,
   cas 1 à 3) et de X25519 (RFC 7748, section 6.1) (QA-01, ADR 0027) ;
 - vectors/envelope.json : enveloppe d'un message, encapsulations HPKE et falsifications (PROTOCOL.md, section 6 ;
-  CDC 7, QA-02 à QA-04, ADR 0030).
+  CDC 7, QA-02 à QA-04, ADR 0030) ;
+- vectors/non-repudiation.json : jeton d'horodatage, liste de révocation et accusé signé (PROTOCOL.md, sections 8 à 10 ;
+  CDC 9, NR-03, NR-04, KEY-13, ADR 0049) ;
+- vectors/proof.json : fichier de preuve du message de envelope.json (PROTOCOL.md, section 11 ; NR-06, ADR 0049).
 
 Troisième implémentation, indépendante de Java et de TypeScript : les deux suites de tests relisent ces
 vecteurs, aucune ne se valide elle-même. Bibliothèque standard de Python, plus `cryptography` pour signer en
@@ -46,6 +49,9 @@ VAULT_OUTPUT = PROTOCOL_DIR / "vectors" / "vault.json"
 HKDF_OUTPUT = PROTOCOL_DIR / "vectors" / "hkdf-rfc5869.json"
 X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
+NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
+PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
+PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -1955,6 +1961,303 @@ def build_envelope() -> str:
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
 
 
+# ---------------------------------------------------------------------------------------------
+# Non-répudiation (CDC 9, KEY-13 ; PROTOCOL.md sections 8 à 10 ; ADR 0049) : jeton d'horodatage signé par l'Autorité,
+# liste de révocation signée et accusé signé par le destinataire. Le message est celui de envelope.json.
+# ---------------------------------------------------------------------------------------------
+
+RECIPIENT_SERIAL = bytes(range(0x30, 0x40))  # certificat de Bob, signataire « other »
+REVOKED_SERIAL = bytes(range(0xE0, 0xF0))
+SERVER_SEQ = 42
+HOUR_MS = 3_600_000  # KEY-13 : une CRL vaut une heure
+RECEIPT_KINDS = {"DELIVERED": 1, "READ": 2}
+REASON_SUPERSEDED = 4  # X.509, CRLReason superseded (KEY-12, KEY-34)
+REASON_CESSATION = 5  # X.509, CRLReason cessationOfOperation (suppression du compte, ACC-07)
+
+
+def timestamp_struct(f: dict) -> dict:
+    return STRUCT(
+        "SEAL-tsa-v1",
+        UUID(f["messageId"]),
+        UUID(f["conversationId"]),
+        UUID(f["senderId"]),
+        BYTES(from_b64url(f["envelopeHash"])),
+        U64(int(f["serverReceivedAt"])),
+        U64(int(f["serverSeq"])),
+    )
+
+
+def crl_struct(f: dict) -> dict:
+    """Les entrées sont triées par octets de `serial` à l'encodage : l'ordre donné ne compte pas (ADR 0049)."""
+    entries = sorted(f["revoked"], key=lambda entry: from_b64url(entry["serial"]))
+    return STRUCT(
+        "SEAL-crl-v1",
+        U64(int(f["issuedAt"])),
+        U64(int(f["nextUpdate"])),
+        LIST(
+            *[
+                CONCAT(BYTES(from_b64url(entry["serial"])), U64(int(entry["revokedAt"])), U8(entry["reason"]))
+                for entry in entries
+            ]
+        ),
+    )
+
+
+def receipt_struct(f: dict) -> dict:
+    return STRUCT(
+        "SEAL-receipt-v1",
+        U8(f["kind"]),
+        UUID(f["messageId"]),
+        UUID(f["conversationId"]),
+        UUID(f["recipientId"]),
+        BYTES(from_b64url(f["recipientCertSerial"])),
+        BYTES(from_b64url(f["payloadHash"])),
+        U64(int(f["at"])),
+    )
+
+
+STRUCTURES.update({"timestampToken": timestamp_struct, "crl": crl_struct, "receipt": receipt_struct})
+
+
+def reference_message() -> tuple[dict, bytes]:
+    """Le message principal de envelope.json : son enveloppe visible et les octets de son SignedPayload."""
+    fields = signed_payload_fields()
+    signed_payload = encode(signed_payload_struct(fields))
+    sealed = seal_message(message_header(), signed_payload, sign(IK_SEED, signed_payload), fields["recipientIds"],
+                          "message", cek=MESSAGE_CEK, nonce=MESSAGE_NONCE)
+    return sealed["envelope"], signed_payload
+
+
+def timestamp_fields(envelope: dict, **changes) -> dict:
+    fields = {
+        "messageId": envelope["messageId"],
+        "conversationId": envelope["conversationId"],
+        "senderId": envelope["senderId"],
+        "envelopeHash": b64url(envelope_hash(envelope)),
+        "serverReceivedAt": str(RECEIVED_AT),
+        "serverSeq": str(SERVER_SEQ),
+    }
+    fields.update(changes)
+    return fields
+
+
+def crl_fields(revoked: list[dict]) -> dict:
+    issued_at = RECEIVED_AT + DAY_MS
+    return {"issuedAt": str(issued_at), "nextUpdate": str(issued_at + HOUR_MS), "revoked": revoked}
+
+
+def receipt_fields(envelope: dict, signed_payload: bytes, label: str, **changes) -> dict:
+    fields = {
+        "kind": RECEIPT_KINDS[label],
+        "messageId": envelope["messageId"],
+        "conversationId": envelope["conversationId"],
+        "recipientId": VICTIM_ID,
+        "recipientCertSerial": b64url(RECIPIENT_SERIAL),
+        "payloadHash": b64url(sha256(signed_payload)),
+        "at": str(RECEIVED_AT + (2_000 if label == "DELIVERED" else 60_000)),
+    }
+    fields.update(changes)
+    return fields
+
+
+def recipient_certificate() -> dict:
+    fields = dict(
+        certificate_fields("bob"),
+        serial=b64url(RECIPIENT_SERIAL),
+        subjectId=VICTIM_ID,
+        ikPublic=b64url(public_key(OTHER_SEED)),
+    )
+    return dict(fields, signature=b64url(sign(CA_SEED, encode(certificate_struct(fields)))))
+
+
+def build_non_repudiation() -> str:
+    envelope, signed_payload = reference_message()
+    token = timestamp_fields(envelope)
+    token_bytes = encode(timestamp_struct(token))
+    # Deux entrées données dans l'ordre inverse du tri : l'encodeur doit les trier lui-même.
+    revoked = [
+        {"serial": b64url(REVOKED_SERIAL), "revokedAt": str(RECEIVED_AT + 5_000), "reason": REASON_CESSATION},
+        {"serial": b64url(SERIAL), "revokedAt": str(RECEIVED_AT + 3_000), "reason": REASON_SUPERSEDED},
+    ]
+    crl = crl_fields(revoked)
+    crl_bytes = encode(crl_struct(crl))
+    delivered = receipt_fields(envelope, signed_payload, "DELIVERED")
+    receipt_bytes = encode(receipt_struct(delivered))
+    if crl_bytes != encode(crl_struct(crl_fields(list(reversed(revoked))))):
+        raise SystemExit("gen_vectors.py : l'encodage de la CRL dépend de l'ordre des entrées")
+    document = {
+        "format": "seal-non-repudiation-v1",
+        "subject": "Jeton d'horodatage, liste de révocation et accusé signé : PROTOCOL.md, sections 8 à 10"
+        " (CDC 9, NR-03, NR-04, KEY-13, ADR 0049)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "keys": {
+            role: {"seed": b64url(seed), "publicKey": b64url(public_key(seed))} for role, seed in SIGNERS.items()
+        },
+        "message": {"envelope": envelope, "signedPayload": b64url(signed_payload),
+                    "envelopeHash": b64url(envelope_hash(envelope))},
+        # Certificat de Bob, signataire des accusés : l'émetteur le vérifie avant de croire un accusé (ADR 0049).
+        "recipientCertificate": recipient_certificate(),
+        "timestampTokens": [signed("jeton du message de envelope.json", "timestampToken", token, "ca")],
+        "crls": [
+            signed("CRL vide", "crl", crl_fields([]), "ca"),
+            signed("CRL de deux entrées, données dans l'ordre inverse du tri", "crl", crl, "ca"),
+        ],
+        "receipts": [
+            signed("accusé DELIVERED de Bob", "receipt", delivered, "other"),
+            signed("accusé READ de Bob", "receipt", receipt_fields(envelope, signed_payload, "READ"), "other"),
+        ],
+        "forgeries": [
+            forgery("jeton dont serverReceivedAt est avancé d'une milliseconde", "timestampToken",
+                    timestamp_fields(envelope, serverReceivedAt=str(RECEIVED_AT + 1)), sign(CA_SEED, token_bytes), "ca"),
+            forgery("jeton présenté pour un autre serverSeq", "timestampToken",
+                    timestamp_fields(envelope, serverSeq=str(SERVER_SEQ + 1)), sign(CA_SEED, token_bytes), "ca"),
+            forgery("jeton signé par une autre clé que la CA", "timestampToken", token, sign(OTHER_SEED, token_bytes),
+                    "ca"),
+            forgery("CRL dont une entrée est retirée après signature", "crl", crl_fields(revoked[:1]),
+                    sign(CA_SEED, crl_bytes), "ca"),
+            forgery("CRL prolongée d'une heure après signature", "crl",
+                    dict(crl, nextUpdate=str(int(crl["nextUpdate"]) + HOUR_MS)), sign(CA_SEED, crl_bytes), "ca"),
+            forgery("accusé DELIVERED présenté comme READ", "receipt",
+                    receipt_fields(envelope, signed_payload, "DELIVERED", kind=RECEIPT_KINDS["READ"]),
+                    sign(OTHER_SEED, receipt_bytes), "other"),
+            forgery("accusé présenté pour un autre SignedPayload", "receipt",
+                    receipt_fields(envelope, signed_payload, "DELIVERED", payloadHash=b64url(sha256(b"autre"))),
+                    sign(OTHER_SEED, receipt_bytes), "other"),
+        ],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------
+# Fichier de preuve (CDC 9, NR-06 ; PROTOCOL.md section 11 ; ADR 0049, décision 15) : le message de envelope.json, sa
+# CEK, le certificat de l'émetteur, la clé de l'Autorité, le jeton et les deux accusés de Bob avec son certificat.
+# Dates en millisecondes (entiers), octets en base64url.
+# ---------------------------------------------------------------------------------------------
+
+def with_millis(fields: dict, *names: str) -> dict:
+    return dict(fields, **{name: int(fields[name]) for name in names})
+
+
+def proof_document() -> dict:
+    envelope, signed_payload = reference_message()
+    certificate = sender_certificate()
+    bob = recipient_certificate()
+    receipts = []
+    for label in ("DELIVERED", "READ"):
+        fields = receipt_fields(envelope, signed_payload, label)
+        receipts.append(
+            dict(
+                with_millis(fields, "at"),
+                signature=b64url(sign(OTHER_SEED, encode(receipt_struct(fields)))),
+                recipientCertificate=with_millis(bob, "notBefore", "notAfter"),
+            )
+        )
+    return {
+        "format": "seal-proof-v1",
+        "envelope": envelope,
+        "cek": b64url(MESSAGE_CEK),
+        "senderCertificate": with_millis(certificate, "notBefore", "notAfter"),
+        "caPublicKey": b64url(public_key(CA_SEED)),
+        "timestampToken": signed_token(envelope),
+        "receipts": receipts,
+    }
+
+
+def signed_token(envelope: dict, signer: bytes = CA_SEED) -> dict:
+    token = timestamp_fields(envelope)
+    return dict(
+        with_millis(token, "serverReceivedAt", "serverSeq"),
+        signature=b64url(sign(signer, encode(timestamp_struct(token)))),
+    )
+
+
+def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) -> dict:
+    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête ou la signature varient, le jeton suit."""
+    fields = signed_payload_fields()
+    payload = encode(signed_payload_struct(fields))
+    header = dict(message_header(), **header_changes)
+    envelope = seal_message(header, payload, sign(signature_seed, payload), fields["recipientIds"], label,
+                            cek=MESSAGE_CEK, nonce=sha256(("SEAL vecteurs, preuve : " + label).encode())[:12])["envelope"]
+    return dict(proof_document(), envelope=envelope, timestampToken=signed_token(envelope))
+
+
+OUTSIDER_SEED = sha256(b"SEAL vecteurs, preuve : tiers hors des destinataires")
+OUTSIDER_ID = uuid_v7(SENT_AT, bytes(range(0xD0, 0xDA)))
+OUTSIDER_SERIAL = bytes(range(0x60, 0x70))
+
+
+def outsider_certificate() -> dict:
+    """Certificat valide d'un compte absent des destinataires signés du message (ADR 0049, décision 19)."""
+    fields = dict(
+        certificate_fields("mallory"),
+        serial=b64url(OUTSIDER_SERIAL),
+        subjectId=OUTSIDER_ID,
+        ikPublic=b64url(public_key(OUTSIDER_SEED)),
+    )
+    return dict(fields, signature=b64url(sign(CA_SEED, encode(certificate_struct(fields)))))
+
+
+def proof_receipt(fields: dict, seed: bytes, certificate: dict) -> dict:
+    """Un accusé du fichier de preuve : ses champs en millisecondes, sa signature et le certificat de son signataire."""
+    return dict(
+        with_millis(fields, "at"),
+        signature=b64url(sign(seed, encode(receipt_struct(fields)))),
+        recipientCertificate=with_millis(certificate, "notBefore", "notAfter"),
+    )
+
+
+def build_proof_forgeries() -> str:
+    """NR-07 : une preuve falsifiée par étape de CDC 9 ; le vérificateur doit la refuser à cette étape-là."""
+    base = proof_document()
+    envelope = base["envelope"]
+    altered = dict(envelope, ciphertext=flip(envelope["ciphertext"], 40))
+    other_message = uuid_v7(SENT_AT, bytes(range(0xE0, 0xEA)))
+    bob = recipient_certificate()
+    _, signed_payload = reference_message()
+    wrong_receipt = receipt_fields(envelope, signed_payload, "READ", payloadHash=b64url(sha256(b"autre texte")))
+    backdated = receipt_fields(envelope, signed_payload, "READ", at=str(RECEIVED_AT - 1))
+    outsiders = receipt_fields(envelope, signed_payload, "READ", recipientId=OUTSIDER_ID,
+                               recipientCertSerial=b64url(OUTSIDER_SERIAL))
+    senders = receipt_fields(envelope, signed_payload, "READ", recipientId=USER_ID, recipientCertSerial=b64url(SERIAL))
+    crl = crl_fields([{"serial": b64url(SERIAL), "revokedAt": str(RECEIVED_AT - 1), "reason": REASON_SUPERSEDED}])
+    revoking_crl = dict(
+        with_millis(crl, "issuedAt", "nextUpdate"),
+        revoked=[with_millis(entry, "revokedAt") for entry in crl["revoked"]],
+        signature=b64url(sign(CA_SEED, encode(crl_struct(crl)))),
+    )
+    cases = [
+        ("jeton signé par une autre clé que l'Autorité", 1, dict(base, timestampToken=signed_token(envelope, OTHER_SEED)), None),
+        ("un octet du chiffré inversé : l'enveloppe n'est plus celle horodatée", 1, dict(base, envelope=altered), None),
+        ("CEK d'un autre message", 2, dict(base, cek=b64url(bytes(32))), None),
+        ("messageId de l'en-tête différent du messageId signé", 3, resealed("en-tête", {"messageId": other_message}), None),
+        ("certificat de l'émetteur révoqué avant serverReceivedAt, liste fournie", 4, base, revoking_crl),
+        ("SignedPayload signé par une autre clé que l'IK du certificat", 5, resealed("signature", {}, OTHER_SEED), None),
+        ("accusé READ signé par Bob pour un autre SignedPayload", 6,
+         dict(base, receipts=[proof_receipt(wrong_receipt, OTHER_SEED, bob)]), None),
+        # ADR 0049, décision 19 : un accusé tient à son message.
+        ("accusé READ de Bob daté avant serverReceivedAt", 6,
+         dict(base, receipts=[proof_receipt(backdated, OTHER_SEED, bob)]), None),
+        ("accusé READ d'un compte absent des destinataires signés", 6,
+         dict(base, receipts=[proof_receipt(outsiders, OUTSIDER_SEED, outsider_certificate())]), None),
+        ("accusé READ de l'émetteur pour son propre message", 6,
+         dict(base, receipts=[proof_receipt(senders, IK_SEED, sender_certificate())]), None),
+    ]
+    document = {
+        "format": "seal-proof-forgeries-v1",
+        "subject": "Preuves falsifiées, refusées par tools/verify_proof.py à l'étape annoncée (CDC 9, NR-07, ADR 0049)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "forgeries": [
+            {"name": name, "step": step, "proof": proof} | ({} if crl is None else {"crl": crl})
+            for name, step, proof, crl in cases
+        ],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
+def build_proof() -> str:
+    return json.dumps(proof_document(), ensure_ascii=True, indent=2) + "\n"
+
+
 # U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
 UNASSIGNED_PROBE = "seal\ufdd0"
 
@@ -1987,6 +2290,9 @@ def main() -> int:
         (HKDF_OUTPUT, build_hkdf(), f"{len(HKDF_TESTS)} cas"),
         (X25519_OUTPUT, build_x25519(), "Alice, Bob et leur secret partagé"),
         (ENVELOPE_OUTPUT, build_envelope(), "message, encapsulations et falsifications"),
+        (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
+        (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),
+        (PROOF_FORGERIES_OUTPUT, build_proof_forgeries(), "preuves falsifiées, une par étape du vérificateur"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

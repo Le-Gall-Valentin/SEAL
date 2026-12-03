@@ -10,6 +10,7 @@ import { oauthProvidersApi } from '@/entities/oauth-provider'
 import { passwordBlocklist } from '@/entities/password'
 import { messagesApi } from '@/entities/message'
 import { createSendMessageApi } from '@/features/send-message'
+import { createSendReceiptsApi } from '@/features/send-receipts'
 import { realtimeApi, sessionApi } from '@/entities/session'
 import { answerFriendRequestApi } from '@/features/answer-friend-request'
 import { profileApi } from '@/features/change-display-name'
@@ -80,6 +81,7 @@ const apis: Apis = {
   realtime: realtimeApi,
   messages: messagesApi,
   sendMessage: createSendMessageApi(realtimeApi),
+  sendReceipts: createSendReceiptsApi(realtimeApi),
 }
 // KEY-01, KEY-40 : Ed25519 et X25519 éprouvés, puis le jeton CSRF rechargé et le trousseau de l'appareil ouvert ; un
 // navigateur refusé n'envoie aucune requête (ADR 0027, point 8).

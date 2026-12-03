@@ -33,8 +33,11 @@ const LOWERCASE_UUID = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 
-/** CDC 7.7, étape 1 : schéma de l'enveloppe, sans champ inconnu ; les octets sont relus ensuite par `sized`. */
-const EnvelopeSchema = z.strictObject({
+/**
+ * CDC 7.7, étape 1 : schéma de l'enveloppe, sans champ inconnu ; les octets sont relus ensuite par `sized`. Interne à
+ * shared/crypto : le jeton d'horodatage (NR-03) s'en sert aussi.
+ */
+export const EnvelopeSchema = z.strictObject({
   v: z.literal(1),
   suite: z.literal(MESSAGE_SUITE),
   messageId: LOWERCASE_UUID,
@@ -68,6 +71,8 @@ export interface ReceivedMessage extends SignedPayloadFields {
   readonly senderIkPublic: Uint8Array<ArrayBuffer>
   readonly signedPayload: Uint8Array<ArrayBuffer>
   readonly signature: Uint8Array<ArrayBuffer>
+  /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signe l'accusé du lecteur (ADR 0049). */
+  readonly payloadHash: Uint8Array<ArrayBuffer>
 }
 
 /**
@@ -97,7 +102,7 @@ class Rejected extends Error {
   }
 }
 
-interface DecodedEnvelope {
+export interface DecodedEnvelope {
   readonly header: EnvelopeHeader
   readonly aad: Uint8Array<ArrayBuffer>
   readonly nonce: Uint8Array<ArrayBuffer>
@@ -137,7 +142,8 @@ export async function openMessage(
         if (!(await verifyEd25519(certificate.ikPublic, parts.signedPayload, parts.signature))) {
           throw new Rejected('signature_invalid')
         }
-        return delivered(fields, certificate.ikPublic, parts, keyring)
+        // Attendu ici : les vues sur Plaintext ne sont effacées (finally) qu'une fois copiées.
+        return await delivered(fields, certificate.ikPublic, parts, keyring)
       } catch (error) {
         // PROTOCOL.md 6.2 : sur un refus, les champs relus (sel, numéro de série) ne survivent pas.
         fields.salt.fill(0)
@@ -156,12 +162,14 @@ export async function openMessage(
 }
 
 /** Le message rendu au lecteur, avec ses propres copies de SignedPayload et de la signature. */
-function delivered(
+async function delivered(
   fields: SignedPayloadFields,
   ikPublic: Uint8Array,
   parts: { readonly signedPayload: Uint8Array; readonly signature: Uint8Array },
   keyring: Keyring,
-): OpenedMessage {
+): Promise<OpenedMessage> {
+  const signedPayload = Uint8Array.from(parts.signedPayload)
+  const signature = Uint8Array.from(parts.signature)
   return {
     // Étape 8 : la signature est valide, mais le lecteur n'est pas destinataire (transfert subreptice).
     status: fields.recipientIds.includes(keyring.userId.toLowerCase())
@@ -170,8 +178,9 @@ function delivered(
     message: {
       ...fields,
       senderIkPublic: Uint8Array.from(ikPublic),
-      signedPayload: Uint8Array.from(parts.signedPayload),
-      signature: Uint8Array.from(parts.signature),
+      signedPayload,
+      signature,
+      payloadHash: new Uint8Array(await crypto.subtle.digest('SHA-256', signedPayload)),
     },
   }
 }
@@ -181,7 +190,7 @@ function delivered(
  * MSG-21 (chiffré de 24 576 octets au plus, 50 encapsulations au plus, une par destinataire) ; tout écart vaut
  * `integrity_failed`. L'AAD est calculée ici : un en-tête impossible à encoder est refusé de même.
  */
-function decodeEnvelope(envelope: unknown): DecodedEnvelope {
+export function decodeEnvelope(envelope: unknown): DecodedEnvelope {
   try {
     const parsed = EnvelopeSchema.parse(envelope)
     const header: EnvelopeHeader = {
@@ -218,10 +227,11 @@ function decodeEnvelope(envelope: unknown): DecodedEnvelope {
 }
 
 /**
- * Étapes 3 et 4 : l'encapsulation pour soi, dont la sous-clé est dans le trousseau, ouverte par HPKE (sinon
- * `undecryptable`) ; puis `Plaintext` déchiffré par AES-GCM sous l'AAD (sinon `integrity_failed`).
+ * Étape 3 : la CEK du message, rouverte par la sous-clé du trousseau désignée par sa propre encapsulation ; sans
+ * encapsulation ni sous-clé, ou encapsulation altérée, `undecryptable`. Interne à shared/crypto : la preuve (NR-06) la
+ * réutilise, et l'appelant l'efface après usage.
  */
-async function decrypted(
+export async function unwrapCek(
   keyring: Keyring,
   envelope: DecodedEnvelope,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -236,9 +246,8 @@ async function decrypted(
   if (wrap === undefined || privateKey === undefined || subkey === undefined) {
     throw new Rejected('undecryptable')
   }
-  let cek: Uint8Array<ArrayBuffer>
   try {
-    cek = await openCek(
+    return await openCek(
       { privateKey, publicKey: subkey.publicKey },
       wrap.enc,
       wrap.wrappedCek,
@@ -249,6 +258,17 @@ async function decrypted(
     // openCek ne lève que HpkeOpenError : autre clé, autre en-tête ou encapsulation altérée.
     throw new Rejected('undecryptable')
   }
+}
+
+/**
+ * Étapes 3 et 4 : l'encapsulation pour soi, dont la sous-clé est dans le trousseau, ouverte par HPKE (sinon
+ * `undecryptable`) ; puis `Plaintext` déchiffré par AES-GCM sous l'AAD (sinon `integrity_failed`).
+ */
+async function decrypted(
+  keyring: Keyring,
+  envelope: DecodedEnvelope,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const cek = await unwrapCek(keyring, envelope)
   try {
     const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt'])
     return new Uint8Array(

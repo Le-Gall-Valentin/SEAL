@@ -71,4 +71,15 @@ class UserDirectoryHandlerTest {
         assertThat(handler.acceptsInvitations(open.id())).isTrue();
         assertThat(handler.acceptsInvitations(closed.id())).isFalse();
     }
+
+    @Test
+    @DisplayName("NR-04, ACC-06 : les accusés de lecture sont envoyés par défaut, et plus une fois désactivés")
+    void nr04ReadReceiptsDefaultOnAndCanBeTurnedOff() {
+        Account open = identity.add("lecteur", "lecteur@exemple.ca", AccountStatus.ACTIVE);
+        Account silent = identity.add("discret", "discret@exemple.ca", AccountStatus.ACTIVE);
+        identity.silentReaders.add(silent.id());
+
+        assertThat(handler.sendsReadReceipts(open.id())).isTrue();
+        assertThat(handler.sendsReadReceipts(silent.id())).isFalse();
+    }
 }

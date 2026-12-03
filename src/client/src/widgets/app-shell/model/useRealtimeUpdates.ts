@@ -14,6 +14,7 @@ import {
   markKeysStale,
   readUserKeys,
   receiveRealtime,
+  receiveRelayedReceipts,
   useMessagesApi,
 } from '@/entities/message'
 import {
@@ -77,6 +78,7 @@ export function useRealtimeUpdates(): RealtimeStatus {
             serverSeq: event.serverSeq,
             serverReceivedAt: event.serverReceivedAt,
             envelope: event.envelope,
+            ...(event.timestampToken === undefined ? {} : { timestampToken: event.timestampToken }),
           }
           receiveRealtime(client, message)
           // CNV-04 : le serveur n'envoie pas conv.update pour un message ; la liste se met à jour d'elle-même. Les
@@ -87,6 +89,10 @@ export function useRealtimeUpdates(): RealtimeStatus {
           }
           break
         }
+        case 'receipt.new':
+          // NR-05 : accusés relayés, vérifiés à l'affichage de ses messages (ADR 0049, décision 13).
+          receiveRelayedReceipts(client, event.receipts)
+          break
         case 'key.changed':
           // KEY-34 : clés et certificats relus au prochain usage ; les conversations, sous la garde d'activité.
           void markKeysStale(client, event.userId)

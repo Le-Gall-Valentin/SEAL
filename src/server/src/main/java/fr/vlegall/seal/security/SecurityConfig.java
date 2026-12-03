@@ -202,6 +202,9 @@ class SecurityConfig {
                                 "/api/v1/conversations/*",
                                 "/api/v1/conversations/*/messages")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // NR-05, ADR 0049 (décision 13) : accusés d'un message, pour son émetteur seul.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/messages/*/receipts")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/conversations/direct",
@@ -216,6 +219,9 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-10, KEY-11, ADR 0025 (point 9) : clé de l'Autorité, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/pki/ca")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // KEY-13, ADR 0049 (décision 7) : liste de révocation, session complète comme /pki/ca.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/pki/crl")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-03, KEY-04, ADR 0025 (point 9) : défi et publication de l'identité, session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/keys/challenge")

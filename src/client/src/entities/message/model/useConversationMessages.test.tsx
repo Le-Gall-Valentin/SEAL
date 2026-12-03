@@ -11,6 +11,8 @@ import { type OpenConversation, useConversationMessages } from './useConversatio
 vi.mock('@/shared/crypto', async (original) => ({
   ...(await original<typeof import('@/shared/crypto')>()),
   openMessage: (await import('./testing/fakeOpen')).fakeOpenMessage,
+  verifyTimestampToken: (await import('./testing/fakeOpen')).fakeVerifyTimestampToken,
+  verifyCrl: (await import('./testing/fakeOpen')).fakeVerifyCrl,
 }))
 
 const VIEW: OpenConversation = { id: CONV, lastServerSeq: 10, memberships: PERIODS }
@@ -213,6 +215,39 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     expect(serials).not.toContain(fresh)
     window.dispatchEvent(new PointerEvent('pointerdown'))
     await expect.poll(() => result.current.messages[1]?.status).toBe('verified')
+  })
+
+  it('NR-03, ADR 0049 (décision 4) : un jeton d’horodatage faux rend le message integrity_failed, sans texte', async () => {
+    const { wrapper } = setup([
+      { items: [item(1), item(2, { senderSeq: 2, forgedToken: true })], next: null },
+    ])
+
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+
+    await expect
+      .poll(() => result.current.messages.map((message) => [message.status, message.body]))
+      .toEqual([
+        ['verified', 'texte secret 1'],
+        ['integrity_failed', null],
+      ])
+  })
+
+  it('KEY-13, AUTH-52 : une liste de révocation périmée, sans action, laisse le message pending ; l’action la relit', async () => {
+    const { client, wrapper, clock, crlReads } = setup([{ items: [item(1)], next: null }])
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
+    expect(crlReads.count).toBe(1)
+    // La liste lue vaut une heure ; une heure et une minute plus tard, sans action, elle ne se relit pas.
+    clock.at += 3_600_000 + 61_000
+
+    receiveRealtime(client, { conversationId: CONV, ...item(2) })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(result.current.messages[1]?.status).toBe('pending')
+    expect(crlReads.count).toBe(1)
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    await expect.poll(() => result.current.messages[1]?.status).toBe('verified')
+    expect(crlReads.count).toBe(2)
   })
 
   it('TRN-15 : un msg.new reçu pendant le premier chargement n’est pas perdu', async () => {

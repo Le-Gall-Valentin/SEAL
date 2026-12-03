@@ -78,3 +78,17 @@ export {
   SubkeyUnavailableError,
   type SubkeyUnavailableReason,
 } from './recipientKeys'
+// Non-répudiation (CDC 9, ADR 0049) : jeton d'horodatage, liste de révocation et accusés signés.
+export { type TimestampExpectation, verifyTimestampToken } from './timestamp'
+export { type ServedCrl, type VerifiedCrl, verifyCrl } from './crl'
+export {
+  type ReceiptKind,
+  type ReceiptRequest,
+  type RecipientCertificate,
+  type ServedReceipt,
+  signReceipt,
+  verifyReceipt,
+  verifyReceiptFrom,
+} from './receipt'
+// NR-06 : fichier de preuve d'un message (PROTOCOL.md 11, ADR 0049).
+export { buildProof, type ProofReceipt, type ProofSource } from './proof'

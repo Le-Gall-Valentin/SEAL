@@ -9,6 +9,7 @@ import {
   type IConversationsApi,
   ReadPointerApiProvider,
 } from '@/entities/conversation'
+import { AuthorityApiProvider } from '@/entities/authority'
 import { FriendsApiProvider } from '@/entities/friend'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
@@ -18,6 +19,7 @@ import { LeaveGroupApiProvider } from '@/features/leave-group'
 import { RemoveMemberApiProvider } from '@/features/remove-group-member'
 import { RenameGroupApiProvider } from '@/features/rename-group'
 import { SendMessageApiProvider } from '@/features/send-message'
+import { SendReceiptsApiProvider } from '@/features/send-receipts'
 import { StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { ApiError, NetworkError } from '@/shared/lib'
 import { ConversationsScreen } from './ConversationsScreen'
@@ -28,6 +30,7 @@ const never = () => Promise.reject(new Error('non attendu'))
 const MESSAGES: IMessagesApi = {
   history: () => Promise.resolve({ items: [], next: null }),
   certificate: () => Promise.resolve(undefined),
+  receipts: () => Promise.resolve([]),
   userKeys: () => Promise.resolve(undefined),
 }
 // Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis une page (ADR 0012).
@@ -109,11 +112,17 @@ async function renderAt(
                     <LeaveGroupApiProvider api={{ leave }}>
                       <MessagesApiProvider api={MESSAGES}>
                         <KeyStoreProvider api={STORE}>
-                          <SendMessageApiProvider api={{ transmit: never }}>
-                            <ReadPointerApiProvider api={{ markRead: never }}>
-                              <RouterProvider router={router} />
-                            </ReadPointerApiProvider>
-                          </SendMessageApiProvider>
+                          <AuthorityApiProvider
+                            api={{ fetchAuthority: never, fetchRevocationList: never }}
+                          >
+                            <SendMessageApiProvider api={{ transmit: never }}>
+                              <ReadPointerApiProvider api={{ markRead: never }}>
+                                <SendReceiptsApiProvider api={{ send: never }}>
+                                  <RouterProvider router={router} />
+                                </SendReceiptsApiProvider>
+                              </ReadPointerApiProvider>
+                            </SendMessageApiProvider>
+                          </AuthorityApiProvider>
                         </KeyStoreProvider>
                       </MessagesApiProvider>
                     </LeaveGroupApiProvider>

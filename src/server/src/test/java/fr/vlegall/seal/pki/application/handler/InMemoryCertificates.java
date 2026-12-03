@@ -3,11 +3,13 @@ package fr.vlegall.seal.pki.application.handler;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
 import fr.vlegall.seal.pki.domain.model.CertificateRecords;
+import fr.vlegall.seal.pki.domain.model.Crl;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
 import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -60,6 +62,16 @@ final class InMemoryCertificates implements CertificateRepository {
         }
         inserted.add(certificate);
         return true;
+    }
+
+    @Override
+    public List<Crl.Entry> revoked() {
+        return revoked.stream()
+                .map(revocation -> new Crl.Entry(
+                        revocation.serial(),
+                        revocation.at().truncatedTo(ChronoUnit.MILLIS), // comme l'adaptateur réel
+                        revocation.reason().code()))
+                .toList();
     }
 
     @Override

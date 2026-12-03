@@ -6,6 +6,7 @@ import {
   useConversations,
 } from '@/entities/conversation'
 import { useConversationPreviews } from '@/entities/message'
+import { usePreviewReceipts } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { useNow } from '@/shared/lib'
 import { LoadErrorState, PlusIcon, SearchIcon } from '@/shared/ui'
@@ -58,6 +59,8 @@ export function ConversationList({
   )
   const shown = loaded?.filter((conversation) => matchConversation(conversation, me, query))
   const previews = useConversationPreviews(loaded ?? NO_CONVERSATIONS, me)
+  // NR-04, ADR 0049 (décision 17) : chaque aperçu vérifié reçoit son DELIVERED, sans attendre l'ouverture du fil.
+  usePreviewReceipts(previews, me)
   const now = useNow(MINUTE_MS)
 
   return (

@@ -39,6 +39,8 @@ const COMMON = {
       serverSeq: z.int().min(1),
       serverReceivedAt: z.iso.datetime(),
       envelope: z.record(z.string(), z.unknown()),
+      // NR-03, ADR 0049 : opaque ici, lu par la vérification de l'aperçu.
+      timestampToken: z.record(z.string(), z.unknown()).optional(),
     })
     .nullable(),
   // ADR 0046 (décisions 6 et 7), 7.7 étape 8 : les périodes d'appartenance que le lecteur voit.

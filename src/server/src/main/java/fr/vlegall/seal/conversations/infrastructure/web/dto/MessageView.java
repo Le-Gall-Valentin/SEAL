@@ -11,9 +11,14 @@ import java.time.Instant;
 public record MessageView(
         long serverSeq,
         Instant serverReceivedAt,
-        @JsonRawValue String envelope) {
+        @JsonRawValue String envelope,
+        TimestampTokenView timestampToken) {
 
     public static MessageView of(PostedMessage message) {
-        return new MessageView(message.serverSeq(), message.serverReceivedAt(), message.envelopeJson());
+        return new MessageView(
+                message.serverSeq(),
+                message.serverReceivedAt(),
+                message.envelopeJson(),
+                TimestampTokenView.of(message));
     }
 }

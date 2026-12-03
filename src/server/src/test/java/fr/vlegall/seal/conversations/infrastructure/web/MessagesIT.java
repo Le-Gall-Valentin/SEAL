@@ -12,6 +12,7 @@ import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.SendMessageUseCase;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
+import fr.vlegall.seal.pki.application.port.in.AuthorityQuery;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.MutableClock;
 import fr.vlegall.seal.support.Race;
@@ -20,6 +21,7 @@ import fr.vlegall.seal.support.SealIntegrationTest;
 import fr.vlegall.seal.support.TestAccount;
 import fr.vlegall.seal.support.TestMessages;
 import fr.vlegall.seal.support.TestRelations;
+import fr.vlegall.seal.support.TestTimestamps;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,9 @@ class MessagesIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private AuthorityQuery authority;
 
     @Autowired
     private SendMessageUseCase sending;
@@ -129,11 +134,20 @@ class MessagesIT {
                 .isEqualTo(second.messageId().toString());
         assertThat(page.get("items").get(1).get("serverReceivedAt").isString()).isTrue();
         assertThat(page.get("next").isNull()).isTrue();
+        // NR-03 : chaque élément de l'historique porte le jeton de son message, comme lastEnvelope.
+        JsonNode item = page.get("items").get(1);
+        TestTimestamps.assertSigned(
+                item.get("timestampToken"),
+                item.get("envelope"),
+                2,
+                item.get("serverReceivedAt").asString(),
+                authority.authority().publicKey());
 
         JsonNode bobsView = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
         assertThat(bobsView.get("unreadCount").asLong()).isEqualTo(2);
         assertThat(bobsView.get("lastSenderSeq").isNull()).isTrue();
         assertThat(bobsView.get("lastEnvelope").get("serverSeq").asLong()).isEqualTo(2);
+        assertThat(bobsView.get("lastEnvelope").get("timestampToken")).isEqualTo(item.get("timestampToken"));
         assertThat(bobsView.get("lastEnvelope").get("envelope").get("senderId").asString())
                 .isEqualTo(alice.id.toString());
         JsonNode alicesView = body(mvc.perform(alice.safe(get("/api/v1/conversations"))));

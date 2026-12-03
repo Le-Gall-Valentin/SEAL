@@ -11,9 +11,10 @@ import {
   useConversationReader,
   useReadPointer,
 } from '@/entities/conversation'
-import { readUpTo, useConversationMessages } from '@/entities/message'
+import { readUpTo, useConversationMessages, useReceiptMarks } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
+import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
 import { conversationPanelMessages } from '../i18n'
@@ -59,7 +60,11 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   const readTarget = useCallback(async () => targetOf(await reader(id)), [reader, id])
   const send = useSendMessage(me, readTarget)
 
-  useReadPointer(conversation, readUpTo(thread.messages))
+  const upTo = readUpTo(thread.messages)
+  useReadPointer(conversation, upTo)
+  // NR-04 : le lecteur accuse ce qu'il reçoit et lit ; l'émetteur voit « Distribué » et « Lu » (ADR 0049).
+  useReceiptSender(id, thread.messages, me, upTo)
+  const receipts = useReceiptMarks(thread.messages, me)
 
   // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11).
   const others = useMemo(
@@ -83,6 +88,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
         conversation={conversation}
         title={title}
         thread={thread}
+        receipts={receipts}
         pendingKeys={changedKeys}
         onAccept={accept}
         variant={variant}

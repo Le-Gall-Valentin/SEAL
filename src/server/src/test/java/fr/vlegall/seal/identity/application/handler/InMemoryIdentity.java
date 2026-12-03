@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,8 @@ final class InMemoryIdentity {
     final List<UserId> resetLinksInvalidated = new ArrayList<>();
     /** ACC-06 : politique d'invitation enregistrée ; sans entrée, pas de ligne dans {@code user_settings}. */
     final Map<UserId, InvitationPolicy> policies = new HashMap<>();
+
+    final Set<UserId> silentReaders = new HashSet<>();
 
     Account add(String username, String email, AccountStatus status) {
         UserId id = new UserId(UUID.randomUUID());
@@ -235,7 +238,17 @@ final class InMemoryIdentity {
     }
 
     UserSettingsRepository settings() {
-        return user -> policies.getOrDefault(user, InvitationPolicy.EVERYONE);
+        return new UserSettingsRepository() {
+            @Override
+            public InvitationPolicy invitationPolicy(UserId user) {
+                return policies.getOrDefault(user, InvitationPolicy.EVERYONE);
+            }
+
+            @Override
+            public boolean readReceipts(UserId user) {
+                return !silentReaders.contains(user);
+            }
+        };
     }
 
     EmailCodeRepository emailCodes() {

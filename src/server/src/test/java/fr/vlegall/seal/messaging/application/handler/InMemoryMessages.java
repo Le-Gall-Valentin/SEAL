@@ -19,6 +19,9 @@ import java.util.UUID;
 /** Table messages en mémoire, avec ses deux unicités (clé primaire, émetteur et senderSeq). */
 final class InMemoryMessages implements MessageRepository {
 
+    /** Lectures par identifiant, pour compter celles d'un lot (ADR 0049, décision 10). */
+    int finds;
+
     final List<Message> stored = new ArrayList<>();
 
     private List<Message> of(UUID conversationId) {
@@ -34,6 +37,14 @@ final class InMemoryMessages implements MessageRepository {
                 .filter(message -> message.senderId().equals(sender))
                 .mapToLong(Message::senderSeq)
                 .max();
+    }
+
+    @Override
+    public Optional<Message> find(UUID messageId) {
+        finds++;
+        return stored.stream()
+                .filter(message -> message.messageId().equals(messageId))
+                .findFirst();
     }
 
     @Override

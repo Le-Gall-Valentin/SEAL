@@ -22,7 +22,14 @@ class MessageRecordsTest {
     void sec21ToStringOmitsTheEnvelope() {
         UserId sender = new UserId(UUID.fromString("0192f7a1-0000-7000-8000-0000000000a1"));
         String outgoing = new OutgoingMessage(MESSAGE, CONVERSATION, sender, Set.of(sender), 3, ENVELOPE).toString();
-        String posted = new PostedMessage(MESSAGE, CONVERSATION, 7, Instant.EPOCH, ENVELOPE).toString();
+        String posted = new PostedMessage(
+                        MESSAGE,
+                        CONVERSATION,
+                        7,
+                        Instant.EPOCH,
+                        ENVELOPE,
+                        new MessageStamp(MESSAGE, new byte[32], new byte[64]))
+                .toString();
 
         assertThat(outgoing).contains(MESSAGE.toString()).doesNotContain("ciphertext");
         assertThat(posted).contains(MESSAGE.toString()).contains("serverSeq=7").doesNotContain("ciphertext");

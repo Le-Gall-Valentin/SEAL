@@ -66,3 +66,50 @@ describe('entities/authority : adaptateur de GET /api/v1/pki/ca (KEY-11)', () =>
     await expect(authorityApi.fetchAuthority()).rejects.toBeInstanceOf(ApiError)
   })
 })
+
+describe('entities/authority : adaptateur de GET /api/v1/pki/crl (KEY-13, ADR 0049)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const SERVED = {
+    issuedAt: '2026-12-02T10:00:00.123Z',
+    nextUpdate: '2026-12-02T11:00:00.123Z',
+    revoked: [
+      { serial: 'EBESExQVFhcYGRobHB0eHw', revokedAt: '2026-12-01T09:30:00.250Z', reason: 4 },
+    ],
+    signature: 'A'.repeat(86),
+  }
+
+  it('KEY-13 : rend la liste, dates en millisecondes', async () => {
+    const fetchMock = respond(200, SERVED)
+
+    await expect(authorityApi.fetchRevocationList()).resolves.toEqual({
+      issuedAt: Date.parse(SERVED.issuedAt),
+      nextUpdate: Date.parse(SERVED.nextUpdate),
+      revoked: [
+        {
+          serial: 'EBESExQVFhcYGRobHB0eHw',
+          revokedAt: Date.parse('2026-12-01T09:30:00.250Z'),
+          reason: 4,
+        },
+      ],
+      signature: 'A'.repeat(86),
+    })
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/pki/crl')
+  })
+
+  it.each([
+    ['un champ en trop', { ...SERVED, x: 1 }],
+    [
+      'un numéro de série de 15 octets',
+      { ...SERVED, revoked: [{ ...SERVED.revoked[0], serial: 'EBESExQVFhcYGRobHB0e' }] },
+    ],
+    ['un motif hors d’un octet', { ...SERVED, revoked: [{ ...SERVED.revoked[0], reason: 256 }] }],
+    ['une signature tronquée', { ...SERVED, signature: 'A'.repeat(85) }],
+  ])('SEC-01 : %s est refusé', async (_name, body) => {
+    respond(200, body)
+
+    await expect(authorityApi.fetchRevocationList()).rejects.toThrow()
+  })
+})

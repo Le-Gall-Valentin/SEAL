@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ContactRegistry } from '@/entities/contact/@x/message'
 import type { Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
-import { type OpenDeps, openEntry, present } from './verifyIncoming'
+import { type OpenDeps, openEntry, pendingView, present } from './verifyIncoming'
 
 const ME = '0192f7a1-0000-7000-8000-0000000000a1'
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
@@ -63,6 +63,7 @@ function verified(
       senderIkPublic: new Uint8Array(32).fill(7),
       signedPayload: new Uint8Array(1),
       signature: new Uint8Array(64),
+      payloadHash: new Uint8Array(32),
     },
   }
 }
@@ -93,6 +94,8 @@ function deps(
     keyring: { userId: ME, identityPublicKey: new Uint8Array(32).fill(7) } as Keyring,
     contacts,
     certificate: () => Promise.resolve(CERT),
+    timestamp: () => Promise.resolve(true),
+    revocation: () => Promise.resolve(null),
     open: (_store, _keyring, envelope, context) => {
       contexts.push(context)
       return Promise.resolve(typeof opened === 'function' ? opened(envelope) : opened)
@@ -112,6 +115,57 @@ const PERIODS = [
 const VIEW = { memberships: PERIODS, lastServerSeq: 10 }
 
 describe('entities/message : vérification d’un message reçu (7.7)', () => {
+  it('NR-03, ADR 0049 (décision 4) : un jeton absent ou faux donne integrity_failed, sans ouvrir le message', async () => {
+    const certificate = vi.fn(() => Promise.resolve(CERT))
+    const timestamp = vi.fn(() => Promise.resolve(false))
+    const given = deps(verified(1), { certificate, timestamp })
+
+    const entry = await openEntry(given, item(1), CONV)
+
+    expect(timestamp).toHaveBeenCalledWith(item(1))
+    expect(entry.opened).toBe('integrity_failed')
+    expect(entry.signed).toBeNull()
+    expect(certificate).not.toHaveBeenCalled()
+    expect(given.contexts).toHaveLength(0)
+  })
+
+  it('KEY-14, ADR 0049 (décision 8) : la révocation retenue est la plus ancienne du serveur et de la CRL', async () => {
+    const fromCrl = deps(verified(1), {
+      certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED + 9 }),
+      revocation: () => Promise.resolve(RECEIVED + 5),
+    })
+    const fromServer = deps(verified(1), {
+      certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED + 3 }),
+      revocation: () => Promise.resolve(RECEIVED + 5),
+    })
+
+    await openEntry(fromCrl, item(1), CONV)
+    await openEntry(fromServer, item(1), CONV)
+
+    expect(fromCrl.contexts[0]).toMatchObject({ senderRevokedAt: RECEIVED + 5 })
+    expect(fromServer.contexts[0]).toMatchObject({ senderRevokedAt: RECEIVED + 3 })
+  })
+
+  it('KEY-14 : une révocation connue par la seule CRL compte comme celle du serveur, sans écrire le registre', async () => {
+    const given = deps(verified(1), { revocation: () => Promise.resolve(RECEIVED + 5) })
+
+    const entry = await openEntry(given, item(1), CONV)
+
+    expect(given.contexts[0]).toMatchObject({ senderRevokedAt: RECEIVED + 5 })
+    expect(given.compare).toHaveBeenCalledOnce()
+    expect(given.observe).not.toHaveBeenCalled()
+    expect(entry.signed?.revoked).toBe(true)
+  })
+
+  it('KEY-13 : une CRL périmée et pas encore relue laisse le message en attente (échec fermé)', async () => {
+    const given = deps(verified(1), {
+      revocation: () => Promise.reject(new Error('liste de révocation périmée')),
+    })
+
+    await expect(openEntry(given, item(1), CONV)).rejects.toThrow()
+    expect(given.contexts).toHaveLength(0)
+  })
+
   it('7.7 étape 6, ADR 0043 point 10 : le certificat de l’émetteur et sa révocation passent à openMessage, jugés à serverReceivedAt', async () => {
     const given = deps(verified(1), {
       certificate: () => Promise.resolve({ ...CERT, revokedAt: RECEIVED - 1 }),
@@ -141,8 +195,20 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
         claimedSenderId: null,
         body: 'bonjour 1',
         signerIkPublic: null,
+        payloadHash: new Uint8Array(32),
+        recipientIds: [ME, BOB],
       },
     ])
+  })
+
+  it('NR-04 : un message refusé ou en attente n’a ni empreinte à accuser ni destinataires', async () => {
+    const refusedEntry = await openEntry(deps({ status: 'signature_invalid' }), item(1), CONV)
+
+    expect(present([refusedEntry], VIEW)[0]).toMatchObject({
+      payloadHash: null,
+      recipientIds: null,
+    })
+    expect(pendingView(item(2))).toMatchObject({ payloadHash: null, recipientIds: null })
   })
 
   it.each([

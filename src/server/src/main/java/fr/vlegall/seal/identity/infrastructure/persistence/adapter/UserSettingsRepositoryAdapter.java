@@ -25,4 +25,13 @@ public class UserSettingsRepositoryAdapter implements UserSettingsRepository {
                 .map(InvitationPolicy::valueOf)
                 .orElse(InvitationPolicy.EVERYONE);
     }
+
+    @Override
+    public boolean readReceipts(UserId user) {
+        return jdbc.sql("SELECT read_receipts FROM user_settings WHERE user_id = :user")
+                .param("user", user.value())
+                .query(Boolean.class)
+                .optional()
+                .orElse(true);
+    }
 }

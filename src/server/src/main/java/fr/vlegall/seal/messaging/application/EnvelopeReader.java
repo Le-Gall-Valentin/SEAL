@@ -1,6 +1,10 @@
 package fr.vlegall.seal.messaging.application;
 
-import fr.vlegall.seal.common.web.Base64Url;
+import static fr.vlegall.seal.messaging.application.JsonFields.bytes;
+import static fr.vlegall.seal.messaging.application.JsonFields.requireFields;
+import static fr.vlegall.seal.messaging.application.JsonFields.string;
+import static fr.vlegall.seal.messaging.application.JsonFields.uuid;
+
 import fr.vlegall.seal.messaging.domain.model.MessageException;
 import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.messaging.domain.model.Wrap;
@@ -8,8 +12,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
@@ -36,8 +38,6 @@ public final class EnvelopeReader {
             "ciphertext",
             "wraps");
     private static final Set<String> WRAP_FIELDS = Set.of("recipientId", "ekId", "enc", "wrappedCek");
-    private static final Pattern LOWERCASE_UUID =
-            Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
     private EnvelopeReader() {}
 
@@ -91,33 +91,5 @@ public final class EnvelopeReader {
                 node.toString());
         envelope.requireFresh(now);
         return envelope;
-    }
-
-    private static void requireFields(JsonNode node, Set<String> fields) {
-        if (node == null
-                || !node.isObject()
-                || !Set.copyOf(node.propertyNames()).equals(fields)) {
-            throw new MessageException.Invalid();
-        }
-    }
-
-    private static String string(JsonNode node, String field) {
-        JsonNode value = node.get(field);
-        if (!value.isString()) {
-            throw new MessageException.Invalid();
-        }
-        return value.asString();
-    }
-
-    private static UUID uuid(JsonNode node, String field) {
-        String value = string(node, field);
-        if (!LOWERCASE_UUID.matcher(value).matches()) {
-            throw new MessageException.Invalid();
-        }
-        return UUID.fromString(value);
-    }
-
-    private static byte[] bytes(JsonNode node, String field) {
-        return Base64Url.parse(string(node, field)).orElseThrow(MessageException.Invalid::new);
     }
 }

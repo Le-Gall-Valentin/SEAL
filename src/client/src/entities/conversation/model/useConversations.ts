@@ -64,6 +64,8 @@ export interface IncomingMessage {
   readonly serverSeq: number
   readonly serverReceivedAt: number
   readonly envelope: Readonly<Record<string, unknown>>
+  /** NR-03 : jeton d'horodatage, opaque ici comme l'enveloppe, lu par la vérification (ADR 0049). */
+  readonly timestampToken?: Readonly<Record<string, unknown>>
 }
 
 function withMessage(
@@ -82,6 +84,7 @@ function withMessage(
       serverSeq: message.serverSeq,
       serverReceivedAt: message.serverReceivedAt,
       envelope: message.envelope,
+      ...(message.timestampToken === undefined ? {} : { timestampToken: message.timestampToken }),
     },
     unreadCount: conversation.unreadCount + (countsAsUnread ? 1 : 0),
   }

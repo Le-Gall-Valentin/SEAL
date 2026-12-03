@@ -63,6 +63,10 @@ jobs:
       # le générateur Python indépendant.
       - run: python3 tools/gen_vectors.py --check
 
+      # NR-07, ADR 0049 : le vérificateur indépendant accepte la preuve des vecteurs et refuse chaque falsification à
+      # l'étape de CDC 9 qu'elle vise.
+      - run: python3 tools/test_verify_proof.py
+
   client:
     name: Client (lint, tests, audit)
     timeout-minutes: 15
@@ -169,6 +173,14 @@ jobs:
           fi
           status=$(curl --cacert "$ca" -s -o /dev/null -w '%{http_code}' -X TRACE https://localhost:8443/)
           [ "$status" = 405 ] || { echo "::error::TRACE répond $status"; exit 1; }
+
+      # NR-07, ADR 0049 : le bout en bout fait valider la preuve exportée par le vérificateur indépendant, qui demande
+      # Python et cryptography, installée comme dans le job protocol depuis les empreintes de tools/requirements.txt.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - run: python3 -m pip install --require-hashes --no-deps -r protocol/tools/requirements.txt
 
       - uses: actions/setup-node@v7
         with:

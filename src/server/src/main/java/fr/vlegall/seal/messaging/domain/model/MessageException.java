@@ -11,7 +11,10 @@ public abstract sealed class MessageException extends SealException
         permits MessageException.Invalid,
                 MessageException.Duplicate,
                 MessageException.KeyNotFound,
-                MessageException.CertificateRevoked {
+                MessageException.CertificateRevoked,
+                MessageException.NotFound,
+                MessageException.Forbidden,
+                MessageException.InvalidSignature {
 
     private static final long serialVersionUID = 1L;
 
@@ -52,6 +55,33 @@ public abstract sealed class MessageException extends SealException
 
         public CertificateRevoked() {
             super(ErrorCode.CERTIFICATE_REVOKED);
+        }
+    }
+
+    /** NR-05 : message inconnu, d'une autre conversation, ou dont le compte n'est pas destinataire (ADR 0049). */
+    public static final class NotFound extends MessageException {
+        private static final long serialVersionUID = 1L;
+
+        public NotFound() {
+            super(ErrorCode.NOT_FOUND);
+        }
+    }
+
+    /** NR-04, ACC-06 : READ d'un compte qui a désactivé les accusés de lecture (ADR 0049, décision 12). */
+    public static final class Forbidden extends MessageException {
+        private static final long serialVersionUID = 1L;
+
+        public Forbidden() {
+            super(ErrorCode.FORBIDDEN);
+        }
+    }
+
+    /** NR-05 : accusé dont la signature ne vérifie pas avec le certificat du destinataire. */
+    public static final class InvalidSignature extends MessageException {
+        private static final long serialVersionUID = 1L;
+
+        public InvalidSignature() {
+            super(ErrorCode.INVALID_SIGNATURE);
         }
     }
 }

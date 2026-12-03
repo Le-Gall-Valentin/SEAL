@@ -10,14 +10,19 @@ import fr.vlegall.seal.messaging.application.EnvelopeReader;
 import fr.vlegall.seal.messaging.application.port.in.StoredMessage;
 import fr.vlegall.seal.messaging.domain.model.EnvelopeHash;
 import fr.vlegall.seal.messaging.domain.model.Message;
+import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.messaging.domain.port.out.KeyCheckPort;
+import fr.vlegall.seal.messaging.domain.port.out.TimestampPort;
 import fr.vlegall.seal.support.ProtocolVectors;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Propagation;
@@ -35,8 +40,27 @@ class StoreMessageHandlerTest {
 
     private final InMemoryMessages messages = new InMemoryMessages();
     private final Keys keys = new Keys();
+    private final Stamps stamps = new Stamps();
     private final StoreMessageHandler handler =
-            new StoreMessageHandler(messages, keys, JsonMapper.builder().build());
+            new StoreMessageHandler(messages, keys, stamps, JsonMapper.builder().build());
+
+    /** NR-03 : l'Autorité de test ; elle garde la dernière demande et rend un jeton reconnaissable. */
+    private static final class Stamps implements TimestampPort {
+        final List<List<Object>> requests = new ArrayList<>();
+
+        @Override
+        public MessageTimestamp stamp(
+                UUID messageId,
+                UUID conversationId,
+                UUID senderId,
+                byte[] envelopeHash,
+                Instant serverReceivedAt,
+                long serverSeq) {
+            requests.add(
+                    List.of(messageId, conversationId, senderId, List.of(envelopeHash), serverReceivedAt, serverSeq));
+            return new MessageTimestamp(new byte[] {(byte) serverSeq}, new byte[64]);
+        }
+    }
 
     /**
      * Clés de l'émetteur et des destinataires, toutes valides par défaut. La doublure ne répond oui qu'aux arguments de
@@ -97,6 +121,32 @@ class StoreMessageHandlerTest {
     }
 
     @Test
+    @DisplayName(
+            "NR-03 : le message est stocké avec le jeton de son serverSeq, de son heure tronquée et de son empreinte")
+    void nr03StoresTheTimestampToken() {
+        StoredMessage stored = handler.store(ENVELOPE, 3, 7, AT);
+
+        assertThat(stamps.requests).hasSize(1);
+        List<Object> request = stamps.requests.getFirst();
+        assertThat(request.subList(0, 3)).containsExactly(READ.messageId(), READ.conversationId(), READ.senderId());
+        assertThat((byte[]) ((List<?>) request.get(3)).getFirst()).isEqualTo(EnvelopeHash.of(READ));
+        assertThat(request.subList(4, 6)).containsExactly(AT.truncatedTo(ChronoUnit.MILLIS), 7L);
+        assertThat(messages.stored.getFirst().timestamp().token()).containsExactly(7);
+        assertThat(stored.senderId()).isEqualTo(READ.senderId());
+        assertThat(stored.envelopeHash()).isEqualTo(EnvelopeHash.of(READ));
+        assertThat(stored.timestampSignature()).hasSize(64);
+    }
+
+    @Test
+    @DisplayName("NR-03 : un message refusé n'est pas horodaté")
+    void nr03RefusedMessageIsNotStamped() {
+        keys.current = false;
+
+        refused(() -> handler.store(ENVELOPE, 1, 1, AT), ErrorCode.KEY_NOT_FOUND);
+        assertThat(stamps.requests).isEmpty();
+    }
+
+    @Test
     @DisplayName("MSG-24 : un certificat révoqué donne CERTIFICATE_REVOKED, un autre KEY_NOT_FOUND ; rien n'est stocké")
     void msg24SenderCertificate() {
         keys.current = false;
@@ -132,7 +182,7 @@ class StoreMessageHandlerTest {
             "ADR 0046 (point 3) : un senderSeq égal ou inférieur au dernier de l'émetteur est refusé, un trou admis")
     void adr0046SenderSeqMustGrow() {
         messages.stored.add(new Message(
-                java.util.UUID.randomUUID(),
+                UUID.randomUUID(),
                 READ.conversationId(),
                 1,
                 READ.senderId(),
@@ -140,7 +190,8 @@ class StoreMessageHandlerTest {
                 READ.senderCertSerial(),
                 "{}",
                 new byte[32],
-                AT));
+                AT,
+                new MessageTimestamp(new byte[] {1}, new byte[64])));
 
         refused(() -> handler.store(ENVELOPE, 5, 2, AT), ErrorCode.DUPLICATE_MESSAGE);
         refused(() -> handler.store(ENVELOPE, 4, 2, AT), ErrorCode.DUPLICATE_MESSAGE);

@@ -44,9 +44,13 @@ const EVENT = z.discriminatedUnion('type', [
       serverSeq: z.int().min(1),
       serverReceivedAt: z.iso.datetime(),
       envelope: JSON_OBJECT,
+      // NR-03, ADR 0049 : le jeton d'horodatage, opaque comme l'enveloppe.
+      timestampToken: JSON_OBJECT.optional(),
     }),
   ),
   frame('key.changed', z.strictObject({ userId: UUID })),
+  // NR-05, ADR 0049 : accusés relayés à l'émetteur, opaques ici, lus et vérifiés par le moteur des messages.
+  frame('receipt.new', z.strictObject({ receipts: z.array(JSON_OBJECT).min(1).max(50) })),
 ])
 
 export type ServerEvent =
@@ -61,8 +65,10 @@ export type ServerEvent =
       /** En millisecondes. */
       readonly serverReceivedAt: number
       readonly envelope: JsonObject
+      readonly timestampToken?: JsonObject
     }
   | { readonly type: 'key.changed'; readonly userId: string }
+  | { readonly type: 'receipt.new'; readonly receipts: readonly JsonObject[] }
 
 export type ReplyOutcome =
   | { readonly ok: true; readonly payload: JsonObject }
@@ -131,8 +137,13 @@ function eventOf(frame: z.infer<typeof EVENT>): ServerEvent {
         serverSeq: frame.payload.serverSeq,
         serverReceivedAt: Date.parse(frame.payload.serverReceivedAt),
         envelope: frame.payload.envelope,
+        ...(frame.payload.timestampToken === undefined
+          ? {}
+          : { timestampToken: frame.payload.timestampToken }),
       }
     case 'key.changed':
       return { type: frame.type, userId: frame.payload.userId }
+    case 'receipt.new':
+      return { type: frame.type, receipts: frame.payload.receipts }
   }
 }

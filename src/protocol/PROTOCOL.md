@@ -534,8 +534,8 @@ destinataires signés ; destinataires non triés, pourtant signés.
 
 ### 6.7 Empreinte de l'enveloppe (CDC 9, ADR 0046)
 
-Le serveur stocke avec chaque message l'empreinte de son enveloppe visible (colonne `envelope_hash`), que le jeton
-d'horodatage (NR-03) reprendra au lot 5 :
+Le serveur stocke avec chaque message l'empreinte de son enveloppe visible (colonne `envelope_hash`), que reprend le
+jeton d'horodatage (section 8, NR-03) :
 
 ```
 envelopeHash = SHA-256(struct("SEAL-env-v1", u8(v), text(suite), uuid(messageId),
@@ -576,8 +576,9 @@ JSON :
 - La connexion est liée à sa session HTTP (TRN-12). Elle la suit quand la session change d'identifiant pour le même
   compte (ré-authentification, AUTH-23, AUTH-55) ; elle se ferme quand la session finit, ne porte plus la session
   complète de ce compte, ou garde une version du mot de passe qui n'est plus la courante (ADR 0023, ADR 0044).
-- Une trame née d'une action de l'utilisateur (`msg.send`, puis `read`) prolonge la session HTTP si son dernier accès
-  date d'une minute au moins ; `ping` et les autres trames ne la prolongent jamais (AUTH-52, ADR 0043). Sur une
+- Une trame née d'une action de l'utilisateur (`msg.send`) prolonge la session HTTP si son dernier accès date d'une
+  minute au moins ; `ping`, `receipt.send` et les autres trames ne la prolongent jamais (AUTH-52, ADR 0043, ADR 0049
+  décision 11 : la trame `read` est retirée, le pointeur de lecture passe par `POST /conversations/{id}/read`). Sur une
   session finie, aucune trame autre que `ping` n'est traitée ni refusée pour son type : le serveur envoie
   `session.revoked`, puis ferme en 4401.
 - Les trames du serveur (`session.revoked`, puis les événements) portent un `id` qu'il choisit.
@@ -588,7 +589,8 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 
 ```json
 { "type": "msg.send", "id": "m-1", "payload": { "envelope": { … }, "senderSeq": 1 } }
-{ "type": "msg.ack", "id": "m-1", "payload": { "messageId": "…", "serverSeq": 7, "serverReceivedAt": "2026-…Z" } }
+{ "type": "msg.ack", "id": "m-1", "payload": { "messageId": "…", "serverSeq": 7, "serverReceivedAt": "2026-…Z",
+  "timestampToken": { … } } }
 ```
 
 - `envelope` est l'enveloppe de 6.1, lue strictement (clés en double refusées avec la trame : 1008) ; `senderSeq`, le
@@ -600,15 +602,20 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
   destinataires égaux aux membres actifs (`RECIPIENTS_MISMATCH`) ; le certificat de l'émetteur (`CERTIFICATE_REVOKED`
   s'il est révoqué, sinon `KEY_NOT_FOUND`) et chaque `ekId` (`KEY_NOT_FOUND`) ; le rejeu (`DUPLICATE_MESSAGE`).
 - Accepté, le message reçoit le `serverSeq` suivant de la conversation et l'heure du serveur, à la milliseconde.
-  `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope }` à toutes les connexions des
-  membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046, point 1). Le jeton
-  d'horodatage (NR-03) arrivera au lot 5. Une trame `msg.send` prolonge la session (AUTH-52).
+  `msg.new` porte alors `{ conversationId, serverSeq, serverReceivedAt, envelope, timestampToken }` à toutes les
+  connexions des membres actifs, émetteur compris : le client n'a aucune requête à faire pour l'afficher (ADR 0046,
+  point 1). Une trame `msg.send` prolonge la session (AUTH-52).
+- `timestampToken` (NR-03, section 8, ADR 0049) : `{ messageId, conversationId, senderId, envelopeHash,
+  serverReceivedAt, serverSeq, signature }`, l'heure en ISO 8601 et les octets en base64url ; `msg.ack`, `msg.new`, les
+  éléments de l'historique et `lastEnvelope` portent le même.
 - Sur la connexion qui envoie, `msg.new` peut arriver avant `msg.ack` : le client dédoublonne par `messageId`.
 - Le client ne garde aucun compteur (ADR 0047, point 1) : dans la fenêtre chargée, triée par `serverSeq`, un message se
   juge contre le précédent du même émetteur (`replayed` si `senderSeq` ne le dépasse pas, `gap` s'il saute) ; le plus
   ancien message chargé d'un émetteur n'a pas de `gap`, et se rejuge à l'arrivée d'une page plus ancienne.
-- Le client compare le `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et
-  juge la révocation du certificat de l'émetteur à `serverReceivedAt` (`keys/certificates/{serial}`, `revokedAt`).
+- Le client vérifie d'abord le jeton d'horodatage (section 8 : `integrity_failed` s'il est absent ou faux), compare le
+  `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et juge la révocation du
+  certificat de l'émetteur à `serverReceivedAt` signé : la plus ancienne date entre `revokedAt`
+  (`keys/certificates/{serial}`) et la liste de révocation vérifiée (section 9, KEY-14).
 - Un message encore illisible entre deux messages d'un émetteur suspend le jugement du trou : le suivant reste en
   attente, jamais `ok` (échec fermé). Un message « de soi » signé par une autre IK que celle du trousseau rend
   `signature_invalid` (ADR 0047, décision 7).
@@ -617,7 +624,7 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 - Un rejeu plus de 5 minutes après l'envoi reçoit `VALIDATION_FAILED` (fenêtre de MSG-25, contrôlée d'abord), et non
   `DUPLICATE_MESSAGE` (ADR 0046, décision 9).
 - La base reste la source de vérité : `GET /api/v1/conversations/{id}/messages?after={serverSeq}` rattrape le reste
-  (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope }`.
+  (CNV-05, TRN-15), en éléments `{ serverSeq, serverReceivedAt, envelope, timestampToken }`.
 - Étape 8 de 7.7 : la vue d'une conversation rend `memberships`, les périodes `{ userId, joinedSeq, leftSeq }` qui
   recoupent ce que le lecteur voit. Un membre est destinataire du message s si `joinedSeq < s` et, s'il est parti,
   `s ≤ leftSeq`. Un retour sans message depuis le départ rouvre la même période (ADR 0046, décisions 4, 6 et 7).
@@ -630,7 +637,7 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | `friend.request` | `{ "requestId" }` | Le destinataire d'une invitation (FRD-04) |
 | `friend.update` | `{ "userId" }`, l'autre compte | Les deux comptes : acceptation, révocation, retrait (FRD-11) ; un refus, au seul compte qui refuse (10.1, ADR 0044) |
 | `conv.update` | `{ "conversationId" }` | Chaque membre, anciens compris : création, ajout, retrait, départ, renommage (CNV-04, GRP-03) |
-| `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
+| `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope", "timestampToken" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
 | `key.changed` | `{ "userId" }`, le titulaire | Ses amis et les membres actifs de ses conversations, à chaque certificat émis : première publication, réémission, réinitialisation (KEY-34, ADR 0046) |
 
 | Code de fermeture | Cause |
@@ -641,3 +648,131 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | 1011 | Envoi impossible : client trop lent (plus de 10 secondes ou de 512 Kio en attente) (ADR 0044) |
 | 1009 | Trame de plus de 64 Kio |
 | 1008 | Trame illisible, à champ inconnu ou binaire |
+
+## 8. Jeton d'horodatage (CDC 9 ; NR-03, KEY-14, ADR 0049)
+
+L'Autorité signe, pour chaque message accepté, un jeton qui atteste que son enveloppe existait à `serverReceivedAt`,
+au rang `serverSeq` de sa conversation :
+
+```
+TimestampToken = struct("SEAL-tsa-v1", uuid(messageId), uuid(conversationId), uuid(senderId),
+    bytes(envelopeHash), u64(serverReceivedAt), u64(serverSeq))
+signature = Ed25519.sign(clé CA, TimestampToken)
+```
+
+- `envelopeHash` est l'empreinte de 6.7 ; `serverReceivedAt` est en millisecondes Unix, celle que le serveur stocke.
+- Le jeton est émis dans la transaction qui accepte le message ; aucun message n'est stocké sans jeton (ADR 0049,
+  décisions 5 et 6 : colonnes `timestamp_token` et `timestamp_signature`).
+- À la réception, l'étape 6 de 7.7 vérifie d'abord le jeton avec la clé de l'Autorité épinglée (KEY-11), compare ses
+  champs à ceux du message et recalcule `envelopeHash` ; un jeton absent ou faux donne `integrity_failed`. Le
+  `serverReceivedAt` signé décide ensuite de la validité et de la révocation du certificat de l'émetteur (KEY-14).
+
+## 9. Liste de révocation (CDC 6.2 ; KEY-13, KEY-14, ADR 0049)
+
+```
+Crl = struct("SEAL-crl-v1", u64(issuedAt), u64(nextUpdate), list(revoked))
+revoked = bytes(serial) || u64(revokedAt) || u8(reason)
+signature = Ed25519.sign(clé CA, Crl)
+```
+
+- Les entrées sont triées par ordre des octets de `serial` : l'ordre reçu ne compte pas. `reason` est le code
+  CRLReason de X.509 (4, remplacé : KEY-12, KEY-34 ; 5, cessation : suppression du compte, ACC-07).
+- `nextUpdate = issuedAt + 1 h`. `GET /api/v1/pki/crl` sert la liste à la session complète, comme `/pki/ca`
+  (QA-05).
+- Le client la lit une fois connecté, puis toutes les heures si l'utilisateur a agi depuis moins d'une minute, sinon
+  à sa prochaine action (AUTH-52). Une liste de signature invalide bloque l'application comme un changement
+  d'Autorité ; une liste périmée laisse les nouveaux messages en attente jusqu'à sa relecture.
+- La révocation retenue pour un certificat est la plus ancienne entre `revokedAt` (servi avec le certificat) et son
+  entrée dans la liste vérifiée.
+
+## 10. Accusé signé (CDC 9 ; NR-04, NR-05, ADR 0049)
+
+```
+Receipt = struct("SEAL-receipt-v1", u8(kind), uuid(messageId), uuid(conversationId), uuid(recipientId),
+    bytes(recipientCertSerial), bytes(SHA-256(SignedPayload)), u64(at))
+signature = Ed25519.sign(IK du destinataire, Receipt)
+```
+
+- `kind` : 1 DELIVERED (déchiffré et vérifié), 2 READ (affiché). `SignedPayload` est celui de 6.2, déchiffré : le
+  serveur ne peut pas contrôler son empreinte, l'émetteur si.
+- Le serveur vérifie la signature avec le certificat `recipientCertSerial`, qui doit appartenir au destinataire, puis
+  stocke l'accusé et le relaie à l'émetteur (NR-05). L'émetteur revérifie chaque accusé avant d'en tenir compte :
+  certificat signé par l'Autorité, valable et non révoqué à `at` (plus ancienne révocation entre le certificat servi
+  et la CRL), clé égale à celle du registre des contacts pour ce destinataire (KEY-50, KEY-51), signature.
+- Un accusé tient à son message (ADR 0049, décision 19) : son signataire est un destinataire signé du message, autre
+  que l'émetteur, et `at` n'est pas antérieur au `serverReceivedAt` signé. Serveur, émetteur et vérificateur
+  refusent tout autre accusé.
+
+### 10.1 Vecteurs (QA-02, QA-04)
+
+`vectors/non-repudiation.json` donne, pour le message principal de `envelope.json` :
+- le jeton, deux CRL (vide, puis deux entrées données dans l'ordre inverse du tri) et deux accusés de Bob (DELIVERED,
+  READ), chacun avec ses octets canoniques et sa signature ;
+- des falsifications refusées : jeton daté d'une milliseconde plus tard, présenté pour un autre `serverSeq` ou signé
+  par une autre clé ; CRL privée d'une entrée ou prolongée d'une heure ; accusé DELIVERED présenté comme READ ou pour
+  un autre `SignedPayload`.
+
+Les deux suites (Java et TypeScript) relisent ces vecteurs.
+
+### 10.2 Trames et route (ADR 0049, décisions 9 à 13)
+
+```json
+{ "type": "receipt.send", "id": "r-1", "payload": { "receipts": [ { "kind": 1, "messageId": "…",
+  "conversationId": "…", "recipientCertSerial": "…", "payloadHash": "…", "at": "2026-…Z", "signature": "…" } ] } }
+{ "type": "ack", "id": "r-1", "payload": {} }
+{ "type": "receipt.new", "id": "…", "payload": { "receipts": [ { …, "recipientId": "…" } ] } }
+```
+
+- `receipt.send` porte de 1 à 50 accusés ; le destinataire est le compte de la session, jamais un champ de la trame.
+  `at` est en ISO 8601 à la milliseconde, les octets en base64url.
+- Le serveur contrôle chaque accusé, puis refuse la trame entière au premier écart :
+  - `at` à plus de 5 minutes de son horloge ou antérieur à l'arrivée du message, accusé de son propre message, même
+    message et type accusés deux fois dans le lot, champ mal formé : `VALIDATION_FAILED` ;
+  - message inconnu, d'une autre conversation, ou dont le compte n'est pas destinataire de l'enveloppe : `NOT_FOUND` ;
+  - READ d'un compte qui a désactivé les accusés de lecture (ACC-06) : `FORBIDDEN` ;
+  - certificat qui n'est pas un certificat courant du compte : `KEY_NOT_FOUND`, ou `CERTIFICATE_REVOKED` s'il est
+    révoqué ;
+  - signature fausse : `INVALID_SIGNATURE`.
+- Un accusé déjà reçu (même message, destinataire et type) est ignoré sans erreur et n'est pas relayé une seconde fois.
+- `receipt.new` porte les accusés nouveaux, à toutes les connexions de l'émetteur du message, après la transaction.
+- `receipt.send` ne prolonge jamais la session (AUTH-52) : une réception n'est pas une action de l'utilisateur.
+- `GET /api/v1/messages/{id}/receipts` rend `{ items }`, aux mêmes champs que `receipt.new`, au seul émetteur du
+  message ; tout autre compte reçoit 404.
+
+## 11. Fichier de preuve (CDC 9 ; NR-06, NR-07, ADR 0049)
+
+« Exporter une preuve » produit, pour un message vérifié, un fichier JSON autonome `seal-preuve-{messageId}.json` :
+
+```json
+{
+  "format": "seal-proof-v1",
+  "envelope": { "…": "enveloppe complète, section 6.1" },
+  "cek": "base64url, 32 octets",
+  "senderCertificate": { "…": "champs de 4.2, dates en millisecondes, et signature de l'Autorité" },
+  "caPublicKey": "base64url, 32 octets",
+  "timestampToken": { "…": "champs de la section 8, dates en millisecondes, et signature" },
+  "receipts": [ { "…": "champs de la section 10 et signature", "recipientCertificate": { "…": "comme senderCertificate" } } ]
+}
+```
+
+- Dates en millisecondes Unix (entiers), octets en base64url sans remplissage, UUID en minuscules.
+- `cek` ne révèle que ce message : chaque message a la sienne (CDC 9). Elle ne quitte le module cryptographique du
+  client que dans ce fichier, que l'utilisateur choisit d'exporter ; jamais vers le réseau (ADR 0049, décision 14).
+- Chaque accusé porte le certificat de son destinataire, sans lequel un tiers ne pourrait pas vérifier sa signature
+  (ADR 0049, décision 15 : écart au format de CDC 9). Seul l'émetteur lit les accusés (section 10.2) : une preuve
+  exportée par un destinataire n'en contient aucun.
+- Le vérificateur `tools/verify_proof.py` suit les sept étapes de CDC 9 ; pour l'étape 6, il vérifie d'abord que
+  l'accusé tient au message (destinataire signé autre que l'émetteur, `at` au plus tôt à `serverReceivedAt`, type 1
+  ou 2), puis le certificat de son destinataire (Autorité, titulaire, validité, révocation à la date de l'accusé), puis
+  sa signature. Il ne lit que les formes écrites par SEAL (UUID en minuscules, entiers qui ne sont pas des booléens).
+- `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, égalé par la preuve que
+  construit le client et accepté par le vérificateur ; `vectors/proof-forgeries.json` en donne une falsification par
+  étape (jeton, déchiffrement, champs signés, certificat révoqué selon la liste fournie, signature, accusé pour un autre
+  `SignedPayload`, antidaté, d'un non-destinataire ou de l'émetteur), que le
+  vérificateur doit refuser à cette étape-là (`tools/test_verify_proof.py`, lancé par la CI).
+- Usage : `python3 tools/verify_proof.py seal-preuve-….json --ca-fingerprint EMPREINTE [--crl liste.json]`.
+  L'empreinte de l'Autorité (KEY-10, Paramètres › Sécurité) se prend hors de la preuve : la clé que porte le fichier
+  n'est crue que si elle a cette empreinte, sinon n'importe qui signerait une preuve sous sa propre « Autorité ».
+  Code 0 si la preuve tient (auteur, destinataires, date, texte et accusés affichés, caractères de contrôle échappés) ;
+  1 avec l'étape en échec ; 2 pour un fichier illisible ou mal formé, quelle que soit l'erreur ; 3 si la preuve est
+  cohérente sans empreinte pour l'ancrer.

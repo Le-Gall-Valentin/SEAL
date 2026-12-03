@@ -315,9 +315,24 @@ final class ContextRules {
                         Pattern.quote(root + ".identity.application.port.in.AccountLookupQuery") + "(\\$.*)?");
     }
 
-    // KEY-34, ADR 0036 : pki émet ou remplace un certificat sans vérifier ni preuve de possession ni mode sudo ; il
-    // fait
-    // confiance à son seul appelant, l'adaptateur keys/infrastructure/pki, que keys n'atteint qu'après ces contrôles.
+    /**
+     * NR-03, ADR 0049 : {@code StampMessageUseCase} fait signer par l'Autorité le jeton de son choix ; seul l'adaptateur
+     * de messaging, qui vient d'accepter le message, le demande.
+     */
+    static ArchRule onlyMessagingStampsMessages(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(root + ".pki..", root + ".messaging.infrastructure.pki..")
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName(root + ".pki.application.port.in.StampMessageUseCase");
+    }
+
+    // KEY-34, ADR 0036 : pki émet ou remplace un certificat sans vérifier ni preuve de possession ni mode sudo ;
+    // il fait confiance à son seul appelant, l'adaptateur keys/infrastructure/pki, que keys n'atteint qu'après ces
+    // contrôles.
     static ArchRule onlyKeysAsksPkiForCertificates(String root) {
         String ports = root + ".pki.application.port.in.";
         return noClasses()

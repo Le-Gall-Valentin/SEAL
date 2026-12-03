@@ -17,4 +17,13 @@ public interface StoredMessage {
 
     /** L'enveloppe, en JSON. */
     String envelopeJson();
+
+    /** NR-03 : émetteur annoncé par l'enveloppe, repris par le jeton. */
+    UUID senderId();
+
+    /** NR-03 : empreinte de l'enveloppe visible (PROTOCOL.md 6.7), reprise par le jeton. */
+    byte[] envelopeHash();
+
+    /** NR-03 : signature du jeton par l'Autorité ; ses champs sont ceux de ce message (PROTOCOL.md, section 8). */
+    byte[] timestampSignature();
 }

@@ -1,6 +1,7 @@
 package fr.vlegall.seal.conversations.infrastructure.messaging;
 
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.MessageStamp;
 import fr.vlegall.seal.conversations.domain.model.MessagesPage;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
 import fr.vlegall.seal.messaging.application.port.in.MessagePage;
@@ -17,7 +18,8 @@ final class PostedMessages {
                 new ConversationId(stored.conversationId()),
                 stored.serverSeq(),
                 stored.serverReceivedAt(),
-                stored.envelopeJson());
+                stored.envelopeJson(),
+                new MessageStamp(stored.senderId(), stored.envelopeHash(), stored.timestampSignature()));
     }
 
     static MessagesPage page(MessagePage page) {

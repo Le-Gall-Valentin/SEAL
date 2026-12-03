@@ -291,7 +291,10 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
 
   it('KEY-11 : tant que le contrôle n’a pas répondu, aucun écran du compte ne s’affiche', async () => {
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE), {
-      authority: { fetchAuthority: () => new Promise(() => undefined) },
+      authority: {
+        fetchAuthority: () => new Promise(() => undefined),
+        fetchRevocationList: () => new Promise(() => undefined),
+      },
     })
 
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -303,6 +306,7 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
     let calls = 0
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE), {
       authority: {
+        fetchRevocationList: () => new Promise(() => undefined),
         fetchAuthority: () => {
           calls += 1
           return calls === 1
@@ -321,6 +325,7 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
   it('ADR 0025, point 9 : un anonyme et un compte en attente n’interrogent pas /pki/ca', async () => {
     let calls = 0
     const authority: IAuthorityApi = {
+      fetchRevocationList: () => new Promise(() => undefined),
       fetchAuthority: () => {
         calls += 1
         return Promise.resolve(VECTOR_AUTHORITY)
@@ -341,6 +346,7 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
     async function reenter(second: () => Promise<AuthorityView>) {
       let calls = 0
       const authority: IAuthorityApi = {
+        fetchRevocationList: () => new Promise(() => undefined),
         fetchAuthority: () => {
           calls += 1
           return calls === 1 ? Promise.resolve(VECTOR_AUTHORITY) : second()

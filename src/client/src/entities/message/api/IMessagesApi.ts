@@ -5,6 +5,8 @@ export interface StoredEnvelope {
   readonly serverSeq: number
   readonly serverReceivedAt: number
   readonly envelope: Readonly<Record<string, unknown>>
+  /** NR-03 : jeton d'horodatage, opaque ici comme l'enveloppe, lu par la vérification (ADR 0049). */
+  readonly timestampToken?: Readonly<Record<string, unknown>>
 }
 
 /** CNV-05 : une page de l'historique ; `next` est le curseur à repasser dans le même sens, ou `null`. */
@@ -30,4 +32,18 @@ export interface IMessagesApi {
   certificate(serial: string, signal?: AbortSignal): Promise<RecordedCertificate | undefined>
   /** API-02, KEY-20 : certificat courant et sous-clés d'un membre, ou rien (404). */
   userKeys(userId: string, signal?: AbortSignal): Promise<OwnKeysView | undefined>
+  /** NR-05 : accusés signés de l'un de ses messages, date en millisecondes ; le serveur les réserve à l'émetteur. */
+  receipts(messageId: string, signal?: AbortSignal): Promise<readonly ReceiptView[]>
+}
+
+/** NR-04, NR-05 : un accusé servi (PROTOCOL.md 10.2), date en millisecondes, octets en base64url. */
+export interface ReceiptView {
+  readonly kind: 1 | 2
+  readonly messageId: string
+  readonly conversationId: string
+  readonly recipientId: string
+  readonly recipientCertSerial: string
+  readonly payloadHash: string
+  readonly at: number
+  readonly signature: string
 }

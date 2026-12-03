@@ -20,6 +20,8 @@ const fake = vi.hoisted(() => {
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
+    receipts: new Map<string, 'delivered' | 'read'>(),
+    receiptSender: [] as unknown[][],
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -47,8 +49,15 @@ vi.mock('@/entities/message', async (original) => {
       fake.calls.push(args)
       return react.useSyncExternalStore(fake.subscribe, fake.get)
     },
+    useReceiptMarks: () => fake.receipts,
   }
 })
+vi.mock('@/features/send-receipts', async (original) => ({
+  ...(await original<typeof import('@/features/send-receipts')>()),
+  useReceiptSender: (...args: unknown[]) => {
+    fake.receiptSender.push(args)
+  },
+}))
 vi.mock('@/features/send-message', async (original) => ({
   ...(await original<typeof import('@/features/send-message')>()),
   useSendMessage: () => (target: unknown, body: string) =>
@@ -127,6 +136,8 @@ function view(
     claimedSenderId: senderId,
     body,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
     ...extra,
   }
 }
@@ -350,6 +361,20 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
   })
 
+  it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
+    fake.receipts = new Map([['m2', 'read']])
+    const messages = [view(1, 'u1', 'salut'), view(2, ME, 'bonjour')]
+    fake.reset(thread({ messages }))
+
+    const screen = await render(<Panel conversation={GROUP} variant="large" />, {
+      wrapper: providers,
+    })
+
+    await expect.element(screen.getByRole('img', { name: 'Lu' })).toBeVisible()
+    expect(fake.receiptSender.at(-1)).toEqual([GROUP.id, messages, ME, 2])
+    fake.receipts = new Map()
+  })
+
   it.each([
     ['large', '8px 24px 20px'],
     ['medium', '8px 16px 16px'],
@@ -405,6 +430,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         messages: [
           view(1, 'u1', 'Rappel : remise du rapport le 22 décembre.', 'key_changed', {
             signerIkPublic: shown,
+            payloadHash: null,
+            recipientIds: null,
           }),
         ],
       }),

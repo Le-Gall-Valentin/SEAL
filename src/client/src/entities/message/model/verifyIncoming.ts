@@ -10,6 +10,7 @@ import {
 } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
 import {
+  earliestRevocation,
   judgeClock,
   judgeRecipients,
   type MembershipPeriod,
@@ -24,6 +25,13 @@ export interface OpenDeps {
   readonly keyring: Keyring
   readonly contacts: ContactRegistry
   readonly certificate: (serial: string) => Promise<RecordedCertificate | undefined>
+  /** NR-03, ADR 0049 (décision 4) : vrai si l'Autorité épinglée a signé le jeton du message, à ses champs. */
+  readonly timestamp: (item: StoredEnvelope) => Promise<boolean>
+  /**
+   * KEY-13, KEY-14 (décision 8) : la date de révocation de ce numéro de série dans la CRL vérifiée, ou `null` ; rejette
+   * tant qu'une CRL périmée n'a pas été relue (le message reste `pending`).
+   */
+  readonly revocation: (serial: string) => Promise<number | null>
   readonly open?: (
     store: KeyStore,
     keyring: Keyring,
@@ -42,6 +50,8 @@ interface SignedPart {
   readonly senderSeq: number
   readonly recipientIds: readonly string[]
   readonly body: string
+  /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signent les accusés de ce message. */
+  readonly payloadHash: Uint8Array
 }
 
 /** Un message ouvert : les étapes de 7.7 propres au message ; destinataires et séquence se jugent à la présentation. */
@@ -72,6 +82,10 @@ export interface MessageView {
   readonly body: string | null
   /** KEY-51, ADR 0047 décision 12 : à l'état `key_changed`, l'IK qui a signé, à montrer puis à repasser à l'acceptation. */
   readonly signerIkPublic: Uint8Array | null
+  /** NR-04 : empreinte du `SignedPayload`, pour tout message dont la signature est vérifiée ; sinon `null`. */
+  readonly payloadHash: Uint8Array | null
+  /** NR-04 : destinataires signés, pour juger « Distribué » et « Lu » de ses propres messages ; sinon `null`. */
+  readonly recipientIds: readonly string[] | null
 }
 
 /** CDC 7.7 : états dont le contenu, bien signé, s'affiche (sous un avertissement ambre hors de `verified`). */
@@ -115,6 +129,8 @@ export function pendingView(item: StoredEnvelope): MessageView {
     claimedSenderId: claimedSenderOf(item.envelope),
     body: null,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
   }
 }
 
@@ -132,9 +148,10 @@ function refused(item: StoredEnvelope, messageId: string, status: MessageRejecti
 }
 
 /**
- * CDC 7.7, étapes 1 et 3 à 7, et 10 : charge le certificat de l'émetteur par son numéro de série (étape 6, révocation
- * jugée à `serverReceivedAt`), ouvre l'enveloppe, consulte le registre des contacts (KEY-50, KEY-51) et juge
- * l'horloge. Échoue fermé : sans certificat lisible, aucune ouverture.
+ * CDC 7.7, étapes 1 et 3 à 7, et 10 : vérifie le jeton d'horodatage (NR-03), charge le certificat de l'émetteur par
+ * son numéro de série (étape 6, révocation du serveur ou de la CRL jugée à `serverReceivedAt`), ouvre l'enveloppe,
+ * consulte le registre des contacts (KEY-50, KEY-51) et juge l'horloge. Échoue fermé : sans certificat lisible, aucune
+ * ouverture.
  */
 export async function openEntry(
   deps: OpenDeps,
@@ -147,11 +164,16 @@ export async function openEntry(
   if (serial === null || !SERIAL_FORM.test(serial)) {
     return refused(item, messageId, 'integrity_failed')
   }
+  // NR-03, ADR 0049 (décision 4) : le jeton d'abord ; son serverReceivedAt, signé, juge ensuite le certificat (KEY-14).
+  if (!(await deps.timestamp(item))) {
+    return refused(item, messageId, 'integrity_failed')
+  }
   const recorded = await deps.certificate(serial)
   if (recorded === undefined) {
     return refused(item, messageId, 'signature_invalid')
   }
-  const { revokedAt, ...senderCertificate } = recorded
+  const { revokedAt: servedRevokedAt, ...senderCertificate } = recorded
+  const revokedAt = earliestRevocation(servedRevokedAt, await deps.revocation(serial))
   const result = await (deps.open ?? openMessage)(deps.store, deps.keyring, item.envelope, {
     senderCertificate,
     receivedAt: item.serverReceivedAt,
@@ -196,6 +218,7 @@ export async function openEntry(
       senderSeq: message.senderSeq,
       recipientIds: message.recipientIds,
       body: message.body,
+      payloadHash: message.payloadHash,
     },
   }
 }
@@ -262,6 +285,8 @@ export function present(
       claimedSenderId: entry.claimedSenderId,
       body: SHOWN.has(status) ? (entry.signed?.body ?? null) : null,
       signerIkPublic: status === 'key_changed' ? (entry.signed?.senderKey.ikPublic ?? null) : null,
+      payloadHash: entry.signed?.payloadHash ?? null,
+      recipientIds: entry.signed?.recipientIds ?? null,
     }
   })
 }

@@ -24,6 +24,7 @@ describe('features/send-message : trame msg.send (MSG-27, ADR 0046)', () => {
       messageId: MESSAGE,
       serverSeq: 7,
       serverReceivedAt: '2026-11-29T10:00:00.123Z',
+      timestampToken: { signature: 'jeton vérifié à la réception, par msg.new' },
     })
 
     await expect(createSendMessageApi(api).transmit(ENVELOPE, 3)).resolves.toEqual({
@@ -39,13 +40,31 @@ describe('features/send-message : trame msg.send (MSG-27, ADR 0046)', () => {
   it.each([
     [
       'un champ en trop',
-      { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: '2026-11-29T10:00:00Z', x: 1 },
+      {
+        messageId: MESSAGE,
+        serverSeq: 7,
+        serverReceivedAt: '2026-11-29T10:00:00Z',
+        timestampToken: {},
+        x: 1,
+      },
     ],
     [
       'un serverSeq de 0',
-      { messageId: MESSAGE, serverSeq: 0, serverReceivedAt: '2026-11-29T10:00:00Z' },
+      {
+        messageId: MESSAGE,
+        serverSeq: 0,
+        serverReceivedAt: '2026-11-29T10:00:00Z',
+        timestampToken: {},
+      },
     ],
-    ['une date illisible', { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: 'hier' }],
+    [
+      'une date illisible',
+      { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: 'hier', timestampToken: {} },
+    ],
+    [
+      'un jeton absent (NR-03)',
+      { messageId: MESSAGE, serverSeq: 7, serverReceivedAt: '2026-11-29T10:00:00Z' },
+    ],
   ])('SEC-01 : un msg.ack avec %s est refusé', async (_cas, reply) => {
     await expect(createSendMessageApi(realtime(reply)).transmit(ENVELOPE, 3)).rejects.toThrow()
   })

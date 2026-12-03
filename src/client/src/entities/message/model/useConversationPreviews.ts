@@ -1,11 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useContactRegistry, useContactsVersion } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
-import { useMessagesApi } from './messagesPort'
-import { readCertificate } from './openerSupport'
+import { useOpeningSources } from './useOpeningSources'
 import type { MembershipPeriod } from './receptionRules'
 import {
   type MessageView,
@@ -36,10 +34,8 @@ export function useConversationPreviews(
   conversations: readonly PreviewSource[],
   userId: string,
 ): ReadonlyMap<string, MessageView> {
-  const api = useMessagesApi()
   const store = useKeyStore()
   const contacts = useContactRegistry(userId)
-  const client = useQueryClient()
   const gate = useMountedActivityGate()
   const version = useContactsVersion(userId)
   const [opened, setOpened] = useState<ReadonlyMap<string, OpenedEntry>>(new Map())
@@ -61,10 +57,7 @@ export function useConversationPreviews(
       setAttempt((value) => value + 1)
     })
   }, [gate])
-  const certificate = useCallback(
-    (serial: string) => readCertificate(client, api, serial, gate.recent()),
-    [api, client, gate],
-  )
+  const sources = useOpeningSources(gate)
 
   useEffect(() => {
     const flight = inFlight.current
@@ -97,7 +90,7 @@ export function useConversationPreviews(
       for (const { source, envelope, key } of toOpen) {
         try {
           const entry = await openEntry(
-            { store, keyring, contacts, certificate },
+            { store, keyring, contacts, ...sources },
             envelope,
             source.id,
           )
@@ -115,7 +108,7 @@ export function useConversationPreviews(
         }
       }
     })()
-  }, [conversations, opened, userId, store, contacts, certificate, retryLater, attempt])
+  }, [conversations, opened, userId, store, contacts, sources, retryLater, attempt])
 
   // KEY-51, ADR 0048 décision 11 : une clé acceptée (ou une nouvelle clé en attente) rejuge les aperçus signés, en
   // lecture seule, comme le fil après une acceptation.

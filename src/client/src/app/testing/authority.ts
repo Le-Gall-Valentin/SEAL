@@ -17,7 +17,11 @@ export const OTHER_AUTHORITY: AuthorityView = {
 }
 
 export function servingAuthority(view: AuthorityView = VECTOR_AUTHORITY): IAuthorityApi {
-  return { fetchAuthority: () => Promise.resolve(view) }
+  return {
+    fetchAuthority: () => Promise.resolve(view),
+    fetchRevocationList: () =>
+      Promise.reject(new Error('liste de révocation non servie dans ce test')),
+  }
 }
 
 let opened = 0

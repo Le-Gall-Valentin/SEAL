@@ -11,6 +11,8 @@ import { type PreviewSource, useConversationPreviews } from './useConversationPr
 vi.mock('@/shared/crypto', async (original) => ({
   ...(await original<typeof import('@/shared/crypto')>()),
   openMessage: (await import('./testing/fakeOpen')).fakeOpenMessage,
+  verifyTimestampToken: (await import('./testing/fakeOpen')).fakeVerifyTimestampToken,
+  verifyCrl: (await import('./testing/fakeOpen')).fakeVerifyCrl,
 }))
 
 const OTHER = '0193a1b2-0000-7000-8000-0000000000dd'

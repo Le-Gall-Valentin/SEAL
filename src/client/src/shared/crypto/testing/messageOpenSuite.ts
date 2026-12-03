@@ -86,6 +86,10 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
         base64url(record(record(envelope['sender'])['certificate']), 'ikPublic'),
       )
       expect(result.message.signedPayload).toEqual(base64url(message, 'signedPayload'))
+      // NR-04 : l'empreinte que l'accusé signe, SHA-256 du SignedPayload vérifié.
+      expect(result.message.payloadHash).toEqual(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', base64url(message, 'signedPayload'))),
+      )
       expect(result.message.signature).toEqual(base64url(message, 'signature'))
     })
 

@@ -44,6 +44,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
         messageId: MESSAGE,
         serverSeq: sent.length,
         serverReceivedAt: '2026-11-29T10:00:00Z',
+        timestampToken: {},
       })
     },
   }
@@ -61,6 +62,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
   const messages: IMessagesApi = {
     history: () => Promise.reject(new Error('non attendu')),
     certificate: () => Promise.reject(new Error('non attendu')),
+    receipts: () => Promise.resolve([]),
     userKeys: (userId) =>
       Promise.resolve(userId === missingMember ? undefined : { certificate, subkeys: [] }),
   }

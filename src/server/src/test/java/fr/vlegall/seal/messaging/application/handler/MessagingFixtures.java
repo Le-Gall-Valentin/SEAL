@@ -1,6 +1,7 @@
 package fr.vlegall.seal.messaging.application.handler;
 
 import fr.vlegall.seal.messaging.domain.model.Message;
+import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -25,7 +26,8 @@ final class MessagingFixtures {
                 new byte[16],
                 "{\"n\":" + serverSeq + "}",
                 new byte[32],
-                at);
+                at,
+                new MessageTimestamp(new byte[] {1}, new byte[64]));
     }
 
     /** Messages 1 à {@code count} de {@link #CONVERSATION} : Alice aux impairs, Bob aux pairs. */

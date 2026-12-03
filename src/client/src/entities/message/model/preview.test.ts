@@ -18,6 +18,8 @@ function view(status: MessageStatus, senderId: string | null, body: string | nul
     claimedSenderId: senderId,
     body,
     signerIkPublic: null,
+    payloadHash: null,
+    recipientIds: null,
   }
 }
 

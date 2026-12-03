@@ -54,6 +54,12 @@ public class UserDirectoryHandler implements UserDirectoryQuery {
         return settings.invitationPolicy(user) == InvitationPolicy.EVERYONE;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean sendsReadReceipts(UserId user) {
+        return settings.readReceipts(user);
+    }
+
     private static Profile profileOf(Account account) {
         return new ActiveProfile(
                 account.id(), account.username().value(), account.displayName().value());

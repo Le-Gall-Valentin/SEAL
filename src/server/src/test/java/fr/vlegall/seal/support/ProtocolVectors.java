@@ -55,6 +55,11 @@ public final class ProtocolVectors {
         return read("envelope.json");
     }
 
+    /** vectors/non-repudiation.json : jeton d'horodatage, CRL et accusé signé (PROTOCOL.md, sections 8 à 10 ; ADR 0049). */
+    public static ProtocolVectors nonRepudiation() {
+        return read("non-repudiation.json");
+    }
+
     private static ProtocolVectors read(String file) {
         try {
             return new ProtocolVectors(

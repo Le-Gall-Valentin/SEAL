@@ -1,14 +1,18 @@
 import { z } from 'zod'
-import { CERTIFICATE, isoMillis, OWN_KEYS } from '@/entities/keyring/@x/message'
-import { PAGE_LIMIT, request } from '@/shared/api'
+import { CERTIFICATE, OWN_KEYS } from '@/entities/keyring/@x/message'
+import { base64url, isoMillis, lowercaseUuid, PAGE_LIMIT, request } from '@/shared/api'
 import { ApiError } from '@/shared/lib'
-import type { HistoryCursor, IMessagesApi } from './IMessagesApi'
+import type { HistoryCursor, IMessagesApi, ReceiptView } from './IMessagesApi'
 
-/** CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope}` ; l'enveloppe reste opaque, lue par 7.7. */
+/**
+ * CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope, timestampToken}` ; l'enveloppe et le jeton (NR-03, ADR
+ * 0049) restent opaques, lus par 7.7. Un jeton absent n'empêche pas la page : son message sera `integrity_failed`.
+ */
 const STORED_ENVELOPE = z.strictObject({
   serverSeq: z.int().min(1),
   serverReceivedAt: z.iso.datetime().transform((text) => Date.parse(text)),
   envelope: z.record(z.string(), z.unknown()),
+  timestampToken: z.record(z.string(), z.unknown()).optional(),
 })
 
 /** SEC-01 : une page de 50 éléments au plus, comme `limit`. */
@@ -22,6 +26,31 @@ const RECORDED_CERTIFICATE = z.strictObject({
   ...CERTIFICATE.shape,
   revokedAt: isoMillis.nullable(),
 })
+
+const UUID = lowercaseUuid
+
+/** NR-04, SEC-01 : un accusé servi, strict (PROTOCOL.md 10.2) ; la date passe en millisecondes. */
+export const RECEIPT = z.strictObject({
+  kind: z.union([z.literal(1), z.literal(2)]),
+  messageId: UUID,
+  conversationId: UUID,
+  recipientId: UUID,
+  recipientCertSerial: base64url(16),
+  payloadHash: base64url(32),
+  at: isoMillis,
+  signature: base64url(64),
+})
+
+/** NR-05, SEC-01 : accusés de `receipt.new`, lus strictement un par un ; un accusé hors schéma est écarté. */
+export function parseRelayedReceipts(relayed: readonly unknown[]): ReceiptView[] {
+  return relayed.flatMap((raw) => {
+    const parsed = RECEIPT.safeParse(raw)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+/** NR-05 : au plus un accusé par destinataire et par type ; un groupe compte 50 membres au plus. */
+const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })
 
 /** Rend `undefined` pour 404 KEY_NOT_FOUND ; toute autre erreur remonte telle quelle. */
 async function unlessNotFound<T>(pending: Promise<T>): Promise<T | undefined> {
@@ -51,6 +80,14 @@ function historyPath(conversationId: string, cursor: HistoryCursor): string {
 }
 
 export const messagesApi: IMessagesApi = {
+  receipts: async (messageId, signal) =>
+    (
+      await request(
+        `/api/v1/messages/${encodeURIComponent(messageId)}/receipts`,
+        RECEIPTS,
+        signal === undefined ? {} : { signal },
+      )
+    ).items,
   history: (conversationId, cursor, signal) =>
     request(
       historyPath(conversationId, cursor),

@@ -23,7 +23,8 @@ class MessageTest {
                 new byte[16],
                 "{\"ciphertext\":\"c2VjcmV0\"}",
                 new byte[32],
-                Instant.EPOCH);
+                Instant.EPOCH,
+                new MessageTimestamp(new byte[] {1}, new byte[64]));
 
         assertThat(message.toString())
                 .contains(id.toString())

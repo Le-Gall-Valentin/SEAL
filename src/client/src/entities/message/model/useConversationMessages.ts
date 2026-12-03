@@ -6,7 +6,7 @@ import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
 import { mergeEnvelopes, type MessagesCache, messagesKey, takeBuffered } from './messageCache'
 import { useMessagesApi } from './messagesPort'
-import { readCertificate } from './openerSupport'
+import { useOpeningSources } from './useOpeningSources'
 import { judgeRecipients, type MembershipPeriod } from './receptionRules'
 import {
   type MessageView,
@@ -88,10 +88,7 @@ export function useConversationMessages(
     })
   }, [gate])
 
-  const certificate = useCallback(
-    (serial: string) => readCertificate(client, api, serial, gate.recent()),
-    [api, client, gate],
-  )
+  const sources = useOpeningSources(gate)
 
   const items = query.data?.items
   useEffect(() => {
@@ -123,7 +120,7 @@ export function useConversationMessages(
       }
       for (const item of toOpen) {
         try {
-          const entry = await openEntry({ store, keyring, contacts, certificate }, item, id)
+          const entry = await openEntry({ store, keyring, contacts, ...sources }, item, id)
           setOpened((current) =>
             current.id === id
               ? { id, entries: new Map(current.entries).set(item.serverSeq, entry) }
@@ -139,7 +136,7 @@ export function useConversationMessages(
         }
       }
     })()
-  }, [items, entries, id, userId, store, contacts, certificate, retryLater, attempt])
+  }, [items, entries, id, userId, store, contacts, sources, retryLater, attempt])
 
   const messages = useMemo(() => {
     const waiting = (items ?? []).filter((item) => !entries.has(item.serverSeq))

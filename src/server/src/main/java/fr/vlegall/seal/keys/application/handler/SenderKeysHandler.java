@@ -2,6 +2,7 @@ package fr.vlegall.seal.keys.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.keys.application.port.in.ReceiptKeysQuery;
 import fr.vlegall.seal.keys.application.port.in.SenderKeysQuery;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
@@ -13,7 +14,7 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 @ApplicationService
-public class SenderKeysHandler implements SenderKeysQuery {
+public class SenderKeysHandler implements SenderKeysQuery, ReceiptKeysQuery {
 
     private final CertificationPort certification;
     private final SubkeyRepository subkeys;
@@ -31,10 +32,18 @@ public class SenderKeysHandler implements SenderKeysQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean revokedCertificate(UserId sender, byte[] serial) {
-        return owned(sender, serial)
+    public boolean revokedCertificate(UserId owner, byte[] serial) {
+        return owned(owner, serial)
                 .filter(recorded -> recorded.revokedAt().isPresent())
                 .isPresent();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<byte[]> identityKey(UserId owner, byte[] serial, Instant at) {
+        return owned(owner, serial)
+                .filter(recorded -> recorded.currentAt(at))
+                .map(recorded -> recorded.certificate().ikPublic());
     }
 
     /** Une sous-clé d'un certificat révoqué ou d'un autre compte ne compte pas (KEY-34, ADR 0025, point 15). */

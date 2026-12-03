@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 
@@ -16,6 +17,9 @@ public interface MessageRepository {
 
     /** ADR 0046 (point 3) : le plus grand {@code senderSeq} de {@code sender} dans la conversation. */
     OptionalLong lastSenderSeq(UUID conversationId, UUID sender);
+
+    /** NR-05 : le message de cet identifiant. */
+    Optional<Message> find(UUID messageId);
 
     /** MSG-25 : faux, sans erreur, si le {@code messageId} ou le couple émetteur et {@code senderSeq} existe déjà. */
     boolean store(Message message);

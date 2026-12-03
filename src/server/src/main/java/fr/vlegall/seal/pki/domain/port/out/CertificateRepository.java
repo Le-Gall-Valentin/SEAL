@@ -2,10 +2,12 @@ package fr.vlegall.seal.pki.domain.port.out;
 
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.pki.domain.model.CertificateRecord;
+import fr.vlegall.seal.pki.domain.model.Crl;
 import fr.vlegall.seal.pki.domain.model.IssuedCertificate;
 import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /** Table {@code identity_certificates} : au plus un certificat non révoqué par titulaire (ADR 0025, point 4). */
@@ -31,4 +33,7 @@ public interface CertificateRepository {
     boolean save(IssuedCertificate certificate);
 
     void revoke(byte[] serial, Instant at, RevocationReason reason);
+
+    /** KEY-13 : chaque certificat révoqué, avec sa date à la milliseconde et le code de son motif. */
+    List<Crl.Entry> revoked();
 }

@@ -2,7 +2,14 @@ import { Fragment } from 'react'
 import { initialsOf } from '@/entities/account'
 import { type Conversation, memberFirstName, memberOf } from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
-import { gapBounds, MessageEntry, type MessageView, type ThreadItem } from '@/entities/message'
+import {
+  gapBounds,
+  MessageEntry,
+  type MessageView,
+  type ReceiptMark,
+  type ThreadItem,
+} from '@/entities/message'
+import { ExportProofButton } from '@/features/export-proof'
 import { KeyChangeBanner } from '@/features/accept-key-change'
 import { Avatar } from '@/shared/ui'
 
@@ -19,16 +26,20 @@ const COLUMN_WIDTH = {
  * nom en tête. KEY-51 : la pastille et « Accepter » sous le dernier message de l'auteur à la nouvelle clé.
  */
 export function MessageGroup({
+  me,
   item,
   conversation,
   messages,
+  receipts,
   lastKeyChange,
   onAccept,
   variant,
 }: {
+  readonly me: string
   readonly item: Extract<ThreadItem, { kind: 'group' }>
   readonly conversation: Conversation
   readonly messages: readonly MessageView[]
+  readonly receipts: ReadonlyMap<string, ReceiptMark>
   readonly lastKeyChange: ReadonlyMap<string, string>
   readonly onAccept: (senderId: string, shownIkPublic: Uint8Array) => Promise<boolean>
   readonly variant: 'large' | 'medium' | 'small'
@@ -72,6 +83,13 @@ export function MessageGroup({
               senderName={nameOf(view.senderId)}
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}
+              receipt={receipts.get(view.messageId)}
+              authorUsername={usernameOf(view.senderId)}
+              sealActions={
+                view.status === 'verified' ? (
+                  <ExportProofButton conversationId={conversation.id} me={me} view={view} />
+                ) : undefined
+              }
               variant={variant}
             />
           )
