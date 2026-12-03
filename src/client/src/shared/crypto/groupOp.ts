@@ -1,5 +1,11 @@
+import { fromBase64Url, toBase64Url } from './base64url'
 import { bytes, list, struct, text, u64, u8, uuid } from './canonical'
+import { verifyCertificate } from './certificate'
+import { verifyEd25519 } from './ed25519'
+import { type Keyring, signWithIdentity } from './keyring'
+import type { KeyStore, ObservedKey } from './keystore'
 import { compareUuids } from './messageFormat'
+import type { RecipientCertificate } from './receipt'
 
 /** GRP-10 : 1 CREATE, 2 ADD, 3 REMOVE, 4 LEAVE, 5 RENAME (CDC 8.2). */
 export type GroupOpType = 1 | 2 | 3 | 4 | 5
@@ -96,4 +102,88 @@ export function encodeGroupOp(fields: GroupOpFields): Uint8Array<ArrayBuffer> {
 /** `opHash = SHA-256(GroupOp)`, que reprend le `prevHash` de l'opération suivante. */
 export async function groupOpHash(fields: GroupOpFields): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', encodeGroupOp(fields)))
+}
+
+/** GRP-12 : une opération telle que la sert le journal (`GET /ops`, `group.op`), date en millisecondes. */
+export interface ServedGroupOp {
+  readonly conversationId: string
+  readonly seq: number
+  readonly actorId: string
+  readonly type: GroupOpType
+  readonly prevHash: string
+  readonly actorCertSerial: string
+  readonly targets: readonly string[]
+  readonly name: string
+  readonly at: number
+  readonly signature: string
+}
+
+/** Ce que l'acteur signe : tout sauf lui-même, que donne le trousseau. */
+export type GroupOpRequest = Omit<GroupOpFields, 'actorId' | 'actorCertSerial'> & {
+  readonly actorCertSerial: string
+}
+
+/** GRP-10, ADR 0051 : l'opération signée par l'IK du trousseau, pour son titulaire. */
+export async function signGroupOp(
+  keyring: Keyring,
+  request: GroupOpRequest,
+): Promise<ServedGroupOp> {
+  const fields: GroupOpFields = {
+    ...request,
+    actorId: keyring.userId.toLowerCase(),
+    actorCertSerial: fromBase64Url(request.actorCertSerial),
+  }
+  const signature = await signWithIdentity(keyring, encodeGroupOp(fields))
+  return {
+    ...request,
+    actorId: fields.actorId,
+    prevHash: toBase64Url(request.prevHash),
+    signature: toBase64Url(signature),
+  }
+}
+
+/**
+ * GRP-12, ADR 0051 (décision 8) : la clé qui a signé l'opération, si le certificat qui la vérifie est celui de
+ * l'acteur, signé par l'Autorité épinglée, valable et non révoqué à `at` (KEY-14), et si la signature porte sur cette
+ * opération ; sinon `null`. L'appelant compare cette clé au registre des contacts : l'Autorité seule ne suffit pas, un
+ * serveur compromis pouvant émettre un certificat neuf au nom d'un membre.
+ */
+export async function verifyGroupOpFrom(
+  store: KeyStore,
+  op: ServedGroupOp,
+  actor: RecipientCertificate,
+): Promise<ObservedKey | null> {
+  if (
+    actor.certificate.serial !== op.actorCertSerial ||
+    (actor.revokedAt !== null && actor.revokedAt <= op.at)
+  ) {
+    return null
+  }
+  try {
+    const verified = await verifyCertificate(store, actor.certificate, op.actorId, op.at, 0)
+    const encoded = encodeGroupOp({
+      ...op,
+      prevHash: fromBase64Url(op.prevHash),
+      actorCertSerial: fromBase64Url(op.actorCertSerial),
+    })
+    return (await verifyEd25519(verified.ikPublic, encoded, fromBase64Url(op.signature)))
+      ? { certSerial: verified.serial, ikPublic: verified.ikPublic }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * GRP-12 : l'`opHash` d'une opération servie, en base64url, que le `prevHash` de la suivante doit reprendre ; une forme
+ * invalide lève {@link GroupOpFormatError}.
+ */
+export async function servedGroupOpHash(op: ServedGroupOp): Promise<string> {
+  return toBase64Url(
+    await groupOpHash({
+      ...op,
+      prevHash: fromBase64Url(op.prevHash),
+      actorCertSerial: fromBase64Url(op.actorCertSerial),
+    }),
+  )
 }
