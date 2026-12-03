@@ -234,6 +234,65 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
+/**
+ * CDC 16.1 « Membre fantôme » (GRP-13, ADR 0051) : une écriture directe en base, comme le ferait un serveur compromis,
+ * sans opération signée. psql s'exécute dans le conteneur de la base, avec ses propres variables (aucun secret lu ici).
+ */
+function sql(statement: string): void {
+  execFileSync(
+    'docker',
+    [
+      'compose',
+      'exec',
+      '-T',
+      'db',
+      'sh',
+      '-c',
+      'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
+    ],
+    {
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      input: statement,
+      encoding: 'utf8',
+      // L'erreur de psql dans celle du test, plutôt que sur la sortie du lanceur.
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  )
+}
+
+test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opération signée rend le groupe compromis et bloque l’envoi', async () => {
+  // Le parcours précédent laisse Valentin seul dans « Raquette au fjord », Léa l'ayant quitté par LEAVE signé.
+  await desktop.goto('/')
+  await desktop.getByRole('link', { name: 'Raquette au fjord' }).click()
+  await expect(desktop).toHaveURL(/\/\?conversation=[0-9a-f-]{36}$/u)
+  const group = new URL(desktop.url()).searchParams.get('conversation') ?? ''
+  await expect(desktop.getByRole('textbox', { name: /Écrire dans/u })).toBeEnabled()
+
+  sql(
+    `UPDATE conversation_members SET left_at = NULL, left_seq = NULL, last_read_seq = 0
+       WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');
+     UPDATE membership_periods SET left_seq = NULL
+       WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');`,
+  )
+
+  await desktop.reload()
+  await desktop.getByRole('heading', { level: 2, name: 'Raquette au fjord' }).click()
+  await expect(
+    desktop.getByRole('alert').filter({ hasText: 'Intégrité du groupe compromise' }),
+  ).toBeVisible()
+  await expect(
+    desktop.getByText(
+      'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
+    ),
+  ).toBeVisible()
+  const field = desktop.getByRole('textbox', { name: /Écrire dans/u })
+  await expect(field).toBeDisabled()
+  await expect(field).toHaveAttribute(
+    'placeholder',
+    'Envoi bloqué : intégrité du groupe compromise',
+  )
+})
+
 test('CNV-04, ADR 0041 : en thème sombre, l’écran Conversations prend les jetons sombres de la maquette', async () => {
   await desktop.emulateMedia({ colorScheme: 'dark' })
   try {
