@@ -9,6 +9,7 @@ import fr.vlegall.seal.pki.domain.model.RecordedCertificate;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -68,7 +69,7 @@ final class InMemoryCertificates implements CertificateRepository {
         return revoked.stream()
                 .map(revocation -> new Crl.Entry(
                         revocation.serial(),
-                        revocation.at(),
+                        revocation.at().truncatedTo(ChronoUnit.MILLIS), // comme l'adaptateur réel
                         revocation.reason().code()))
                 .toList();
     }

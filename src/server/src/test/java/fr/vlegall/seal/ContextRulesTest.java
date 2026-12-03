@@ -30,6 +30,7 @@ import fr.vlegall.archfixture.common.mail.FixtureMailer;
 import fr.vlegall.archfixture.conversations.infrastructure.messaging.StoringBridge;
 import fr.vlegall.archfixture.crypto.PureCrypto;
 import fr.vlegall.archfixture.keys.infrastructure.pki.CertificationAdapter;
+import fr.vlegall.archfixture.messaging.infrastructure.pki.StampingAdapter;
 import fr.vlegall.archfixture.security.FixtureJournal;
 import fr.vlegall.archfixture.security.session.FixtureSessionWriter;
 import fr.vlegall.archfixture.ws.application.port.in.InboundFrameHandler;
@@ -208,6 +209,13 @@ class ContextRulesTest {
     void adr0036OnlyKeysAsksPkiForCertificates() {
         expectViolations(ContextRules.onlyKeysAsksPkiForCertificates(ROOT), "CertifyingAdapter", "ReplacingController");
         expectAllowed(ContextRules.onlyKeysAsksPkiForCertificates(ROOT), CertificationAdapter.class, AlphaThing.class);
+    }
+
+    @Test
+    @DisplayName("NR-03, ADR 0049 : seul l'adaptateur messaging/infrastructure/pki fait signer un jeton d'horodatage")
+    void adr0049OnlyMessagingStampsMessages() {
+        expectViolations(ContextRules.onlyMessagingStampsMessages(ROOT), "ForgingAdapter");
+        expectAllowed(ContextRules.onlyMessagingStampsMessages(ROOT), StampingAdapter.class, AlphaThing.class);
     }
 
     @Test

@@ -77,9 +77,11 @@ class SubmitReceiptsHandlerTest {
     /** Certificats connus : celui de Bob, de numéro {@link #BOB_SERIAL}, sauf révocation. */
     private final class Certificates implements ReceiptCertificatePort {
         boolean revoked;
+        int lookups;
 
         @Override
         public Optional<byte[]> identityKey(UserId owner, byte[] serial, Instant at) {
+            lookups++;
             boolean bobs = owner.value().equals(BOB) && Arrays.equals(serial, BOB_SERIAL) && at.equals(NOW);
             return bobs && !revoked ? Optional.of(bobIk.publicKey()) : Optional.empty();
         }
@@ -165,19 +167,22 @@ class SubmitReceiptsHandlerTest {
     }
 
     @Test
-    @DisplayName(
-            "NR-05 : un certificat qui n'est pas celui du destinataire donne KEY_NOT_FOUND ; révoqué, CERTIFICATE_REVOKED")
-    void nr05CertificateMustBeTheRecipients() {
+    @DisplayName("NR-05 : un certificat révoqué du destinataire donne CERTIFICATE_REVOKED")
+    void nr05RevokedCertificateIsRefused() {
         certificates.revoked = true;
-        refused(List.of(bobs(ReceiptKind.DELIVERED)), ErrorCode.CERTIFICATE_REVOKED);
 
-        certificates.revoked = false;
-        Receipt carols =
-                new Receipt(ReceiptKind.DELIVERED, MESSAGE, CONVERSATION, CAROL, BOB_SERIAL, PAYLOAD_HASH, NOW);
-        assertThatThrownBy(() -> handler.submit(
-                        new UserId(CAROL),
-                        List.of(new SignedReceipt(carols, Ed25519.sign(bobIk.privateKey(), carols.encode())))))
-                .isInstanceOf(SealException.class);
+        refused(List.of(bobs(ReceiptKind.DELIVERED)), ErrorCode.CERTIFICATE_REVOKED);
+    }
+
+    @Test
+    @DisplayName("NR-05 : un numéro de série qui n'est pas un certificat du destinataire donne KEY_NOT_FOUND")
+    void nr05UnknownCertificateGivesKeyNotFound() {
+        Receipt receipt =
+                new Receipt(ReceiptKind.DELIVERED, MESSAGE, CONVERSATION, BOB, filled(0x0c), PAYLOAD_HASH, NOW);
+
+        refused(
+                List.of(new SignedReceipt(receipt, Ed25519.sign(bobIk.privateKey(), receipt.encode()))),
+                ErrorCode.KEY_NOT_FOUND);
     }
 
     @Test
@@ -225,6 +230,33 @@ class SubmitReceiptsHandlerTest {
 
         refused(List.of(signed(ReceiptKind.DELIVERED, BOB, MESSAGE, CONVERSATION, late)), ErrorCode.VALIDATION_FAILED);
         refused(List.of(signed(ReceiptKind.DELIVERED, BOB, MESSAGE, CONVERSATION, early)), ErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    @DisplayName("NR-04, ADR 0049 (décision 19) : un accusé daté avant l'arrivée du message donne VALIDATION_FAILED")
+    void nr04ReceiptBeforeTheMessageIsRefused() {
+        Instant before = RECEIVED.minusMillis(1);
+
+        refused(
+                List.of(signed(ReceiptKind.DELIVERED, BOB, MESSAGE, CONVERSATION, before)),
+                ErrorCode.VALIDATION_FAILED);
+        handler.submit(new UserId(BOB), List.of(signed(ReceiptKind.DELIVERED, BOB, MESSAGE, CONVERSATION, RECEIVED)));
+        assertThat(receipts.stored).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("NR-04, ADR 0049 (décision 10) : un lot qui accuse deux fois le même message et type est refusé")
+    void nr04DuplicateInABatchIsRefused() {
+        refused(List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.DELIVERED)), ErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
+    @DisplayName("NR-05, ADR 0049 (décision 10) : un lot lit chaque message et chaque certificat une seule fois")
+    void nr05BatchReadsEachMessageAndCertificateOnce() {
+        handler.submit(new UserId(BOB), List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.READ)));
+
+        assertThat(messages.finds).isEqualTo(1);
+        assertThat(certificates.lookups).isEqualTo(1);
     }
 
     @Test

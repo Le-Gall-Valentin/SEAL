@@ -1,5 +1,6 @@
 package fr.vlegall.seal.messaging.domain.model;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -26,13 +27,13 @@ public record MessageTimestamp(byte[] token, byte[] signature) {
     @Override
     public boolean equals(Object other) {
         return other instanceof MessageTimestamp that
-                && java.util.Arrays.equals(token, that.token)
-                && java.util.Arrays.equals(signature, that.signature);
+                && Arrays.equals(token, that.token)
+                && Arrays.equals(signature, that.signature);
     }
 
     @Override
     public int hashCode() {
-        return 31 * java.util.Arrays.hashCode(token) + java.util.Arrays.hashCode(signature);
+        return 31 * Arrays.hashCode(token) + Arrays.hashCode(signature);
     }
 
     @Override

@@ -11,8 +11,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * MSG-27, ADR 0046 (point 1) : {@code msg.new} porte le message, {@code {conversationId, serverSeq, serverReceivedAt,
- * envelope}}, à toutes les connexions des membres actifs, émetteur compris, après la validation de la transaction.
+ * MSG-27, ADR 0046 (point 1), NR-03 : {@code msg.new} porte le message, {@code {conversationId, serverSeq,
+ * serverReceivedAt, envelope, timestampToken}}, à toutes les connexions des membres actifs, émetteur compris, après la
+ * validation de la transaction. Le jeton s'écrit par le mappeur de l'API, donc comme dans l'historique.
  */
 @Component
 public class WsMessageNotificationAdapter implements MessageNotificationPort {
@@ -34,7 +35,7 @@ public class WsMessageNotificationAdapter implements MessageNotificationPort {
         payload.put("serverSeq", message.serverSeq());
         payload.put("serverReceivedAt", message.serverReceivedAt().toString());
         payload.set("envelope", json.readTree(message.envelopeJson()));
-        payload.set("timestampToken", TimestampTokenView.of(message).toJson()); // NR-03
+        payload.set("timestampToken", json.valueToTree(TimestampTokenView.of(message))); // NR-03
         notifications.announce(members, TYPE, payload);
     }
 }

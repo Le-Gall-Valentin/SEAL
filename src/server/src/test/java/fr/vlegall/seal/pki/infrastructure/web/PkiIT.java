@@ -1,6 +1,7 @@
 package fr.vlegall.seal.pki.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
@@ -71,7 +73,7 @@ class PkiIT {
         UUID user = jdbc.sql("SELECT id FROM users WHERE username = 'pki_crl'")
                 .query(UUID.class)
                 .single();
-        Instant at = Instant.parse("2026-12-01T09:30:00.250Z");
+        Instant at = Instant.parse("2026-12-01T09:30:00.250789Z");
         byte[] serial = revokedCertificate(user, at);
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
 
@@ -105,6 +107,26 @@ class PkiIT {
                         encoded,
                         Base64.getUrlDecoder().decode(crl.get("signature").asString())))
                 .isTrue();
+    }
+
+    @Test
+    @DisplayName("KEY-13 : la base refuse une révocation sans motif, ou un motif sans révocation")
+    void key13RevocationAndReasonGoTogether() throws Exception {
+        AuthClient client = new AuthClient(mvc, mail);
+        client.verify(client.register("pki.motif@exemple.ca", "pki_motif"));
+        UUID user = jdbc.sql("SELECT id FROM users WHERE username = 'pki_motif'")
+                .query(UUID.class)
+                .single();
+        byte[] serial = revokedCertificate(user, Instant.parse("2026-12-01T09:30:00Z"));
+
+        assertThatThrownBy(() -> jdbc.sql("UPDATE identity_certificates SET revocation_reason = NULL WHERE serial = ?")
+                        .param(serial)
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE identity_certificates SET revoked_at = NULL WHERE serial = ?")
+                        .param(serial)
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

@@ -38,7 +38,7 @@ class SendMessageHandlerTest {
                 serverSeq,
                 at,
                 message.envelopeJson(),
-                new MessageStamp(message.messageId(), new byte[32], new byte[64]));
+                new MessageStamp(message.sender().value(), new byte[32], new byte[64]));
         archived.add(posted);
         return posted;
     };

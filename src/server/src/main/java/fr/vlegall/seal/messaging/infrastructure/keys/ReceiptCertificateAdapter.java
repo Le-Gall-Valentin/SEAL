@@ -1,7 +1,7 @@
 package fr.vlegall.seal.messaging.infrastructure.keys;
 
 import fr.vlegall.seal.common.UserId;
-import fr.vlegall.seal.keys.application.port.in.SenderKeysQuery;
+import fr.vlegall.seal.keys.application.port.in.ReceiptKeysQuery;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptCertificatePort;
 import java.time.Instant;
 import java.util.Optional;
@@ -11,9 +11,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceiptCertificateAdapter implements ReceiptCertificatePort {
 
-    private final SenderKeysQuery keys;
+    private final ReceiptKeysQuery keys;
 
-    public ReceiptCertificateAdapter(SenderKeysQuery keys) {
+    public ReceiptCertificateAdapter(ReceiptKeysQuery keys) {
         this.keys = keys;
     }
 

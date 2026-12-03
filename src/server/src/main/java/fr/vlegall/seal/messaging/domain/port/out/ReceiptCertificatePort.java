@@ -4,7 +4,7 @@ import fr.vlegall.seal.common.UserId;
 import java.time.Instant;
 import java.util.Optional;
 
-/** NR-05 : le certificat qui doit vérifier un accusé, demandé au contexte {@code pki} (ADR 0049). */
+/** NR-05 : le certificat qui doit vérifier un accusé, demandé au contexte {@code keys} (ADR 0049). */
 public interface ReceiptCertificatePort {
 
     /** L'IK du certificat {@code serial}, s'il appartient à {@code owner}, n'est pas révoqué et vaut à {@code at}. */

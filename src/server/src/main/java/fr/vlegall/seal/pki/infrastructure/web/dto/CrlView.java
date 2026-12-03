@@ -20,11 +20,6 @@ public record CrlView(Instant issuedAt, Instant nextUpdate, List<Entry> revoked,
         revoked = List.copyOf(revoked);
     }
 
-    @Override
-    public List<Entry> revoked() {
-        return List.copyOf(revoked);
-    }
-
     public static CrlView of(SignedRevocationList signed) {
         Crl crl = signed.crl();
         return new CrlView(

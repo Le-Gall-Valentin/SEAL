@@ -79,4 +79,13 @@ class CrlTest {
         assertThatThrownBy(() -> new Crl.Entry(new byte[15], at, 4)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Crl.Entry(new byte[16], at, 256)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName(
+            "KEY-13 : la date de révocation d'une entrée est signée en millisecondes ; plus fine, elle est refusée")
+    void key13EntryDateIsInMilliseconds() {
+        Instant finer = Instant.parse("2026-12-02T10:00:00.000001Z");
+
+        assertThatThrownBy(() -> new Crl.Entry(new byte[16], finer, 4)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

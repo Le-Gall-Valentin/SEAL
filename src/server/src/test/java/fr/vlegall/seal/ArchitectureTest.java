@@ -130,6 +130,12 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("NR-03, ADR 0049 : seul l'adaptateur messaging/infrastructure/pki fait signer un jeton d'horodatage")
+    void onlyMessagingStampsMessages() {
+        ContextRules.onlyMessagingStampsMessages(ROOT).check(CLASSES);
+    }
+
+    @Test
     @DisplayName("ADR 0008, ADR 0025 (point 17) : seul authentication lit les coordonnées d'un compte")
     void onlyAuthenticationLooksUpAccounts() {
         ContextRules.onlyAuthenticationLooksUpAccounts(ROOT).check(CLASSES);

@@ -3,6 +3,7 @@ package fr.vlegall.seal.messaging.domain.model;
 import fr.vlegall.seal.crypto.Canonical;
 import fr.vlegall.seal.crypto.CanonicalReader;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
@@ -43,7 +44,9 @@ public record Receipt(
         }
         recipientCertSerial = recipientCertSerial.clone();
         payloadHash = payloadHash.clone();
-        Objects.requireNonNull(at, "at");
+        if (!Objects.requireNonNull(at, "at").equals(at.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new IllegalArgumentException("la date signée est en millisecondes");
+        }
     }
 
     /** NR-05 : relit un accusé depuis ses octets stockés ; une forme non canonique lève {@link IllegalArgumentException}. */

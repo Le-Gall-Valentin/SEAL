@@ -1,8 +1,10 @@
 package fr.vlegall.seal.conversations.infrastructure.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import fr.vlegall.seal.pki.application.port.in.AuthorityQuery;
+import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealServerTest;
 import fr.vlegall.seal.support.TestAccount;
@@ -146,6 +148,11 @@ class MessagesWebSocketIT {
                 authority.authority().publicKey());
         assertThat(relayed.get("timestampToken")).isEqualTo(ack.get("timestampToken"));
         assertThat(relayed.get("serverReceivedAt").asString()).isEqualTo(receivedAt);
+        JsonNode history = AuthClient.body(
+                        mvc.perform(bob.account().safe(get("/api/v1/conversations/" + group + "/messages")))
+                                .andReturn())
+                .get("items");
+        assertThat(history.get(0).get("timestampToken")).isEqualTo(ack.get("timestampToken"));
     }
 
     @Test

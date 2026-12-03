@@ -182,7 +182,7 @@ class StoreMessageHandlerTest {
             "ADR 0046 (point 3) : un senderSeq égal ou inférieur au dernier de l'émetteur est refusé, un trou admis")
     void adr0046SenderSeqMustGrow() {
         messages.stored.add(new Message(
-                java.util.UUID.randomUUID(),
+                UUID.randomUUID(),
                 READ.conversationId(),
                 1,
                 READ.senderId(),

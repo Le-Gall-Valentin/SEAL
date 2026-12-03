@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,8 @@ class RevocationListHandlerTest {
         assertThat(crl.revoked())
                 .extracting(Crl.Entry::serial)
                 .containsExactly(LOW, HIGH); // 0x10 avant 0x90 : ordre des octets, non signé
-        assertThat(crl.revoked().getLast().revokedAt()).isEqualTo(NOW.minusSeconds(60));
+        assertThat(crl.revoked().getLast().revokedAt())
+                .isEqualTo(NOW.minusSeconds(60).truncatedTo(ChronoUnit.MILLIS)); // date signée en millisecondes
         assertThat(crl.revoked()).allSatisfy(entry -> assertThat(entry.reason()).isEqualTo(4));
     }
 

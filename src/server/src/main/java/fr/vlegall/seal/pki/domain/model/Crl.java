@@ -46,7 +46,7 @@ public record Crl(Instant issuedAt, Instant nextUpdate, List<Entry> revoked) {
         return new Crl(issuedAt, issuedAt.plus(VALIDITY), revoked);
     }
 
-    /** Entrées triées par numéro de série, en liste non modifiable. */
+    /** Entrées triées par numéro de série ; copie rendue, SpotBugs ne sachant pas {@code toList()} non modifiable. */
     @Override
     public List<Entry> revoked() {
         return List.copyOf(revoked);
@@ -74,7 +74,9 @@ public record Crl(Instant issuedAt, Instant nextUpdate, List<Entry> revoked) {
                 throw new IllegalArgumentException("un numéro de série fait 16 octets");
             }
             serial = serial.clone();
-            Objects.requireNonNull(revokedAt, "revokedAt");
+            if (!Objects.requireNonNull(revokedAt, "revokedAt").equals(revokedAt.truncatedTo(ChronoUnit.MILLIS))) {
+                throw new IllegalArgumentException("la date signée est en millisecondes");
+            }
             if (reason < 0 || reason > 0xFF) {
                 throw new IllegalArgumentException("motif hors d'un octet");
             }

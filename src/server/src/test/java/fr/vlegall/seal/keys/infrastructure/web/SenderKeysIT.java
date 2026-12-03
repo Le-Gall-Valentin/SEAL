@@ -3,6 +3,7 @@ package fr.vlegall.seal.keys.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.keys.application.port.in.ReceiptKeysQuery;
 import fr.vlegall.seal.keys.application.port.in.SenderKeysQuery;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
 import fr.vlegall.seal.support.MutableClock;
@@ -37,6 +38,9 @@ class SenderKeysIT {
     @Autowired
     private SenderKeysQuery keys;
 
+    @Autowired
+    private ReceiptKeysQuery receiptKeys;
+
     @AfterEach
     void reset() {
         mail.reset();
@@ -58,15 +62,15 @@ class SenderKeysIT {
                 .query(byte[].class)
                 .single();
 
-        assertThat(keys.identityKey(id, serial, now))
+        assertThat(receiptKeys.identityKey(id, serial, now))
                 .hasValueSatisfying(ik -> assertThat(ik).isEqualTo(ikPublic));
-        assertThat(keys.identityKey(id, otherSerial, now)).isEmpty();
+        assertThat(receiptKeys.identityKey(id, otherSerial, now)).isEmpty();
 
         jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
                 .param(serial)
                 .update();
 
-        assertThat(keys.identityKey(id, serial, now)).isEmpty();
+        assertThat(receiptKeys.identityKey(id, serial, now)).isEmpty();
     }
 
     @Test

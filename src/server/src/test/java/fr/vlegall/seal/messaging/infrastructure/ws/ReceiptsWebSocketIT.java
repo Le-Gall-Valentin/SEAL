@@ -16,6 +16,7 @@ import fr.vlegall.seal.support.TestMessages;
 import fr.vlegall.seal.support.TestRelations;
 import fr.vlegall.seal.support.TestWebSocketClient;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -237,5 +238,108 @@ class ReceiptsWebSocketIT {
                         .query(Long.class)
                         .single())
                 .isEqualTo(aged);
+    }
+
+    private String errorCode(TestWebSocketClient.Connection connection, String id) throws Exception {
+        return await(connection, "error", id).get("payload").get("code").asString();
+    }
+
+    private long stored(JsonNode envelope) {
+        return jdbc.sql("SELECT count(*) FROM receipts WHERE message_id = ?")
+                .param(UUID.fromString(envelope.get("messageId").asString()))
+                .query(Long.class)
+                .single();
+    }
+
+    @Test
+    @DisplayName("NR-05 : un accusé reçu deux fois est accusé deux fois, mais stocké une seule")
+    void nr05DuplicateReceiptIsStoredOnce() throws Exception {
+        Member alice = member("rda");
+        Member bob = member("rdb");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id);
+        ObjectNode envelope = posted(alice, bob, group);
+        TestWebSocketClient.Connection bobSends = connect(bob);
+        ObjectNode delivered = receipt(bob, ReceiptKind.DELIVERED, envelope, now());
+
+        bobSends.send(send("d-1", delivered));
+        await(bobSends, "ack", "d-1");
+        bobSends.send(send("d-2", delivered));
+        await(bobSends, "ack", "d-2");
+
+        assertThat(stored(envelope)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("NR-05, ACC-06 : certificat révoqué, CERTIFICATE_REVOKED ; READ sans accusés de lecture, FORBIDDEN")
+    void nr05RevokedCertificateAndSilentReaderAreRefused() throws Exception {
+        Member alice = member("rva");
+        Member bob = member("rvb");
+        Member carol = member("rvc");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id, carol.account().id);
+        ObjectNode envelope = TestMessages.envelope(
+                TestMessages.messageIdAt(Instant.now()),
+                group,
+                alice.account().id,
+                alice.serial(),
+                Map.of(
+                        alice.account().id, alice.ekId(),
+                        bob.account().id, bob.ekId(),
+                        carol.account().id, carol.ekId()));
+        ObjectNode frame = JSON.createObjectNode();
+        frame.put("type", "msg.send");
+        frame.put("id", "m-1");
+        frame.putObject("payload").put("senderSeq", 1).set("envelope", envelope);
+        TestWebSocketClient.Connection aliceSends = connect(alice);
+        aliceSends.send(frame.toString());
+        await(aliceSends, "msg.ack", "m-1");
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE serial = ?")
+                .param(bob.serial())
+                .update();
+        jdbc.sql("INSERT INTO user_settings (user_id, read_receipts) VALUES (?, false)"
+                        + " ON CONFLICT (user_id) DO UPDATE SET read_receipts = false")
+                .param(carol.account().id)
+                .update();
+        TestWebSocketClient.Connection bobSends = connect(bob);
+        TestWebSocketClient.Connection carolSends = connect(carol);
+
+        bobSends.send(send("v-1", receipt(bob, ReceiptKind.DELIVERED, envelope, now())));
+        carolSends.send(send("v-2", receipt(carol, ReceiptKind.READ, envelope, now())));
+
+        assertThat(errorCode(bobSends, "v-1")).isEqualTo("CERTIFICATE_REVOKED");
+        assertThat(errorCode(carolSends, "v-2")).isEqualTo("FORBIDDEN");
+        carolSends.send(send("v-3", receipt(carol, ReceiptKind.DELIVERED, envelope, now())));
+        await(carolSends, "ack", "v-3");
+        assertThat(stored(envelope)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("NR-04, ADR 0049 (décision 19) : un accusé daté avant l'arrivée du message reçoit VALIDATION_FAILED")
+    void nr04ReceiptBeforeTheMessageIsRefused() throws Exception {
+        Member alice = member("rba");
+        Member bob = member("rbb");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id);
+        ObjectNode envelope = posted(alice, bob, group);
+        Instant received = jdbc.sql("SELECT server_received_at FROM messages WHERE id = ?")
+                .param(UUID.fromString(envelope.get("messageId").asString()))
+                .query(Timestamp.class)
+                .single()
+                .toInstant()
+                .truncatedTo(ChronoUnit.MILLIS);
+        TestWebSocketClient.Connection bobSends = connect(bob);
+
+        bobSends.send(send("b-1", receipt(bob, ReceiptKind.READ, envelope, received.minusSeconds(60))));
+
+        assertThat(errorCode(bobSends, "b-1")).isEqualTo("VALIDATION_FAILED");
+        assertThat(stored(envelope)).isZero();
+    }
+
+    @Test
+    @DisplayName("QA-05 : les accusés d'un identifiant qui n'est pas un UUID donnent 400 VALIDATION_FAILED")
+    void qa05ReceiptsOfAMalformedIdAreRefused() throws Exception {
+        Member alice = member("rua");
+
+        mvc.perform(alice.account().safe(get("/api/v1/messages/pas-un-uuid/receipts")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 }

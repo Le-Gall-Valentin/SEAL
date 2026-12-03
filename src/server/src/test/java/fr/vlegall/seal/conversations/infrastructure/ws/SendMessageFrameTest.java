@@ -32,7 +32,7 @@ class SendMessageFrameTest {
 
     private final SendMessageUseCase sending = mock(SendMessageUseCase.class);
     private final RateLimiter limiter = mock(RateLimiter.class);
-    private final SendMessageFrame frame = new SendMessageFrame(sending, limiter);
+    private final SendMessageFrame frame = new SendMessageFrame(sending, limiter, JSON);
 
     private static ObjectNode payload(Consumer<ObjectNode> change) {
         ObjectNode payload = JSON.createObjectNode();

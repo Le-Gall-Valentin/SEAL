@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.support.ProtocolVectors;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -76,6 +77,16 @@ class ReceiptTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @DisplayName("NR-04 : la date d'un accusé est signée en millisecondes ; une précision plus fine est refusée")
+    void nr04ReceiptDateIsInMilliseconds() {
+        UUID id = UUID.randomUUID();
+        Instant finer = Instant.parse("2026-12-02T10:00:00.123456Z");
+
+        assertThatThrownBy(() -> new Receipt(ReceiptKind.READ, id, id, id, new byte[16], new byte[32], finer))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @TestFactory
     @DisplayName("NR-05 : un accusé stocké se relit depuis ses octets, et seule la forme canonique passe")
     Stream<DynamicTest> nr05ReceiptDecodesFromItsBytes() {
@@ -83,7 +94,7 @@ class ReceiptTest {
                 .map(vector -> DynamicTest.dynamicTest(vector.get("name").asString(), () -> {
                     byte[] encoded = bytes(vector, "encoded");
                     assertThat(Receipt.decode(encoded)).isEqualTo(receipt(vector.get("fields")));
-                    byte[] longer = java.util.Arrays.copyOf(encoded, encoded.length + 1);
+                    byte[] longer = Arrays.copyOf(encoded, encoded.length + 1);
                     assertThatThrownBy(() -> Receipt.decode(longer)).isInstanceOf(IllegalArgumentException.class);
                 }));
     }

@@ -1,4 +1,4 @@
-package fr.vlegall.seal.messaging.application;
+package fr.vlegall.seal.messaging.infrastructure.ws;
 
 import static fr.vlegall.seal.messaging.application.JsonFields.bytes;
 import static fr.vlegall.seal.messaging.application.JsonFields.requireFields;
@@ -12,7 +12,6 @@ import fr.vlegall.seal.messaging.domain.model.ReceiptKind;
 import fr.vlegall.seal.messaging.domain.model.SignedReceipt;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -23,7 +22,7 @@ import tools.jackson.databind.JsonNode;
  * payloadHash, at, signature}]}} (ADR 0049). Le destinataire est le compte de la session, jamais un champ de la trame.
  * Champs exacts et formats stricts ; tout écart lève {@link MessageException.Invalid}.
  */
-public final class ReceiptReader {
+final class ReceiptReader {
 
     private static final Set<String> PAYLOAD_FIELDS = Set.of("receipts");
     private static final Set<String> RECEIPT_FIELDS =
@@ -31,7 +30,7 @@ public final class ReceiptReader {
 
     private ReceiptReader() {}
 
-    public static List<SignedReceipt> read(UserId recipient, JsonNode payload) {
+    static List<SignedReceipt> read(UserId recipient, JsonNode payload) {
         requireFields(payload, PAYLOAD_FIELDS);
         JsonNode receipts = payload.get("receipts");
         if (!receipts.isArray()) {
@@ -66,14 +65,10 @@ public final class ReceiptReader {
         return ReceiptKind.fromCode(kind.intValue());
     }
 
-    /** La date signée est en millisecondes : une précision plus fine ne se signerait pas telle quelle. */
+    /** La date signée est en millisecondes : {@link Receipt} refuse une précision plus fine. */
     private static Instant at(JsonNode node) {
         try {
-            Instant at = Instant.parse(string(node, "at"));
-            if (!at.equals(at.truncatedTo(ChronoUnit.MILLIS))) {
-                throw new MessageException.Invalid();
-            }
-            return at;
+            return Instant.parse(string(node, "at"));
         } catch (DateTimeParseException malformed) {
             throw new MessageException.Invalid();
         }

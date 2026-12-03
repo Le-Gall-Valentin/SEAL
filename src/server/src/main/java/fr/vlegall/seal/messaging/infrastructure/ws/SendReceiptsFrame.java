@@ -1,7 +1,6 @@
 package fr.vlegall.seal.messaging.infrastructure.ws;
 
 import fr.vlegall.seal.common.UserId;
-import fr.vlegall.seal.messaging.application.ReceiptReader;
 import fr.vlegall.seal.messaging.application.port.in.SubmitReceiptsUseCase;
 import fr.vlegall.seal.ws.application.port.in.InboundFrameHandler;
 import org.springframework.stereotype.Component;
