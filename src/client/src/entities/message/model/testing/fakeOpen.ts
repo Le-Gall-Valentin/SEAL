@@ -17,6 +17,8 @@ export interface Fake {
   readonly ik?: Uint8Array
   readonly conversationId?: string
   readonly senderId?: string
+  /** NR-03 : le jeton du message est faux. */
+  readonly forgedToken?: boolean
 }
 
 /** Nombre d'ouvertures, pour vérifier qu'un message ne s'ouvre qu'une fois. */
@@ -50,5 +52,33 @@ export function fakeOpenMessage(
       signature: new Uint8Array(64),
       payloadHash: new Uint8Array(32),
     },
+  })
+}
+
+/**
+ * Doublure de verifyTimestampToken (NR-03) : le jeton factice dit s'il est bon. Un jeton absent ou marqué `forged` est
+ * refusé, comme un jeton faux ; tout autre passe (sa cryptographie est éprouvée dans shared/crypto).
+ */
+export function fakeVerifyTimestampToken(token: unknown): Promise<boolean> {
+  return Promise.resolve(
+    typeof token === 'object' && token !== null && (token as { forged?: boolean }).forged !== true,
+  )
+}
+
+/** Doublure de verifyCrl (KEY-13) : la liste servie, crue telle quelle (sa signature est éprouvée dans shared/crypto). */
+export function fakeVerifyCrl(served: {
+  readonly issuedAt: number
+  readonly nextUpdate: number
+  readonly revoked: readonly { readonly serial: string; readonly revokedAt: number }[]
+}): Promise<{
+  readonly issuedAt: number
+  readonly nextUpdate: number
+  revokedAt(serial: string): number | undefined
+}> {
+  return Promise.resolve({
+    issuedAt: served.issuedAt,
+    nextUpdate: served.nextUpdate,
+    revokedAt: (serial: string) =>
+      served.revoked.find((entry) => entry.serial === serial)?.revokedAt,
   })
 }

@@ -2,11 +2,19 @@ import { z } from 'zod'
 import type { IRealtimeApi } from '@/entities/session'
 
 /** MSG-27, ADR 0046 : l'accusé `msg.ack`, strict ; la date passe en millisecondes. */
-const ACK = z.strictObject({
-  messageId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
-  serverSeq: z.int().min(1),
-  serverReceivedAt: z.iso.datetime().transform((text) => Date.parse(text)),
-})
+const ACK = z
+  .strictObject({
+    messageId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+    serverSeq: z.int().min(1),
+    serverReceivedAt: z.iso.datetime().transform((text) => Date.parse(text)),
+    // NR-03, ADR 0049 : le jeton revient aussi par msg.new, où il est vérifié ; il n'est pas lu ici.
+    timestampToken: z.record(z.string(), z.unknown()),
+  })
+  .transform(({ messageId, serverSeq, serverReceivedAt }) => ({
+    messageId,
+    serverSeq,
+    serverReceivedAt,
+  }))
 
 /** Accusé `msg.ack` (MSG-27), la date en millisecondes. */
 export type SendAck = z.infer<typeof ACK>

@@ -79,11 +79,7 @@ export {
   type SubkeyUnavailableReason,
 } from './recipientKeys'
 // Non-répudiation (CDC 9, ADR 0049) : jeton d'horodatage, liste de révocation et accusés signés.
-export {
-  type ServedTimestampToken,
-  type TimestampExpectation,
-  verifyTimestampToken,
-} from './timestamp'
+export { type TimestampExpectation, verifyTimestampToken } from './timestamp'
 export { type ServedCrl, type VerifiedCrl, verifyCrl } from './crl'
 export {
   type ReceiptKind,

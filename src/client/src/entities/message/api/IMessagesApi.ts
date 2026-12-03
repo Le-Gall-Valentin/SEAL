@@ -5,6 +5,8 @@ export interface StoredEnvelope {
   readonly serverSeq: number
   readonly serverReceivedAt: number
   readonly envelope: Readonly<Record<string, unknown>>
+  /** NR-03 : jeton d'horodatage, opaque ici comme l'enveloppe, lu par la vérification (ADR 0049). */
+  readonly timestampToken?: Readonly<Record<string, unknown>>
 }
 
 /** CNV-05 : une page de l'historique ; `next` est le curseur à repasser dans le même sens, ou `null`. */

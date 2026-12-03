@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { fromBase64Url } from './base64url'
 import { equalBytes } from './bytes'
 import { bytes, struct, u64, uuid } from './canonical'
@@ -35,42 +36,53 @@ export function encodeTimestampToken(fields: TimestampTokenFields): Uint8Array<A
 }
 
 /**
- * NR-03 : jeton tel que le serveur le sert (`msg.ack`, `msg.new`, historique), dates remises en millisecondes, octets en
- * base64url (ADR 0049).
+ * NR-03 : jeton tel que le serveur le sert (`msg.ack`, `msg.new`, historique), heure en ISO 8601 (milliseconde au plus),
+ * octets en base64url (ADR 0049). Les couches de transport le gardent opaque, comme l'enveloppe : il est lu ici,
+ * strictement.
  */
-export interface ServedTimestampToken {
-  readonly messageId: string
-  readonly conversationId: string
-  readonly senderId: string
-  readonly envelopeHash: string
-  readonly serverReceivedAt: number
-  readonly serverSeq: number
-  readonly signature: string
-}
+const SERVED_TOKEN = z.strictObject({
+  messageId: z.string(),
+  conversationId: z.string(),
+  senderId: z.string(),
+  envelopeHash: z.string(),
+  // Java omet la fraction nulle (`…:00Z`) ; jamais plus fin que la milliseconde, celle du jeton signé.
+  serverReceivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/),
+  serverSeq: z.int().min(1),
+  signature: z.string(),
+})
 
-/** Ce que le jeton doit attester : l'enveloppe reçue, son rang et son heure d'arrivée. */
+/** Ce que le jeton doit attester : l'enveloppe reçue, son rang et son heure d'arrivée (en millisecondes). */
 export interface TimestampExpectation {
-  readonly envelope: EnvelopeWire
+  readonly envelope: unknown
   readonly serverReceivedAt: number
   readonly serverSeq: number
 }
 
 /**
  * NR-03, ADR 0049 (décision 4) : vrai si l'Autorité épinglée a signé ce jeton, et si ses champs sont ceux du message,
- * `envelopeHash` recalculé sur l'enveloppe reçue. Une entrée d'un attaquant donne faux, jamais une exception.
+ * `envelopeHash` recalculé sur l'enveloppe reçue. Un jeton absent ou mal formé, ou toute entrée d'un attaquant, donne
+ * faux, jamais une exception.
  */
 export async function verifyTimestampToken(
-  token: ServedTimestampToken,
+  served: unknown,
   authority: Uint8Array,
   expected: TimestampExpectation,
 ): Promise<boolean> {
-  const { envelope } = expected
+  const parsed = SERVED_TOKEN.safeParse(served)
+  if (!parsed.success) {
+    return false
+  }
+  const token = parsed.data
+  const envelope = expected.envelope as EnvelopeWire
+  const serverReceivedAt = Date.parse(token.serverReceivedAt)
   if (
+    typeof expected.envelope !== 'object' ||
+    expected.envelope === null ||
     token.messageId !== envelope.messageId ||
     token.conversationId !== envelope.conversationId ||
     token.senderId !== envelope.senderId ||
     token.serverSeq !== expected.serverSeq ||
-    token.serverReceivedAt !== expected.serverReceivedAt
+    serverReceivedAt !== expected.serverReceivedAt
   ) {
     return false
   }
@@ -79,7 +91,7 @@ export async function verifyTimestampToken(
     if (!equalBytes(signedHash, await envelopeHash(envelope))) {
       return false
     }
-    const encoded = encodeTimestampToken({ ...token, envelopeHash: signedHash })
+    const encoded = encodeTimestampToken({ ...token, serverReceivedAt, envelopeHash: signedHash })
     return await verifyEd25519(authority, encoded, fromBase64Url(token.signature))
   } catch {
     return false

@@ -24,6 +24,13 @@ export interface OpenDeps {
   readonly keyring: Keyring
   readonly contacts: ContactRegistry
   readonly certificate: (serial: string) => Promise<RecordedCertificate | undefined>
+  /** NR-03, ADR 0049 (décision 4) : vrai si l'Autorité épinglée a signé le jeton du message, à ses champs. */
+  readonly timestamp: (item: StoredEnvelope) => Promise<boolean>
+  /**
+   * KEY-13, KEY-14 (décision 8) : la date de révocation de ce numéro de série dans la CRL vérifiée, ou `null` ; rejette
+   * tant qu'une CRL périmée n'a pas été relue (le message reste `pending`).
+   */
+  readonly revocation: (serial: string) => Promise<number | null>
   readonly open?: (
     store: KeyStore,
     keyring: Keyring,
@@ -132,8 +139,8 @@ function refused(item: StoredEnvelope, messageId: string, status: MessageRejecti
 }
 
 /**
- * CDC 7.7, étapes 1 et 3 à 7, et 10 : charge le certificat de l'émetteur par son numéro de série (étape 6, révocation
- * jugée à `serverReceivedAt`), ouvre l'enveloppe, consulte le registre des contacts (KEY-50, KEY-51) et juge
+ * CDC 7.7, étapes 1 et 3 à 7, et 10 : vérifie le jeton d'horodatage (NR-03), charge le certificat de l'émetteur par
+ * son numéro de série (étape 6, révocation du serveur ou de la CRL jugée à `serverReceivedAt`), ouvre l'enveloppe, consulte le registre des contacts (KEY-50, KEY-51) et juge
  * l'horloge. Échoue fermé : sans certificat lisible, aucune ouverture.
  */
 export async function openEntry(
@@ -147,11 +154,16 @@ export async function openEntry(
   if (serial === null || !SERIAL_FORM.test(serial)) {
     return refused(item, messageId, 'integrity_failed')
   }
+  // NR-03, ADR 0049 (décision 4) : le jeton d'abord ; son serverReceivedAt, signé, juge ensuite le certificat (KEY-14).
+  if (!(await deps.timestamp(item))) {
+    return refused(item, messageId, 'integrity_failed')
+  }
   const recorded = await deps.certificate(serial)
   if (recorded === undefined) {
     return refused(item, messageId, 'signature_invalid')
   }
-  const { revokedAt, ...senderCertificate } = recorded
+  const { revokedAt: servedRevokedAt, ...senderCertificate } = recorded
+  const revokedAt = earliest(servedRevokedAt, await deps.revocation(serial))
   const result = await (deps.open ?? openMessage)(deps.store, deps.keyring, item.envelope, {
     senderCertificate,
     receivedAt: item.serverReceivedAt,
@@ -198,6 +210,14 @@ export async function openEntry(
       body: message.body,
     },
   }
+}
+
+/** KEY-14, ADR 0049 (décision 8) : la plus ancienne des deux révocations connues, ou `null`. */
+function earliest(served: number | null, listed: number | null): number | null {
+  if (served === null) {
+    return listed
+  }
+  return listed === null ? served : Math.min(served, listed)
 }
 
 /** La vue lue de la conversation : ses périodes et le `serverSeq` jusqu'où elles valent (ADR 0046). */

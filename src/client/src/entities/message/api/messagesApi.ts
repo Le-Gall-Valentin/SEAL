@@ -4,11 +4,15 @@ import { PAGE_LIMIT, request } from '@/shared/api'
 import { ApiError } from '@/shared/lib'
 import type { HistoryCursor, IMessagesApi } from './IMessagesApi'
 
-/** CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope}` ; l'enveloppe reste opaque, lue par 7.7. */
+/**
+ * CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope, timestampToken}` ; l'enveloppe et le jeton (NR-03, ADR
+ * 0049) restent opaques, lus par 7.7. Un jeton absent n'empêche pas la page : son message sera `integrity_failed`.
+ */
 const STORED_ENVELOPE = z.strictObject({
   serverSeq: z.int().min(1),
   serverReceivedAt: z.iso.datetime().transform((text) => Date.parse(text)),
   envelope: z.record(z.string(), z.unknown()),
+  timestampToken: z.record(z.string(), z.unknown()).optional(),
 })
 
 /** SEC-01 : une page de 50 éléments au plus, comme `limit`. */

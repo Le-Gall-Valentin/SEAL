@@ -44,6 +44,8 @@ const EVENT = z.discriminatedUnion('type', [
       serverSeq: z.int().min(1),
       serverReceivedAt: z.iso.datetime(),
       envelope: JSON_OBJECT,
+      // NR-03, ADR 0049 : le jeton d'horodatage, opaque comme l'enveloppe.
+      timestampToken: JSON_OBJECT.optional(),
     }),
   ),
   frame('key.changed', z.strictObject({ userId: UUID })),
@@ -61,6 +63,7 @@ export type ServerEvent =
       /** En millisecondes. */
       readonly serverReceivedAt: number
       readonly envelope: JsonObject
+      readonly timestampToken?: JsonObject
     }
   | { readonly type: 'key.changed'; readonly userId: string }
 
@@ -131,6 +134,9 @@ function eventOf(frame: z.infer<typeof EVENT>): ServerEvent {
         serverSeq: frame.payload.serverSeq,
         serverReceivedAt: Date.parse(frame.payload.serverReceivedAt),
         envelope: frame.payload.envelope,
+        ...(frame.payload.timestampToken === undefined
+          ? {}
+          : { timestampToken: frame.payload.timestampToken }),
       }
     case 'key.changed':
       return { type: frame.type, userId: frame.payload.userId }

@@ -34,6 +34,8 @@ export interface Conversation {
     readonly serverSeq: number
     readonly serverReceivedAt: number
     readonly envelope: Readonly<Record<string, unknown>>
+    /** NR-03 : jeton d'horodatage, opaque (ADR 0049). */
+    readonly timestampToken?: Readonly<Record<string, unknown>>
   } | null
   /** CNV-04 : messages des autres après le pointeur de lecture et l'arrivée du lecteur (ADR 0046). */
   readonly unreadCount: number

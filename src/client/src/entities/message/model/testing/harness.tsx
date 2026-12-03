@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { AuthorityApiProvider, type IAuthorityApi } from '@/entities/authority/@x/message'
 import { KeyStoreProvider } from '@/entities/keyring/@x/message'
 import { ClockProvider } from '@/shared/lib'
 import type { ContactEntry, Keyring, KeyStore } from '@/shared/crypto'
@@ -18,6 +19,8 @@ export function item(serverSeq: number, fake: Fake = { senderSeq: serverSeq }): 
       senderCertSerial: 'EBESExQVFhcYGRobHB0eHw',
       fake,
     },
+    // NR-03 : jeton factice, accepté par fakeVerifyTimestampToken sauf s'il est marqué `forged`.
+    timestampToken: { forged: fake.forgedToken === true },
   }
 }
 
@@ -32,6 +35,12 @@ export interface SetupOptions {
   readonly missingSerial?: string
   readonly keyring?: Keyring | undefined
   readonly history?: IMessagesApi['history']
+  /** KEY-13 : entrées de la liste de révocation servie. */
+  readonly revoked?: readonly {
+    readonly serial: string
+    readonly revokedAt: number
+    readonly reason: number
+  }[]
 }
 
 export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
@@ -78,7 +87,7 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
       Promise.resolve('keyring' in options ? options.keyring : ({ userId: ME } as Keyring)),
     saveKeyring: never,
     loadCertificate: never,
-    loadAuthority: never,
+    loadAuthority: () => Promise.resolve(new Uint8Array(32)),
     loadContact: (_ownerId, userId) => Promise.resolve(contacts.get(userId)),
     updateContact: (_ownerId, userId, change) => {
       const next = change(contacts.get(userId))
@@ -87,14 +96,30 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
     },
     close: () => undefined,
   }
+  // KEY-13 : liste de révocation servie, émise à l'heure de l'horloge et valable une heure ; crue par fakeVerifyCrl.
+  const crlReads = { count: 0 }
+  const authority: IAuthorityApi = {
+    fetchAuthority: never,
+    fetchRevocationList: () => {
+      crlReads.count += 1
+      return Promise.resolve({
+        issuedAt: clock.now(),
+        nextUpdate: clock.now() + 3_600_000,
+        revoked: options.revoked ?? [],
+        signature: 'A'.repeat(86),
+      })
+    },
+  }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <ClockProvider clock={clock}>
         <KeyStoreProvider api={store}>
-          <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
+          <AuthorityApiProvider api={authority}>
+            <MessagesApiProvider api={api}>{children}</MessagesApiProvider>
+          </AuthorityApiProvider>
         </KeyStoreProvider>
       </ClockProvider>
     </QueryClientProvider>
   )
-  return { client, cursors, wrapper, contacts, serials, clock }
+  return { client, cursors, wrapper, contacts, serials, clock, crlReads }
 }

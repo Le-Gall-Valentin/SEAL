@@ -77,6 +77,7 @@ export function useRealtimeUpdates(): RealtimeStatus {
             serverSeq: event.serverSeq,
             serverReceivedAt: event.serverReceivedAt,
             envelope: event.envelope,
+            ...(event.timestampToken === undefined ? {} : { timestampToken: event.timestampToken }),
           }
           receiveRealtime(client, message)
           // CNV-04 : le serveur n'envoie pas conv.update pour un message ; la liste se met à jour d'elle-même. Les

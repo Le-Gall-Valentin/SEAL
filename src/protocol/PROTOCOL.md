@@ -611,8 +611,10 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 - Le client ne garde aucun compteur (ADR 0047, point 1) : dans la fenêtre chargée, triée par `serverSeq`, un message se
   juge contre le précédent du même émetteur (`replayed` si `senderSeq` ne le dépasse pas, `gap` s'il saute) ; le plus
   ancien message chargé d'un émetteur n'a pas de `gap`, et se rejuge à l'arrivée d'une page plus ancienne.
-- Le client compare le `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et
-  juge la révocation du certificat de l'émetteur à `serverReceivedAt` (`keys/certificates/{serial}`, `revokedAt`).
+- Le client vérifie d'abord le jeton d'horodatage (section 8 : `integrity_failed` s'il est absent ou faux), compare le
+  `conversationId` signé à la conversation qui affiche le message (`integrity_failed` sinon), et juge la révocation du
+  certificat de l'émetteur à `serverReceivedAt` signé : la plus ancienne date entre `revokedAt`
+  (`keys/certificates/{serial}`) et la liste de révocation vérifiée (section 9, KEY-14).
 - Un message encore illisible entre deux messages d'un émetteur suspend le jugement du trou : le suivant reste en
   attente, jamais `ok` (échec fermé). Un message « de soi » signé par une autre IK que celle du trousseau rend
   `signature_invalid` (ADR 0047, décision 7).

@@ -9,6 +9,7 @@ import {
   type IConversationsApi,
   ReadPointerApiProvider,
 } from '@/entities/conversation'
+import { AuthorityApiProvider } from '@/entities/authority'
 import { FriendsApiProvider } from '@/entities/friend'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
@@ -109,11 +110,15 @@ async function renderAt(
                     <LeaveGroupApiProvider api={{ leave }}>
                       <MessagesApiProvider api={MESSAGES}>
                         <KeyStoreProvider api={STORE}>
-                          <SendMessageApiProvider api={{ transmit: never }}>
-                            <ReadPointerApiProvider api={{ markRead: never }}>
-                              <RouterProvider router={router} />
-                            </ReadPointerApiProvider>
-                          </SendMessageApiProvider>
+                          <AuthorityApiProvider
+                            api={{ fetchAuthority: never, fetchRevocationList: never }}
+                          >
+                            <SendMessageApiProvider api={{ transmit: never }}>
+                              <ReadPointerApiProvider api={{ markRead: never }}>
+                                <RouterProvider router={router} />
+                              </ReadPointerApiProvider>
+                            </SendMessageApiProvider>
+                          </AuthorityApiProvider>
                         </KeyStoreProvider>
                       </MessagesApiProvider>
                     </LeaveGroupApiProvider>

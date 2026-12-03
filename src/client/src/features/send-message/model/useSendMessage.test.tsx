@@ -44,6 +44,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
         messageId: MESSAGE,
         serverSeq: sent.length,
         serverReceivedAt: '2026-11-29T10:00:00Z',
+        timestampToken: {},
       })
     },
   }
