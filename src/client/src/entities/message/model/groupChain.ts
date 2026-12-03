@@ -127,10 +127,19 @@ export async function applyGroupOp(
   return { conversationId, seq: op.seq, opHash, arrivals, admin, name }
 }
 
-/** GRP-12 : l'état après chaque opération d'une chaîne entière, depuis CREATE ; vide ou cassée, {@link GroupChainError}. */
-export async function replayGroup(ops: readonly ServedGroupOp[]): Promise<readonly GroupState[]> {
+/**
+ * GRP-12 : l'état après chaque opération d'une chaîne entière, depuis CREATE, pour la conversation `conversationId` :
+ * le journal valide d'un autre groupe, servi pour celle-ci, est refusé. Vide ou cassée, {@link GroupChainError}.
+ */
+export async function replayGroup(
+  ops: readonly ServedGroupOp[],
+  conversationId: string,
+): Promise<readonly GroupState[]> {
   if (ops.length === 0) {
     throw new GroupChainError('chain', 'journal vide : aucun CREATE')
+  }
+  if (ops[0]?.conversationId.toLowerCase() !== conversationId.toLowerCase()) {
+    throw new GroupChainError('chain', 'journal d’une autre conversation')
   }
   const states: GroupState[] = []
   let state: GroupState | null = null

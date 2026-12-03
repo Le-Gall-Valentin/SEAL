@@ -3,6 +3,7 @@ import { commands } from 'vitest/browser'
 import { renderHook } from 'vitest-browser-react'
 import type { Member } from '@/entities/conversation/@x/message'
 import type { ServedGroupOp } from '@/shared/crypto'
+import { PHANTOM } from './testing/fakeOpen'
 import { setup } from './testing/harness'
 import { type GroupView, useGroupJournal } from './useGroupJournal'
 
@@ -64,6 +65,20 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
+
+    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
+  })
+
+  it('GRP-13 : une opération crue puis resservie modifiée sous la même signature est revérifiée et refusée', async () => {
+    const { wrapper, client } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
+      wrapper,
+    })
+    await expect.poll(() => result.current.state).toBe('verified')
+
+    // Même seq, même signature, cible changée : la signature réelle ne couvre plus l'opération.
+    const tampered = CHAIN.map((op) => (op.seq === 2 ? { ...op, targets: [PHANTOM] } : op))
+    client.setQueryData(['group-ops', GROUP], tampered)
 
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
   })

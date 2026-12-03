@@ -45,6 +45,22 @@ const PENDING: GroupVerdict = { state: 'pending' }
 /** A10 : vérifications reprises au plus trois fois de suite, comme les accusés. */
 const MAX_RETRIES = 3
 
+/** Tous les champs d'une opération, en une chaîne : la clé de son verdict. */
+function opKey(op: ServedGroupOp): string {
+  return JSON.stringify([
+    op.conversationId,
+    op.seq,
+    op.actorId,
+    op.type,
+    op.prevHash,
+    op.actorCertSerial,
+    op.targets,
+    op.name,
+    op.at,
+    op.signature,
+  ])
+}
+
 /** La vue en une chaîne stable : membres, rôles et nom. */
 function signatureOf(view: GroupView): string {
   const members = view.members
@@ -123,8 +139,9 @@ export function useGroupJournal(
 
     const judge = async (chain: readonly ServedGroupOp[]): Promise<GroupVerdict> => {
       for (const op of chain) {
-        // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge.
-        const key = `${String(version)}:${String(op.seq)}:${op.signature}`
+        // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge. GRP-13 : la clé
+        // couvre tous les champs : une opération resservie modifiée sous la même signature est revérifiée.
+        const key = `${String(version)}:${opKey(op)}`
         let trust = trusts.current.get(key)
         if (trust === undefined) {
           trust = await trustedGroupOp(deps, op)
@@ -139,7 +156,7 @@ export function useGroupJournal(
       }
       let history: readonly GroupState[]
       try {
-        history = await replayGroup(chain)
+        history = await replayGroup(chain, id)
       } catch (error) {
         if (error instanceof GroupChainError) {
           return { state: 'compromised', reason: error.fault }

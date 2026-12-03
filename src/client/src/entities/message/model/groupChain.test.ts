@@ -30,7 +30,7 @@ const chain = document.chain.map((vector) =>
 
 describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () => {
   it('GRP-12 : chaque état des vecteurs (membres et arrivées, administrateur, nom, seq, opHash) est retrouvé', async () => {
-    const states = await replayGroup(chain)
+    const states = await replayGroup(chain, chain[0]?.conversationId ?? '')
 
     document.chain.forEach((vector, index) => {
       const expected = vector.state as {
@@ -58,7 +58,11 @@ describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () =>
   )('GRP-13 : %s est refusée pour la bonne raison', async (_name, forgery) => {
     const replaces = forgery.replaces as number
     const before =
-      replaces === 1 ? null : ((await replayGroup(chain.slice(0, replaces - 1))).at(-1) ?? null)
+      replaces === 1
+        ? null
+        : ((await replayGroup(chain.slice(0, replaces - 1), chain[0]?.conversationId ?? '')).at(
+            -1,
+          ) ?? null)
 
     const refused = await applyGroupOp(
       before,
@@ -70,12 +74,19 @@ describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () =>
   })
 
   it('GRP-12 : une chaîne vide, ou qui ne commence pas par CREATE, ne fonde aucun groupe', async () => {
-    await expect(replayGroup([])).rejects.toBeInstanceOf(GroupChainError)
-    await expect(replayGroup(chain.slice(1))).rejects.toBeInstanceOf(GroupChainError)
+    const id = chain[0]?.conversationId ?? ''
+    await expect(replayGroup([], id)).rejects.toBeInstanceOf(GroupChainError)
+    await expect(replayGroup(chain.slice(1), id)).rejects.toBeInstanceOf(GroupChainError)
+  })
+
+  it('GRP-13 : le journal valide d’un autre groupe, servi pour celui-ci, est refusé', async () => {
+    await expect(replayGroup(chain, '0192f7a1-ffff-7000-8000-00000000c0c1')).rejects.toMatchObject({
+      fault: 'chain',
+    })
   })
 
   it('GRP-12 : une opération d’une autre conversation casse la chaîne', async () => {
-    const [create] = await replayGroup(chain.slice(0, 1))
+    const [create] = await replayGroup(chain.slice(0, 1), chain[0]?.conversationId ?? '')
     const other = {
       ...chain[1],
       conversationId: '0192f7a1-ffff-7000-8000-00000000c0c1',
