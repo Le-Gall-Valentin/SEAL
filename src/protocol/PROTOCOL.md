@@ -731,3 +731,30 @@ signature = Ed25519.sign(IK du destinataire, Receipt)
   un autre `SignedPayload`.
 
 Les deux suites (Java et TypeScript) relisent ces vecteurs.
+
+## 11. Fichier de preuve (CDC 9 ; NR-06, NR-07, ADR 0049)
+
+« Exporter une preuve » produit, pour un message vérifié, un fichier JSON autonome `seal-preuve-{messageId}.json` :
+
+```json
+{
+  "format": "seal-proof-v1",
+  "envelope": { "…": "enveloppe complète, section 6.1" },
+  "cek": "base64url, 32 octets",
+  "senderCertificate": { "…": "champs de 4.2, dates en millisecondes, et signature de l'Autorité" },
+  "caPublicKey": "base64url, 32 octets",
+  "timestampToken": { "…": "champs de la section 8, dates en millisecondes, et signature" },
+  "receipts": [ { "…": "champs de la section 10 et signature", "recipientCertificate": { "…": "comme senderCertificate" } } ]
+}
+```
+
+- Dates en millisecondes Unix (entiers), octets en base64url sans remplissage, UUID en minuscules.
+- `cek` ne révèle que ce message : chaque message a la sienne (CDC 9). Elle ne quitte le module cryptographique du
+  client que dans ce fichier, que l'utilisateur choisit d'exporter ; jamais vers le réseau (ADR 0049, décision 14).
+- Chaque accusé porte le certificat de son destinataire, sans lequel un tiers ne pourrait pas vérifier sa signature
+  (ADR 0049, décision 15 : écart au format de CDC 9). Seul l'émetteur lit les accusés (section 10.2) : une preuve
+  exportée par un destinataire n'en contient aucun.
+- Le vérificateur `tools/verify_proof.py` suit les sept étapes de CDC 9 ; pour l'étape 6, il vérifie d'abord le
+  certificat de chaque accusé (Autorité, titulaire, validité, révocation à la date de l'accusé), puis sa signature.
+- `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, lu par lui-même par les tests
+  du client et par ceux du vérificateur.

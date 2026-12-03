@@ -99,7 +99,7 @@ class Rejected extends Error {
   }
 }
 
-interface DecodedEnvelope {
+export interface DecodedEnvelope {
   readonly header: EnvelopeHeader
   readonly aad: Uint8Array<ArrayBuffer>
   readonly nonce: Uint8Array<ArrayBuffer>
@@ -187,7 +187,7 @@ async function delivered(
  * MSG-21 (chiffré de 24 576 octets au plus, 50 encapsulations au plus, une par destinataire) ; tout écart vaut
  * `integrity_failed`. L'AAD est calculée ici : un en-tête impossible à encoder est refusé de même.
  */
-function decodeEnvelope(envelope: unknown): DecodedEnvelope {
+export function decodeEnvelope(envelope: unknown): DecodedEnvelope {
   try {
     const parsed = EnvelopeSchema.parse(envelope)
     const header: EnvelopeHeader = {
@@ -227,7 +227,12 @@ function decodeEnvelope(envelope: unknown): DecodedEnvelope {
  * Étapes 3 et 4 : l'encapsulation pour soi, dont la sous-clé est dans le trousseau, ouverte par HPKE (sinon
  * `undecryptable`) ; puis `Plaintext` déchiffré par AES-GCM sous l'AAD (sinon `integrity_failed`).
  */
-async function decrypted(
+/**
+ * Étape 3 : la CEK du message, rouverte par la sous-clé du trousseau désignée par sa propre encapsulation ; sans
+ * encapsulation ni sous-clé, ou encapsulation altérée, `undecryptable`. Interne à shared/crypto : la preuve (NR-06) la
+ * réutilise, et l'appelant l'efface après usage.
+ */
+export async function unwrapCek(
   keyring: Keyring,
   envelope: DecodedEnvelope,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -242,9 +247,8 @@ async function decrypted(
   if (wrap === undefined || privateKey === undefined || subkey === undefined) {
     throw new Rejected('undecryptable')
   }
-  let cek: Uint8Array<ArrayBuffer>
   try {
-    cek = await openCek(
+    return await openCek(
       { privateKey, publicKey: subkey.publicKey },
       wrap.enc,
       wrap.wrappedCek,
@@ -255,6 +259,13 @@ async function decrypted(
     // openCek ne lève que HpkeOpenError : autre clé, autre en-tête ou encapsulation altérée.
     throw new Rejected('undecryptable')
   }
+}
+
+async function decrypted(
+  keyring: Keyring,
+  envelope: DecodedEnvelope,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const cek = await unwrapCek(keyring, envelope)
   try {
     const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt'])
     return new Uint8Array(

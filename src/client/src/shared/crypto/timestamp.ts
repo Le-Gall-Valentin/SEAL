@@ -58,6 +58,20 @@ export interface TimestampExpectation {
   readonly serverSeq: number
 }
 
+/** NR-06 : un jeton servi et lu, heure en millisecondes, octets toujours en base64url. */
+export type ParsedTimestampToken = Omit<z.infer<typeof SERVED_TOKEN>, 'serverReceivedAt'> & {
+  readonly serverReceivedAt: number
+}
+
+/** NR-06 : le jeton servi, lu strictement, heure remise en millisecondes ; mal formé, `undefined`. */
+export function parseServedToken(served: unknown): ParsedTimestampToken | undefined {
+  const parsed = SERVED_TOKEN.safeParse(served)
+  if (!parsed.success) {
+    return undefined
+  }
+  return { ...parsed.data, serverReceivedAt: Date.parse(parsed.data.serverReceivedAt) }
+}
+
 /**
  * NR-03, ADR 0049 (décision 4) : vrai si l'Autorité épinglée a signé ce jeton, et si ses champs sont ceux du message,
  * `envelopeHash` recalculé sur l'enveloppe reçue. Un jeton absent ou mal formé, ou toute entrée d'un attaquant, donne

@@ -13,7 +13,8 @@
 - vectors/envelope.json : enveloppe d'un message, encapsulations HPKE et falsifications (PROTOCOL.md, section 6 ;
   CDC 7, QA-02 à QA-04, ADR 0030) ;
 - vectors/non-repudiation.json : jeton d'horodatage, liste de révocation et accusé signé (PROTOCOL.md, sections 8 à 10 ;
-  CDC 9, NR-03, NR-04, KEY-13, ADR 0049).
+  CDC 9, NR-03, NR-04, KEY-13, ADR 0049) ;
+- vectors/proof.json : fichier de preuve du message de envelope.json (PROTOCOL.md, section 11 ; NR-06, ADR 0049).
 
 Troisième implémentation, indépendante de Java et de TypeScript : les deux suites de tests relisent ces
 vecteurs, aucune ne se valide elle-même. Bibliothèque standard de Python, plus `cryptography` pour signer en
@@ -49,6 +50,7 @@ HKDF_OUTPUT = PROTOCOL_DIR / "vectors" / "hkdf-rfc5869.json"
 X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
+PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -2126,6 +2128,49 @@ def build_non_repudiation() -> str:
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
 
 
+# ---------------------------------------------------------------------------------------------
+# Fichier de preuve (CDC 9, NR-06 ; PROTOCOL.md section 11 ; ADR 0049, décision 15) : le message de envelope.json, sa
+# CEK, le certificat de l'émetteur, la clé de l'Autorité, le jeton et les deux accusés de Bob avec son certificat.
+# Dates en millisecondes (entiers), octets en base64url.
+# ---------------------------------------------------------------------------------------------
+
+def with_millis(fields: dict, *names: str) -> dict:
+    return dict(fields, **{name: int(fields[name]) for name in names})
+
+
+def proof_document() -> dict:
+    envelope, signed_payload = reference_message()
+    token = timestamp_fields(envelope)
+    certificate = sender_certificate()
+    bob = recipient_certificate()
+    receipts = []
+    for label in ("DELIVERED", "READ"):
+        fields = receipt_fields(envelope, signed_payload, label)
+        receipts.append(
+            dict(
+                with_millis(fields, "at"),
+                signature=b64url(sign(OTHER_SEED, encode(receipt_struct(fields)))),
+                recipientCertificate=with_millis(bob, "notBefore", "notAfter"),
+            )
+        )
+    return {
+        "format": "seal-proof-v1",
+        "envelope": envelope,
+        "cek": b64url(MESSAGE_CEK),
+        "senderCertificate": with_millis(certificate, "notBefore", "notAfter"),
+        "caPublicKey": b64url(public_key(CA_SEED)),
+        "timestampToken": dict(
+            with_millis(token, "serverReceivedAt", "serverSeq"),
+            signature=b64url(sign(CA_SEED, encode(timestamp_struct(token)))),
+        ),
+        "receipts": receipts,
+    }
+
+
+def build_proof() -> str:
+    return json.dumps(proof_document(), ensure_ascii=True, indent=2) + "\n"
+
+
 UNASSIGNED_PROBE = "seal\ufdd0"
 
 
@@ -2158,6 +2203,7 @@ def main() -> int:
         (X25519_OUTPUT, build_x25519(), "Alice, Bob et leur secret partagé"),
         (ENVELOPE_OUTPUT, build_envelope(), "message, encapsulations et falsifications"),
         (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
+        (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

@@ -90,3 +90,5 @@ export {
   verifyReceipt,
   verifyReceiptFrom,
 } from './receipt'
+// NR-06 : fichier de preuve d'un message (PROTOCOL.md 11, ADR 0049).
+export { buildProof, type ProofReceipt, type ProofSource } from './proof'
