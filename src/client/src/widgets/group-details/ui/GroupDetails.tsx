@@ -164,6 +164,7 @@ export function GroupDetails({
         </button>
       </div>
       <RenameGroupDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'rename'}
         onClose={() => {
@@ -173,6 +174,7 @@ export function GroupDetails({
         }}
       />
       <AddMembersDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'add'}
         onClose={() => {
@@ -180,6 +182,7 @@ export function GroupDetails({
         }}
       />
       <RemoveMemberDialog
+        me={me}
         conversation={conversation}
         member={removing}
         onClose={(removed) => {
@@ -188,6 +191,7 @@ export function GroupDetails({
         }}
       />
       <LeaveGroupDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'leave'}
         onClose={(left) => {

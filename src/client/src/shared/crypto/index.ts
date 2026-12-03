@@ -97,6 +97,7 @@ export {
   type GroupOpFields,
   groupOpHash,
   type GroupOpRequest,
+  newGroupId,
   type GroupOpType,
   type ServedGroupOp,
   servedGroupOpHash,

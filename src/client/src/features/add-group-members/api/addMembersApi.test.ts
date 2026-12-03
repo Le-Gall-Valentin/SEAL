@@ -15,6 +15,15 @@ const ID = '0193a1b2-0000-7000-8000-000000000003'
 const ME = '0192f7a1-0000-7000-8000-000000000001'
 const NEW = '0192f7a1-0000-7000-8000-000000000002'
 
+/** GRP-10 : une opération signée, opaque pour l'adaptateur, qui la transmet telle quelle (ADR 0051). */
+const OP = {
+  seq: 2,
+  prevHash: 'A'.repeat(43),
+  actorCertSerial: 'A'.repeat(22),
+  at: '2026-12-03T10:00:00.000Z',
+  signature: 'A'.repeat(86),
+}
+
 describe('features/add-group-members : adaptateur de l’ajout (GRP-03)', () => {
   afterEach(() => {
     vi.resetAllMocks()
@@ -37,11 +46,11 @@ describe('features/add-group-members : adaptateur de l’ajout (GRP-03)', () => 
       memberships: [],
     })
 
-    const group = await addMembersApi.admit(ID, [NEW])
+    const group = await addMembersApi.admit(ID, [NEW], OP)
 
     expect(request).toHaveBeenCalledWith(`/api/v1/conversations/${ID}/members`, expect.anything(), {
       method: 'POST',
-      body: { userIds: [NEW] },
+      body: { userIds: [NEW], op: OP },
     })
     expect(group.members).toHaveLength(2)
   })

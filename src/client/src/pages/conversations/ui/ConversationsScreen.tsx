@@ -195,6 +195,7 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
         />
       )}
       <NewConversationDialog
+        me={me}
         open={creating}
         onClose={() => {
           setCreating(false)

@@ -7,6 +7,8 @@ import { removeMemberMessages } from '../i18n'
 import { useRemoveMember } from '../model/useRemoveMember'
 
 interface RemoveMemberDialogProps {
+  /** GRP-10 : le compte qui signe l'opération du groupe (ADR 0051). */
+  readonly me: string
   readonly conversation: Conversation
   /** Le membre à retirer ; `null` ferme la fenêtre, qui reste montée pour rendre le focus. */
   readonly member: Member | null
@@ -15,11 +17,11 @@ interface RemoveMemberDialogProps {
 }
 
 /** GRP-03 : confirmation du retrait d'un membre, dans le cadre de Dialogue-Suppression (ADR 0041, point 3). */
-export function RemoveMemberDialog({ conversation, member, onClose }: RemoveMemberDialogProps) {
+export function RemoveMemberDialog({ me, conversation, member, onClose }: RemoveMemberDialogProps) {
   const t = useMessages(removeMemberMessages)
   const textId = useId()
   const name = isolate(member?.displayName ?? '')
-  const removal = useRemoveMember(() => {
+  const removal = useRemoveMember(me, () => {
     onClose(true)
   })
   const cancel = () => {

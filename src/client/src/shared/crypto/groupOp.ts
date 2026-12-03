@@ -5,6 +5,7 @@ import { verifyEd25519 } from './ed25519'
 import { type Keyring, signWithIdentity } from './keyring'
 import type { KeyStore, ObservedKey } from './keystore'
 import { compareUuids } from './messageFormat'
+import { uuidV7 } from './sealMessage'
 import type { RecipientCertificate } from './receipt'
 
 /** GRP-10 : 1 CREATE, 2 ADD, 3 REMOVE, 4 LEAVE, 5 RENAME (CDC 8.2). */
@@ -118,9 +119,10 @@ export interface ServedGroupOp {
   readonly signature: string
 }
 
-/** Ce que l'acteur signe : tout sauf lui-même, que donne le trousseau. */
-export type GroupOpRequest = Omit<GroupOpFields, 'actorId' | 'actorCertSerial'> & {
+/** Ce que l'acteur signe : tout sauf lui-même, que donne le trousseau ; octets en base64url, comme dans le journal. */
+export type GroupOpRequest = Omit<GroupOpFields, 'actorId' | 'actorCertSerial' | 'prevHash'> & {
   readonly actorCertSerial: string
+  readonly prevHash: string
 }
 
 /** GRP-10, ADR 0051 : l'opération signée par l'IK du trousseau, pour son titulaire. */
@@ -132,14 +134,10 @@ export async function signGroupOp(
     ...request,
     actorId: keyring.userId.toLowerCase(),
     actorCertSerial: fromBase64Url(request.actorCertSerial),
+    prevHash: fromBase64Url(request.prevHash),
   }
   const signature = await signWithIdentity(keyring, encodeGroupOp(fields))
-  return {
-    ...request,
-    actorId: fields.actorId,
-    prevHash: toBase64Url(request.prevHash),
-    signature: toBase64Url(signature),
-  }
+  return { ...request, actorId: fields.actorId, signature: toBase64Url(signature) }
 }
 
 /**
@@ -186,4 +184,12 @@ export async function servedGroupOpHash(op: ServedGroupOp): Promise<string> {
       actorCertSerial: fromBase64Url(op.actorCertSerial),
     }),
   )
+}
+
+/** UUIDv7 : 10 octets d'aléa, dont les bits de version et de variante sont ensuite fixés. */
+const UUID_RANDOM_BYTES = 10
+
+/** ADR 0051, décision 1 : l'identifiant d'un groupe à créer, UUIDv7 daté de `millis`, tiré par le client. */
+export function newGroupId(millis: number): string {
+  return uuidV7(millis, crypto.getRandomValues(new Uint8Array(UUID_RANDOM_BYTES)))
 }

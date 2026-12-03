@@ -1,6 +1,11 @@
-import type { Conversation } from '@/entities/conversation'
+import type { Conversation, GroupOpBody } from '@/entities/conversation'
 
-/** Port de `POST /api/v1/conversations/group` (14.5, CNV-03). */
+/** Port de `POST /api/v1/conversations/group` (14.5, CNV-03), avec l'identifiant et l'opération CREATE signée (GRP-10). */
 export interface ICreateGroupApi {
-  createGroup(name: string, memberIds: readonly string[]): Promise<Conversation>
+  createGroup(
+    conversationId: string,
+    name: string,
+    memberIds: readonly string[],
+    op: GroupOpBody,
+  ): Promise<Conversation>
 }

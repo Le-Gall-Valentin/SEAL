@@ -20,6 +20,8 @@ const KINDS: readonly Kind[] = ['direct', 'group']
 const MAX_NEWCOMERS = MAX_MEMBERS - 1
 
 interface NewConversationDialogProps {
+  /** GRP-10 : le compte qui signe la création du groupe (ADR 0051). */
+  readonly me: string
   readonly open: boolean
   readonly onClose: () => void
   /** La conversation ouverte ou créée, à montrer. */
@@ -31,7 +33,7 @@ interface NewConversationDialogProps {
  * ami (ADR 0041, point 3) ; « Groupe » crée un groupe nommé avec ses membres, le créateur compté dans « Créer le groupe
  * (n) ». Le sélecteur ne propose que des amis ; le serveur revérifie (FRD-21).
  */
-export function NewConversationDialog({ open, onClose, onOpened }: NewConversationDialogProps) {
+export function NewConversationDialog({ me, open, onClose, onOpened }: NewConversationDialogProps) {
   const t = useMessages(newConversationMessages)
   // La fenêtre reste montée avec l'écran : la liste d'amis ne se lit qu'à son ouverture.
   const friendList = useFriends({ enabled: open })
@@ -57,7 +59,7 @@ export function NewConversationDialog({ open, onClose, onOpened }: NewConversati
     onOpened(conversationId)
   }
   const direct = useStartDirect(opened)
-  const group = useCreateGroup(opened)
+  const group = useCreateGroup(me, opened)
   const pending = direct.pending || group.pending
   const failure = kind === 'direct' ? direct.failure : group.failure
   const nameInvalid =

@@ -118,11 +118,12 @@ async function renderAt(
   const store = await freshKeyStore()
   const screen = await render(
     <QueryClientProvider client={createQueryClient()}>
-      <ApiProviders apis={apis}>
-        <KeyStoreProvider api={store}>
+      {/* Comme l'application : le trousseau (CryptoGate) entoure les ports, dont le signataire des groupes. */}
+      <KeyStoreProvider api={store}>
+        <ApiProviders apis={apis}>
           <RouterProvider router={router} />
-        </KeyStoreProvider>
-      </ApiProviders>
+        </ApiProviders>
+      </KeyStoreProvider>
     </QueryClientProvider>,
   )
   return { router, screen }

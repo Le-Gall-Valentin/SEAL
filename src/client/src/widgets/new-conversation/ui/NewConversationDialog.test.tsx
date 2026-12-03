@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -62,7 +63,9 @@ function setup(
     <QueryClientProvider client={client}>
       <FriendsApiProvider api={friends}>
         <StartDirectApiProvider api={direct}>
-          <CreateGroupApiProvider api={group}>{children}</CreateGroupApiProvider>
+          <CreateGroupApiProvider api={group}>
+            <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+          </CreateGroupApiProvider>
         </StartDirectApiProvider>
       </FriendsApiProvider>
     </QueryClientProvider>
@@ -74,10 +77,30 @@ async function open(apis?: Parameters<typeof setup>[0]) {
   const { Wrapper, onOpened, onClose } = setup(apis)
   const screen = await render(
     <Wrapper>
-      <NewConversationDialog open onClose={onClose} onOpened={onOpened} />
+      <NewConversationDialog me="me" open onClose={onClose} onOpened={onOpened} />
     </Wrapper>,
   )
   return { screen, onOpened, onClose }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 0041)', () => {
@@ -124,7 +147,12 @@ describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 
     await screen.getByRole('button', { name: 'Créer le groupe (3)' }).click()
 
     await expect.poll(() => onOpened.mock.calls).toEqual([['c-1']])
-    expect(createGroup).toHaveBeenCalledWith('Révisions intra', [CAMILLE.userId, INES.userId])
+    expect(createGroup).toHaveBeenCalledWith(
+      '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9',
+      'Révisions intra',
+      [CAMILLE.userId, INES.userId],
+      expect.objectContaining({ signature: 'A'.repeat(86) }),
+    )
   })
 
   it('GRP-01, ADR 0040 : un nom invisible est signalé une fois le champ quitté, et bloque la création', async () => {
@@ -213,7 +241,7 @@ describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 
     const { Wrapper, onOpened, onClose } = setup({ friends })
     const screen = await render(
       <Wrapper>
-        <NewConversationDialog open={false} onClose={onClose} onOpened={onOpened} />
+        <NewConversationDialog me="me" open={false} onClose={onClose} onOpened={onOpened} />
       </Wrapper>,
     )
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -221,7 +249,7 @@ describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 
 
     await screen.rerender(
       <Wrapper>
-        <NewConversationDialog open onClose={onClose} onOpened={onOpened} />
+        <NewConversationDialog me="me" open onClose={onClose} onOpened={onOpened} />
       </Wrapper>,
     )
 

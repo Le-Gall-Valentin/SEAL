@@ -47,3 +47,9 @@ export { useProofSource } from './model/useProofSource'
 export type { GroupState } from './model/groupChain'
 export { receiveGroupOp } from './model/groupOpsCache'
 export { type GroupVerdict, type GroupView, useGroupJournal } from './model/useGroupJournal'
+export { GroupActionUnavailable, type IGroupOpSigner } from './model/groupOpSigner'
+export {
+  GroupOpSignerProvider,
+  GroupOpSigning,
+  useGroupOpSignerPort,
+} from './model/groupOpSignerPort'

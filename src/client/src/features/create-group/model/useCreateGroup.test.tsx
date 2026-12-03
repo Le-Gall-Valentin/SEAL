@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
@@ -26,10 +27,32 @@ function setup(api: ICreateGroupApi) {
   const invalidated = vi.spyOn(client, 'invalidateQueries')
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <CreateGroupApiProvider api={api}>{children}</CreateGroupApiProvider>
+      <CreateGroupApiProvider api={api}>
+        <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+      </CreateGroupApiProvider>
     </QueryClientProvider>
   )
   return { client, invalidated, wrapper }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', () => {
@@ -37,12 +60,17 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
     const onCreated = vi.fn()
     const createGroup = vi.fn(() => Promise.resolve(GROUP))
     const { client, wrapper } = setup({ createGroup })
-    const { result } = await renderHook(() => useCreateGroup(onCreated), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', onCreated), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a', 'b'] })
 
     await expect.poll(() => onCreated.mock.calls).toEqual([[GROUP.id]])
-    expect(createGroup).toHaveBeenCalledWith('Ski', ['a', 'b'])
+    expect(createGroup).toHaveBeenCalledWith(
+      '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9',
+      'Ski',
+      ['a', 'b'],
+      expect.objectContaining({ signature: 'A'.repeat(86) }),
+    )
     expect(client.getQueryData(['conversations', 'detail', GROUP.id])).toEqual(GROUP)
   })
 
@@ -51,7 +79,7 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
       createGroup: () =>
         Promise.reject(new ApiError(400, 'VALIDATION_FAILED', { fields: ['name'] })),
     })
-    const { result } = await renderHook(() => useCreateGroup(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', () => undefined), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a'] })
 
@@ -62,7 +90,7 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
     const { invalidated, wrapper } = setup({
       createGroup: () => Promise.reject(new ApiError(403, 'NOT_FRIENDS')),
     })
-    const { result } = await renderHook(() => useCreateGroup(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', () => undefined), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a'] })
 
@@ -73,7 +101,7 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
   it('CNV-03, A06 : deux créations rapprochées n’envoient qu’une requête', async () => {
     const createGroup = vi.fn(() => new Promise<never>(() => undefined))
     const { wrapper } = setup({ createGroup })
-    const { result } = await renderHook(() => useCreateGroup(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', () => undefined), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a'] })
     result.current.create({ name: 'Ski', memberIds: ['a'] })
@@ -85,7 +113,7 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
 
   it('CNV-03, ADR 0041 (point 4) : une panne réseau reprend l’issue commune des formulaires', async () => {
     const { wrapper } = setup({ createGroup: () => Promise.reject(new NetworkError()) })
-    const { result } = await renderHook(() => useCreateGroup(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', () => undefined), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a'] })
 
@@ -96,7 +124,7 @@ describe('features/create-group : créer un groupe (CNV-03, GRP-02, FRD-21)', ()
     const { wrapper } = setup({
       createGroup: () => Promise.reject(new ApiError(429, 'RATE_LIMITED')),
     })
-    const { result } = await renderHook(() => useCreateGroup(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useCreateGroup('me', () => undefined), { wrapper })
 
     result.current.create({ name: 'Ski', memberIds: ['a'] })
 

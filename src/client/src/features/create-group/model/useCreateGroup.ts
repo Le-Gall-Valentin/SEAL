@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useGroupOpSignerPort } from '@/entities/message'
 import {
   type ConversationFailure,
   conversationFailureOf,
@@ -18,12 +19,17 @@ interface NewGroup {
  * CNV-03, GRP-02 : crée le groupe avec ses membres initiaux, puis le montre (`onCreated`). FRD-21 : un ami retiré
  * entre-temps refuse tout le groupe (NOT_FRIENDS), et la liste d'amis est relue (ADR 0041, point 4).
  */
-export function useCreateGroup(onCreated: (conversationId: string) => void) {
+export function useCreateGroup(me: string, onCreated: (conversationId: string) => void) {
   const client = useQueryClient()
   const api = useCreateGroupApi()
+  const signer = useGroupOpSignerPort()
   const guard = useSubmitGuard()
   const mutation = useMutation({
-    mutationFn: ({ name, memberIds }: NewGroup) => api.createGroup(name, memberIds),
+    // GRP-10, ADR 0051 (décision 1) : identifiant tiré par le client et CREATE signé ; repris si l'identifiant est pris.
+    mutationFn: ({ name, memberIds }: NewGroup) =>
+      signer.create(me, memberIds, name, (conversationId, op) =>
+        api.createGroup(conversationId, name, memberIds, op),
+      ),
     onSuccess: async (conversation) => {
       storeConversation(client, conversation)
       await invalidateConversations(client)

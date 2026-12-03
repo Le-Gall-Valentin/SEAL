@@ -12,7 +12,12 @@ import {
 import { AuthorityApiProvider } from '@/entities/authority'
 import { FriendsApiProvider } from '@/entities/friend'
 import { KeyStoreProvider } from '@/entities/keyring'
-import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
+import {
+  GroupOpSignerProvider,
+  type IGroupOpSigner,
+  type IMessagesApi,
+  MessagesApiProvider,
+} from '@/entities/message'
 import { AddMembersApiProvider } from '@/features/add-group-members'
 import { CreateGroupApiProvider } from '@/features/create-group'
 import { LeaveGroupApiProvider } from '@/features/leave-group'
@@ -119,7 +124,9 @@ async function renderAt(
                             <SendMessageApiProvider api={{ transmit: never }}>
                               <ReadPointerApiProvider api={{ markRead: never }}>
                                 <SendReceiptsApiProvider api={{ send: never }}>
-                                  <RouterProvider router={router} />
+                                  <GroupOpSignerProvider api={SIGNER}>
+                                    <RouterProvider router={router} />
+                                  </GroupOpSignerProvider>
                                 </SendReceiptsApiProvider>
                               </ReadPointerApiProvider>
                             </SendMessageApiProvider>
@@ -137,6 +144,19 @@ async function renderAt(
     </QueryClientProvider>,
   )
   return Object.assign(screen, { router })
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: () => Promise.reject(new Error('non attendu')),
 }
 
 describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => {

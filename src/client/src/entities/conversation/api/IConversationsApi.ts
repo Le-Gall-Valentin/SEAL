@@ -53,3 +53,15 @@ export interface IConversationsApi {
   list(after: string | null, signal?: AbortSignal): Promise<Page<Conversation>>
   get(id: string, signal?: AbortSignal): Promise<Conversation>
 }
+
+/**
+ * GRP-10, ADR 0051 (décision 2) : `op`, la part signée qu'une action de groupe joint à sa route ; type, cibles et nom
+ * se déduisent de la route. Octets en base64url, `at` en ISO 8601 à la milliseconde.
+ */
+export interface GroupOpBody {
+  readonly seq: number
+  readonly prevHash: string
+  readonly actorCertSerial: string
+  readonly at: string
+  readonly signature: string
+}

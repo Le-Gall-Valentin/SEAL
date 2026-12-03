@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -85,7 +86,7 @@ async function show(
           >
             <RemoveMemberApiProvider api={{ exclude }}>
               <LeaveGroupApiProvider api={{ leave: apis.leave ?? (() => Promise.resolve()) }}>
-                {children}
+                <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
               </LeaveGroupApiProvider>
             </RemoveMemberApiProvider>
           </RenameGroupApiProvider>
@@ -108,6 +109,26 @@ async function show(
   const screen = await render(ui(conversation))
   const rerender = (shown: Conversation) => screen.rerender(ui(shown))
   return { screen, onLeft, onClose, exclude, rerender }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', () => {
@@ -190,7 +211,9 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
       .getByRole('button', { name: 'Retirer', exact: true })
       .click()
 
-    await expect.poll(() => exclude.mock.calls).toEqual([['g-1', 'u1']])
+    await expect
+      .poll(() => exclude.mock.calls)
+      .toEqual([['g-1', 'u1', expect.objectContaining({ signature: 'A'.repeat(86) })]])
   })
 
   it('GRP-04, ADR 0041 (point 4) : un groupe d’un seul membre se dit au singulier', async () => {

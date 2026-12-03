@@ -1,0 +1,188 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import type { GroupOpBody } from '@/entities/conversation/@x/message'
+import { useKeyStore } from '@/entities/keyring/@x/message'
+import {
+  type GroupOpRequest,
+  type GroupOpType,
+  type KeyStore,
+  newGroupId,
+  ownCertificateSerial,
+  type ServedGroupOp,
+  signGroupOp,
+} from '@/shared/crypto'
+import { ApiError, useClock } from '@/shared/lib'
+import type { IMessagesApi } from '../api/IMessagesApi'
+import { replayGroup } from './groupChain'
+import { groupOpsKey, readGroupOps } from './groupOpsCache'
+import { useMessagesApi } from './messagesPort'
+
+/** GRP-13 : aucune opération ne se signe sans trousseau ni certificat, ou sur un journal qui ne se rejoue pas. */
+export class GroupActionUnavailable extends Error {
+  override readonly name = 'GroupActionUnavailable'
+}
+
+/** Ce que la signature d'une opération lit ; tout se remplace dans les tests. */
+export interface SignerDeps {
+  readonly client: QueryClient
+  readonly api: IMessagesApi
+  readonly store: KeyStore
+  readonly now: () => number
+}
+
+/** 32 octets nuls en base64url : le `prevHash` de CREATE. */
+const ZERO_HASH = 'A'.repeat(43)
+
+/** GRP-11 : une opération périmée se recalcule et se renvoie trois fois au plus. */
+const MAX_STALE_RETRIES = 3
+
+function bodyOf(op: ServedGroupOp): GroupOpBody {
+  return {
+    seq: op.seq,
+    prevHash: op.prevHash,
+    actorCertSerial: op.actorCertSerial,
+    at: new Date(op.at).toISOString(),
+    signature: op.signature,
+  }
+}
+
+/** Les identifiants en minuscules : leur ordre de chaînes est celui des octets (ADR 0051, décision 3). */
+function sorted(ids: readonly string[]): string[] {
+  return [...new Set(ids.map((id) => id.toLowerCase()))].sort()
+}
+
+async function sign(
+  deps: SignerDeps,
+  me: string,
+  request: Omit<GroupOpRequest, 'actorCertSerial'>,
+): Promise<ServedGroupOp> {
+  const keyring = await deps.store.loadKeyring(me)
+  const serial = await ownCertificateSerial(deps.store, me)
+  if (keyring === undefined || serial === undefined) {
+    throw new GroupActionUnavailable('opération de groupe : trousseau ou certificat absent')
+  }
+  return signGroupOp(keyring, { ...request, actorCertSerial: serial })
+}
+
+/**
+ * GRP-10, GRP-11 : l'opération qui suit le journal relu (après le dernier `seq` en cache), signée par l'IK du trousseau.
+ * Le journal se rejoue d'abord : sur une chaîne cassée, rien ne se signe. La vérification complète (certificats,
+ * registre) reste celle de {@link useGroupJournal}, que l'interface exige avant d'offrir une action.
+ */
+export async function signNext(
+  deps: SignerDeps,
+  me: string,
+  conversationId: string,
+  type: Exclude<GroupOpType, 1>,
+  targets: readonly string[],
+  name: string,
+): Promise<GroupOpBody> {
+  const ops = await readGroupOps(
+    deps.client,
+    deps.api,
+    conversationId,
+    new AbortController().signal,
+  )
+  deps.client.setQueryData(groupOpsKey(conversationId), ops)
+  let last
+  try {
+    last = (await replayGroup(ops, conversationId)).at(-1)
+  } catch {
+    throw new GroupActionUnavailable('opération de groupe : journal qui ne se rejoue pas')
+  }
+  if (last === undefined) {
+    throw new GroupActionUnavailable('opération de groupe : journal vide')
+  }
+  return bodyOf(
+    await sign(deps, me, {
+      conversationId: conversationId.toLowerCase(),
+      seq: last.seq + 1,
+      prevHash: last.opHash,
+      type,
+      targets: sorted(targets),
+      name: name.normalize('NFC'),
+      at: deps.now(),
+    }),
+  )
+}
+
+/** GRP-11 : `attempt` rejoué tant qu'il échoue sur `STALE_GROUP_STATE`, trois fois au plus. */
+export async function withFreshOp<T>(attempt: () => Promise<T>): Promise<T> {
+  for (let retries = 0; ; retries += 1) {
+    try {
+      return await attempt()
+    } catch (error) {
+      if (
+        retries >= MAX_STALE_RETRIES ||
+        !(error instanceof ApiError) ||
+        error.code !== 'STALE_GROUP_STATE'
+      ) {
+        throw error
+      }
+    }
+  }
+}
+
+/**
+ * GRP-10, ADR 0051 (décision 1) : CREATE signé avec un identifiant neuf, tous les membres initiaux et le créateur ;
+ * un identifiant déjà pris (`STALE_GROUP_STATE`) en fait tirer un autre.
+ */
+export function signCreate<T>(
+  deps: SignerDeps,
+  me: string,
+  memberIds: readonly string[],
+  name: string,
+  send: (conversationId: string, op: GroupOpBody) => Promise<T>,
+): Promise<T> {
+  return withFreshOp(async () => {
+    const conversationId = newGroupId(deps.now())
+    const op = await sign(deps, me, {
+      conversationId,
+      seq: 1,
+      prevHash: ZERO_HASH,
+      type: 1,
+      targets: sorted([...memberIds, me]),
+      name: name.normalize('NFC'),
+      at: deps.now(),
+    })
+    return send(conversationId, bodyOf(op))
+  })
+}
+
+/** GRP-10, GRP-11 : les actions de groupe signées par le compte `me`, rejouées sur état périmé (ADR 0051). */
+export interface IGroupOpSigner {
+  /** Une action sur un groupe existant, signée sur le journal relu ; `send` la transmet avec sa route. */
+  act<T>(
+    me: string,
+    conversationId: string,
+    type: Exclude<GroupOpType, 1>,
+    targets: readonly string[],
+    name: string,
+    send: (op: GroupOpBody) => Promise<T>,
+  ): Promise<T>
+  /** CREATE, avec un identifiant neuf tiré à chaque essai. */
+  create<T>(
+    me: string,
+    memberIds: readonly string[],
+    name: string,
+    send: (conversationId: string, op: GroupOpBody) => Promise<T>,
+  ): Promise<T>
+}
+
+/** Le signataire réel, lié au cache, au port des messages, au trousseau et à l'horloge de l'application. */
+export function useGroupOpSigner(): IGroupOpSigner {
+  const client = useQueryClient()
+  const api = useMessagesApi()
+  const store = useKeyStore()
+  const clock = useClock()
+  return useMemo(() => {
+    const deps: SignerDeps = { client, api, store, now: () => clock.now() }
+    return {
+      act: (me, conversationId, type, targets, name, send) =>
+        withFreshOp(async () =>
+          send(await signNext(deps, me, conversationId, type, targets, name)),
+        ),
+      create: (me, memberIds, name, send) => signCreate(deps, me, memberIds, name, send),
+    }
+  }, [client, api, store, clock])
+}

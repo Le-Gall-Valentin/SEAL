@@ -6,6 +6,7 @@ export type {
   Member,
   MemberRole,
   MembershipPeriod,
+  GroupOpBody,
 } from './api/IConversationsApi'
 export { CONVERSATION_RESPONSE, conversationOf, conversationsApi } from './api/conversationsApi'
 export type { IReadPointerApi } from './api/IReadPointerApi'

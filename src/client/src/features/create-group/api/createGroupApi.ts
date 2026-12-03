@@ -7,11 +7,11 @@ import type { ICreateGroupApi } from './ICreateGroupApi'
  * NFC : saisi décomposé, il tiendrait en 64 caractères mais dépasserait les 128 unités du serveur (SEC-01).
  */
 export const createGroupApi: ICreateGroupApi = {
-  async createGroup(name, memberIds) {
+  async createGroup(conversationId, name, memberIds, op) {
     return conversationOf(
       await request('/api/v1/conversations/group', CONVERSATION_RESPONSE, {
         method: 'POST',
-        body: { name: name.normalize('NFC'), memberIds },
+        body: { conversationId, name: name.normalize('NFC'), memberIds, op },
       }),
     )
   },

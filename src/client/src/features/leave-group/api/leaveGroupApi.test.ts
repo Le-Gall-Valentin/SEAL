@@ -11,18 +11,28 @@ const { leaveGroupApi } = await import('./leaveGroupApi')
 
 const ID = '0193a1b2-0000-7000-8000-000000000003'
 
+/** GRP-10 : une opération signée, opaque pour l'adaptateur, qui la transmet telle quelle (ADR 0051). */
+const OP = {
+  seq: 2,
+  prevHash: 'A'.repeat(43),
+  actorCertSerial: 'A'.repeat(22),
+  at: '2026-12-03T10:00:00.000Z',
+  signature: 'A'.repeat(86),
+}
+
 describe('features/leave-group : adaptateur (GRP-03)', () => {
   afterEach(() => {
     vi.resetAllMocks()
   })
 
-  it('GRP-03 : POST sur l’adresse du groupe, 204 attendu', async () => {
+  it('GRP-03, GRP-10 : POST sur l’adresse du groupe avec LEAVE signé, 204 attendu', async () => {
     requestNoContent.mockResolvedValue(undefined)
 
-    await leaveGroupApi.leave(ID)
+    await leaveGroupApi.leave(ID, OP)
 
     expect(requestNoContent).toHaveBeenCalledWith(`/api/v1/conversations/${ID}/leave`, {
       method: 'POST',
+      body: { op: OP },
     })
   })
 })

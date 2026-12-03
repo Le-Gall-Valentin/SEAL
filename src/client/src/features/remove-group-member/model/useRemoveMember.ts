@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useGroupOpSignerPort } from '@/entities/message'
 import {
   type ConversationFailure,
   conversationFailureOf,
@@ -16,14 +17,18 @@ interface Removal {
  * GRP-03 : l'administrateur retire un membre ; la conversation est relue. Un membre déjà parti (404 NOT_A_MEMBER) se
  * traite comme retiré : l'état voulu est atteint (ADR 0041, point 4).
  */
-export function useRemoveMember(onDone: () => void) {
+export function useRemoveMember(me: string, onDone: () => void) {
   const client = useQueryClient()
   const api = useRemoveMemberApi()
+  const signer = useGroupOpSignerPort()
   const guard = useSubmitGuard()
   const mutation = useMutation({
     mutationFn: async ({ conversationId, userId }: Removal) => {
       try {
-        await api.exclude(conversationId, userId)
+        // GRP-10, GRP-11 : l'opération REMOVE signée, recalculée sur état périmé (ADR 0051).
+        await signer.act(me, conversationId, 3, [userId], '', (op) =>
+          api.exclude(conversationId, userId, op),
+        )
       } catch (error) {
         const failure = failureOf(error)
         if (!(failure.kind === 'refused' && failure.code === 'NOT_A_MEMBER')) {

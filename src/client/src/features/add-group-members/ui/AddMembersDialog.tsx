@@ -7,6 +7,8 @@ import { addMembersMessages } from '../i18n'
 import { useAddMembers } from '../model/useAddMembers'
 
 interface AddMembersDialogProps {
+  /** GRP-10 : le compte qui signe l'opération du groupe (ADR 0051). */
+  readonly me: string
   readonly conversation: Conversation
   readonly open: boolean
   readonly onClose: () => void
@@ -16,7 +18,7 @@ interface AddMembersDialogProps {
  * GRP-03, GRP-04 : « Ajouter des membres » (ADR 0041, point 3) : le sélecteur de Nouvelle-Conversation, sans les
  * membres présents, borné aux places restantes (GRP-01).
  */
-export function AddMembersDialog({ conversation, open, onClose }: AddMembersDialogProps) {
+export function AddMembersDialog({ me, conversation, open, onClose }: AddMembersDialogProps) {
   const t = useMessages(addMembersMessages)
   const friendList = useFriends()
   const friends = friendList.data ?? []
@@ -30,7 +32,7 @@ export function AddMembersDialog({ conversation, open, onClose }: AddMembersDial
     setSelected([])
     onClose()
   }
-  const admission = useAddMembers(done)
+  const admission = useAddMembers(me, done)
   const cancel = () => {
     setSelected([])
     admission.reset()
