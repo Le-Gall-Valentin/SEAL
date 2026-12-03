@@ -776,3 +776,39 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   Code 0 si la preuve tient (auteur, destinataires, date, texte et accusés affichés, caractères de contrôle échappés) ;
   1 avec l'étape en échec ; 2 pour un fichier illisible ou mal formé, quelle que soit l'erreur ; 3 si la preuve est
   cohérente sans empreinte pour l'ancrer.
+
+## 12. Journal de groupe signé (CDC 8.2 ; GRP-10 à GRP-14, ADR 0051)
+
+La liste des membres d'un groupe ne fait autorité que si elle découle de ce journal : le serveur ne peut pas y glisser
+un membre fantôme pour recevoir les clés de contenu.
+
+```
+GroupOp   = struct("SEAL-groupop-v1", uuid(conversationId), u64(seq), bytes(prevHash), uuid(actorId),
+                bytes(actorCertSerial), u8(type), list(uuid, targets), text(name), u64(at))
+opHash    = SHA-256(GroupOp)
+signature = Ed25519.sign(IK de l'acteur, GroupOp)
+```
+
+- `type` : 1 CREATE, 2 ADD, 3 REMOVE, 4 LEAVE, 5 RENAME. `seq` vaut 1 pour CREATE seul, puis le précédent plus 1 ;
+  `prevHash` est l'`opHash` précédent, 32 zéros pour CREATE.
+- `targets`, triés par ordre des octets et sans doublon : CREATE, tous les membres initiaux, créateur compris (2 à 50) ;
+  ADD, les arrivants (1 à 49) ; REMOVE, le membre retiré seul ; LEAVE et RENAME, une liste vide.
+- `name` : le nom du groupe (1 à 64 points de code après NFC) pour CREATE et RENAME, vide sinon. `at` : l'horloge de
+  l'acteur, en millisecondes.
+- Droits (GRP-03, ADR 0039) : le créateur est administrateur ; tout membre ajoute et part ; l'administrateur seul
+  retire un autre membre et renomme ; 50 membres au plus. Sans administrateur, le membre actif dont l'arrivée a le
+  plus petit `seq` le devient, puis celui au plus petit identifiant ; un ancien membre ajouté de nouveau compte à
+  partir de son dernier ADD.
+- Une opération hors de cette forme n'est ni encodée ni crue ; l'encodeur refuse des cibles non triées plutôt que de
+  les trier, puisque la signature porte sur l'ordre transmis.
+
+### 12.1 Vecteurs (QA-02, QA-04)
+
+`vectors/group-ops.json` donne trois membres (Alice, Bob, Carol) avec leur certificat, puis une chaîne de six
+opérations : CREATE par Alice avec Bob, ADD de Carol par Bob, RENAME, REMOVE de Bob, nouvel ADD de Bob par Carol, LEAVE
+d'Alice, après lequel Carol devient administratrice. Chaque opération porte ses octets, son `opHash`, sa signature et
+l'état qui en résulte (membres et `seq` d'arrivée, administrateur, nom). Les falsifications indiquent l'opération
+qu'elles remplacent et la raison du refus : chaînage (`prevHash` faux, `seq` sauté), signature (un autre compte),
+droits (REMOVE par un simple membre, ADD d'un membre actif), forme (cibles non triées, LEAVE portant une cible). Le
+générateur Python, troisième implémentation des règles, ne publie une falsification que s'il la refuse pour la raison
+annoncée.

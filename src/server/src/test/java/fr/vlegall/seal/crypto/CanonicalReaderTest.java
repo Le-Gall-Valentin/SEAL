@@ -50,6 +50,23 @@ class CanonicalReaderTest {
     }
 
     @Test
+    @DisplayName(
+            "GRP-10 : une liste écrite par Canonical se relit élément par élément ; une longueur au-delà des octets"
+                    + " restants est refusée")
+    void grp10ListsAreReadBack() {
+        UUID other = UUID.fromString("0192f7a1-ffff-7000-8000-000000000b0b");
+        byte[] encoded = Canonical.struct(LABEL, Canonical.list(Canonical::uuid, java.util.List.of(ID, other)));
+        CanonicalReader reader = CanonicalReader.of(encoded, LABEL);
+
+        assertThat(reader.list(reader::uuid)).containsExactly(ID, other);
+        reader.end();
+
+        byte[] lying = Canonical.struct(LABEL, Canonical.u32(3), Canonical.uuid(ID));
+        CanonicalReader truncated = CanonicalReader.of(lying, LABEL);
+        assertThatThrownBy(() -> truncated.list(truncated::uuid)).isInstanceOf(CanonicalEncodingException.class);
+    }
+
+    @Test
     @DisplayName("MSG-01 : une autre étiquette est refusée")
     void msg01OtherLabelIsRefused() {
         assertThatThrownBy(() -> CanonicalReader.of(sample(), "SEAL-autre-v1"))

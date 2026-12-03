@@ -5,8 +5,11 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Relecture d'une structure écrite par {@link Canonical} (PROTOCOL.md, section 2), champ par champ et dans l'ordre :
@@ -77,6 +80,22 @@ public final class CanonicalReader {
     public UUID uuid() {
         ByteBuffer value = ByteBuffer.wrap(take(UUID_BYTES));
         return new UUID(value.getLong(), value.getLong());
+    }
+
+    /**
+     * {@code list(f, items)} : un {@code u32} de longueur, puis chaque élément lu par {@code element}. Une longueur
+     * au-delà des octets restants est refusée avant toute lecture : chaque élément occupe un octet au moins.
+     */
+    public <T> List<T> list(Supplier<T> element) {
+        long count = Integer.toUnsignedLong(ByteBuffer.wrap(take(Integer.BYTES)).getInt());
+        if (count > buffer.remaining()) {
+            throw new CanonicalEncodingException("list : longueur au-delà des octets restants");
+        }
+        List<T> items = new ArrayList<>((int) count);
+        for (long i = 0; i < count; i++) {
+            items.add(element.get());
+        }
+        return items;
     }
 
     /** Exige qu'aucun octet ne suive le dernier champ. */
