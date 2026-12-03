@@ -19,6 +19,11 @@ interface ComposerProps {
   readonly firstNameOf: (userId: string) => string | undefined
   /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est montrée que sur ordinateur (maquettes). */
   readonly variant: 'large' | 'medium' | 'small'
+  /**
+   * GRP-13, ADR 0051 (décision 11) : la raison pour laquelle rien ne peut partir (groupe à l'intégrité compromise) ;
+   * le champ est alors désactivé et la montre à la place de l'invite.
+   */
+  readonly blocked?: string | undefined
 }
 
 /** Maquettes Conv-Ordinateur (12, 24, 10 px), Conv-Tablette et Conv-Telephone-Fil (10, 12, 8 px). */
@@ -30,7 +35,7 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
  * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance.
  * Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
  */
-export function Composer({ placeholder, onSend, firstNameOf, variant }: ComposerProps) {
+export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }: ComposerProps) {
   const t = useMessages(sendMessageMessages)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -42,7 +47,7 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
     setLockSeconds(null)
     setFailure((current) => (current?.reason === 'rate_limited' ? null : current))
   })
-  const closed = failure?.reason === 'not_friends'
+  const closed = failure?.reason === 'not_friends' || blocked !== undefined
   const ready = !closed && !sending && lockSeconds === null && checkDraft(draft) !== 'empty'
 
   const submit = async () => {
@@ -104,7 +109,7 @@ export function Composer({ placeholder, onSend, firstNameOf, variant }: Composer
             readOnly={sending}
             aria-busy={sending}
             aria-label={placeholder}
-            placeholder={placeholder}
+            placeholder={blocked ?? placeholder}
             autoComplete="off"
             onChange={(event) => {
               setDraft(event.target.value)

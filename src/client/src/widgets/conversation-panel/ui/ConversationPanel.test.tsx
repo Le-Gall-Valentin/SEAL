@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation } from '@/entities/conversation'
-import type { ConversationMessages, MessageStatus, MessageView } from '@/entities/message'
+import type {
+  ConversationMessages,
+  GroupVerdict,
+  MessageStatus,
+  MessageView,
+} from '@/entities/message'
 import type { SendResult, SendTarget } from '@/features/send-message'
 import { ClockProvider } from '@/shared/lib'
 import { ConversationPanel } from './ConversationPanel'
@@ -12,6 +17,26 @@ import { ConversationPanel } from './ConversationPanel'
 // Le moteur des messages, l'envoi, l'acceptation d'une clé et le pointeur sont éprouvés dans leurs tranches ; ici, le
 // panneau les assemble. Le fil factice se met à jour comme le vrai, par un abonnement.
 const fake = vi.hoisted(() => {
+  // GRP-12 : le journal du groupe, vérifié, de mêmes membres que sa vue (ADR 0051).
+  const verdict = (value: GroupVerdict): GroupVerdict => value
+  const journal = verdict({
+    state: 'verified',
+    group: {
+      conversationId: 'g',
+      seq: 3,
+      opHash: 'A'.repeat(43),
+      arrivals: new Map([
+        ['u1', 1],
+        ['me', 1],
+        ['u2', 2],
+        ['u3', 3],
+      ]),
+      admin: 'u1',
+      name: 'Ski',
+    },
+    history: [],
+  })
+
   const listeners = new Set<() => void>()
   let state: Record<string, unknown> = {}
   return {
@@ -21,24 +46,7 @@ const fake = vi.hoisted(() => {
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
     receipts: new Map<string, 'delivered' | 'read'>(),
-    // GRP-12 : le journal du groupe, vérifié, de mêmes membres que sa vue (ADR 0051).
-    journal: {
-      state: 'verified' as const,
-      group: {
-        conversationId: 'g',
-        seq: 3,
-        opHash: 'A'.repeat(43),
-        arrivals: new Map([
-          ['u1', 1],
-          ['me', 1],
-          ['u2', 2],
-          ['u3', 3],
-        ]),
-        admin: 'u1',
-        name: 'Ski',
-      },
-      history: [],
-    },
+    journal,
     receiptSender: [] as unknown[][],
     get: () => state,
     set(next: Record<string, unknown>) {
@@ -58,6 +66,9 @@ const fake = vi.hoisted(() => {
     },
   }
 })
+
+/** GRP-12 : le journal vérifié par défaut, de mêmes membres que la vue du groupe. */
+const VERIFIED = fake.journal
 
 vi.mock('@/entities/message', async (original) => {
   const react = await import('react')
@@ -251,6 +262,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.accepts.length = 0
     fake.pointer.length = 0
     fake.pendingKeys = new Map()
+    fake.journal = VERIFIED
     clock.shift = 0
     await page.viewport(1280, 800)
   })
@@ -649,6 +661,24 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.set({ messages: [...many(1, 40), view(41, ME, 'Le mien')] })
 
     await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
+  })
+
+  it('GRP-13, ADR 0051 (décision 11) : un groupe à l’intégrité compromise l’annonce en tête du fil et bloque l’envoi', async () => {
+    fake.journal = { state: 'compromised', reason: 'server_list' }
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByText('Intégrité du groupe compromise')).toBeVisible()
+    await expect
+      .element(
+        screen.getByText(
+          'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
+        ),
+      )
+      .toBeVisible()
+    await expect.element(screen.getByRole('textbox')).toBeDisabled()
+    await expect
+      .element(screen.getByRole('textbox'))
+      .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
   })
 
   it('7.5, GRP-12 : le composeur envoie le texte aux membres du journal vérifié, avec son groupSeq', async () => {

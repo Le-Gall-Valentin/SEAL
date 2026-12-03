@@ -8,6 +8,11 @@ export function groupOpsKey(conversationId: string) {
   return ['group-ops', conversationId.toLowerCase()] as const
 }
 
+/** GRP-13 : le dernier verdict du journal d'un groupe, calculé à son ouverture, pour l'aperçu de la liste. */
+export function groupVerdictKey(conversationId: string) {
+  return ['group-verdict', conversationId.toLowerCase()] as const
+}
+
 /** TRN-15 : un groupe de 50 membres ne produit pas plus d'opérations pendant une lecture. */
 const BUFFERED_MAX = 100
 

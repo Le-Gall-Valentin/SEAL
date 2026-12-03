@@ -53,3 +53,4 @@ export {
   GroupOpSigning,
   useGroupOpSignerPort,
 } from './model/groupOpSignerPort'
+export { useGroupCompromised } from './model/useGroupCompromised'

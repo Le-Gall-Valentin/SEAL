@@ -31,6 +31,27 @@ async function show(
 }
 
 describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Conv-Ordinateur)', () => {
+  it('GRP-13 : un groupe à l’intégrité compromise bloque la saisie, avec la raison de la maquette', async () => {
+    const onSend = vi.fn(() => Promise.resolve(OK))
+    const screen = await render(
+      <Composer
+        placeholder="Écrire dans Ski…"
+        onSend={onSend}
+        firstNameOf={firstNameOf}
+        variant="large"
+        blocked="Envoi bloqué : intégrité du groupe compromise"
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire dans Ski…' })
+
+    await expect.element(field).toBeDisabled()
+    await expect
+      .element(field)
+      .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
+    await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('7.5 : Entrée envoie, Maj+Entrée va à la ligne ; le champ se vide à l’accusé', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const { field } = await show(onSend)

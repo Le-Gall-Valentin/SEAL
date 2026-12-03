@@ -49,13 +49,15 @@ const VIEW: GroupView = {
 
 describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, ADR 0051)', () => {
   it('GRP-12 : la chaîne entière depuis CREATE donne les membres, l’administrateur et le nom de la vue', async () => {
-    const { wrapper } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { wrapper, client } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
 
     await expect.poll(() => result.current.state).toBe('verified')
     expect(result.current.state === 'verified' && result.current.group.admin).toBe(CAROL)
+    // ADR 0051 (décision 11) : le verdict reste en cache pour l'aperçu de la liste.
+    expect(client.getQueryData(['group-verdict', GROUP])).toBe('verified')
     expect(result.current.state === 'verified' && result.current.history).toHaveLength(6)
   })
 

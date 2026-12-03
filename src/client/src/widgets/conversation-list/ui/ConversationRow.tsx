@@ -5,7 +5,13 @@ import {
   memberFirstName,
   titleOf,
 } from '@/entities/conversation'
-import { listTime, type MessageView, type PreviewState, previewOf } from '@/entities/message'
+import {
+  listTime,
+  type MessageView,
+  type PreviewState,
+  previewOf,
+  useGroupCompromised,
+} from '@/entities/message'
 import { conversationPath } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
@@ -32,6 +38,9 @@ export function ConversationRow({
 }) {
   const unread = conversation.unreadCount > 0
   const at = conversation.lastEnvelope?.serverReceivedAt
+  // GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis à son ouverture le dit à la place de l'aperçu.
+  const compromised = useGroupCompromised(conversation.type === 'GROUP' ? conversation.id : null)
+  const t = useMessages(conversationListMessages)
   return (
     <li>
       <Link
@@ -57,9 +66,14 @@ export function ConversationRow({
               </span>
             )}
           </span>
-          {(preview !== undefined || unread) && (
+          {(preview !== undefined || unread || compromised) && (
             <span className="flex items-center gap-2">
-              {preview === undefined ? (
+              {compromised ? (
+                <span className="flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] font-semibold whitespace-nowrap text-danger">
+                  <Sceau variant="failed" size={14} decorative />
+                  <span className="truncate">{t('previewGroupCompromised')}</span>
+                </span>
+              ) : preview === undefined ? (
                 <span className="flex-1" />
               ) : (
                 <PreviewLine conversation={conversation} me={me} view={preview} unread={unread} />

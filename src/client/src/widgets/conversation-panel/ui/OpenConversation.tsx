@@ -25,6 +25,7 @@ import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
 import { conversationPanelMessages } from '../i18n'
+import { GroupIntegrityAlert } from './GroupIntegrityAlert'
 import { KeyChangeAlert } from './KeyChangeAlert'
 import { MessageThread } from './MessageThread'
 
@@ -122,6 +123,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       : t('composeDirect', { name: isolate(firstNameOf(counterpart?.displayName ?? title)) })
   return (
     <>
+      {journal.state === 'compromised' && <GroupIntegrityAlert />}
       {[...changedKeys.keys()].map((userId) => (
         <KeyChangeAlert key={userId} name={memberFirstName(conversation, userId) ?? ''} />
       ))}
@@ -140,6 +142,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
         onSend={(body) => send(targetOf(conversation, journal), body)}
         firstNameOf={(userId) => memberFirstName(conversation, userId)}
         variant={variant}
+        blocked={journal.state === 'compromised' ? t('groupCompromisedComposer') : undefined}
       />
     </>
   )

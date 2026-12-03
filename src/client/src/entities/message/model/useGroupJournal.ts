@@ -6,7 +6,7 @@ import { useKeyStore } from '@/entities/keyring/@x/message'
 import type { ServedGroupOp } from '@/shared/crypto'
 import { useMountedActivityGate } from '@/shared/lib'
 import { GroupChainError, type GroupChainFault, type GroupState, replayGroup } from './groupChain'
-import { groupOpsKey, readGroupOps } from './groupOpsCache'
+import { groupOpsKey, groupVerdictKey, readGroupOps } from './groupOpsCache'
 import { type GroupOpTrust, trustedGroupOp } from './groupTrust'
 import { matchesServerView } from './groupView'
 import { useMessagesApi } from './messagesPort'
@@ -203,6 +203,8 @@ export function useGroupJournal(
         return
       }
       setVerdict((current) => (sameVerdict(current, next) ? current : next))
+      // GRP-13, ADR 0051 (décision 11) : le verdict, pour l'aperçu de la liste (sans relire le journal, AUTH-52).
+      client.setQueryData(groupVerdictKey(id), next.state)
       if (!waiting) {
         retries.current = 0
       } else if (retries.current < MAX_RETRIES) {
