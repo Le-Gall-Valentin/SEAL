@@ -90,8 +90,8 @@ jobs:
       # Vitest avec les seuils de couverture de QA-10.
       - run: npm test
 
-      # QA-08.
-      - run: npm audit --audit-level=high
+      # QA-08 : npm audit --audit-level=high, sauf les avis exceptés et datés par un ADR (ADR 0050).
+      - run: npm run audit:ci
 
   dependency-check:
     name: OWASP Dependency-Check (serveur)

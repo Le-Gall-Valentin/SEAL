@@ -62,7 +62,7 @@ describe('AUTH-53 : « Se déconnecter »', () => {
     expect(client.getQueryData(['conversations'])).toBeUndefined()
   })
 
-  it.each([
+  it.each<[Error, string]>([
     [new NetworkError(), 'Connexion impossible. Vérifiez votre réseau puis réessayez.'],
     [new ApiError(500, 'INTERNAL_ERROR'), 'Une erreur inattendue est survenue. Réessayez.'],
   ])(

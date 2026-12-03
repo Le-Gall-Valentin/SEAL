@@ -790,9 +790,9 @@ export default defineConfig(
     },
   },
 
-  // Fichiers de configuration et tests de bout en bout : exécutés par Node.
+  // Fichiers de configuration, tests de bout en bout et outils de la CI : exécutés par Node.
   {
-    files: ['*.config.ts', 'eslint.config.test.ts', 'e2e/**/*.ts'],
+    files: ['*.config.ts', 'eslint.config.test.ts', 'e2e/**/*.ts', 'tools/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
 
