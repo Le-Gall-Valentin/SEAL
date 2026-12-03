@@ -1,18 +1,18 @@
 package fr.vlegall.seal.ws.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealServerTest;
 import fr.vlegall.seal.support.SilentWebSocket;
 import fr.vlegall.seal.support.TestAccount;
+import fr.vlegall.seal.support.TestGroups;
 import fr.vlegall.seal.support.TestRelations;
 import fr.vlegall.seal.support.TestWebSocketClient;
 import fr.vlegall.seal.ws.domain.model.ConnectionRegistry;
+import java.time.Clock;
 import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +44,9 @@ class SlowReaderIT {
 
     @Autowired
     private ConnectionRegistry registry;
+
+    @Autowired
+    private Clock clock;
 
     /** Inonde de ping jusqu'à ce que le serveur ne lise plus : ses réponses remplissent les tampons TCP. */
     private static void floodUntilStalled(SilentWebSocket socket) throws InterruptedException {
@@ -84,6 +87,8 @@ class SlowReaderIT {
         TestAccount bob = TestAccount.fresh(mvc, mail, "lent");
         TestAccount carol = TestAccount.fresh(mvc, mail, "membre");
         UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        TestGroups groups = new TestGroups(mvc, jdbc, clock);
+        groups.journal(group, alice.id, bob.id, carol.id);
         TestWebSocketClient.Connection carolSocket =
                 new TestWebSocketClient(port).connect(carol.session, TestWebSocketClient.ORIGIN);
 
@@ -98,14 +103,12 @@ class SlowReaderIT {
                     .as("le lecteur lent est fermé")
                     .isEmpty();
 
-            MvcResult renamed = mvc.perform(
-                            alice.unsafe(patch("/api/v1/conversations/" + group), Map.of("name", "Sans attente")))
-                    .andReturn();
+            MvcResult renamed = groups.rename(alice, group, "Sans attente").andReturn();
 
             assertThat(renamed.getResponse().getStatus()).isEqualTo(200);
             String frame = carolSocket.next(Duration.ofSeconds(5));
             assertThat(frame).as("l'autre membre est prévenu").isNotNull();
-            assertThat(JSON.readTree(frame).get("type").asString()).isEqualTo("conv.update");
+            assertThat(JSON.readTree(frame).get("type").asString()).isEqualTo("group.op");
         }
     }
 }

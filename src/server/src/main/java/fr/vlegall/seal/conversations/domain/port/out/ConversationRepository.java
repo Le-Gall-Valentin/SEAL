@@ -24,8 +24,8 @@ public interface ConversationRepository {
 
     Optional<Conversation> findDirect(DirectKey key);
 
-    /** CNV-03 : le groupe et ses membres initiaux. */
-    void createGroup(Conversation group);
+    /** CNV-03 : le groupe et ses membres initiaux ; faux si son identifiant, tiré par le client, est déjà pris. */
+    boolean createGroup(Conversation group);
 
     /** CNV-06 : la conversation dont {@code member} est membre actif, sans verrou ; vide sinon. */
     Optional<Conversation> findForMember(ConversationId id, UserId member);

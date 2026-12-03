@@ -812,3 +812,26 @@ qu'elles remplacent et la raison du refus : chaînage (`prevHash` faux, `seq` sa
 droits (REMOVE par un simple membre, ADD d'un membre actif), forme (cibles non triées, LEAVE portant une cible). Le
 générateur Python, troisième implémentation des règles, ne publie une falsification que s'il la refuse pour la raison
 annoncée.
+
+### 12.2 Routes, trame et contrôles du serveur (ADR 0051, décisions 1 à 5)
+
+- Chaque action de groupe de CDC 14.5 garde sa route et porte `op: {seq, prevHash, actorCertSerial, at, signature}`
+  (octets en base64url, `at` en ISO 8601 à la milliseconde). Le serveur reconstruit l'opération depuis la route, le corps
+  et la session, puis en vérifie la signature : une opération qui ne décrit pas exactement sa route ne se vérifie pas.
+  - `POST /api/v1/conversations/group` : `{conversationId, name, memberIds, op}`, `conversationId` étant un UUIDv7 tiré
+    par le client, daté à moins de 5 minutes de l'horloge du serveur ;
+  - `POST /{id}/members` : `{userIds, op}` ; `DELETE /{id}/members/{userId}` et `POST /{id}/leave` : `{op}` ;
+    `PATCH /{id}` : `{name, op}`.
+- Contrôles, dans l'ordre : appartenance (404 pour un non-membre, CNV-06), groupe (403 pour une directe), amitiés des
+  arrivants (403 `NOT_FRIENDS`), forme et date (400 `VALIDATION_FAILED`, champ `op`), certificat de l'acteur (404
+  `KEY_NOT_FOUND`, 403 `CERTIFICATE_REVOKED`), signature (422 `INVALID_SIGNATURE`), chaînage sous le verrou de la
+  conversation (409 `STALE_GROUP_STATE`), droits et taille (403 `FORBIDDEN`, 404 `NOT_A_MEMBER`, 409 `GROUP_FULL`). Un
+  membre déjà actif parmi les arrivants est refusé (400) : l'opération signée ne s'amende pas.
+- `GET /api/v1/conversations/{id}/ops?after={seq}&limit=50` rend `{items, next}`, chaque élément valant
+  `{conversationId, seq, actorId, type, prevHash, actorCertSerial, targets, name, at, signature}`. Un membre lit tout le
+  journal ; un ancien membre, jusqu'à l'opération qui l'a fait partir (CNV-07) ; tout autre compte reçoit 404.
+- La trame `group.op` porte un élément de ce journal, après la transaction, aux membres d'avant et d'après l'opération
+  (le retiré ou le partant compris). Elle remplace `conv.update` pour les actions de groupe.
+- GRP-14 : les amitiés que demande un ADD restent vérifiées par le serveur seul. Le graphe d'amitié n'est pas signé :
+  un serveur compromis peut laisser un membre ajouter un compte qui n'est pas son ami, mais il ne peut faire entrer
+  aucun compte qu'un membre n'a pas lui-même signé.

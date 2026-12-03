@@ -9,6 +9,7 @@ import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.ConversationSummary;
 import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.GroupName;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
 import fr.vlegall.seal.conversations.domain.model.OpenedDirect;
 import fr.vlegall.seal.conversations.domain.model.Role;
@@ -22,8 +23,7 @@ class OpenDirectAndCreateGroupHandlerTest {
     private final InMemoryConversations store = new InMemoryConversations();
     private final OpenDirectConversationHandler direct = new OpenDirectConversationHandler(
             store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
-    private final CreateGroupHandler groups = new CreateGroupHandler(
-            store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
+    private final GroupActions groups = new GroupActions(store);
     private final GetConversationHandler get = new GetConversationHandler(store.repository(), store.summaries());
     private final UserId me = store.person("moi");
     private final UserId friend = store.person("ami");
@@ -47,11 +47,45 @@ class OpenDirectAndCreateGroupHandlerTest {
     }
 
     @Test
-    @DisplayName("CNV-04, GRP-01 : un groupe créé est annoncé à tous ses membres")
-    void cnv04CreatedGroupIsAnnouncedToAllMembers() {
+    @DisplayName("GRP-10, ADR 0051 : un groupe créé est annoncé par group.op (CREATE) à tous ses membres")
+    void grp10CreatedGroupIsAnnouncedToAllMembers() {
         ConversationId id = groups.create(me, "Ski", Set.of(friend, other)).id();
 
-        assertThat(store.notified).containsExactly(new InMemoryConversations.Notified(id, Set.of(me, friend, other)));
+        assertThat(store.announced).singleElement().satisfies(announced -> {
+            assertThat(announced.audience()).containsExactlyInAnyOrder(me, friend, other);
+            assertThat(announced.op().op().conversationId()).isEqualTo(id);
+        });
+        assertThat(store.journal(id)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName(
+            "GRP-10, ADR 0051 (décision 1) : un identifiant qui n'est pas un UUIDv7 récent donne VALIDATION_FAILED")
+    void grp10GroupIdMustBeAFreshV7() {
+        ConversationId v4 = new ConversationId(java.util.UUID.randomUUID());
+        ConversationId old = new ConversationId(new java.util.UUID(
+                (InMemoryConversations.NOW.minusSeconds(600).toEpochMilli() << 16) | 0x7000L, 0x8000_0000_0000_0001L));
+        java.util.List<UserId> targets = InMemoryConversations.sorted(me, friend);
+
+        assertThatThrownBy(() -> groups.creation.create(
+                        me, v4, "Ski", Set.of(friend), store.sign(me, v4, GroupOpType.CREATE, targets, "Ski")))
+                .isInstanceOf(ConversationException.InvalidOp.class);
+        assertThatThrownBy(() -> groups.creation.create(
+                        me, old, "Ski", Set.of(friend), store.sign(me, old, GroupOpType.CREATE, targets, "Ski")))
+                .isInstanceOf(ConversationException.InvalidOp.class);
+        assertThat(store.byId).isEmpty();
+    }
+
+    @Test
+    @DisplayName("GRP-11, ADR 0051 (décision 1) : un identifiant déjà pris donne STALE_GROUP_STATE")
+    void grp11TakenGroupIdIsStale() {
+        ConversationId id = groups.create(me, "Ski", Set.of(friend)).id();
+        java.util.List<UserId> targets = InMemoryConversations.sorted(me, other);
+
+        assertThatThrownBy(() -> groups.creation.create(
+                        me, id, "Autre", Set.of(other), store.sign(me, id, GroupOpType.CREATE, targets, "Autre")))
+                .isInstanceOf(ConversationException.StaleGroupState.class);
+        assertThat(get.get(me, id).members()).hasSize(2);
     }
 
     @Test

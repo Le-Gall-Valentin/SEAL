@@ -56,9 +56,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V6, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V8, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -330,6 +330,7 @@ class SchemaMigrationIT {
             Flyway.configure()
                     .dataSource(upgrade)
                     .locations("classpath:db/migration")
+                    .target("5")
                     .load()
                     .migrate();
 
@@ -339,6 +340,70 @@ class SchemaMigrationIT {
                             String.class,
                             group))
                     .containsExactly(alice + ":0:-", bob + ":3:7");
+        } finally {
+            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("GRP-10, ADR 0051 (décision 7) : la V8 supprime les groupes sans CREATE signé, en cascade ; un groupe"
+            + " journalisé et les directes restent")
+    void grp10VersionEightDropsGroupsWithoutJournal() {
+        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
+        jdbc.execute("CREATE DATABASE seal_upgrade");
+        HikariDataSource main = (HikariDataSource) dataSource;
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .target("7")
+                    .load()
+                    .migrate();
+            JdbcTemplate v7 = new JdbcTemplate(upgrade);
+            UUID alice = v7.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
+            UUID bob = v7.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            String insertGroup =
+                    "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id";
+            UUID unsigned = v7.queryForObject(insertGroup, UUID.class, alice);
+            UUID signed = v7.queryForObject(insertGroup, UUID.class, alice);
+            UUID direct = v7.queryForObject(
+                    "INSERT INTO conversations (type, created_by, direct_key) VALUES ('DIRECT', ?, ?) RETURNING id",
+                    UUID.class,
+                    alice,
+                    alice + ":" + bob);
+            for (UUID conversation : List.of(unsigned, signed, direct)) {
+                v7.update(
+                        "INSERT INTO conversation_members (conversation_id, user_id, role, joined_seq) VALUES (?, ?, 'ADMIN', 0)",
+                        conversation,
+                        alice);
+            }
+            v7.update(
+                    "INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
+                            + " VALUES (?, 1, '\\x00', '\\x00', '\\x00', ?)",
+                    signed,
+                    alice);
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .target("8")
+                    .load()
+                    .migrate();
+
+            assertThat(v7.queryForList("SELECT id FROM conversations", UUID.class))
+                    .containsExactlyInAnyOrder(signed, direct);
+            assertThat(v7.queryForObject(
+                            "SELECT count(*) FROM conversation_members WHERE conversation_id = ?",
+                            Long.class,
+                            unsigned))
+                    .isZero();
         } finally {
             jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }

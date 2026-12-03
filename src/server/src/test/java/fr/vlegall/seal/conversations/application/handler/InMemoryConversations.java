@@ -5,19 +5,30 @@ import fr.vlegall.seal.conversations.domain.model.Conversation;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.DirectKey;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.GroupOpSignature;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
 import fr.vlegall.seal.conversations.domain.model.ReadState;
+import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.model.TestConversations;
+import fr.vlegall.seal.conversations.domain.port.out.ActorCertificatePort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationNotificationPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.FriendshipPort;
+import fr.vlegall.seal.conversations.domain.port.out.GroupOpNotificationPort;
+import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
+import fr.vlegall.seal.crypto.Ed25519;
+import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,6 +40,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Doublures en mémoire des ports du contexte {@code conversations}, partagées par les tests de handlers. */
 final class InMemoryConversations {
@@ -57,7 +69,121 @@ final class InMemoryConversations {
     UserId person(String username) {
         UserId id = new UserId(UUID.randomUUID());
         profiles.put(id, new MemberProfile(id, username, "Nom " + username));
+        byte[] serial = new byte[16];
+        RANDOM.nextBytes(serial);
+        identities.put(id, new Identity(Ed25519.generate(), serial));
         return id;
+    }
+
+    // --- GRP-10 : journal signé (ADR 0051) ---------------------------------------------------------------------
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** IK et certificat courant de chaque personne. */
+    private record Identity(Ed25519.GeneratedKey ik, byte[] serial) {}
+
+    private final Map<UserId, Identity> identities = new HashMap<>();
+    private final Set<UserId> revoked = new HashSet<>();
+    private final Map<ConversationId, List<SignedGroupOp>> journals = new HashMap<>();
+
+    /** GRP-10 : une annonce {@code group.op}, avec ses destinataires. */
+    record Announced(Set<UserId> audience, SignedGroupOp op) {}
+
+    final List<Announced> announced = new ArrayList<>();
+
+    static List<UserId> sorted(UserId... users) {
+        return Stream.of(users).sorted(UserId.POSTGRES_ORDER).toList();
+    }
+
+    void revoke(UserId user) {
+        revoked.add(user);
+    }
+
+    List<SignedGroupOp> journal(ConversationId group) {
+        return List.copyOf(journals.getOrDefault(group, List.of()));
+    }
+
+    /** L'opération suivante du journal de {@code group}, signée par l'IK de {@code actor}, datée de maintenant. */
+    GroupOpSignature sign(UserId actor, ConversationId group, GroupOpType type, List<UserId> targets, String name) {
+        return sign(actor, group, type, targets, name, Duration.ZERO);
+    }
+
+    /** Comme {@link #sign}, datée de maintenant plus {@code skew}. */
+    GroupOpSignature sign(
+            UserId actor, ConversationId group, GroupOpType type, List<UserId> targets, String name, Duration skew) {
+        List<SignedGroupOp> chain = journals.getOrDefault(group, List.of());
+        long seq = type == GroupOpType.CREATE ? 1 : chain.size() + 1;
+        byte[] prevHash = chain.isEmpty() || type == GroupOpType.CREATE
+                ? new byte[GroupOp.HASH_BYTES]
+                : chain.getLast().op().hash();
+        Identity identity = identities.get(actor);
+        Instant at = NOW.plus(skew);
+        byte[] signature;
+        try {
+            GroupOp op = new GroupOp(group, seq, prevHash, actor, identity.serial(), type, targets, name, at);
+            signature = Ed25519.sign(identity.ik().privateKey(), op.encode());
+        } catch (IllegalArgumentException malformed) {
+            // Une action hors des bornes (nom vide, trop de membres) : le handler la refuse avant la signature.
+            signature = new byte[SignedGroupOp.SIGNATURE_BYTES];
+        }
+        return new GroupOpSignature(seq, prevHash, identity.serial(), at, signature);
+    }
+
+    /**
+     * ADR 0051, décision 1 : un identifiant de groupe UUIDv7 daté de maintenant, comme le tire le client ; croissant
+     * d'un appel à l'autre (compteur dans {@code rand_a}), comme les identifiants de {@link ConversationRepository#nextId}.
+     */
+    ConversationId freshGroupId() {
+        long msb = (NOW.toEpochMilli() << 16) | 0x7000L | (next++ & 0xFFF);
+        long lsb = (RANDOM.nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L;
+        return new ConversationId(new UUID(msb, lsb));
+    }
+
+    GroupOpRepository journalRepository() {
+        return new GroupOpRepository() {
+            @Override
+            public List<SignedGroupOp> chain(ConversationId id) {
+                return journal(id);
+            }
+
+            @Override
+            public boolean keep(SignedGroupOp signed) {
+                List<SignedGroupOp> chain =
+                        journals.computeIfAbsent(signed.op().conversationId(), id -> new ArrayList<>());
+                if (signed.op().seq() != chain.size() + 1) {
+                    return false;
+                }
+                chain.add(signed);
+                return true;
+            }
+        };
+    }
+
+    ActorCertificatePort certificates() {
+        return new ActorCertificatePort() {
+            @Override
+            public Optional<byte[]> identityKey(UserId owner, byte[] serial, Instant at) {
+                return Optional.ofNullable(identities.get(owner))
+                        .filter(identity -> Arrays.equals(identity.serial(), serial) && !revoked.contains(owner))
+                        .map(identity -> identity.ik().publicKey());
+            }
+
+            @Override
+            public boolean revoked(UserId owner, byte[] serial) {
+                return revoked.contains(owner)
+                        && Optional.ofNullable(identities.get(owner))
+                                .map(identity -> Arrays.equals(identity.serial(), serial))
+                                .orElse(false);
+            }
+        };
+    }
+
+    GroupOpNotificationPort opNotifications() {
+        return (audience, op) -> announced.add(new Announced(Set.copyOf(audience), op));
+    }
+
+    GroupOps groupOps() {
+        return new GroupOps(journalRepository(), certificates(), opNotifications(), clock);
     }
 
     void befriend(UserId a, UserId b) {
@@ -96,8 +222,8 @@ final class InMemoryConversations {
             }
 
             @Override
-            public void createGroup(Conversation group) {
-                byId.put(group.id(), group);
+            public boolean createGroup(Conversation group) {
+                return byId.putIfAbsent(group.id(), group) == null;
             }
 
             @Override

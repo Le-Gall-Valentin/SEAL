@@ -1,0 +1,210 @@
+package fr.vlegall.seal.conversations.infrastructure.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.common.web.Base64Url;
+import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.GroupJournal;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
+import fr.vlegall.seal.conversations.domain.model.GroupState;
+import fr.vlegall.seal.support.AuthClient;
+import fr.vlegall.seal.support.RecordingMailSender;
+import fr.vlegall.seal.support.SealIntegrationTest;
+import fr.vlegall.seal.support.TestAccount;
+import fr.vlegall.seal.support.TestGroups;
+import fr.vlegall.seal.support.TestRelations;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+
+/** GRP-10 à GRP-12, CNV-07 : opérations de groupe signées et journal, par l'API (ADR 0051). */
+@SealIntegrationTest
+class GroupOpsIT {
+
+    private static final String CONVERSATIONS = "/api/v1/conversations";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private RecordingMailSender mail;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private Clock clock;
+
+    private TestGroups groups;
+
+    @BeforeEach
+    void signers() {
+        groups = new TestGroups(mvc, jdbc, clock);
+    }
+
+    @AfterEach
+    void reset() {
+        mail.reset();
+    }
+
+    private TestAccount account(String prefix) throws Exception {
+        return TestAccount.fresh(mvc, mail, prefix);
+    }
+
+    private JsonNode ops(TestAccount caller, UUID group, String query) throws Exception {
+        return AuthClient.body(mvc.perform(caller.safe(get(CONVERSATIONS + "/" + group + "/ops" + query)))
+                .andExpect(status().isOk())
+                .andReturn());
+    }
+
+    /** L'état que déduit le journal rendu par l'API, comme le fera le client (GRP-12). */
+    private static GroupState replay(JsonNode items) {
+        List<GroupOp> chain = new ArrayList<>();
+        items.forEach(item -> chain.add(new GroupOp(
+                new ConversationId(UUID.fromString(item.get("conversationId").asString())),
+                item.get("seq").asLong(),
+                Base64Url.decode(item.get("prevHash").asString()),
+                new UserId(UUID.fromString(item.get("actorId").asString())),
+                Base64Url.decode(item.get("actorCertSerial").asString()),
+                GroupOpType.fromCode(item.get("type").asInt()),
+                item.get("targets")
+                        .valueStream()
+                        .map(target -> new UserId(UUID.fromString(target.asString())))
+                        .toList(),
+                item.get("name").asString(),
+                Instant.parse(item.get("at").asString()))));
+        return GroupJournal.replay(chain);
+    }
+
+    @Test
+    @DisplayName("GRP-10, GRP-12 : une chaîne CREATE, ADD, RENAME, REMOVE, LEAVE par l'API ; le journal rendu redonne"
+            + " les membres, l'administrateur et le nom de la vue")
+    void grp12JournalMatchesTheView() throws Exception {
+        TestAccount alice = account("jna");
+        TestAccount bob = account("jnb");
+        TestAccount carol = account("jnc");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        TestRelations.befriend(jdbc, bob.id, carol.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+
+        groups.add(bob, group, List.of(carol.id)).andExpect(status().isOk());
+        groups.rename(alice, group, "Révisions").andExpect(status().isOk());
+        groups.remove(alice, group, bob.id).andExpect(status().isNoContent());
+        groups.leave(alice, group).andExpect(status().isNoContent());
+
+        JsonNode journal = ops(carol, group, "");
+        assertThat(journal.get("items")).hasSize(5);
+        assertThat(journal.get("next").isNull()).isTrue();
+        GroupState state = replay(journal.get("items"));
+        assertThat(state.arrivals().keySet()).containsExactly(new UserId(carol.id));
+        assertThat(state.admin()).contains(new UserId(carol.id));
+        JsonNode view = AuthClient.body(
+                mvc.perform(carol.safe(get(CONVERSATIONS + "/" + group))).andReturn());
+        assertThat(view.get("name").asString()).isEqualTo(state.name()).isEqualTo("Révisions");
+        assertThat(view.get("members").get(0).get("role").asString()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    @DisplayName("GRP-10 : une opération signée par un autre compte donne 422 INVALID_SIGNATURE, sans écriture")
+    void grp10ForeignSignatureIsRefused() throws Exception {
+        TestAccount alice = account("sga");
+        TestAccount bob = account("sgb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+        Map<String, Object> forged = new HashMap<>(groups.op(bob.id, group, GroupOpType.RENAME, List.of(), "Pris"));
+        forged.put(
+                "actorCertSerial",
+                groups.op(alice.id, group, GroupOpType.RENAME, List.of(), "Pris")
+                        .get("actorCertSerial"));
+
+        mvc.perform(alice.unsafe(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                CONVERSATIONS + "/" + group),
+                        Map.of("name", "Pris", "op", forged)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_SIGNATURE"));
+        assertThat(ops(alice, group, "").get("items")).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("GRP-11, ADR 0051 (décision 1) : un identifiant de groupe déjà pris donne 409 STALE_GROUP_STATE ; une"
+            + " opération au seq dépassé aussi")
+    void grp11StaleOpsGive409() throws Exception {
+        TestAccount alice = account("sta");
+        TestAccount bob = account("stb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+
+        groups.create(alice, group, "Autre", List.of(bob.id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_GROUP_STATE"));
+        Map<String, Object> early = groups.op(alice.id, group, GroupOpType.RENAME, List.of(), "Un");
+        groups.rename(alice, group, "Deux").andExpect(status().isOk());
+        mvc.perform(alice.unsafe(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                CONVERSATIONS + "/" + group),
+                        Map.of("name", "Un", "op", early)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_GROUP_STATE"));
+    }
+
+    @Test
+    @DisplayName(
+            "CNV-07, GRP-12 : un ancien membre lit le journal jusqu'à son départ ; un tiers reçoit 404 ; pagination")
+    void cnv07FormerMemberReadsUpToDeparture() throws Exception {
+        TestAccount alice = account("fma");
+        TestAccount bob = account("fmb");
+        TestAccount carol = account("fmc");
+        TestAccount stranger = account("fms");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        TestRelations.befriend(jdbc, alice.id, carol.id);
+        UUID group = groups.createdId(alice, List.of(bob.id, carol.id));
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.rename(alice, group, "Après").andExpect(status().isOk());
+
+        JsonNode bobs = ops(bob, group, "");
+        assertThat(bobs.get("items")).hasSize(2);
+        assertThat(bobs.get("items").get(1).get("type").asInt()).isEqualTo(4);
+        JsonNode first = ops(carol, group, "?limit=2");
+        assertThat(first.get("items")).hasSize(2);
+        assertThat(first.get("next").asLong()).isEqualTo(2);
+        assertThat(ops(carol, group, "?after=2").get("items")).hasSize(1);
+        mvc.perform(stranger.safe(get(CONVERSATIONS + "/" + group + "/ops")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mvc.perform(carol.safe(get(CONVERSATIONS + "/" + group + "/ops?limit=51")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("GRP-10, QA-05 : une action sans op est refusée en 400 ; une action de P0 non signée n'existe plus")
+    void grp10UnsignedActionIsRefused() throws Exception {
+        TestAccount alice = account("una");
+        TestAccount bob = account("unb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+
+        mvc.perform(bob.unsafe(post(CONVERSATIONS + "/" + group + "/leave"), null))
+                .andExpect(status().isBadRequest());
+        assertThat(ops(alice, group, "").get("items")).hasSize(1);
+    }
+}

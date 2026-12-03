@@ -59,14 +59,7 @@ class SendMessageHandlerTest {
     private final UserId carol = store.person("carol");
 
     private ConversationId group() {
-        return new CreateGroupHandler(
-                        store.repository(),
-                        store.activeFriends(),
-                        store.summaries(),
-                        store.notifications(),
-                        store.clock)
-                .create(alice, "Ski", Set.of(bob))
-                .id();
+        return new GroupActions(store).create(alice, "Ski", Set.of(bob)).id();
     }
 
     private ConversationId direct() {

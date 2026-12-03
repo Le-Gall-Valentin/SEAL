@@ -19,6 +19,7 @@ import fr.vlegall.seal.support.Race;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import fr.vlegall.seal.support.TestAccount;
+import fr.vlegall.seal.support.TestGroups;
 import fr.vlegall.seal.support.TestMessages;
 import fr.vlegall.seal.support.TestRelations;
 import fr.vlegall.seal.support.TestTimestamps;
@@ -29,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +61,13 @@ class MessagesIT {
     @Autowired
     private SendMessageUseCase sending;
 
+    private TestGroups groups;
+
+    @BeforeEach
+    void signers() {
+        groups = new TestGroups(mvc, jdbc, clock);
+    }
+
     /** Clés en base de chaque compte : son certificat et une sous-clé vivante. */
     private final Map<UUID, byte[]> serials = new HashMap<>();
 
@@ -72,7 +81,8 @@ class MessagesIT {
 
     private TestAccount account(String prefix) throws Exception {
         TestAccount account = TestAccount.fresh(mvc, mail, prefix);
-        byte[] serial = TestMessages.certify(jdbc, account.id);
+        // Un seul certificat actif par compte : celui de TestGroups, dont l'IK signe aussi les opérations de groupe.
+        byte[] serial = groups.signer(account.id).serial();
         serials.put(account.id, serial);
         ekIds.put(account.id, TestMessages.subkey(jdbc, account.id, serial));
         return account;
@@ -209,14 +219,12 @@ class MessagesIT {
         TestAccount carol = account("retc");
         TestRelations.befriend(jdbc, alice.id, carol.id);
         UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
         send(alice, group, 1, Set.of(alice.id, bob.id));
-        mvc.perform(bob.unsafe(post("/api/v1/conversations/" + group + "/leave"), null))
-                .andExpect(status().isNoContent());
+        groups.leave(bob, group).andExpect(status().isNoContent());
         send(alice, group, 2, Set.of(alice.id));
         TestRelations.befriend(jdbc, alice.id, bob.id);
-        mvc.perform(alice.unsafe(
-                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(bob.id))))
-                .andExpect(status().isOk());
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
         send(alice, group, 3, Set.of(alice.id, bob.id));
 
         JsonNode page = body(history(bob, group, ""));
@@ -380,12 +388,10 @@ class MessagesIT {
         TestAccount dave = account("filtd");
         TestRelations.befriend(jdbc, alice.id, dave.id);
         UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
         send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
-        mvc.perform(carol.unsafe(post("/api/v1/conversations/" + group + "/leave"), null))
-                .andExpect(status().isNoContent());
-        mvc.perform(alice.unsafe(
-                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(dave.id))))
-                .andExpect(status().isOk());
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(dave.id)).andExpect(status().isOk());
 
         assertThat(periodsSeenBy(dave, group))
                 .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:null", dave.id + ":1:null");
@@ -399,11 +405,9 @@ class MessagesIT {
         TestAccount bob = account("roub");
         TestRelations.befriend(jdbc, alice.id, bob.id);
         UUID group = TestRelations.group(jdbc, alice.id, bob.id);
-        mvc.perform(bob.unsafe(post("/api/v1/conversations/" + group + "/leave"), null))
-                .andExpect(status().isNoContent());
-        mvc.perform(alice.unsafe(
-                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(bob.id))))
-                .andExpect(status().isOk());
+        groups.journal(group, alice.id, bob.id);
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
 
         assertThat(periodsSeenBy(alice, group)).containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:null");
         assertThat(send(alice, group, 1, Set.of(alice.id, bob.id)).serverSeq()).isEqualTo(1);
@@ -436,7 +440,7 @@ class MessagesIT {
         TestAccount bob = account("raceb");
         TestAccount carol = account("racec");
         UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
-        String exclude = "/api/v1/conversations/" + group + "/members/" + carol.id;
+        groups.journal(group, alice.id, bob.id, carol.id);
 
         List<Object> outcomes = Race.run(2, index -> {
             if (index == 0) {
@@ -447,8 +451,7 @@ class MessagesIT {
                     return refused.code();
                 }
             }
-            return mvc.perform(alice.unsafe(
-                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(exclude), null))
+            return groups.remove(alice, group, carol.id)
                     .andReturn()
                     .getResponse()
                     .getStatus();

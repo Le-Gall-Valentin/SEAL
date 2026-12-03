@@ -16,7 +16,10 @@ public abstract sealed class ConversationException extends SealException
                 ConversationException.InvalidName,
                 ConversationException.RecipientsMismatch,
                 ConversationException.StaleGroupState,
-                ConversationException.InvalidOp {
+                ConversationException.InvalidOp,
+                ConversationException.KeyNotFound,
+                ConversationException.CertificateRevoked,
+                ConversationException.InvalidSignature {
 
     private static final long serialVersionUID = 1L;
 
@@ -102,6 +105,33 @@ public abstract sealed class ConversationException extends SealException
 
         public InvalidOp() {
             super(ErrorCode.VALIDATION_FAILED, "op");
+        }
+    }
+
+    /** GRP-10, ADR 0051 : {@code actorCertSerial} n'est pas un certificat courant de l'acteur. */
+    public static final class KeyNotFound extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public KeyNotFound() {
+            super(ErrorCode.KEY_NOT_FOUND);
+        }
+    }
+
+    /** GRP-10, ADR 0051 : le certificat de l'acteur est révoqué (KEY-34). */
+    public static final class CertificateRevoked extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public CertificateRevoked() {
+            super(ErrorCode.CERTIFICATE_REVOKED);
+        }
+    }
+
+    /** GRP-10 : la signature de l'opération ne se vérifie pas avec l'IK de l'acteur. */
+    public static final class InvalidSignature extends ConversationException {
+        private static final long serialVersionUID = 1L;
+
+        public InvalidSignature() {
+            super(ErrorCode.INVALID_SIGNATURE);
         }
     }
 }

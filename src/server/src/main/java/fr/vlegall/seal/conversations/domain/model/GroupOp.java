@@ -1,10 +1,10 @@
 package fr.vlegall.seal.conversations.domain.model;
 
+import fr.vlegall.seal.common.Unicode;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.crypto.Canonical;
 import fr.vlegall.seal.crypto.CanonicalReader;
 import fr.vlegall.seal.crypto.Digests;
-import java.text.Normalizer;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -67,7 +67,7 @@ public record GroupOp(
         if (!type.admitsTargets(targets.size())) {
             throw new IllegalArgumentException("nombre de cibles hors des bornes du type");
         }
-        String normalized = Normalizer.normalize(name, Normalizer.Form.NFC);
+        String normalized = Unicode.nfc(name);
         int length = normalized.codePointCount(0, normalized.length());
         if (type.named() ? length < 1 || length > GroupName.MAX_LENGTH : !name.isEmpty()) {
             throw new IllegalArgumentException("nom requis pour CREATE et RENAME seuls, de 1 à 64 caractères");
@@ -127,7 +127,7 @@ public record GroupOp(
 
     /** Le nom normalisé NFC, tel qu'il est signé. */
     public String normalizedName() {
-        return Normalizer.normalize(name, Normalizer.Form.NFC);
+        return Unicode.nfc(name);
     }
 
     @Override

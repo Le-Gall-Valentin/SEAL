@@ -9,9 +9,11 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealServerTest;
 import fr.vlegall.seal.support.TestAccount;
+import fr.vlegall.seal.support.TestGroups;
 import fr.vlegall.seal.support.TestRelations;
 import fr.vlegall.seal.support.TestWebSocketClient;
 import fr.vlegall.seal.ws.application.port.in.NotifyUsersUseCase;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +56,16 @@ class RealtimeEventsIT {
 
     @Autowired
     private PlatformTransactionManager transactions;
+
+    @Autowired
+    private Clock clock;
+
+    private TestGroups groups;
+
+    @BeforeEach
+    void signers() {
+        groups = new TestGroups(mvc, jdbc, clock);
+    }
 
     private TestAccount alice;
     private TestAccount bob;
@@ -123,21 +135,24 @@ class RealtimeEventsIT {
     }
 
     @Test
-    @DisplayName("GRP-03, CNV-04 : un ajout au groupe est annoncé à l'arrivant et à chaque membre")
-    void grp03AdditionIsAnnouncedToNewcomerAndMembers() throws Exception {
+    @DisplayName("GRP-10, ADR 0051 (décision 5) : un ajout au groupe est annoncé par group.op à l'arrivant et à chaque"
+            + " membre")
+    void grp10AdditionIsAnnouncedToNewcomerAndMembers() throws Exception {
         TestAccount carol = TestAccount.fresh(mvc, mail, "carol");
         TestRelations.befriend(jdbc, alice.id, bob.id);
         TestRelations.befriend(jdbc, alice.id, carol.id);
         UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
         List<TestWebSocketClient.Connection> everyone = List.of(connect(alice), connect(bob), connect(carol));
 
-        mvc.perform(alice.unsafe(
-                        post("/api/v1/conversations/" + group + "/members"), Map.of("userIds", List.of(carol.id))))
-                .andExpect(status().isOk());
+        groups.add(alice, group, List.of(carol.id)).andExpect(status().isOk());
 
         for (TestWebSocketClient.Connection connection : everyone) {
-            assertThat(next(connection, "conv.update").get("conversationId").asString())
-                    .isEqualTo(group.toString());
+            JsonNode op = next(connection, "group.op");
+            assertThat(op.get("conversationId").asString()).isEqualTo(group.toString());
+            assertThat(op.get("seq").asLong()).isEqualTo(2);
+            assertThat(op.get("type").asInt()).isEqualTo(2);
+            assertThat(op.get("targets").get(0).asString()).isEqualTo(carol.id.toString());
         }
     }
 
@@ -145,12 +160,10 @@ class RealtimeEventsIT {
     @DisplayName("CNV-04, ADR 0043 : une requête refusée avant toute écriture n'annonce rien")
     void cnv04RefusedRequestAnnouncesNothing() throws Exception {
         UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
         TestWebSocketClient.Connection member = connect(bob);
 
-        mvc.perform(alice.unsafe(
-                        post("/api/v1/conversations/" + group + "/members"),
-                        Map.of("userIds", List.of(bob.id, UUID.randomUUID()))))
-                .andExpect(status().is4xxClientError());
+        groups.add(alice, group, List.of(bob.id, UUID.randomUUID())).andExpect(status().is4xxClientError());
 
         assertThat(member.next(QUIET)).isNull();
     }

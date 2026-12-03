@@ -1,7 +1,6 @@
 package fr.vlegall.seal.conversations.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,17 +9,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import fr.vlegall.seal.support.TestAccount;
+import fr.vlegall.seal.support.TestGroups;
 import fr.vlegall.seal.support.TestRelations;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,28 @@ class ConversationsIT {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private Clock clock;
+
+    private TestGroups groups;
+
+    @BeforeEach
+    void signers() {
+        groups = new TestGroups(mvc, jdbc, clock);
+    }
+
+    /** L'identifiant de la conversation au bout de {@code path}. */
+    private static UUID id(String path) {
+        return UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
+    }
+
+    /** {@code op} de CREATE signé pour {@code caller}, pour un corps de création écrit à la main. */
+    private Map<String, Object> createOp(TestAccount caller, UUID id, List<UUID> members) {
+        List<UUID> targets = new ArrayList<>(members);
+        targets.add(caller.id);
+        return groups.op(caller.id, id, GroupOpType.CREATE, targets, "Ski");
+    }
+
     @AfterEach
     void reset() {
         mail.reset();
@@ -59,7 +84,7 @@ class ConversationsIT {
     }
 
     private ResultActions group(TestAccount caller, String name, List<UUID> members) throws Exception {
-        return mvc.perform(caller.unsafe(post(CONVERSATIONS + "/group"), Map.of("name", name, "memberIds", members)));
+        return groups.create(caller, name, members);
     }
 
     private String groupOk(TestAccount caller, List<UUID> members) throws Exception {
@@ -177,15 +202,28 @@ class ConversationsIT {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("memberIds"));
         Map<String, Object> nullList = new HashMap<>();
+        UUID unused = groups.newId();
+        nullList.put("conversationId", unused);
         nullList.put("name", "Ski");
         nullList.put("memberIds", null);
+        nullList.put("op", createOp(me, unused, List.of(a.id)));
         mvc.perform(me.unsafe(post(CONVERSATIONS + "/group"), nullList))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("memberIds"));
         List<UUID> withNull = new ArrayList<>();
         withNull.add(null);
-        mvc.perform(me.unsafe(post(CONVERSATIONS + "/group"), Map.of("name", "Ski", "memberIds", withNull)))
+        mvc.perform(me.unsafe(
+                        post(CONVERSATIONS + "/group"),
+                        Map.of(
+                                "conversationId",
+                                unused,
+                                "name",
+                                "Ski",
+                                "memberIds",
+                                withNull,
+                                "op",
+                                createOp(me, unused, List.of(a.id)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("memberIds[0]"));
@@ -198,7 +236,18 @@ class ConversationsIT {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("memberIds"));
         mvc.perform(me.unsafe(
-                        post(CONVERSATIONS + "/group"), Map.of("name", "Ski", "memberIds", List.of(a.id), "x", 1)))
+                        post(CONVERSATIONS + "/group"),
+                        Map.of(
+                                "conversationId",
+                                unused,
+                                "name",
+                                "Ski",
+                                "memberIds",
+                                List.of(a.id),
+                                "op",
+                                createOp(me, unused, List.of(a.id)),
+                                "x",
+                                1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
@@ -219,8 +268,7 @@ class ConversationsIT {
         String path = CONVERSATIONS + "/" + created.get("id").asString();
         assertThat(created).isEqualTo(read(me, path));
 
-        JsonNode added = AuthClient.body(mvc.perform(
-                        me.unsafe(post(path + "/members"), Map.of("userIds", friends.subList(4, 10))))
+        JsonNode added = AuthClient.body(groups.add(me, id(path), friends.subList(4, 10))
                 .andExpect(status().isOk())
                 .andReturn());
 
@@ -241,7 +289,7 @@ class ConversationsIT {
         List<ResultActions> refusals = List.of(
                 direct(me, gone.id),
                 group(me, "Ski", List.of(friend.id, gone.id)),
-                mvc.perform(me.unsafe(post(path + "/members"), Map.of("userIds", List.of(gone.id)))));
+                groups.add(me, id(path), List.of(gone.id)));
 
         for (ResultActions refusal : refusals) {
             refusal.andExpect(status().isForbidden())
@@ -269,7 +317,7 @@ class ConversationsIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("name"));
-        mvc.perform(me.unsafe(patch(path), Map.of("name", hidden)))
+        groups.rename(me, id(path), hidden)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields[0]").value("name"));
@@ -288,25 +336,24 @@ class ConversationsIT {
         String id = groupOk(admin, List.of(member.id));
         String path = CONVERSATIONS + "/" + id;
 
-        mvc.perform(member.unsafe(post(path + "/members"), Map.of("userIds", List.of(newcomer.id))))
+        groups.add(member, id(path), List.of(newcomer.id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.members.length()").value(3));
-        // GRP-04, ADR 0039 (point 3) : un membre déjà là, même non ami de l'appelant, et l'appelant sont ignorés.
-        mvc.perform(admin.unsafe(post(path + "/members"), Map.of("userIds", List.of(newcomer.id, admin.id))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.members.length()").value(3));
-        mvc.perform(member.unsafe(delete(path + "/members/" + newcomer.id), null))
+        // GRP-10, ADR 0051 : un membre déjà actif parmi les arrivants est refusé ; l'opération signée ne s'amende pas.
+        groups.add(admin, id(path), List.of(member.id))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        groups.remove(member, id(path), newcomer.id)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        mvc.perform(admin.unsafe(delete(path + "/members/" + UUID.randomUUID()), null))
+        groups.remove(admin, id(path), UUID.randomUUID())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_A_MEMBER"));
-        mvc.perform(admin.unsafe(delete(path + "/members/" + newcomer.id), null))
-                .andExpect(status().isNoContent());
-        mvc.perform(admin.unsafe(patch(path), Map.of("name", "Autre nom")))
+        groups.remove(admin, id(path), newcomer.id).andExpect(status().isNoContent());
+        groups.rename(admin, id(path), "Autre nom")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Autre nom"));
-        mvc.perform(admin.unsafe(post(path + "/leave"), null)).andExpect(status().isNoContent());
+        groups.leave(admin, id(path)).andExpect(status().isNoContent());
 
         JsonNode after = read(member, path);
         assertThat(after.get("members")).hasSize(1);
@@ -328,10 +375,10 @@ class ConversationsIT {
 
         for (ResultActions result : List.of(
                 mvc.perform(stranger.safe(get(path))),
-                mvc.perform(stranger.unsafe(patch(path), Map.of("name", "Autre"))),
-                mvc.perform(stranger.unsafe(post(path + "/members"), Map.of("userIds", List.of(member.id)))),
-                mvc.perform(stranger.unsafe(delete(path + "/members/" + member.id), null)),
-                mvc.perform(stranger.unsafe(post(path + "/leave"), null)),
+                groups.rename(stranger, id(path), "Autre"),
+                groups.add(stranger, id(path), List.of(member.id)),
+                groups.remove(stranger, id(path), member.id),
+                groups.leave(stranger, id(path)),
                 mvc.perform(admin.safe(get(CONVERSATIONS + "/" + UUID.randomUUID()))))) {
             result.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         }
@@ -340,10 +387,10 @@ class ConversationsIT {
                         .get("conversation")
                         .get("id")
                         .asString();
-        mvc.perform(admin.unsafe(post(pair + "/leave"), null))
+        groups.leave(admin, id(pair))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-        mvc.perform(admin.unsafe(patch(pair), Map.of("name", "Autre")))
+        groups.rename(admin, id(pair), "Autre")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
@@ -411,26 +458,58 @@ class ConversationsIT {
         String path = CONVERSATIONS + "/" + groupOk(admin, List.of(member.id));
         AuthClient anonymous = new AuthClient(mvc, mail);
         record Route(HttpMethod method, String path, Map<String, ?> body) {}
+        UUID other = groups.newId();
+        UUID group = id(path);
         List<Route> unsafeRoutes = List.of(
                 new Route(HttpMethod.POST, CONVERSATIONS + "/direct", Map.of("userId", admin.id)),
                 new Route(
                         HttpMethod.POST,
                         CONVERSATIONS + "/group",
-                        Map.of("name", "Ski", "memberIds", List.of(admin.id))),
-                new Route(HttpMethod.POST, path + "/members", Map.of("userIds", List.of(admin.id))),
-                new Route(HttpMethod.DELETE, path + "/members/" + member.id, Map.of()),
-                new Route(HttpMethod.POST, path + "/leave", Map.of()),
-                new Route(HttpMethod.PATCH, path, Map.of("name", "Autre")));
+                        Map.of(
+                                "conversationId",
+                                other,
+                                "name",
+                                "Ski",
+                                "memberIds",
+                                List.of(admin.id),
+                                "op",
+                                createOp(stranger, other, List.of(admin.id)))),
+                new Route(
+                        HttpMethod.POST,
+                        path + "/members",
+                        Map.of(
+                                "userIds",
+                                List.of(admin.id),
+                                "op",
+                                groups.op(stranger.id, group, GroupOpType.ADD, List.of(admin.id), ""))),
+                new Route(
+                        HttpMethod.DELETE,
+                        path + "/members/" + member.id,
+                        Map.of("op", groups.op(stranger.id, group, GroupOpType.REMOVE, List.of(member.id), ""))),
+                new Route(
+                        HttpMethod.POST,
+                        path + "/leave",
+                        Map.of("op", groups.op(stranger.id, group, GroupOpType.LEAVE, List.of(), ""))),
+                new Route(
+                        HttpMethod.PATCH,
+                        path,
+                        Map.of(
+                                "name",
+                                "Autre",
+                                "op",
+                                groups.op(stranger.id, group, GroupOpType.RENAME, List.of(), "Autre"))));
 
-        for (String safe : List.of(CONVERSATIONS, path)) {
+        for (String safe : List.of(CONVERSATIONS, path, path + "/ops")) {
             mvc.perform(anonymous.from(get(safe)))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         }
         mvc.perform(stranger.safe(get(CONVERSATIONS))).andExpect(status().isOk());
-        mvc.perform(stranger.safe(get(path)))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        for (String hidden : List.of(path, path + "/ops")) {
+            mvc.perform(stranger.safe(get(hidden)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        }
         for (Route route : unsafeRoutes) {
             var anonymousRequest = request(route.method(), route.path());
             mvc.perform(anonymous.unsafe(anonymousRequest, null, route.body()))
@@ -473,29 +552,38 @@ class ConversationsIT {
 
         for (ResultActions result : List.of(
                 mvc.perform(admin.unsafe(post(CONVERSATIONS + "/direct"), Map.of("userId", member.id, "x", 1))),
-                mvc.perform(admin.unsafe(post(path + "/members"), Map.of("userIds", List.of(member.id), "x", 1))),
-                mvc.perform(admin.unsafe(patch(path), Map.of("name", "Autre", "x", 1))))) {
+                mvc.perform(admin.unsafe(
+                        post(path + "/members"),
+                        Map.of("userIds", List.of(member.id), "op", addOp(admin, path), "x", 1))),
+                mvc.perform(admin.unsafe(patch(path), Map.of("name", "Autre", "op", addOp(admin, path), "x", 1))))) {
             result.andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         }
         Map<String, Object> nullList = new HashMap<>();
         nullList.put("userIds", null);
+        nullList.put("op", addOp(admin, path));
         for (var invalid : List.of(
                 Map.entry(mvc.perform(admin.unsafe(post(path + "/members"), nullList)), "userIds"),
-                Map.entry(mvc.perform(admin.unsafe(patch(path), Map.of("name", "x".repeat(65)))), "name"),
-                Map.entry(mvc.perform(admin.unsafe(post(path + "/members"), Map.of("userIds", fifty))), "userIds"),
+                Map.entry(groups.rename(admin, id(path), "x".repeat(65)), "name"),
+                Map.entry(groups.add(admin, id(path), fifty), "userIds"),
                 Map.entry(
                         mvc.perform(admin.unsafe(
-                                post(path + "/members"), Map.of("userIds", List.of(member.id, member.id)))),
+                                post(path + "/members"),
+                                Map.of("userIds", List.of(member.id, member.id), "op", addOp(admin, path)))),
                         "userIds"))) {
             invalid.getKey()
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.fields[0]").value(invalid.getValue()));
         }
-        mvc.perform(admin.unsafe(post(path + "/members"), Map.of("userIds", fortyNine)))
+        groups.add(admin, id(path), fortyNine)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("NOT_FRIENDS"));
+    }
+
+    /** {@code op} d'un ADD bien formé, pour un corps refusé avant sa vérification. */
+    private Map<String, Object> addOp(TestAccount caller, String path) {
+        return groups.op(caller.id, id(path), GroupOpType.ADD, List.of(UUID.randomUUID()), "");
     }
 
     @Test

@@ -109,12 +109,22 @@ public record Conversation(
 
     /** GRP-03 : tout membre peut partir ; sans administrateur, le plus ancien le devient (ADR 0039, point 4). */
     public Conversation depart(UserId member) {
+        return depart(member, without(member).stream().min(SENIORITY).map(Member::user));
+    }
+
+    /**
+     * GRP-03, ADR 0051 (décision 6) : le départ, avec le successeur que désigne le journal signé si l'administrateur
+     * part ; serveur et clients appliquent ainsi la même règle, à l'identique.
+     */
+    public Conversation depart(UserId member, Optional<UserId> successor) {
         ensureGroup();
         ensureMember(member);
         List<Member> members = without(member);
         if (members.stream().noneMatch(m -> m.role() == Role.ADMIN) && !members.isEmpty()) {
-            Member successor = members.stream().min(SENIORITY).orElseThrow();
-            members.replaceAll(m -> m.equals(successor) ? m.asAdmin() : m);
+            UserId next = successor
+                    .filter(user -> !user.equals(member) && isActiveMember(user))
+                    .orElseThrow(() -> new IllegalArgumentException("le successeur est un membre restant"));
+            members.replaceAll(m -> m.user().equals(next) ? m.asAdmin() : m);
         }
         return with(name, members);
     }

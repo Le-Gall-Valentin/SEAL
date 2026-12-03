@@ -15,12 +15,9 @@ import org.junit.jupiter.api.Test;
 class ConversationQueriesHandlerTest {
 
     private final InMemoryConversations store = new InMemoryConversations();
-    private final CreateGroupHandler groups = new CreateGroupHandler(
-            store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
+    private final GroupActions groups = new GroupActions(store);
     private final OpenDirectConversationHandler direct = new OpenDirectConversationHandler(
             store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
-    private final LeaveConversationHandler leave =
-            new LeaveConversationHandler(store.repository(), store.notifications(), store.clock);
     private final ListConversationsHandler list = new ListConversationsHandler(store.repository(), store.summaries());
     private final ConversationMembershipHandler membership = new ConversationMembershipHandler(store.repository());
 
@@ -39,7 +36,7 @@ class ConversationQueriesHandlerTest {
         ConversationId first = groups.create(me, "Un", Set.of(friend)).id();
         ConversationId left = groups.create(me, "Deux", Set.of(friend)).id();
         ConversationId third = groups.create(me, "Trois", Set.of(friend)).id();
-        leave.leave(me, left);
+        groups.leave(me, left);
 
         Page<ConversationSummary> page = list.list(me, Optional.empty(), 1);
         Page<ConversationSummary> next = list.list(me, page.next().map(ConversationId::new), 1);
@@ -79,7 +76,7 @@ class ConversationQueriesHandlerTest {
 
         assertThat(membership.shareGroup(me, friend)).isTrue();
         assertThat(membership.shareGroup(me, other)).isFalse();
-        leave.leave(friend, group);
+        groups.leave(friend, group);
         assertThat(membership.shareGroup(me, friend)).isFalse();
     }
 }
