@@ -760,5 +760,8 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   construit le client et accepté par le vérificateur ; `vectors/proof-forgeries.json` en donne une falsification par
   étape (jeton, déchiffrement, champs signés, certificat révoqué selon la liste fournie, signature, accusé), que le
   vérificateur doit refuser à cette étape-là (`tools/test_verify_proof.py`, lancé par la CI).
-- Usage : `python3 tools/verify_proof.py seal-preuve-….json [--crl liste.json]` ; code 0 si la preuve tient (auteur,
-  destinataires, date, texte et accusés affichés), 1 avec l'étape en échec, 2 pour un fichier illisible.
+- Usage : `python3 tools/verify_proof.py seal-preuve-….json --ca-fingerprint EMPREINTE [--crl liste.json]`.
+  L'empreinte de l'Autorité (KEY-10, Paramètres › Sécurité) se prend hors de la preuve : la clé que porte le fichier
+  n'est crue que si elle a cette empreinte, sinon n'importe qui signerait une preuve sous sa propre « Autorité ».
+  Code 0 si la preuve tient (auteur, destinataires, date, texte et accusés affichés, caractères de contrôle échappés) ;
+  1 avec l'étape en échec ; 2 pour un fichier illisible ; 3 si la preuve est cohérente sans empreinte pour l'ancrer.

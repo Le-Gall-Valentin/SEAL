@@ -6,10 +6,14 @@ gen_vectors.py, et ne dépend que de la bibliothèque standard de Python et de `
 Il exécute, dans l'ordre, les sept étapes de CDC 9 et s'arrête à la première qui échoue.
 
 Usage :
-    python3 tools/verify_proof.py seal-preuve-….json [--crl liste.json]
+    python3 tools/verify_proof.py seal-preuve-….json --ca-fingerprint EMPREINTE [--crl liste.json]
 
+`--ca-fingerprint` : l'empreinte SHA-256 de la clé de l'Autorité SEAL (64 caractères hexadécimaux), prise hors de la
+preuve, par exemple dans Paramètres › Sécurité (KEY-10). La clé que porte le fichier n'est crue que si elle a cette
+empreinte : sinon, n'importe qui pourrait signer une preuve avec sa propre « Autorité ».
 `--crl` : une liste de révocation de GET /api/v1/pki/crl, dates en millisecondes ou en ISO 8601 (PROTOCOL.md 9).
-Code de sortie : 0 si la preuve tient, 1 sinon (l'étape en échec est nommée), 2 si le fichier est illisible.
+Code de sortie : 0 si la preuve tient sous l'Autorité attendue ; 1 si une étape échoue (elle est nommée) ; 2 si le
+fichier est illisible ; 3 si la preuve est cohérente mais qu'aucune empreinte d'Autorité n'a été donnée pour l'ancrer.
 """
 
 from __future__ import annotations
@@ -200,6 +204,16 @@ def millis(value: object) -> int:
     return value
 
 
+def printable(value: str) -> str:
+    """Le texte d'un tiers, sans caractère de contrôle ni de direction : il ne peut ni effacer ni maquiller la sortie."""
+    return "".join(
+        f"\\u{ord(character):04x}"
+        if unicodedata.category(character) in ("Cc", "Cf") and character not in "\u200c\u200d"
+        else character
+        for character in value
+    )
+
+
 def iso(ms: int) -> str:
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -343,27 +357,38 @@ class Verdict:
     received_at: int
     body: str
     receipts: list[tuple[str, str, int]]
+    authority_fingerprint: str
 
-    def describe(self) -> str:
+    def describe(self, anchored: bool) -> str:
         lines = [
-            "Preuve valide.",
-            f"Auteur : @{self.author} ({self.author_id})",
+            "Preuve valide." if anchored else "Preuve cohérente, mais Autorité non confirmée.",
+            f"Autorité : {self.authority_fingerprint}"
+            + ("" if anchored else " (à comparer avec l'empreinte publiée par SEAL, KEY-10)"),
+            f"Auteur : @{printable(self.author)} ({self.author_id})",
             f"Destinataires : {', '.join(self.recipients)}",
             f"Date : {iso(self.received_at)} (jeton d'horodatage de l'Autorité)",
-            f"Texte : {self.body}",
+            f"Texte : {printable(self.body)}",
         ]
         for recipient, kind, at in self.receipts:
             lines.append(f"Accusé {kind} de {recipient} : {iso(at)}")
         return "\n".join(lines)
 
 
-def verify(proof: dict, crl: dict | None = None) -> Verdict:
+def fingerprint(key: bytes) -> str:
+    """KEY-10 : empreinte SHA-256 de la clé de l'Autorité, en hexadécimal majuscule, comme la montre SEAL."""
+    return hashlib.sha256(key).hexdigest().upper()
+
+
+def verify(proof: dict, crl: dict | None = None, ca_fingerprint: str | None = None) -> Verdict:
     """Les sept étapes de CDC 9, dans l'ordre ; lève ProofError à la première qui échoue."""
     if proof.get("format") != FORMAT:
         raise ValueError("format inconnu")
     envelope = proof["envelope"]
     authority = b64(proof["caPublicKey"])
     token = proof["timestampToken"]
+    # Ancre de confiance : la clé du fichier n'est crue que sous l'empreinte attendue, prise hors de la preuve.
+    if ca_fingerprint is not None and fingerprint(authority) != ca_fingerprint.strip().upper():
+        raise ProofError(1, "la clé de l'Autorité n'est pas celle de l'empreinte attendue")
 
     # Étape 1 : jeton signé par l'Autorité, sur l'empreinte recalculée de l'enveloppe.
     try:
@@ -454,19 +479,31 @@ def verify(proof: dict, crl: dict | None = None) -> Verdict:
         receipts.append((receipt["recipientId"], {1: "DELIVERED", 2: "READ"}.get(receipt["kind"], "?"), at))
 
     # Étape 7 : ce que la preuve établit.
-    return Verdict(certificate["username"], envelope["senderId"], fields["recipientIds"], received_at, fields["body"], receipts)
+    return Verdict(
+        certificate["username"],
+        envelope["senderId"],
+        fields["recipientIds"],
+        received_at,
+        fields["body"],
+        receipts,
+        fingerprint(authority),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Vérifie une preuve SEAL hors ligne (CDC 9, NR-07).")
     parser.add_argument("proof", type=Path, help="fichier seal-preuve-….json")
     parser.add_argument("--crl", type=Path, help="liste de révocation (GET /api/v1/pki/crl)")
+    parser.add_argument(
+        "--ca-fingerprint", help="empreinte SHA-256 de la clé de l'Autorité SEAL, prise hors de la preuve (KEY-10)"
+    )
     arguments = parser.parse_args(argv)
     try:
         proof = json.loads(arguments.proof.read_text(encoding="utf-8"))
         crl = json.loads(arguments.crl.read_text(encoding="utf-8")) if arguments.crl is not None else None
-        print(verify(proof, crl).describe())
-        return 0
+        anchored = arguments.ca_fingerprint is not None
+        print(verify(proof, crl, arguments.ca_fingerprint).describe(anchored))
+        return 0 if anchored else 3
     except ProofError as error:
         print(f"Preuve refusée. {error}", file=sys.stderr)
         return 1
