@@ -7,6 +7,8 @@ const EXCEPTIONS: readonly AuditException[] = [
   // cross-spawn 7.0.6, tiré par ESLint, outillage de développement seulement ; le correctif 7.1.x, publié le
   // 2026-11-29, devient admissible par A03 le 2026-12-13 : la mise à jour retire alors cette ligne.
   { advisory: 'GHSA-ghv9-86vm-4v8m', until: '2026-12-13' },
+  // Même paquet, même correctif (7.1.0), avis publié le 2026-12-03 : même échéance (ADR 0050, amendement du 2026-12-04).
+  { advisory: 'GHSA-m6qr-m48x-3xhh', until: '2026-12-13' },
 ]
 
 const audit = spawnSync('npm', ['audit', '--json'], {
