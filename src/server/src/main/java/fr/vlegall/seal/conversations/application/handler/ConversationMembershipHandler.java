@@ -8,6 +8,7 @@ import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
+import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -38,16 +39,22 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
         return !caller.equals(owner) && conversations.everShared(caller, owner);
     }
 
-    /** ADR 0052 (décision 1) : une opération de {@code actor} que {@code caller} lit dans le journal d'un groupe. */
+    /**
+     * ADR 0052 (décision 1), ADR 0053 (décision 6) : une opération de {@code actor}, signée sous {@code serial}, que
+     * {@code caller} lit dans le journal d'un groupe.
+     */
     @Override
     @Transactional(readOnly = true)
-    public boolean readsActor(UserId caller, UserId actor) {
+    public boolean readsActorCertificate(UserId caller, UserId actor, byte[] serial) {
         return journal.actedIn(actor, caller).stream().anyMatch(group -> {
             List<GroupOp> chain =
                     journal.chain(group).stream().map(SignedGroupOp::op).toList();
             OptionalLong upTo = GroupJournal.readableUpTo(caller, chain);
             return upTo.isPresent()
-                    && chain.stream().anyMatch(op -> op.actor().equals(actor) && op.seq() <= upTo.getAsLong());
+                    && chain.stream()
+                            .anyMatch(op -> op.actor().equals(actor)
+                                    && Arrays.equals(op.actorCertSerial(), serial)
+                                    && op.seq() <= upTo.getAsLong());
         });
     }
 

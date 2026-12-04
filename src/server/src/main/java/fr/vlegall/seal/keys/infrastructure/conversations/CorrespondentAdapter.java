@@ -20,7 +20,11 @@ public class CorrespondentAdapter implements CorrespondentPort {
 
     @Override
     public boolean correspondents(UserId caller, UserId owner) {
-        // ADR 0052 (décision 1) : l'acteur d'une opération du journal d'un groupe que l'appelant lit compte aussi.
-        return memberships.everShared(caller, owner) || memberships.readsActor(caller, owner);
+        return memberships.everShared(caller, owner);
+    }
+
+    @Override
+    public boolean signsReadableGroupOp(UserId caller, UserId owner, byte[] serial) {
+        return memberships.readsActorCertificate(caller, owner, serial);
     }
 }

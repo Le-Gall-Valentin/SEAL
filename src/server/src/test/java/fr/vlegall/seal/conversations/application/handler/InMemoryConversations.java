@@ -82,6 +82,11 @@ final class InMemoryConversations {
     /** IK et certificat courant de chaque personne. */
     private record Identity(Ed25519.GeneratedKey ik, byte[] serial) {}
 
+    /** Le numéro de série du certificat qui signe les opérations de {@code user}. */
+    byte[] serialOf(UserId user) {
+        return identities.get(user).serial().clone();
+    }
+
     private final Map<UserId, Identity> identities = new HashMap<>();
     private final Set<UserId> revoked = new HashSet<>();
     private final Map<ConversationId, List<SignedGroupOp>> journals = new HashMap<>();

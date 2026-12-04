@@ -227,6 +227,17 @@ class GroupOpsIT {
         certificate(stranger, alice.id)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+
+        // ADR 0053 (décision 6) : un certificat d'Alice qui ne signe aucune opération lisible n'est pas servi.
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now(), revocation_reason = 4 WHERE user_id = ?")
+                .param(alice.id)
+                .update();
+        byte[] renewed = fr.vlegall.seal.support.TestMessages.certify(jdbc, alice.id);
+        for (TestAccount reader : List.of(carol, dave)) {
+            mvc.perform(reader.safe(get("/api/v1/keys/certificates/" + Base64Url.encode(renewed))))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+        }
     }
 
     @Test

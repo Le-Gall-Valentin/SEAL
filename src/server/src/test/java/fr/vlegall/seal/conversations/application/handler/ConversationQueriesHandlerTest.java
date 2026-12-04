@@ -27,8 +27,10 @@ class ConversationQueriesHandlerTest {
     private final UserId other = store.person("autre");
 
     @Test
-    @DisplayName("ADR 0052 (décision 1) : l'acteur d'une opération lisible du journal compte, même parti avant"
-            + " l'arrivée du lecteur ; pas une opération postérieure au départ du lecteur, ni pour un tiers")
+    @DisplayName(
+            "ADR 0052 (décision 1), ADR 0053 (décision 6) : le certificat qui signe une opération lisible du journal"
+                    + " compte, même parti avant l'arrivée du lecteur ; pas une opération postérieure au départ du lecteur, ni"
+                    + " pour un tiers, ni un autre certificat")
     void adr0052ReaderOfTheJournalReadsItsActors() {
         UserId newcomer = store.person("arrivant");
         UserId stranger = store.person("tiers");
@@ -38,10 +40,14 @@ class ConversationQueriesHandlerTest {
         groups.leave(me, group);
         groups.admit(friend, group, Set.of(newcomer));
 
-        assertThat(membership.readsActor(newcomer, me)).isTrue();
-        assertThat(membership.readsActor(other, me)).isTrue();
-        assertThat(membership.readsActor(other, friend)).isFalse();
-        assertThat(membership.readsActor(stranger, me)).isFalse();
+        byte[] mine = store.serialOf(me);
+        assertThat(membership.readsActorCertificate(newcomer, me, mine)).isTrue();
+        assertThat(membership.readsActorCertificate(other, me, mine)).isTrue();
+        assertThat(membership.readsActorCertificate(other, friend, store.serialOf(friend)))
+                .isFalse();
+        assertThat(membership.readsActorCertificate(stranger, me, mine)).isFalse();
+        // ADR 0053 (décision 6) : un autre certificat de l'acteur, qui ne signe aucune opération, ne compte pas.
+        assertThat(membership.readsActorCertificate(newcomer, me, new byte[16])).isFalse();
     }
 
     ConversationQueriesHandlerTest() {
