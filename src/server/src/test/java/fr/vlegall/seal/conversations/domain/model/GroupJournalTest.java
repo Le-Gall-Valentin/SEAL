@@ -64,29 +64,43 @@ class GroupJournalTest {
         });
     }
 
-    @TestFactory
-    @DisplayName("GRP-11 : une opération dont seq ou prevHash ne suit pas la dernière donne STALE_GROUP_STATE")
-    Stream<DynamicTest> grp11BrokenChainIsStale() {
-        return forgeries("chain")
+    /** ADR 0053 (décision 8) : l'exception du domaine qui porte chaque code de 14.6 attendu par les vecteurs. */
+    private static final Map<String, Class<? extends ConversationException>> SERVER_ERRORS = Map.of(
+            "STALE_GROUP_STATE", ConversationException.StaleGroupState.class,
+            "VALIDATION_FAILED", ConversationException.InvalidOp.class,
+            "FORBIDDEN", ConversationException.Forbidden.class,
+            "GROUP_FULL", ConversationException.GroupFull.class,
+            "NOT_FOUND", ConversationException.NotFound.class);
+
+    /** L'opération falsifiée, appliquée à l'état qu'elle remplace : CREATE fonde un état, les autres le suivent. */
+    private static GroupState applyForgery(JsonNode forgery) {
+        int replaces = forgery.get("replaces").intValue();
+        GroupOp op = GroupOpTest.op(forgery.get("fields"));
+        return replaces == 1 ? GroupJournal.create(op) : GroupJournal.apply(after(replaces - 1), op);
+    }
+
+    private static Stream<DynamicTest> refusedWithTheirServerError(String reason) {
+        return forgeries(reason)
                 .map(forgery -> DynamicTest.dynamicTest(forgery.get("name").asString(), () -> {
-                    int replaces = forgery.get("replaces").intValue();
-                    assertThatThrownBy(() ->
-                                    GroupJournal.apply(after(replaces - 1), GroupOpTest.op(forgery.get("fields"))))
-                            .isInstanceOf(ConversationException.StaleGroupState.class);
+                    Class<? extends ConversationException> expected =
+                            SERVER_ERRORS.get(forgery.get("serverError").asString());
+                    assertThat(expected).isNotNull();
+                    assertThatThrownBy(() -> applyForgery(forgery)).isExactlyInstanceOf(expected);
                 }));
     }
 
     @TestFactory
-    @DisplayName("GRP-03 : une opération hors des droits est refusée, sans être prise pour un état périmé")
+    @DisplayName(
+            "GRP-11, ADR 0053 : un seq ou un prevHash qui ne suit pas la dernière opération donne STALE_GROUP_STATE ;"
+                    + " un CREATE au prevHash non nul, 400")
+    Stream<DynamicTest> grp11BrokenChainIsRefused() {
+        return refusedWithTheirServerError("chain");
+    }
+
+    @TestFactory
+    @DisplayName("GRP-03, ADR 0053 : une opération hors des droits est refusée avec le code attendu par les vecteurs")
     Stream<DynamicTest> grp03RightsAreEnforced() {
-        return forgeries("rights")
-                .map(forgery -> DynamicTest.dynamicTest(forgery.get("name").asString(), () -> {
-                    int replaces = forgery.get("replaces").intValue();
-                    assertThatThrownBy(() ->
-                                    GroupJournal.apply(after(replaces - 1), GroupOpTest.op(forgery.get("fields"))))
-                            .isInstanceOf(ConversationException.class)
-                            .isNotInstanceOf(ConversationException.StaleGroupState.class);
-                }));
+        return refusedWithTheirServerError("rights");
     }
 
     @Test

@@ -808,10 +808,11 @@ signature = Ed25519.sign(IK de l'acteur, GroupOp)
 opérations : CREATE par Alice avec Bob, ADD de Carol par Bob, RENAME, REMOVE de Bob, nouvel ADD de Bob par Carol, LEAVE
 d'Alice, après lequel Carol devient administratrice. Chaque opération porte ses octets, son `opHash`, sa signature et
 l'état qui en résulte (membres et `seq` d'arrivée, administrateur, nom). Les falsifications indiquent l'opération
-qu'elles remplacent et la raison du refus : chaînage (`prevHash` faux, `seq` sauté), signature (un autre compte),
-droits (REMOVE par un simple membre, ADD d'un membre actif), forme (cibles non triées, LEAVE portant une cible). Le
-générateur Python, troisième implémentation des règles, ne publie une falsification que s'il la refuse pour la raison
-annoncée.
+qu'elles remplacent, la raison du refus et le code de 14.6 que rend le serveur (`serverError`) : chaînage (`prevHash`
+faux, `seq` sauté, CREATE au `prevHash` non nul), signature (un autre compte), droits (REMOVE ou RENAME par un simple
+membre, ADD d'un membre actif, CREATE sans le créateur, ADD au-delà de 50 membres, LEAVE d'un ancien membre), forme
+(cibles non triées, LEAVE portant une cible). Le générateur Python, troisième implémentation des règles, ne publie une
+falsification que s'il la refuse pour la raison annoncée.
 
 ### 12.2 Routes, trame et contrôles du serveur (ADR 0051, décisions 1 à 5)
 

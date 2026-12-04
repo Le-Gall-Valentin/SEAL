@@ -22,9 +22,13 @@ public final class GroupJournal {
 
     private GroupJournal() {}
 
-    /** GRP-01, GRP-10 : l'état que fonde CREATE ; le créateur figure parmi les membres initiaux et administre. */
+    /**
+     * GRP-01, GRP-10 : l'état que fonde CREATE ; le créateur figure parmi les membres initiaux et administre. ADR 0053
+     * (décision 8) : son {@code prevHash} vaut 32 zéros, comme l'exigent les clients ; sinon 400 et non 409, qui ferait
+     * tirer un autre identifiant.
+     */
     public static GroupState create(GroupOp op) {
-        if (op.type() != GroupOpType.CREATE) {
+        if (op.type() != GroupOpType.CREATE || !Arrays.equals(op.prevHash(), new byte[GroupOp.HASH_BYTES])) {
             throw new ConversationException.InvalidOp();
         }
         if (!op.targets().contains(op.actor())) {

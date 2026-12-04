@@ -2443,7 +2443,8 @@ def build_group_ops() -> str:
     if state["admin"] != CAROL_ID or state["members"] != {CAROL_ID: 2, VICTIM_ID: 5}:
         raise SystemExit("gen_vectors.py : la succession de l'administrateur ne suit pas l'ADR 0051")
 
-    def forged(label: str, replaces: int, fields: dict, signer: str, reason: str) -> dict:
+    def forged(label: str, replaces: int, fields: dict, signer: str, reason: str, server_error: str) -> dict:
+        """`serverError` : le code de 14.6 que rend le serveur pour cette opération (ADR 0053, décision 8)."""
         signature = group_signature(fields, signer)
         try:
             apply_group_op(states[replaces - 1], fields, signature)
@@ -2453,26 +2454,41 @@ def build_group_ops() -> str:
         else:
             raise AssertionError(f"la falsification « {label} » passe")
         return {"name": label, "replaces": replaces, "fields": fields, "signature": b64url(signature),
-                "rejectedBy": reason}
+                "rejectedBy": reason, "serverError": server_error}
 
     def hash_before(seq: int) -> bytes:
         return states[seq - 1]["hash"]
 
+    # ADR 0053 (décision 8) : 49 arrivants de plus que les deux membres fondateurs, soit 51 membres.
+    crowd = sorted((f"0192f7a1-ffff-7000-8000-{index:012x}" for index in range(0x100, 0x100 + 49)), key=uuid_key)
     forgeries = [
         forged("prevHash qui ne reprend pas l'opération précédente", 2,
-               group_op_fields(2, ZERO_HASH, "bob", "ADD", ["carol"]), "bob", "chain"),
-        forged("seq sauté", 3, group_op_fields(4, hash_before(3), "alice", "RENAME", [], "Autre nom"), "alice", "chain"),
+               group_op_fields(2, ZERO_HASH, "bob", "ADD", ["carol"]), "bob", "chain", "STALE_GROUP_STATE"),
+        forged("seq sauté", 3, group_op_fields(4, hash_before(3), "alice", "RENAME", [], "Autre nom"), "alice", "chain",
+               "STALE_GROUP_STATE"),
+        forged("CREATE au prevHash non nul", 1,
+               group_op_fields(1, bytes([0x42]) * 32, "alice", "CREATE", ["alice", "bob"], "Équipe 8INF138"), "alice",
+               "chain", "VALIDATION_FAILED"),
         forged("ADD de Bob signé par Carol", 2, group_op_fields(2, hash_before(2), "bob", "ADD", ["carol"]), "carol",
-               "signature"),
+               "signature", "INVALID_SIGNATURE"),
         forged("REMOVE par un membre qui n'est pas administrateur", 3,
-               group_op_fields(3, hash_before(3), "bob", "REMOVE", ["carol"]), "bob", "rights"),
+               group_op_fields(3, hash_before(3), "bob", "REMOVE", ["carol"]), "bob", "rights", "FORBIDDEN"),
         forged("ADD d'un membre déjà actif", 2, group_op_fields(2, hash_before(2), "bob", "ADD", ["alice"]), "bob",
-               "rights"),
+               "rights", "VALIDATION_FAILED"),
+        forged("CREATE sans le créateur", 1,
+               group_op_fields(1, ZERO_HASH, "alice", "CREATE", ["bob", "carol"], "Équipe 8INF138"), "alice", "rights",
+               "VALIDATION_FAILED"),
+        forged("ADD au-delà de 50 membres", 2, dict(group_op_fields(2, hash_before(2), "bob", "ADD", []), targets=crowd),
+               "bob", "rights", "GROUP_FULL"),
+        forged("LEAVE d'un ancien membre", 5, group_op_fields(5, hash_before(5), "bob", "LEAVE", []), "bob", "rights",
+               "NOT_FOUND"),
+        forged("RENAME par un membre qui n'est pas administrateur", 3,
+               group_op_fields(3, hash_before(3), "bob", "RENAME", [], "Autre nom"), "bob", "rights", "FORBIDDEN"),
         forged("CREATE aux cibles non triées", 1,
                dict(group_op_fields(1, ZERO_HASH, "alice", "CREATE", ["alice", "bob"], "Équipe 8INF138"),
-                    targets=[USER_ID, VICTIM_ID]), "alice", "shape"),
+                    targets=[USER_ID, VICTIM_ID]), "alice", "shape", "VALIDATION_FAILED"),
         forged("LEAVE portant une cible", 6, dict(group_op_fields(6, hash_before(6), "alice", "LEAVE", []),
-                                                    targets=[USER_ID]), "alice", "shape"),
+                                                    targets=[USER_ID]), "alice", "shape", "VALIDATION_FAILED"),
     ]
     document = {
         "format": "seal-group-ops-v1",

@@ -295,7 +295,8 @@
         "at": "1794010320000"
       },
       "signature": "KgOQT0jo4G_pAPOY_4u-L0Q_xoVhPxFRk7gLJHKbi1xmCq9p_UC2xpjqK7zHfqcQJxvGXj81vrZ-DxeFLNMNAQ",
-      "rejectedBy": "chain"
+      "rejectedBy": "chain",
+      "serverError": "STALE_GROUP_STATE"
     },
     {
       "name": "seq saut\u00e9",
@@ -312,7 +313,29 @@
         "at": "1794010440000"
       },
       "signature": "IJzQnNKGtHIDiedFC4y6QCKP4r5csgy5c1uFpAhSa4J3N5HrYbeNHcdGqqidXQExtyH-1bBQHb_cb0l6xDH8BQ",
-      "rejectedBy": "chain"
+      "rejectedBy": "chain",
+      "serverError": "STALE_GROUP_STATE"
+    },
+    {
+      "name": "CREATE au prevHash non nul",
+      "replaces": 1,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b",
+          "0192f7a1-ffff-7000-8000-00000000a11c"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "signature": "xwrWSbLO1iuvAq5SKu2PZKLK-fAVmHBqjP8P6df5Kv7d1Hum_iZWhjUq0uAr6Gp3_bTy9jjf0lawjJtr0UkQCQ",
+      "rejectedBy": "chain",
+      "serverError": "VALIDATION_FAILED"
     },
     {
       "name": "ADD de Bob sign\u00e9 par Carol",
@@ -331,7 +354,8 @@
         "at": "1794010320000"
       },
       "signature": "F_sU7MHKKvAyLKXPp801iTl0YLczvNq4pQMIQNpjInGG25sVb1YvAZzQnyLlbPv9qHYMkLrK43j7-9H9Q_eIBw",
-      "rejectedBy": "signature"
+      "rejectedBy": "signature",
+      "serverError": "INVALID_SIGNATURE"
     },
     {
       "name": "REMOVE par un membre qui n'est pas administrateur",
@@ -350,7 +374,8 @@
         "at": "1794010380000"
       },
       "signature": "jynnj-PNuH6i4zyYCy6UH9ZzuprkbBJoUQKXYiCpGMbf8NapuHEH_IR3g2W10e9oQkHzQpdXjyTrhexW3m1LCg",
-      "rejectedBy": "rights"
+      "rejectedBy": "rights",
+      "serverError": "FORBIDDEN"
     },
     {
       "name": "ADD d'un membre d\u00e9j\u00e0 actif",
@@ -369,7 +394,133 @@
         "at": "1794010320000"
       },
       "signature": "CpMP2cBTnCyOYx6CUT4pRKHdSsh9LCPmToq02ZiSIsP3xS1RONGLCehz9HUp2LWkemMF1bwMcYlaI1HXXOejBw",
-      "rejectedBy": "rights"
+      "rejectedBy": "rights",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "CREATE sans le cr\u00e9ateur",
+      "replaces": 1,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b",
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "signature": "CLqkVmjYWLMuL_IIIeEDi5bi2-1oxLe8CichPVFlqSyBOW3kG4SJJPsOKSXT6uQZGTj8RbTFXfFM63VEvLqCBQ",
+      "rejectedBy": "rights",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "ADD au-del\u00e0 de 50 membres",
+      "replaces": 2,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000100",
+          "0192f7a1-ffff-7000-8000-000000000101",
+          "0192f7a1-ffff-7000-8000-000000000102",
+          "0192f7a1-ffff-7000-8000-000000000103",
+          "0192f7a1-ffff-7000-8000-000000000104",
+          "0192f7a1-ffff-7000-8000-000000000105",
+          "0192f7a1-ffff-7000-8000-000000000106",
+          "0192f7a1-ffff-7000-8000-000000000107",
+          "0192f7a1-ffff-7000-8000-000000000108",
+          "0192f7a1-ffff-7000-8000-000000000109",
+          "0192f7a1-ffff-7000-8000-00000000010a",
+          "0192f7a1-ffff-7000-8000-00000000010b",
+          "0192f7a1-ffff-7000-8000-00000000010c",
+          "0192f7a1-ffff-7000-8000-00000000010d",
+          "0192f7a1-ffff-7000-8000-00000000010e",
+          "0192f7a1-ffff-7000-8000-00000000010f",
+          "0192f7a1-ffff-7000-8000-000000000110",
+          "0192f7a1-ffff-7000-8000-000000000111",
+          "0192f7a1-ffff-7000-8000-000000000112",
+          "0192f7a1-ffff-7000-8000-000000000113",
+          "0192f7a1-ffff-7000-8000-000000000114",
+          "0192f7a1-ffff-7000-8000-000000000115",
+          "0192f7a1-ffff-7000-8000-000000000116",
+          "0192f7a1-ffff-7000-8000-000000000117",
+          "0192f7a1-ffff-7000-8000-000000000118",
+          "0192f7a1-ffff-7000-8000-000000000119",
+          "0192f7a1-ffff-7000-8000-00000000011a",
+          "0192f7a1-ffff-7000-8000-00000000011b",
+          "0192f7a1-ffff-7000-8000-00000000011c",
+          "0192f7a1-ffff-7000-8000-00000000011d",
+          "0192f7a1-ffff-7000-8000-00000000011e",
+          "0192f7a1-ffff-7000-8000-00000000011f",
+          "0192f7a1-ffff-7000-8000-000000000120",
+          "0192f7a1-ffff-7000-8000-000000000121",
+          "0192f7a1-ffff-7000-8000-000000000122",
+          "0192f7a1-ffff-7000-8000-000000000123",
+          "0192f7a1-ffff-7000-8000-000000000124",
+          "0192f7a1-ffff-7000-8000-000000000125",
+          "0192f7a1-ffff-7000-8000-000000000126",
+          "0192f7a1-ffff-7000-8000-000000000127",
+          "0192f7a1-ffff-7000-8000-000000000128",
+          "0192f7a1-ffff-7000-8000-000000000129",
+          "0192f7a1-ffff-7000-8000-00000000012a",
+          "0192f7a1-ffff-7000-8000-00000000012b",
+          "0192f7a1-ffff-7000-8000-00000000012c",
+          "0192f7a1-ffff-7000-8000-00000000012d",
+          "0192f7a1-ffff-7000-8000-00000000012e",
+          "0192f7a1-ffff-7000-8000-00000000012f",
+          "0192f7a1-ffff-7000-8000-000000000130"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "signature": "IowUarbx2XQeRwp5xgs8MC032VQLBrQN8NdorbYv95aM4NiVvDtV_g0I0jQK_W_00zhA1WQSaXDkalIalHjrCQ",
+      "rejectedBy": "rights",
+      "serverError": "GROUP_FULL"
+    },
+    {
+      "name": "LEAVE d'un ancien membre",
+      "replaces": 5,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "5",
+        "prevHash": "aQxMIMbLVw4pQnw6hZcv2kkFT6UM4Ihrchxu31htk0s",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 4,
+        "targets": [],
+        "name": "",
+        "at": "1794010500000"
+      },
+      "signature": "9uZ6yEAPzzmYed8zffjzCvvwD_ClxSlK-a1efz3lKj-m0eOUy_72PCXCAWSqSN0pjVEsn88kIAP-jeTcXd76AQ",
+      "rejectedBy": "rights",
+      "serverError": "NOT_FOUND"
+    },
+    {
+      "name": "RENAME par un membre qui n'est pas administrateur",
+      "replaces": 3,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "3",
+        "prevHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 5,
+        "targets": [],
+        "name": "Autre nom",
+        "at": "1794010380000"
+      },
+      "signature": "-SCCz-RxPBBlMfdRWFdbT1BootXkKvh093qLgxAZ_c7YnPH78sdMlcex5uP8PQ4qX1DU4yv7m_FuZqZiDfUoDw",
+      "rejectedBy": "rights",
+      "serverError": "FORBIDDEN"
     },
     {
       "name": "CREATE aux cibles non tri\u00e9es",
@@ -389,7 +540,8 @@
         "at": "1794010260000"
       },
       "signature": "1wJmoHPgKV7PA8UgcxOhbTU-QC9cFZYlRs2yQ6b7WyBZW7Cd1zjwa16yUVQuNitekS8AN33WmaZDBa91xoUVBQ",
-      "rejectedBy": "shape"
+      "rejectedBy": "shape",
+      "serverError": "VALIDATION_FAILED"
     },
     {
       "name": "LEAVE portant une cible",
@@ -408,7 +560,8 @@
         "at": "1794010560000"
       },
       "signature": "dRhPxi6Utldi3pxUhXzCINHsFY7sxS65xgja-mIzIp1wKXuzr9arAZlqGKuKiO4QuUdNO3j6o14_la3uBYU5Aw",
-      "rejectedBy": "shape"
+      "rejectedBy": "shape",
+      "serverError": "VALIDATION_FAILED"
     }
   ]
 }
