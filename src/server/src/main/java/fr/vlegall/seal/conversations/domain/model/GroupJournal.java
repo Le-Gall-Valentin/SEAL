@@ -53,6 +53,7 @@ public final class GroupJournal {
         UserId admin = state.admin().orElse(null);
         String name = state.name();
         switch (op.type()) {
+            // Garde inatteignable : GroupOp impose seq 1 à CREATE, et le chaînage ci-dessus exige seq 2 au moins.
             case CREATE -> throw new ConversationException.InvalidOp();
             case ADD -> {
                 requireMember(state, actor);

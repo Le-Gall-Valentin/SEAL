@@ -289,6 +289,11 @@ class GroupOpsIT {
                 .param(alice.id)
                 .update();
         byte[] renewed = fr.vlegall.seal.support.TestMessages.certify(jdbc, alice.id);
+        // Contrôles positifs : le nouveau certificat existe pour son titulaire, et l'ancien reste servi au titre du
+        // journal.
+        mvc.perform(alice.safe(get("/api/v1/keys/certificates/" + Base64Url.encode(renewed))))
+                .andExpect(status().isOk());
+        certificate(dave, alice.id).andExpect(status().isOk());
         for (TestAccount reader : List.of(carol, dave)) {
             mvc.perform(reader.safe(get("/api/v1/keys/certificates/" + Base64Url.encode(renewed))))
                     .andExpect(status().isNotFound())
@@ -326,7 +331,9 @@ class GroupOpsIT {
         Map<String, Object> badSignature = new HashMap<>(op);
         badSignature.put("signature", "!!");
         Map<String, Object> microseconds = new HashMap<>(op);
-        microseconds.put("at", "2026-12-04T10:00:00.000001Z");
+        // Une microseconde de plus que l'at signé : seule la précision fait refuser (PROTOCOL.md, ISO 8601 en ms).
+        microseconds.put(
+                "at", Instant.parse((String) op.get("at")).plusNanos(1_000).toString());
         List<Map<String, Object>> bodies = List.of(
                 Map.of("name", "Autre", "op", extraInOp),
                 Map.of("name", "Autre", "op", op, "extra", true),
