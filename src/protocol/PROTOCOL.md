@@ -636,7 +636,8 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | --- | --- | --- |
 | `friend.request` | `{ "requestId" }` | Le destinataire d'une invitation (FRD-04) |
 | `friend.update` | `{ "userId" }`, l'autre compte | Les deux comptes : acceptation, révocation, retrait (FRD-11) ; un refus, au seul compte qui refuse (10.1, ADR 0044) |
-| `conv.update` | `{ "conversationId" }` | Chaque membre, anciens compris : création, ajout, retrait, départ, renommage (CNV-04, GRP-03) |
+| `conv.update` | `{ "conversationId" }` | Les deux comptes, à la création d'une conversation directe (CNV-01, CNV-04) |
+| `group.op` | Un élément du journal de `GET /conversations/{id}/ops` (12.2) | Les membres d'avant et d'après une action de groupe, le retiré ou le partant compris (GRP-10, ADR 0051) |
 | `msg.new` | `{ "conversationId", "serverSeq", "serverReceivedAt", "envelope", "timestampToken" }` | Chaque membre actif, émetteur compris (MSG-27, ADR 0046) |
 | `key.changed` | `{ "userId" }`, le titulaire | Ses amis et les membres actifs de ses conversations, à chaque certificat émis : première publication, réémission, réinitialisation (KEY-34, ADR 0046) |
 
@@ -828,7 +829,7 @@ falsification que s'il la refuse pour la raison annoncée.
   `KEY_NOT_FOUND`, 403 `CERTIFICATE_REVOKED`), signature (422 `INVALID_SIGNATURE`), chaînage sous le verrou de la
   conversation (409 `STALE_GROUP_STATE`), droits et taille (403 `FORBIDDEN`, 404 `NOT_A_MEMBER`, 409 `GROUP_FULL`). Un
   membre déjà actif parmi les arrivants est refusé (400) : l'opération signée ne s'amende pas. Pour CREATE, le nom et
-  l'identifiant du groupe (400) se contrôlent avant les amitiés.
+  l'identifiant du groupe (400) se contrôlent avant les amitiés, et un `prevHash` non nul donne 400 (ADR 0053).
 - `GET /api/v1/conversations/{id}/ops?after={seq}&limit=50` rend `{items, next}`, chaque élément valant
   `{conversationId, seq, actorId, type, prevHash, actorCertSerial, targets, name, at, signature}`. Un membre lit tout le
   journal ; un ancien membre, jusqu'à l'opération qui l'a fait partir (CNV-07) ; tout autre compte reçoit 404.
@@ -837,32 +838,41 @@ falsification que s'il la refuse pour la raison annoncée.
 - GRP-14 : les amitiés que demande un ADD restent vérifiées par le serveur seul. Le graphe d'amitié n'est pas signé :
   un serveur compromis peut laisser un membre ajouter un compte qui n'est pas son ami. Il ne fait entrer un compte que
   par une opération signée, avec les limites de 12.3.
-- Certificat d'un acteur (ADR 0052, décision 1) : `GET /api/v1/keys/certificates/{serial}` sert aussi le certificat de
-  l'acteur d'une opération que l'appelant peut lire dans `GET /{id}/ops`, même parti avant son arrivée.
+- Certificat d'un acteur (ADR 0052 décision 1, ADR 0053 décision 6) : `GET /api/v1/keys/certificates/{serial}` sert
+  aussi le certificat dont le numéro de série signe une opération que l'appelant peut lire dans `GET /{id}/ops`, même
+  d'un acteur parti avant son arrivée ; un autre certificat de cet acteur reste 404.
 
-### 12.3 Vérification par le client (ADR 0051 décisions 8 et 9, ADR 0052)
+### 12.3 Vérification par le client (ADR 0051 décisions 8 et 9, ADR 0052, ADR 0053)
 
 - Le client lit le journal depuis CREATE, vérifie chaque opération (certificat signé par l'Autorité, non révoqué à
   `at` selon la plus ancienne révocation du certificat servi et de la CRL, signature), la rejoue avec les règles de 12,
   puis compare membres, administrateur et nom à la vue du serveur. Un écart fait relire l'une et l'autre ; s'il demeure,
-  le groupe est « intégrité compromise ». Une nouvelle CRL fait rejuger chaque opération.
-- `at` ne recule jamais de plus de 10 minutes d'une opération à la suivante : le serveur borne chaque `at` à ±5 minutes
-  de son horloge et sérialise les opérations, une chaîne honnête le respecte. Sinon, la chaîne est cassée.
+  le groupe est « intégrité compromise ». Une nouvelle CRL fait rejuger chaque opération. Pendant une relecture, ou face
+  à une liste du serveur seule différente, le journal cru juge toujours l'étape 8 de 7.7 (ADR 0053, décision 2).
+- Le trousseau retient, par compte et par groupe, la dernière tête vérifiée `(seq, opHash)` : un journal relu doit la
+  contenir, sinon il est cassé (ADR 0053, décision 1).
+- Dates : CREATE tombe à 10 minutes au plus de la date de l'identifiant UUIDv7 du groupe ; aucune opération n'est
+  antérieure à CREATE de plus de 10 minutes ; `at` ne recule jamais de plus de 10 minutes d'une opération à la
+  suivante. Le serveur borne l'identifiant et chaque `at` à ±5 minutes de son horloge et sérialise les opérations : une
+  chaîne honnête le respecte. Sinon, la chaîne est cassée.
 - Acteur, après la signature :
   - soi : l'IK du trousseau est crue ; une autre IK seulement sous un certificat révoqué depuis et pour une opération
     antérieure à l'identité actuelle (`at` avant `createdAt` du trousseau) ; sinon, l'opération est refusée ;
   - un autre, sous un certificat valide : sa clé s'observe dans le registre des contacts (KEY-50, KEY-51). Un premier
     contact l'épingle ; une autre IK attend l'acceptation, le groupe est en attente et l'envoi bloqué ;
   - un autre, sous un certificat révoqué depuis : rien ne s'écrit. Contact inconnu : premier contact accepté ; IK
-    acceptée ou acceptée auparavant : connue ; IK jamais vue d'un contact rencontré après `at` : acceptée ; sinon, clé
-    changée.
-- Ajout, retrait et renommage ne s'offrent et ne se signent que sur un groupe vérifié ; le départ reste permis. Les
-  membres de l'envoi (7.5) et de la réception (7.7, étape 8) viennent du journal vérifié.
+    acceptée ou acceptée auparavant : connue ; IK jamais vue d'un contact rencontré après `at` : acceptée ; sinon,
+    l'opération n'est pas crue (ADR 0053, décision 3).
+- Ajout, retrait et renommage ne s'offrent et ne se signent que sur un groupe vérifié, et sur une tête relue vérifiée :
+  après un `STALE_GROUP_STATE`, le client attend 5 secondes au plus que le journal relu le soit (ADR 0053, décision 5).
+  LEAVE se signe toujours, sur la dernière opération servie si le journal ne se rejoue pas (décision 4). Les membres de
+  l'envoi (7.5) et de la réception (7.7, étape 8) viennent du journal vérifié.
 - Limites :
   - l'Autorité est tenue par le serveur (SEC-22). Pour un acteur que le lecteur n'a jamais épinglé, une opération forgée
-    sous un certificat neuf est crue. Sous un certificat que le serveur dit révoqué depuis, elle l'est aussi dans un
-    groupe resté sans opération depuis l'ancrage (identité actuelle, première rencontre de l'acteur) moins 10 minutes.
-    Le registre ne protège que les clés déjà épinglées ;
+    sous un certificat neuf est crue. Sous un certificat que le serveur dit révoqué depuis, une opération ajoutée l'est
+    aussi dans un groupe resté sans opération depuis l'ancrage (identité actuelle, première rencontre de l'acteur) moins
+    10 minutes. À la première lecture d'un groupe sur un appareil, sans tête retenue, l'historique antérieur aux
+    ancrages repose de même sur la confiance au premier usage. Le registre ne protège que les clés déjà épinglées ;
   - `groupSeq` n'a pas de borne basse (7.7, étape 8) : un membre retiré qui signe à un `groupSeq` antérieur à son
     retrait, avec un serveur complice, est cru par les autres membres ;
   - un serveur qui retient une opération (REMOVE par exemple) et sert la vue d'avant n'est pas détecté sans échange
