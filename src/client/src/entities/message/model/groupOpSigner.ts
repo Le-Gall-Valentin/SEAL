@@ -14,7 +14,7 @@ import {
 import { ApiError, useClock } from '@/shared/lib'
 import type { IMessagesApi } from '../api/IMessagesApi'
 import { replayGroup } from './groupChain'
-import { groupOpsKey, readGroupOps } from './groupOpsCache'
+import { type GroupStanding, groupOpsKey, groupVerdictKey, readGroupOps } from './groupOpsCache'
 import { useMessagesApi } from './messagesPort'
 
 /** GRP-13 : aucune opération ne se signe sans trousseau ni certificat, ou sur un journal qui ne se rejoue pas. */
@@ -106,6 +106,29 @@ export async function signNext(
   )
 }
 
+/**
+ * GRP-10, GRP-11, ADR 0052 (décision 5) : une action sur un groupe existant, signée sur le journal relu et rejouée sur
+ * état périmé. Ajout, retrait et renommage exigent que l'ouverture du groupe l'ait vérifié ; le départ reste permis,
+ * pour sortir d'un groupe compromis.
+ */
+export function signedAction<T>(
+  deps: SignerDeps,
+  me: string,
+  conversationId: string,
+  type: Exclude<GroupOpType, 1>,
+  targets: readonly string[],
+  name: string,
+  send: (op: GroupOpBody) => Promise<T>,
+): Promise<T> {
+  const standing = deps.client.getQueryData<GroupStanding>(groupVerdictKey(conversationId))
+  if (type !== 4 && standing?.state !== 'verified') {
+    return Promise.reject(new GroupActionUnavailable('opération de groupe : groupe non vérifié'))
+  }
+  return withFreshOp(async () =>
+    send(await signNext(deps, me, conversationId, type, targets, name)),
+  )
+}
+
 /** GRP-11 : `attempt` rejoué tant qu'il échoue sur `STALE_GROUP_STATE`, trois fois au plus. */
 export async function withFreshOp<T>(attempt: () => Promise<T>): Promise<T> {
   for (let retries = 0; ; retries += 1) {
@@ -179,9 +202,7 @@ export function useGroupOpSigner(): IGroupOpSigner {
     const deps: SignerDeps = { client, api, store, now: () => clock.now() }
     return {
       act: (me, conversationId, type, targets, name, send) =>
-        withFreshOp(async () =>
-          send(await signNext(deps, me, conversationId, type, targets, name)),
-        ),
+        signedAction(deps, me, conversationId, type, targets, name, send),
       create: (me, memberIds, name, send) => signCreate(deps, me, memberIds, name, send),
     }
   }, [client, api, store, clock])

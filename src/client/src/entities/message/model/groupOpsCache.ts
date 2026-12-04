@@ -9,6 +9,16 @@ export function groupOpsKey(conversationId: string) {
 }
 
 /** GRP-13 : le dernier verdict du journal d'un groupe, calculé à son ouverture, pour l'aperçu de la liste. */
+/**
+ * GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5) : ce que l'ouverture d'un groupe a établi de son journal :
+ * l'état du verdict, et les membres du journal quand il se rejoue (sinon `null`).
+ */
+export interface GroupStanding {
+  readonly state: 'pending' | 'verified' | 'key_changed' | 'compromised'
+  readonly members: readonly string[] | null
+}
+
+/** La clé du {@link GroupStanding} d'un groupe. */
 export function groupVerdictKey(conversationId: string) {
   return ['group-verdict', conversationId.toLowerCase()] as const
 }

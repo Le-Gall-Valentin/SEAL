@@ -53,4 +53,5 @@ export {
   GroupOpSigning,
   useGroupOpSignerPort,
 } from './model/groupOpSignerPort'
-export { useGroupCompromised } from './model/useGroupCompromised'
+export type { GroupStanding } from './model/groupOpsCache'
+export { useGroupCompromised, useGroupStanding } from './model/useGroupCompromised'

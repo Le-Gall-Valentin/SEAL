@@ -11,7 +11,7 @@ import type {
   MessageView,
 } from '@/entities/message'
 import type { SendResult, SendTarget } from '@/features/send-message'
-import { ClockProvider } from '@/shared/lib'
+import { ClockProvider, isolate } from '@/shared/lib'
 import { ConversationPanel } from './ConversationPanel'
 
 // Le moteur des messages, l'envoi, l'acceptation d'une clé et le pointeur sont éprouvés dans leurs tranches ; ici, le
@@ -45,6 +45,7 @@ const fake = vi.hoisted(() => {
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
+    pendingAsked: [] as string[][],
     receipts: new Map<string, 'delivered' | 'read'>(),
     journal,
     receiptSender: [] as unknown[][],
@@ -104,7 +105,10 @@ vi.mock('@/features/accept-key-change', async (original) => ({
 }))
 vi.mock('@/entities/contact', async (original) => ({
   ...(await original<typeof import('@/entities/contact')>()),
-  usePendingKeyChanges: () => fake.pendingKeys,
+  usePendingKeyChanges: (_owner: string, userIds: readonly string[]) => {
+    fake.pendingAsked.push([...userIds])
+    return fake.pendingKeys
+  },
 }))
 vi.mock('@/entities/conversation', async (original) => ({
   ...(await original<typeof import('@/entities/conversation')>()),
@@ -679,6 +683,26 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect
       .element(screen.getByRole('textbox'))
       .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
+  })
+
+  it('ADR 0052 décision 3 : une clé d’acteur changée dans le journal bloque l’envoi jusqu’à son acceptation', async () => {
+    fake.journal = { state: 'key_changed', userId: 'u1' }
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByRole('textbox')).toBeDisabled()
+    await expect
+      .element(screen.getByRole('textbox'))
+      .toHaveAttribute(
+        'placeholder',
+        `La clé de ${isolate('Camille')} a changé : acceptez-la avant d’écrire.`,
+      )
+  })
+
+  it('ADR 0052 décision 3 : l’alerte de changement de clé vaut aussi pour un acteur du journal qui n’est plus membre', async () => {
+    fake.journal = { state: 'key_changed', userId: 'u9' }
+    await show(GROUP)
+
+    await expect.poll(() => fake.pendingAsked.some((ids) => ids.includes('u9'))).toBe(true)
   })
 
   it('7.5, GRP-12 : le composeur envoie le texte aux membres du journal vérifié, avec son groupSeq', async () => {

@@ -344,7 +344,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
   })
   it('GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis montre « Intégrité compromise », sceau en échec', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    client.setQueryData(['group-verdict', SKI.id], 'compromised')
+    client.setQueryData(['group-verdict', SKI.id], { state: 'compromised', members: null })
 
     const screen = await show(both, { client })
 

@@ -7,7 +7,7 @@ import { useKeyStore } from '@/entities/keyring/@x/message'
 import type { ServedGroupOp } from '@/shared/crypto'
 import { useMountedActivityGate } from '@/shared/lib'
 import { GroupChainError, type GroupChainFault, type GroupState, replayGroup } from './groupChain'
-import { groupOpsKey, groupVerdictKey, readGroupOps } from './groupOpsCache'
+import { type GroupStanding, groupOpsKey, groupVerdictKey, readGroupOps } from './groupOpsCache'
 import { type GroupOpTrust, trustedGroupOp } from './groupTrust'
 import { matchesServerView } from './groupView'
 import { useMessagesApi } from './messagesPort'
@@ -130,7 +130,8 @@ export function useGroupJournal(
   const [verdict, setVerdict] = useState<GroupVerdict>(PENDING)
   const trusts = useRef(new Map<string, GroupOpTrust>())
   const rechecked = useRef(new Set<string>())
-  const rechecking = useRef(new Set<string>())
+  // La garde ne garde qu'une tâche par clé : seul l'écart de la dernière relecture planifiée est « en cours ».
+  const rechecking = useRef<string | null>(null)
   const retries = useRef(0)
 
   useEffect(() => {
@@ -139,6 +140,8 @@ export function useGroupJournal(
     }
     const run = { cancelled: false }
     const deps = { me, store, contacts, ...sources }
+    // ADR 0052 (décision 5) : les membres que le journal établit quand il se rejoue, pour le panneau du groupe.
+    let members: readonly string[] | null = null
 
     const judge = async (chain: readonly ServedGroupOp[]): Promise<GroupVerdict> => {
       for (const op of chain) {
@@ -168,20 +171,22 @@ export function useGroupJournal(
         throw error
       }
       const group = history.at(-1)
+      members = group === undefined ? null : [...group.arrivals.keys()]
       if (group !== undefined && matchesServerView(group, view)) {
         return { state: 'verified', group, history }
       }
       // GRP-13 : un écart peut venir d'une vue ou d'un journal en retard d'une opération ; il n'est retenu qu'après
       // avoir relu l'une et l'autre (sous la garde d'activité, AUTH-52). ADR 0052 (décision 6) : l'écart ne compte pour
-      // relu qu'une fois la relecture terminée ; une vérification annulée n'en lance aucune.
+      // relu qu'une fois la relecture terminée ; une vérification annulée n'en lance aucune. Une relecture remplacée
+      // par une autre (même clé de la garde) ne bloque rien : son écart, revu, se replanifie.
       const mismatch = `${group?.opHash ?? ''}|${signatureOf(view)}`
       if (rechecked.current.has(mismatch)) {
         return { state: 'compromised', reason: 'server_list' }
       }
-      if (run.cancelled || rechecking.current.has(mismatch)) {
+      if (run.cancelled || rechecking.current === mismatch) {
         return PENDING
       }
-      rechecking.current.add(mismatch)
+      rechecking.current = mismatch
       gate.run(`group-recheck:${id}`, () => {
         void Promise.allSettled([
           refreshView(),
@@ -191,7 +196,9 @@ export function useGroupJournal(
             staleTime: 0,
           }),
         ]).then(() => {
-          rechecking.current.delete(mismatch)
+          if (rechecking.current === mismatch) {
+            rechecking.current = null
+          }
           rechecked.current.add(mismatch)
           setAttempt((value) => value + 1)
         })
@@ -213,8 +220,18 @@ export function useGroupJournal(
         return
       }
       setVerdict((current) => (sameVerdict(current, next) ? current : next))
-      // GRP-13, ADR 0051 (décision 11) : le verdict, pour l'aperçu de la liste (sans relire le journal, AUTH-52).
-      client.setQueryData(groupVerdictKey(id), next.state)
+      // GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5) : le verdict et les membres du journal, pour l'aperçu de
+      // la liste et le panneau du groupe (sans relire le journal, AUTH-52). Des membres seulement d'un journal qui se
+      // rejoue : vérifié, ou contredit par la liste du serveur.
+      const standing: GroupStanding = {
+        state: next.state,
+        members:
+          next.state === 'verified' ||
+          (next.state === 'compromised' && next.reason === 'server_list')
+            ? members
+            : null,
+      }
+      client.setQueryData(groupVerdictKey(id), standing)
       if (!waiting) {
         retries.current = 0
       } else if (retries.current < MAX_RETRIES) {

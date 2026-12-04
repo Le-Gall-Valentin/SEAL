@@ -109,11 +109,15 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   useReceiptSender(id, thread.messages, me, upTo)
   const receipts = useReceiptMarks(thread.messages, me)
 
-  // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11).
-  const others = useMemo(
-    () => conversation.members.map((member) => member.userId).filter((userId) => userId !== me),
-    [conversation.members, me],
-  )
+  // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11), et pour l'acteur
+  // du journal dont la clé a changé, même parti (ADR 0052, décision 3).
+  const changedActor = journal.state === 'key_changed' ? journal.userId : null
+  const others = useMemo(() => {
+    const ids = conversation.members
+      .map((member) => member.userId)
+      .filter((userId) => userId !== me)
+    return changedActor === null || ids.includes(changedActor) ? ids : [...ids, changedActor]
+  }, [conversation.members, me, changedActor])
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
@@ -142,7 +146,15 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
         onSend={(body) => send(targetOf(conversation, journal), body)}
         firstNameOf={(userId) => memberFirstName(conversation, userId)}
         variant={variant}
-        blocked={journal.state === 'compromised' ? t('groupCompromisedComposer') : undefined}
+        blocked={
+          journal.state === 'compromised'
+            ? t('groupCompromisedComposer')
+            : journal.state === 'key_changed'
+              ? t('groupKeyChangedComposer', {
+                  name: isolate(memberFirstName(conversation, journal.userId) ?? ''),
+                })
+              : undefined
+        }
       />
     </>
   )

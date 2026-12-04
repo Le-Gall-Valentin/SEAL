@@ -8,6 +8,7 @@ import {
   GroupActionUnavailable,
   type SignerDeps,
   signCreate,
+  signedAction,
   signNext,
   withFreshOp,
 } from './groupOpSigner'
@@ -127,5 +128,23 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
     await expect(signNext(broken, CAROL, GROUP, 4, [], '')).rejects.toBeInstanceOf(
       GroupActionUnavailable,
     )
+  })
+
+  it('ADR 0052 décision 5 : ajout, retrait et renommage ne se signent que sur un groupe vérifié ; le départ, toujours', async () => {
+    const send = vi.fn(() => Promise.resolve('envoyé'))
+    const pending = deps()
+
+    await expect(signedAction(pending, CAROL, GROUP, 2, [BOB], '', send)).rejects.toBeInstanceOf(
+      GroupActionUnavailable,
+    )
+    await expect(signedAction(pending, CAROL, GROUP, 5, [], 'Nom', send)).rejects.toBeInstanceOf(
+      GroupActionUnavailable,
+    )
+    expect(send).not.toHaveBeenCalled()
+    await expect(signedAction(pending, CAROL, GROUP, 4, [], '', send)).resolves.toBe('envoyé')
+
+    const verified = deps()
+    verified.client.setQueryData(['group-verdict', GROUP], { state: 'verified', members: [] })
+    await expect(signedAction(verified, CAROL, GROUP, 5, [], 'Nom', send)).resolves.toBe('envoyé')
   })
 })

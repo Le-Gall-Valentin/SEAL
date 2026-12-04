@@ -62,7 +62,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     await expect.poll(() => result.current.state).toBe('verified')
     expect(result.current.state === 'verified' && result.current.group.admin).toBe(CAROL)
     // ADR 0051 (décision 11) : le verdict reste en cache pour l'aperçu de la liste.
-    expect(client.getQueryData(['group-verdict', GROUP])).toBe('verified')
+    expect(client.getQueryData(['group-verdict', GROUP])).toEqual({
+      state: 'verified',
+      members: expect.arrayContaining([CAROL, BOB]) as unknown,
+    })
     expect(result.current.state === 'verified' && result.current.history).toHaveLength(6)
   })
 
@@ -110,7 +113,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
   })
 
   it('GRP-13, 16.1 « Membre fantôme » : une liste du serveur différente, relue, marque le groupe compromis', async () => {
-    const { wrapper } = setup([], {
+    const { wrapper, client } = setup([], {
       keyring: KEYRING,
       groupOps: new Map([[GROUP, CHAIN]]),
     })
@@ -123,6 +126,9 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
 
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'server_list' })
     expect(refresh).toHaveBeenCalledTimes(1)
+    // ADR 0052 (décision 5) : le panneau du groupe ne montre que les membres du journal, sans le fantôme.
+    const standing = client.getQueryData<{ members: string[] }>(['group-verdict', GROUP])
+    expect([...(standing?.members ?? [])].sort()).toEqual([BOB, CAROL].sort())
   })
 
   it('ADR 0052 décision 2 : une opération de soi signée par une autre IK, sous un certificat valide, marque le groupe compromis', async () => {

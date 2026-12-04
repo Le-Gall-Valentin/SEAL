@@ -64,9 +64,18 @@ async function show(
     exclude?: () => Promise<void>
     rename?: () => Promise<Conversation>
     friends?: () => Promise<{ items: Friend[]; next: string | null }>
+    /** ADR 0052 (décision 5) : le verdict du journal ; vérifié, avec tous les membres, par défaut. */
+    standing?: { state: string; members: readonly string[] | null }
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(
+    ['group-verdict', conversation.id],
+    apis.standing ?? {
+      state: 'verified',
+      members: conversation.members.map((shown) => shown.userId),
+    },
+  )
   const onLeft = vi.fn()
   const onClose = vi.fn()
   const exclude = vi.fn(apis.exclude ?? (() => Promise.resolve()))
@@ -331,5 +340,39 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
 
     const title = screen.getByRole('heading', { level: 3 }).first().element()
     expect(getComputedStyle(title).overflowY).toBe('hidden')
+  })
+
+  it('ADR 0052 décision 5 : sur un groupe compromis, ni ajout, ni renommage, ni retrait ; « Quitter » reste ; le membre hors du journal n’est pas listé', async () => {
+    const { screen } = await show(group('ADMIN'), 'aside', {
+      standing: { state: 'compromised', members: [ME, 'u1', 'u3'] },
+    })
+
+    await expect.element(screen.getByText('3 membres · Créé le 28 oct.')).toBeVisible()
+    await expect.element(screen.getByText('Camille Tremblay')).toBeVisible()
+    await expect.element(screen.getByText('Mathis Bouchard')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Renommer le groupe' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Ajouter des membres' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(
+        screen.getByRole('button', { name: `Retirer ${isolate('Camille Tremblay')} du groupe` }),
+      )
+      .not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
+  })
+
+  it('ADR 0052 décision 5 : en attente de vérification, pas d’action de groupe, la liste du serveur', async () => {
+    const { screen } = await show(group('ADMIN'), 'aside', {
+      standing: { state: 'pending', members: null },
+    })
+
+    await expect.element(screen.getByText('Mathis Bouchard')).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Ajouter des membres' }))
+      .not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
   })
 })
