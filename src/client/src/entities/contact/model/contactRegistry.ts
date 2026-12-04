@@ -1,5 +1,5 @@
 import type { ContactEntry, KeyStore, ObservedKey } from '@/shared/crypto'
-import { accept, observe, sendBlocked, type Verdict } from './registry'
+import { accept, judgeHistoric, observe, sendBlocked, type Verdict } from './registry'
 
 /** KEY-50, KEY-51 : le registre des contacts de l'appareil, sur le trousseau (ADR 0043, point 11). */
 export interface ContactRegistry {
@@ -11,6 +11,11 @@ export interface ContactRegistry {
    * acceptée auparavant n'est connue que si `formerAllowed` (certificat révoqué depuis la réception).
    */
   compare(userId: string, seen: ObservedKey, formerAllowed?: boolean): Promise<Verdict>
+  /**
+   * ADR 0052 (décision 2) : le verdict d'une clé vue sous un certificat révoqué depuis, dans une opération de groupe
+   * signée à `at`, sans rien écrire.
+   */
+  compareHistoric(userId: string, seen: ObservedKey, at: number): Promise<Verdict>
   /**
    * KEY-51 : adopte la clé en attente si c'est celle que l'utilisateur a vue (`shown`) ; vrai si elle est adoptée.
    * Un contact inconnu reste inconnu.
@@ -44,6 +49,9 @@ export function createContactRegistry(
         return 'changed'
       }
       return observe(ownerId, userId, entry, seen, now(), formerAllowed).verdict
+    },
+    async compareHistoric(userId, seen, at) {
+      return judgeHistoric(await store.loadContact(ownerId, userId), seen, at)
     },
     async accept(userId, shown) {
       if ((await store.loadContact(ownerId, userId)) === undefined) {

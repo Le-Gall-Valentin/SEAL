@@ -85,6 +85,7 @@ function deps(
     load: () => Promise.resolve(undefined),
     observe,
     compare,
+    compareHistoric: () => Promise.resolve('known'),
     accept: () => Promise.resolve(false),
     sendBlocked: () => Promise.resolve(false),
   }

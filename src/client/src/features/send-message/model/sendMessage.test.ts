@@ -64,6 +64,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     load: () => Promise.resolve(undefined),
     observe,
     compare: () => Promise.resolve('known'),
+    compareHistoric: () => Promise.resolve('known'),
     accept: () => Promise.resolve(false),
     sendBlocked,
   }

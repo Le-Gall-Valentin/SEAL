@@ -6,6 +6,8 @@ import { earliestRevocation } from './receptionRules'
 
 /** Ce que le client lit pour croire une opération de groupe ; `verify` se remplace dans les tests. */
 export interface GroupTrustDeps {
+  /** Le compte local : ses propres opérations se jugent contre l'IK de son trousseau (ADR 0052, décision 2). */
+  readonly me: string
   readonly store: KeyStore
   readonly contacts: ContactRegistry
   /** Certificat de l'acteur, servi avec sa révocation ; `undefined` s'il est inconnu. */
@@ -18,12 +20,20 @@ export interface GroupTrustDeps {
 /** `trusted` ; `key_changed` : clé de l'acteur autre que celle du registre (KEY-51) ; `untrusted` : refusée. */
 export type GroupOpTrust = 'trusted' | 'key_changed' | 'untrusted'
 
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index])
+}
+
 /**
- * GRP-12, ADR 0051 (décision 8) : une opération est crue si son certificat est signé par l'Autorité, valable et non
- * révoqué à `at` (plus ancienne révocation entre le certificat servi et la CRL, KEY-14), si sa signature porte sur
- * cette opération, et si la clé de l'acteur est celle du registre des contacts (premier contact accepté). Un serveur
- * qui émet un certificat neuf au nom d'un membre ne fabrique donc pas d'ADD fantôme. Une lecture impossible pour
- * l'instant (certificat ou CRL qui attend une action, AUTH-52) rejette : l'appelant réessaie après la prochaine action.
+ * GRP-12, ADR 0051 (décision 8), ADR 0052 (décision 2) : une opération est crue si son certificat est signé par
+ * l'Autorité, valable et non révoqué à `at` (plus ancienne révocation entre le certificat servi et la CRL, KEY-14), si
+ * sa signature porte sur cette opération, puis selon son acteur :
+ * - soi : l'IK du trousseau ; une autre IK seulement sous un certificat révoqué depuis (son identité d'avant KEY-34 ou
+ *   KEY-12) ; sous un certificat valide, c'est une substitution (comme un message de soi, ADR 0047 décision 7) ;
+ * - un autre, sous un certificat valide : sa clé s'observe dans le registre des contacts (KEY-50, KEY-51) ;
+ * - un autre, sous un certificat révoqué depuis : sa clé se juge sans rien écrire ({@link ContactRegistry.compareHistoric}).
+ * Une lecture impossible pour l'instant (certificat ou CRL qui attend une action, AUTH-52 ; trousseau absent) rejette :
+ * l'appelant réessaie après la prochaine action.
  */
 export async function trustedGroupOp(
   deps: GroupTrustDeps,
@@ -42,6 +52,19 @@ export async function trustedGroupOp(
   if (signer === null) {
     return 'untrusted'
   }
-  const verdict = await deps.contacts.compare(op.actorId.toLowerCase(), signer, revokedAt !== null)
+  const actor = op.actorId.toLowerCase()
+  if (actor === deps.me.toLowerCase()) {
+    const keyring = await deps.store.loadKeyring(deps.me)
+    if (keyring === undefined) {
+      throw new Error('GRP-12 : trousseau absent, opération de soi en attente')
+    }
+    return sameBytes(signer.ikPublic, keyring.identityPublicKey) || revokedAt !== null
+      ? 'trusted'
+      : 'untrusted'
+  }
+  const verdict =
+    revokedAt === null
+      ? await deps.contacts.observe(actor, signer)
+      : await deps.contacts.compareHistoric(actor, signer, op.at)
   return verdict === 'changed' ? 'key_changed' : 'trusted'
 }

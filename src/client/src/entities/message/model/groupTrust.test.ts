@@ -5,6 +5,7 @@ import type { RecordedCertificate } from '../api/IMessagesApi'
 import { trustedGroupOp } from './groupTrust'
 
 const BOB = '0192f7a1-ffff-7000-8000-000000000b0b'
+const ME = '0192f7a1-ffff-7000-8000-00000000a11c'
 const SERIAL = 'MDEyMzQ1Njc4OWFiY2RlZg'
 const AT = 1_794_010_200_000
 
@@ -41,15 +42,23 @@ function deps(changes: {
   readonly listed?: number | null
   readonly served?: RecordedCertificate | undefined
   readonly key?: ObservedKey | null
+  readonly ownIk?: Uint8Array | null
 }) {
-  const compare = vi.fn(() => Promise.resolve(changes.verdict ?? 'known'))
+  const observe = vi.fn(() => Promise.resolve(changes.verdict ?? 'known'))
+  const compareHistoric = vi.fn(() => Promise.resolve(changes.verdict ?? 'known'))
   const verify = vi.fn(() => Promise.resolve(changes.key === undefined ? signer : changes.key))
+  const ownIk = changes.ownIk === undefined ? new Uint8Array(32).fill(1) : changes.ownIk
+  const loadKeyring = vi.fn(() =>
+    Promise.resolve(ownIk === null ? undefined : { identityPublicKey: ownIk }),
+  )
   return {
-    compare,
+    observe,
+    compareHistoric,
     verify,
     deps: {
-      store: {} as unknown as KeyStore,
-      contacts: { compare } as unknown as ContactRegistry,
+      me: ME,
+      store: { loadKeyring } as unknown as KeyStore,
+      contacts: { observe, compareHistoric } as unknown as ContactRegistry,
       certificate: () => Promise.resolve('served' in changes ? changes.served : recorded),
       revocation: () => Promise.resolve(changes.listed ?? null),
       verify,
@@ -57,12 +66,13 @@ function deps(changes: {
   }
 }
 
-describe('trustedGroupOp (GRP-12, ADR 0051 décision 8)', () => {
-  it('GRP-12 : une opération vérifiée, signée par la clé connue du registre, est crue', async () => {
-    const { deps: d, compare } = deps({})
+describe('trustedGroupOp (GRP-12, ADR 0051 décision 8, ADR 0052 décision 2)', () => {
+  it('GRP-12, ADR 0052 : sous un certificat valide, la clé de l’acteur s’observe dans le registre ; connue, l’opération est crue', async () => {
+    const { deps: d, observe, compareHistoric } = deps({})
 
     expect(await trustedGroupOp(d, op)).toBe('trusted')
-    expect(compare).toHaveBeenCalledWith(BOB, signer, false)
+    expect(observe).toHaveBeenCalledWith(BOB, signer)
+    expect(compareHistoric).not.toHaveBeenCalled()
   })
 
   it('KEY-50 : un premier contact est accepté', async () => {
@@ -78,11 +88,12 @@ describe('trustedGroupOp (GRP-12, ADR 0051 décision 8)', () => {
     expect(await trustedGroupOp(deps({ key: null }).deps, op)).toBe('untrusted')
   })
 
-  it('KEY-14 : la révocation retenue est la plus ancienne du certificat servi et de la CRL', async () => {
+  it('KEY-14, ADR 0052 : la révocation retenue est la plus ancienne du certificat servi et de la CRL ; révoqué depuis, la clé se juge sans rien écrire', async () => {
     const {
       deps: d,
       verify,
-      compare,
+      observe,
+      compareHistoric,
     } = deps({
       served: { ...recorded, revokedAt: AT + 9_000 },
       listed: AT + 5_000,
@@ -95,7 +106,37 @@ describe('trustedGroupOp (GRP-12, ADR 0051 décision 8)', () => {
       op,
       expect.objectContaining({ revokedAt: AT + 5_000 }),
     )
-    expect(compare).toHaveBeenCalledWith(BOB, signer, true)
+    expect(compareHistoric).toHaveBeenCalledWith(BOB, signer, AT)
+    expect(observe).not.toHaveBeenCalled()
+  })
+
+  it('ADR 0052 décision 2 : révoqué depuis, une clé changée met aussi le groupe en attente', async () => {
+    expect(await trustedGroupOp(deps({ verdict: 'changed', listed: AT + 5_000 }).deps, op)).toBe(
+      'key_changed',
+    )
+  })
+
+  it('ADR 0052 décision 2 : une opération de soi signée par l’IK du trousseau est crue, sans le registre', async () => {
+    const { deps: d, observe, compareHistoric } = deps({ ownIk: signer.ikPublic })
+
+    expect(await trustedGroupOp(d, { ...op, actorId: ME })).toBe('trusted')
+    expect(observe).not.toHaveBeenCalled()
+    expect(compareHistoric).not.toHaveBeenCalled()
+  })
+
+  it('ADR 0052 décision 2, KEY-34 : une autre IK de soi n’est crue que sous un certificat révoqué depuis (son identité d’avant)', async () => {
+    expect(await trustedGroupOp(deps({}).deps, { ...op, actorId: ME.toUpperCase() })).toBe(
+      'untrusted',
+    )
+    expect(await trustedGroupOp(deps({ listed: AT + 5_000 }).deps, { ...op, actorId: ME })).toBe(
+      'trusted',
+    )
+  })
+
+  it('ADR 0052 décision 2 : sans trousseau, une opération de soi reste en attente (l’erreur remonte)', async () => {
+    await expect(
+      trustedGroupOp(deps({ ownIk: null }).deps, { ...op, actorId: ME }),
+    ).rejects.toThrow()
   })
 
   it('KEY-13, AUTH-52 : une CRL périmée sans action récente laisse l’opération en attente (l’erreur remonte)', async () => {

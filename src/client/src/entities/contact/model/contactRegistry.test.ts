@@ -120,4 +120,16 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await expect(registry.compare(USER, key(1))).resolves.toBe('first')
     expect(store.entries.size).toBe(0)
   })
+
+  it('ADR 0052 décision 2 : compareHistoric juge une clé sous un certificat révoqué depuis, sans rien écrire', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, OWNER, () => 1000)
+
+    await expect(registry.compareHistoric(USER, key(1), 500)).resolves.toBe('first')
+    expect(store.entries.size).toBe(0)
+    await registry.observe(USER, key(1))
+    await expect(registry.compareHistoric(USER, key(2), 500)).resolves.toBe('known')
+    await expect(registry.compareHistoric(USER, key(2), 1000)).resolves.toBe('changed')
+    expect(store.entries.get(USER)?.pending).toBeNull()
+  })
 })

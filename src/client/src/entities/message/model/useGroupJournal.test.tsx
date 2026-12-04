@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { commands } from 'vitest/browser'
 import { renderHook } from 'vitest-browser-react'
 import type { Member } from '@/entities/conversation/@x/message'
-import type { ServedGroupOp } from '@/shared/crypto'
-import { PHANTOM } from './testing/fakeOpen'
+import type { Keyring, ServedGroupOp } from '@/shared/crypto'
+import { BOB_RECEIPT_KEY, PHANTOM } from './testing/fakeOpen'
 import { setup } from './testing/harness'
 import { type GroupView, useGroupJournal } from './useGroupJournal'
 
@@ -36,6 +36,8 @@ const CHAIN: ServedGroupOp[] = document.chain.map(({ fields, signature }) => ({
 const BOB = '0192f7a1-ffff-7000-8000-000000000b0b'
 const CAROL = '0192f7a1-ffff-7000-8000-0000000ca201'
 const ME = CAROL
+// ADR 0052 (décision 2) : Carol signe l'opération 5 ; son trousseau porte l'IK que rend la vérification factice.
+const KEYRING = { userId: ME, identityPublicKey: BOB_RECEIPT_KEY.ikPublic } as unknown as Keyring
 
 function member(userId: string, role: Member['role']): Member {
   return { userId, username: userId.slice(-4), displayName: userId.slice(-4), role }
@@ -49,7 +51,10 @@ const VIEW: GroupView = {
 
 describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, ADR 0051)', () => {
   it('GRP-12 : la chaîne entière depuis CREATE donne les membres, l’administrateur et le nom de la vue', async () => {
-    const { wrapper, client } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { wrapper, client } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
@@ -63,7 +68,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
 
   it('GRP-13 : une signature refusée marque le groupe compromis', async () => {
     const forged = CHAIN.map((op) => (op.seq === 2 ? { ...op, signature: 'forged' } : op))
-    const { wrapper } = setup([], { groupOps: new Map([[GROUP, forged]]) })
+    const { wrapper } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, forged]]),
+    })
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
@@ -72,7 +80,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
   })
 
   it('GRP-13 : une opération crue puis resservie modifiée sous la même signature est revérifiée et refusée', async () => {
-    const { wrapper, client } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { wrapper, client } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
@@ -87,7 +98,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
 
   it('GRP-13 : un chaînage cassé marque le groupe compromis', async () => {
     const broken = CHAIN.map((op) => (op.seq === 3 ? { ...op, prevHash: 'A'.repeat(43) } : op))
-    const { wrapper } = setup([], { groupOps: new Map([[GROUP, broken]]) })
+    const { wrapper } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, broken]]),
+    })
     const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
       wrapper,
     })
@@ -96,7 +110,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
   })
 
   it('GRP-13, 16.1 « Membre fantôme » : une liste du serveur différente, relue, marque le groupe compromis', async () => {
-    const { wrapper } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { wrapper } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
     const phantom = {
       ...VIEW,
       members: [...VIEW.members, member(ME.replace('ca201', 'ca202'), 'MEMBER')],
@@ -108,9 +125,25 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it('ADR 0052 décision 2 : une opération de soi signée par une autre IK, sous un certificat valide, marque le groupe compromis', async () => {
+    const { wrapper } = setup([], {
+      keyring: {
+        ...KEYRING,
+        identityPublicKey: new Uint8Array(32).fill(0x99),
+      } as unknown as Keyring,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
+    const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
+      wrapper,
+    })
+
+    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
+  })
+
   it('KEY-51 (décision 8) : une clé d’acteur changée met le groupe en attente de son acceptation', async () => {
     const alice = CHAIN[0]?.actorId ?? ''
     const { wrapper } = setup([], {
+      keyring: KEYRING,
       groupOps: new Map([[GROUP, CHAIN]]),
       contacts: new Map([
         [
@@ -136,7 +169,10 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
   })
 
   it('AUTH-52 : une page passive ne lit pas le journal ; la prochaine action le lit', async () => {
-    const { wrapper, clock, opsReads } = setup([], { groupOps: new Map([[GROUP, CHAIN]]) })
+    const { wrapper, clock, opsReads } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
     const { result, rerender } = await renderHook(
       (props?: { readonly view: GroupView | null }) =>
         useGroupJournal(props?.view ?? null, ME, () => Promise.resolve()),

@@ -26,6 +26,7 @@ function registry() {
       load: () => Promise.resolve(undefined),
       observe,
       compare: () => Promise.resolve('known'),
+      compareHistoric: () => Promise.resolve('known'),
       accept: () => Promise.resolve(false),
       sendBlocked: () => Promise.resolve(false),
     } satisfies ContactRegistry,

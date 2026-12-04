@@ -135,7 +135,7 @@ export function useGroupJournal(
       return
     }
     const run = { cancelled: false }
-    const deps = { store, contacts, ...sources }
+    const deps = { me, store, contacts, ...sources }
 
     const judge = async (chain: readonly ServedGroupOp[]): Promise<GroupVerdict> => {
       for (const op of chain) {
@@ -217,7 +217,21 @@ export function useGroupJournal(
     return () => {
       run.cancelled = true
     }
-  }, [view, id, data, version, store, contacts, sources, gate, client, api, refreshView, attempt])
+  }, [
+    view,
+    id,
+    data,
+    version,
+    me,
+    store,
+    contacts,
+    sources,
+    gate,
+    client,
+    api,
+    refreshView,
+    attempt,
+  ])
 
   // Sans groupe ni journal lu, rien n'est établi : le dernier verdict d'un autre état ne vaut plus.
   return view === null || data === undefined ? PENDING : verdict

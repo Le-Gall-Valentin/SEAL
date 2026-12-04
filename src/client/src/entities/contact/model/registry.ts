@@ -12,6 +12,30 @@ function copy(key: ObservedKey): ObservedKey {
 }
 
 /**
+ * ADR 0052 (décision 2) : le verdict d'une clé vue sous un certificat révoqué depuis, dans une opération signée à `at`
+ * (journal de groupe), sans rien écrire. Un contact inconnu est un premier contact ; l'IK acceptée, ou acceptée
+ * auparavant, est connue ; une IK jamais vue d'un contact rencontré après `at` est acceptée, puisqu'il ne pouvait pas la
+ * connaître ; sinon, elle a changé.
+ */
+export function judgeHistoric(
+  entry: ContactEntry | undefined,
+  seen: ObservedKey,
+  at: number,
+): Verdict {
+  if (entry === undefined) {
+    return 'first'
+  }
+  if (
+    sameBytes(entry.ikPublic, seen.ikPublic) ||
+    entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic)) ||
+    entry.firstSeenAt > at
+  ) {
+    return 'known'
+  }
+  return 'changed'
+}
+
+/**
  * KEY-50, KEY-51 : l'entrée du registre de `ownerId` après l'observation de `seen` pour `userId`, et son verdict.
  * - Premier contact : enregistré tel quel (confiance au premier usage).
  * - Même IK que l'acceptée : connue ; un nouveau numéro de série (réémission, KEY-33) la suit.
