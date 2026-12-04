@@ -281,6 +281,24 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     })
   })
 
+  it('ADR 0053 (F10) : en groupe, un journal relu inchangé ne refait pas le même envoi après RECIPIENTS_MISMATCH', async () => {
+    const group = { ...TARGET, type: 'GROUP' as const, groupSeq: 3 }
+    const { deps, transmitted } = setup({
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        return Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH'))
+      },
+      readTarget: () => Promise.resolve(group),
+    })
+
+    await expect(sendMessage(deps, group, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'refused',
+      code: 'RECIPIENTS_MISMATCH',
+    })
+    expect(transmitted).toHaveLength(1)
+  })
+
   it('ADR 0047 point 3 : le second refus remonte', async () => {
     const { deps, transmitted } = setup({
       transmit: (_envelope, senderSeq) => {

@@ -50,6 +50,16 @@ describe('entities/message : journal d’un groupe en cache (GRP-12, TRN-15)', (
     expect(source.groupOps.mock.calls.map((call) => call[1])).toEqual([0, 2, 3])
   })
 
+  it('A10, ADR 0053 décision 8 : un curseur qui n’avance pas arrête la lecture au lieu de la faire boucler', async () => {
+    const client = new QueryClient()
+    const source = api(new Map([[0, { items: [op(1)], next: 0 }]]))
+
+    await expect(
+      readGroupOps(client, source, GROUP, new AbortController().signal),
+    ).rejects.toThrow()
+    expect(source.groupOps.mock.calls).toHaveLength(1)
+  })
+
   it('GRP-10 : group.op à la suite s’ajoute ; un doublon est ignoré ; un trou rend le journal à relire', () => {
     const client = new QueryClient()
     client.setQueryData(groupOpsKey(GROUP), [op(1)])

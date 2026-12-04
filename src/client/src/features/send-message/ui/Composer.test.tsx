@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { SendResult } from '../model/sendMessage'
+import { isolate } from '@/shared/lib'
 import { Composer } from './Composer'
 
 const OK: SendResult = {
@@ -50,6 +51,43 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
       .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
     await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('ADR 0053 (F16) : la raison d’un blocage s’annonce comme description du champ', async () => {
+    const screen = await render(
+      <Composer
+        placeholder="Écrire dans Ski…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={firstNameOf}
+        variant="large"
+        blocked="Envoi bloqué : intégrité du groupe compromise"
+      />,
+    )
+
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Écrire dans Ski…' }))
+      .toHaveAccessibleDescription('Envoi bloqué : intégrité du groupe compromise')
+  })
+
+  it('ADR 0052 décision 3 : une clé changée dans le journal bloque la saisie avec le refus existant du composeur', async () => {
+    const screen = await render(
+      <Composer
+        placeholder="Écrire dans Ski…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={(userId) => (userId === 'u1' ? 'Camille' : undefined)}
+        variant="large"
+        blocked={{ keyChangedFor: 'u1' }}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire dans Ski…' })
+
+    await expect.element(field).toBeDisabled()
+    await expect
+      .element(field)
+      .toHaveAttribute(
+        'placeholder',
+        `La clé de ${isolate('Camille')} a changé : acceptez-la avant d’écrire.`,
+      )
   })
 
   it('7.5 : Entrée envoie, Maj+Entrée va à la ligne ; le champ se vide à l’accusé', async () => {

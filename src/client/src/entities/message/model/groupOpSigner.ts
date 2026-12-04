@@ -3,13 +3,16 @@ import { useMemo } from 'react'
 import type { GroupOpBody } from '@/entities/conversation/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import {
+  GROUP_OP,
   type GroupOpRequest,
   type GroupOpType,
   type KeyStore,
   newGroupId,
   ownCertificateSerial,
   type ServedGroupOp,
+  servedGroupOpHash,
   signGroupOp,
+  ZERO_OP_HASH,
 } from '@/shared/crypto'
 import { ApiError, useClock } from '@/shared/lib'
 import type { IMessagesApi } from '../api/IMessagesApi'
@@ -28,10 +31,12 @@ export interface SignerDeps {
   readonly api: IMessagesApi
   readonly store: KeyStore
   readonly now: () => number
+  /** ADR 0053 (décision 5) : combien attendre le verdict d'une tête relue, en millisecondes (5 s par défaut). */
+  readonly verifiedWait?: number
 }
 
-/** 32 octets nuls en base64url : le `prevHash` de CREATE. */
-const ZERO_HASH = 'A'.repeat(43)
+/** ADR 0053 (décision 5) : l'attente du verdict d'une tête relue, en millisecondes. */
+const VERIFIED_WAIT = 5_000
 
 /** GRP-11 : une opération périmée se recalcule et se renvoie trois fois au plus. */
 const MAX_STALE_RETRIES = 3
@@ -64,10 +69,47 @@ async function sign(
   return signGroupOp(keyring, { ...request, actorCertSerial: serial })
 }
 
+/** La tête relue : `seq` et `opHash` de la dernière opération servie. */
+interface Head {
+  readonly seq: number
+  readonly opHash: string
+}
+
+/** ADR 0053 (décision 5) : la tête du journal relu est-elle vérifiée, au plus tard après `wait` millisecondes ? */
+function verifiedUpTo(
+  client: QueryClient,
+  conversationId: string,
+  seq: number,
+  wait: number,
+): Promise<boolean> {
+  const reached = () => {
+    const standing = client.getQueryData<GroupStanding>(groupVerdictKey(conversationId))
+    return standing?.state === 'verified' && standing.seq !== null && standing.seq >= seq
+  }
+  if (reached()) {
+    return Promise.resolve(true)
+  }
+  return new Promise<boolean>((resolve) => {
+    const stop = client.getQueryCache().subscribe(() => {
+      if (reached()) {
+        clearTimeout(timer)
+        stop()
+        resolve(true)
+      }
+    })
+    const timer = setTimeout(() => {
+      stop()
+      resolve(false)
+    }, wait)
+  })
+}
+
 /**
  * GRP-10, GRP-11 : l'opération qui suit le journal relu (après le dernier `seq` en cache), signée par l'IK du trousseau.
- * Le journal se rejoue d'abord : sur une chaîne cassée, rien ne se signe. La vérification complète (certificats,
- * registre) reste celle de {@link useGroupJournal}, que l'interface exige avant d'offrir une action.
+ * Le journal se rejoue d'abord : sur une chaîne cassée, rien ne se signe, sauf LEAVE, qui suit la dernière opération
+ * servie pour sortir d'un groupe compromis (ADR 0053, décision 4). Avec `verified`, la tête relue doit être celle d'un
+ * verdict « vérifié » (ADR 0053, décision 5) : après un `STALE_GROUP_STATE`, le signataire attend que le journal relu
+ * soit vérifié avant de recalculer. La confiance de chaque opération reste celle de {@link useGroupJournal}.
  */
 export async function signNext(
   deps: SignerDeps,
@@ -76,6 +118,7 @@ export async function signNext(
   type: Exclude<GroupOpType, 1>,
   targets: readonly string[],
   name: string,
+  verified = false,
 ): Promise<GroupOpBody> {
   const ops = await readGroupOps(
     deps.client,
@@ -84,20 +127,29 @@ export async function signNext(
     new AbortController().signal,
   )
   deps.client.setQueryData(groupOpsKey(conversationId), ops)
-  let last
+  let head: Head | undefined
   try {
-    last = (await replayGroup(ops, conversationId)).at(-1)
+    const last = (await replayGroup(ops, conversationId)).at(-1)
+    head = last === undefined ? undefined : { seq: last.seq, opHash: last.opHash }
   } catch {
-    throw new GroupActionUnavailable('opération de groupe : journal qui ne se rejoue pas')
+    const served = ops.at(-1)
+    if (type !== GROUP_OP.LEAVE || served === undefined) {
+      throw new GroupActionUnavailable('opération de groupe : journal qui ne se rejoue pas')
+    }
+    head = { seq: served.seq, opHash: await servedGroupOpHash(served) }
   }
-  if (last === undefined) {
+  if (head === undefined) {
     throw new GroupActionUnavailable('opération de groupe : journal vide')
+  }
+  const wait = deps.verifiedWait ?? VERIFIED_WAIT
+  if (verified && !(await verifiedUpTo(deps.client, conversationId, head.seq, wait))) {
+    throw new GroupActionUnavailable('opération de groupe : journal relu pas encore vérifié')
   }
   return bodyOf(
     await sign(deps, me, {
       conversationId: conversationId.toLowerCase(),
-      seq: last.seq + 1,
-      prevHash: last.opHash,
+      seq: head.seq + 1,
+      prevHash: head.opHash,
       type,
       targets: sorted(targets),
       name: name.normalize('NFC'),
@@ -121,11 +173,12 @@ export function signedAction<T>(
   send: (op: GroupOpBody) => Promise<T>,
 ): Promise<T> {
   const standing = deps.client.getQueryData<GroupStanding>(groupVerdictKey(conversationId))
-  if (type !== 4 && standing?.state !== 'verified') {
+  const leaving = type === GROUP_OP.LEAVE
+  if (!leaving && standing?.state !== 'verified') {
     return Promise.reject(new GroupActionUnavailable('opération de groupe : groupe non vérifié'))
   }
   return withFreshOp(async () =>
-    send(await signNext(deps, me, conversationId, type, targets, name)),
+    send(await signNext(deps, me, conversationId, type, targets, name, !leaving)),
   )
 }
 
@@ -162,7 +215,7 @@ export function signCreate<T>(
     const op = await sign(deps, me, {
       conversationId,
       seq: 1,
-      prevHash: ZERO_HASH,
+      prevHash: ZERO_OP_HASH,
       type: 1,
       targets: sorted([...memberIds, me]),
       name: name.normalize('NFC'),

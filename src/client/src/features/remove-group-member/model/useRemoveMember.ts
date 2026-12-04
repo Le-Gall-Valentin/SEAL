@@ -7,6 +7,7 @@ import {
 } from '@/entities/conversation'
 import { failureOf, useSubmitGuard } from '@/shared/lib'
 import { useRemoveMemberApi } from './removeMemberPort'
+import { GROUP_OP } from '@/shared/crypto'
 
 interface Removal {
   readonly conversationId: string
@@ -26,7 +27,7 @@ export function useRemoveMember(me: string, onDone: () => void) {
     mutationFn: async ({ conversationId, userId }: Removal) => {
       try {
         // GRP-10, GRP-11 : l'opération REMOVE signée, recalculée sur état périmé (ADR 0051).
-        await signer.act(me, conversationId, 3, [userId], '', (op) =>
+        await signer.act(me, conversationId, GROUP_OP.REMOVE, [userId], '', (op) =>
           api.exclude(conversationId, userId, op),
         )
       } catch (error) {

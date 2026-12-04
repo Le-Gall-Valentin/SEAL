@@ -2,23 +2,26 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { ServedGroupOp } from '@/shared/crypto'
 import type { IMessagesApi } from '../api/IMessagesApi'
 import { parseRelayedGroupOp } from '../api/messagesApi'
+import type { GroupVerdict } from './useGroupJournal'
 
 /** GRP-12 : le journal signé d'un groupe, en cache de requêtes, par `seq` croissant. */
 export function groupOpsKey(conversationId: string) {
   return ['group-ops', conversationId.toLowerCase()] as const
 }
 
-/** GRP-13 : le dernier verdict du journal d'un groupe, calculé à son ouverture, pour l'aperçu de la liste. */
 /**
  * GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5) : ce que l'ouverture d'un groupe a établi de son journal :
  * l'état du verdict, et les membres du journal quand il se rejoue (sinon `null`).
  */
 export interface GroupStanding {
-  readonly state: 'pending' | 'verified' | 'key_changed' | 'compromised'
+  readonly state: GroupVerdict['state']
   readonly members: readonly string[] | null
   /** ADR 0053 (décision 5) : le `seq` de la tête vérifiée, ou `null` hors du verdict « vérifié ». */
   readonly seq: number | null
 }
+
+/** A10 : 200 pages de 50 opérations, bien au-delà d'un journal réel (comme `allPages`). */
+const MAX_PAGES = 200
 
 /** La clé du {@link GroupStanding} d'un groupe. */
 export function groupVerdictKey(conversationId: string) {
@@ -66,11 +69,18 @@ export async function readGroupOps(
   const key = groupOpsKey(conversationId)
   let ops = [...(client.getQueryData<readonly ServedGroupOp[]>(key) ?? [])]
   let after = ops.at(-1)?.seq ?? 0
-  for (;;) {
+  for (let pages = 0; ; pages++) {
+    // A10, ADR 0053 (décision 8) : un curseur qui n'avance pas, ou des pages sans fin, arrêtent la lecture.
+    if (pages >= MAX_PAGES) {
+      throw new Error('GRP-12 : journal de groupe trop long')
+    }
     const page = await api.groupOps(conversationId, after, signal)
     ops = appended(ops, page.items)
     if (page.next === null) {
       break
+    }
+    if (page.next <= after) {
+      throw new Error('GRP-12 : curseur du journal qui n’avance pas')
     }
     after = page.next
   }

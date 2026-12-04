@@ -282,4 +282,26 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     window.dispatchEvent(new PointerEvent('pointerdown'))
     await expect.poll(() => result.current.state).toBe('verified')
   })
+
+  it('AUTH-52, A10 : un certificat à lire sur une page passive laisse le groupe en attente ; la prochaine action le vérifie', async () => {
+    const { wrapper, client, clock, serials } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
+    client.setQueryData(['group-ops', GROUP], CHAIN)
+    const { result, rerender } = await renderHook(
+      (props?: { readonly view: GroupView | null }) =>
+        useGroupJournal(props?.view ?? null, ME, () => Promise.resolve()),
+      { wrapper, initialProps: { view: null as GroupView | null } },
+    )
+    clock.at += 61_000
+
+    await rerender({ view: VIEW })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(result.current.state).toBe('pending')
+    expect(serials).toEqual([])
+    window.dispatchEvent(new PointerEvent('pointerdown'))
+    await expect.poll(() => result.current.state).toBe('verified')
+  })
 })

@@ -152,9 +152,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
           journal.state === 'compromised'
             ? t('groupCompromisedComposer')
             : journal.state === 'key_changed'
-              ? t('groupKeyChangedComposer', {
-                  name: isolate(memberFirstName(conversation, journal.userId) ?? ''),
-                })
+              ? { keyChangedFor: journal.userId }
               : undefined
         }
       />

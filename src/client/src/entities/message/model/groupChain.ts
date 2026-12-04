@@ -1,4 +1,10 @@
-import { GroupOpFormatError, type ServedGroupOp, servedGroupOpHash } from '@/shared/crypto'
+import {
+  GROUP_MAX_MEMBERS,
+  GroupOpFormatError,
+  type ServedGroupOp,
+  servedGroupOpHash,
+  ZERO_OP_HASH,
+} from '@/shared/crypto'
 
 /** GRP-13 : la raison d'un refus : forme de l'opération, chaînage, ou droits de GRP-03. */
 export type GroupChainFault = 'shape' | 'chain' | 'rights'
@@ -31,10 +37,10 @@ export interface GroupState {
 }
 
 /** 32 octets nuls en base64url : le `prevHash` de CREATE. */
-const ZERO_HASH = 'A'.repeat(43)
+const ZERO_HASH = ZERO_OP_HASH
 
 /** GRP-01 : 50 membres, créateur compris. */
-const MAX_MEMBERS = 50
+const MAX_MEMBERS = GROUP_MAX_MEMBERS
 
 /** ADR 0051, décision 6 : l'arrivée au plus petit `seq`, puis le plus petit identifiant (ordre des octets). */
 function successor(arrivals: ReadonlyMap<string, number>): string | null {

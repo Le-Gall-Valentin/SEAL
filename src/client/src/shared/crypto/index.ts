@@ -93,6 +93,9 @@ export {
 } from './receipt'
 // GRP-10, GRP-12 : opération de groupe signée (PROTOCOL.md 12, ADR 0051).
 export {
+  GROUP_MAX_MEMBERS,
+  GROUP_OP,
+  ZERO_OP_HASH,
   encodeGroupOp,
   GroupOpFormatError,
   type GroupOpFields,

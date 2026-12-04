@@ -7,6 +7,7 @@ import {
 } from '@/entities/conversation'
 import { failureOf, useSubmitGuard } from '@/shared/lib'
 import { useLeaveGroupApi } from './leaveGroupPort'
+import { GROUP_OP } from '@/shared/crypto'
 
 /**
  * GRP-03 : tout membre part d'un groupe ; la liste est relue. Un groupe déjà quitté (404 NOT_FOUND, CNV-06) se traite
@@ -21,7 +22,9 @@ export function useLeaveGroup(me: string, onDone: () => void) {
     mutationFn: async (conversationId: string) => {
       try {
         // GRP-10, GRP-11 : l'opération LEAVE signée, recalculée sur état périmé (ADR 0051).
-        await signer.act(me, conversationId, 4, [], '', (op) => api.leave(conversationId, op))
+        await signer.act(me, conversationId, GROUP_OP.LEAVE, [], '', (op) =>
+          api.leave(conversationId, op),
+        )
       } catch (error) {
         const failure = failureOf(error)
         if (!(failure.kind === 'refused' && failure.code === 'NOT_FOUND')) {

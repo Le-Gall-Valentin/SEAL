@@ -78,6 +78,8 @@ export function GroupDetails({
   const friendIds =
     friends.data === undefined ? null : new Set(friends.data.map((friend) => friend.userId))
   const aside = variant === 'aside'
+  // ADR 0052 (décision 5) : l'ajout, et son aide, ne s'offrent que sur un groupe vérifié.
+  const adding = verified && canAdd(conversation)
 
   const content = (
     <>
@@ -122,7 +124,7 @@ export function GroupDetails({
             >
               {count === 1 ? t('membersOne') : t('members', { count: String(count) })}
             </h3>
-            {verified && canAdd(conversation) && (
+            {adding && (
               <LinkButton
                 onClick={() => {
                   setDialog('add')
@@ -133,7 +135,9 @@ export function GroupDetails({
               </LinkButton>
             )}
           </div>
-          {!aside && <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>}
+          {!aside && adding && (
+            <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>
+          )}
           {friendIds !== null ? (
             <ul className="m-0 flex list-none flex-col p-0">
               {conversation.members.map((member) => (

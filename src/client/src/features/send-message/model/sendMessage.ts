@@ -145,6 +145,15 @@ export async function sendMessage(
   }
 }
 
+/** Même groupe, même `groupSeq`, mêmes membres : le journal n'a pas bougé. */
+function sameGroupTarget(before: SendTarget, after: SendTarget): boolean {
+  if (before.type !== 'GROUP' || after.type !== 'GROUP' || before.groupSeq !== after.groupSeq) {
+    return false
+  }
+  const members = new Set(before.memberIds)
+  return after.memberIds.length === members.size && after.memberIds.every((id) => members.has(id))
+}
+
 async function sendWithOneRetry(
   deps: SendDeps,
   target: SendTarget,
@@ -199,15 +208,21 @@ async function sendWithOneRetry(
       if (attempt > 0 || !RECOVERABLE.has(error.code)) {
         return { ok: false, reason: 'refused', code: error.code }
       }
+      let reread: SendTarget
       try {
-        current = await deps.readTarget()
-      } catch (reread) {
+        reread = await deps.readTarget()
+      } catch (failure) {
         // A10 : une vue qui ne se relit plus (conversation disparue entre-temps) refuse l'envoi, avec son code.
-        if (reread instanceof ApiError) {
-          return { ok: false, reason: 'refused', code: reread.code }
+        if (failure instanceof ApiError) {
+          return { ok: false, reason: 'refused', code: failure.code }
         }
-        throw reread
+        throw failure
       }
+      // ADR 0053 (F10) : en groupe, les destinataires viennent du journal ; inchangé, il referait le même envoi.
+      if (error.code === 'RECIPIENTS_MISMATCH' && sameGroupTarget(current, reread)) {
+        return { ok: false, reason: 'refused', code: error.code }
+      }
+      current = reread
     }
   }
 }

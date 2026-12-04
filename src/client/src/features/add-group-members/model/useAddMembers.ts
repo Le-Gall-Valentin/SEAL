@@ -9,6 +9,7 @@ import {
 import { invalidateFriends } from '@/entities/friend'
 import { useSubmitGuard } from '@/shared/lib'
 import { useAddMembersApi } from './addMembersPort'
+import { GROUP_OP } from '@/shared/crypto'
 
 interface Admission {
   readonly conversationId: string
@@ -27,7 +28,7 @@ export function useAddMembers(me: string, onDone: () => void) {
   const mutation = useMutation({
     // GRP-10, GRP-11 : l'opération ADD signée, recalculée sur état périmé (ADR 0051).
     mutationFn: ({ conversationId, userIds }: Admission) =>
-      signer.act(me, conversationId, 2, userIds, '', (op) =>
+      signer.act(me, conversationId, GROUP_OP.ADD, userIds, '', (op) =>
         api.admit(conversationId, userIds, op),
       ),
     onSuccess: async (conversation) => {

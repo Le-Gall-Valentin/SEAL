@@ -1,6 +1,6 @@
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, useId, useRef, useState } from 'react'
 import { useMessages } from '@/shared/i18n'
-import { useTimedRelease } from '@/shared/lib'
+import { isolate, useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
@@ -20,10 +20,11 @@ interface ComposerProps {
   /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est montrée que sur ordinateur (maquettes). */
   readonly variant: 'large' | 'medium' | 'small'
   /**
-   * GRP-13, ADR 0051 (décision 11) : la raison pour laquelle rien ne peut partir (groupe à l'intégrité compromise) ;
-   * le champ est alors désactivé et la montre à la place de l'invite.
+   * GRP-13, ADR 0051 (décision 11) : la raison pour laquelle rien ne peut partir (groupe à l'intégrité compromise), ou
+   * le membre dont la clé changée attend l'acceptation (ADR 0052, décision 3) ; le champ est alors désactivé et montre
+   * la raison à la place de l'invite.
    */
-  readonly blocked?: string | undefined
+  readonly blocked?: string | { readonly keyChangedFor: string } | undefined
 }
 
 /** Maquettes Conv-Ordinateur (12, 24, 10 px), Conv-Tablette et Conv-Telephone-Fil (10, 12, 8 px). */
@@ -48,6 +49,12 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
     setFailure((current) => (current?.reason === 'rate_limited' ? null : current))
   })
   const closed = failure?.reason === 'not_friends' || blocked !== undefined
+  // ADR 0052 (décision 3) : le refus existant d'une clé changée (ADR 0048, décision 2), fourni ici et non recopié.
+  const blockedText =
+    blocked === undefined || typeof blocked === 'string'
+      ? blocked
+      : t('keyChangeUnaccepted', { name: isolate(firstNameOf(blocked.keyChangedFor) ?? '') })
+  const reasonId = useId()
   const ready = !closed && !sending && lockSeconds === null && checkDraft(draft) !== 'empty'
 
   const submit = async () => {
@@ -109,7 +116,8 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
             readOnly={sending}
             aria-busy={sending}
             aria-label={placeholder}
-            placeholder={blocked ?? placeholder}
+            aria-describedby={blockedText === undefined ? undefined : reasonId}
+            placeholder={blockedText ?? placeholder}
             autoComplete="off"
             onChange={(event) => {
               setDraft(event.target.value)
@@ -137,6 +145,12 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
           <SendIcon />
         </button>
       </div>
+      {blockedText !== undefined && (
+        // Accessibilité : la raison du blocage s'annonce avec le champ, pas seulement par son invite.
+        <span id={reasonId} className="sr-only">
+          {blockedText}
+        </span>
+      )}
       {failure !== null && <ComposerAlert failure={failure} firstNameOf={firstNameOf} />}
       <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
         <span className="inline-flex items-center gap-1">

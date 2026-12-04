@@ -119,15 +119,25 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
     expect(ids[0]).not.toBe(ids[1])
   })
 
-  it('GRP-13 : sans trousseau, ou sur un journal qui ne se rejoue pas, aucune opération n’est signée', async () => {
+  it('GRP-13 : sans trousseau, ou sur un journal qui ne se rejoue pas, aucun ajout n’est signé', async () => {
     await expect(signNext(deps(null), CAROL, GROUP, 4, [], '')).rejects.toBeInstanceOf(
       GroupActionUnavailable,
     )
     const broken = deps()
     broken.client.setQueryData(['group-ops', GROUP], CHAIN.slice(1))
-    await expect(signNext(broken, CAROL, GROUP, 4, [], '')).rejects.toBeInstanceOf(
+    await expect(signNext(broken, CAROL, GROUP, 2, [BOB], '')).rejects.toBeInstanceOf(
       GroupActionUnavailable,
     )
+  })
+
+  it('ADR 0053 décision 4 : LEAVE se signe sur la dernière opération servie, même si le journal ne se rejoue pas', async () => {
+    const broken = deps()
+    broken.client.setQueryData(['group-ops', GROUP], CHAIN.slice(1))
+
+    await expect(signNext(broken, CAROL, GROUP, 4, [], '')).resolves.toMatchObject({
+      seq: 7,
+      prevHash: document.chain[5]?.opHash,
+    })
   })
 
   it('ADR 0052 décision 5 : ajout, retrait et renommage ne se signent que sur un groupe vérifié ; le départ, toujours', async () => {
@@ -144,7 +154,37 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
     await expect(signedAction(pending, CAROL, GROUP, 4, [], '', send)).resolves.toBe('envoyé')
 
     const verified = deps()
-    verified.client.setQueryData(['group-verdict', GROUP], { state: 'verified', members: [] })
+    verified.client.setQueryData(['group-verdict', GROUP], {
+      state: 'verified',
+      members: [],
+      seq: 6,
+    })
     await expect(signedAction(verified, CAROL, GROUP, 5, [], 'Nom', send)).resolves.toBe('envoyé')
+  })
+
+  it('ADR 0053 décision 5 : une tête relue au-delà de la tête vérifiée attend son verdict, ou rien n’est signé', async () => {
+    const send = vi.fn(() => Promise.resolve('envoyé'))
+    const behind = { ...deps(), verifiedWait: 50 }
+    behind.client.setQueryData(['group-verdict', GROUP], { state: 'verified', members: [], seq: 5 })
+
+    await expect(signedAction(behind, CAROL, GROUP, 5, [], 'Nom', send)).rejects.toBeInstanceOf(
+      GroupActionUnavailable,
+    )
+    expect(send).not.toHaveBeenCalled()
+
+    const caughtUp = { ...deps(), verifiedWait: 1_000 }
+    caughtUp.client.setQueryData(['group-verdict', GROUP], {
+      state: 'verified',
+      members: [],
+      seq: 5,
+    })
+    setTimeout(() => {
+      caughtUp.client.setQueryData(['group-verdict', GROUP], {
+        state: 'verified',
+        members: [],
+        seq: 6,
+      })
+    }, 20)
+    await expect(signedAction(caughtUp, CAROL, GROUP, 5, [], 'Nom', send)).resolves.toBe('envoyé')
   })
 })

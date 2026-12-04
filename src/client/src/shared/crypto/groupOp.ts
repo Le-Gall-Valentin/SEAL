@@ -33,8 +33,15 @@ export class GroupOpFormatError extends Error {
   override readonly name = 'GroupOpFormatError'
 }
 
+/** ADR 0051, décision 3 : les types d'opération, par leur nom. */
+export const GROUP_OP = { CREATE: 1, ADD: 2, REMOVE: 3, LEAVE: 4, RENAME: 5 } as const
+
+/** 32 octets nuls en base64url : le `prevHash` de CREATE. */
+export const ZERO_OP_HASH = 'A'.repeat(43)
+
 /** GRP-01 : 50 membres, créateur compris ; un nom de 1 à 64 points de code. */
-const MAX_MEMBERS = 50
+export const GROUP_MAX_MEMBERS = 50
+const MAX_MEMBERS = GROUP_MAX_MEMBERS
 const MAX_NAME_CODE_POINTS = 64
 const HASH_BYTES = 32
 
