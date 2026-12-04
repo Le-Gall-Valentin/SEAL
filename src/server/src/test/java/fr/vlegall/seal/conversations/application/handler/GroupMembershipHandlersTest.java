@@ -114,6 +114,15 @@ class GroupMembershipHandlersTest {
     }
 
     @Test
+    @DisplayName("FRD-21, ADR 0051 (décision 4) : s'ajouter soi-même donne NOT_FRIENDS, sans écriture")
+    void frd21AddingOneselfIsNotFriends() {
+        assertThatThrownBy(() -> groups.admit(admin, group, Set.of(admin)))
+                .isInstanceOf(ConversationException.NotFriends.class);
+        assertThat(get.get(admin, group).members()).hasSize(2);
+        assertThat(store.journal(group)).hasSize(1);
+    }
+
+    @Test
     @DisplayName("FRD-21, GRP-03 : un arrivant doit être ami de celui qui l'ajoute")
     void frd21NewcomerMustBeAFriendOfTheCaller() {
         assertThatThrownBy(() -> groups.admit(member, group, Set.of(adminsFriend)))

@@ -5,7 +5,7 @@ import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import java.util.List;
 
-/** GRP-10, GRP-11 : le journal signé d'un groupe ({@code group_ops}, clé {@code (conversation_id, seq)}). */
+/** GRP-10, GRP-11 : le journal signé d'un groupe, dont la clé (conversation, seq) sérialise les opérations. */
 public interface GroupOpRepository {
 
     /** GRP-12 : toutes les opérations du groupe, par {@code seq} croissant ; vide pour un groupe sans journal. */

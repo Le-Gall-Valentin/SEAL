@@ -157,6 +157,24 @@ class RealtimeEventsIT {
     }
 
     @Test
+    @DisplayName("GRP-10, ADR 0051 (décision 5) : un retrait est annoncé par group.op au membre retiré comme aux"
+            + " restants")
+    void grp10RemovalIsAnnouncedToTheRemovedMember() throws Exception {
+        TestAccount carol = TestAccount.fresh(mvc, mail, "carol");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        List<TestWebSocketClient.Connection> everyone = List.of(connect(alice), connect(bob), connect(carol));
+
+        groups.remove(alice, group, bob.id).andExpect(status().isNoContent());
+
+        for (TestWebSocketClient.Connection connection : everyone) {
+            JsonNode op = next(connection, "group.op");
+            assertThat(op.get("type").asInt()).isEqualTo(3);
+            assertThat(op.get("targets").get(0).asString()).isEqualTo(bob.id.toString());
+        }
+    }
+
+    @Test
     @DisplayName("CNV-04, ADR 0043 : une requête refusée avant toute écriture n'annonce rien")
     void cnv04RefusedRequestAnnouncesNothing() throws Exception {
         UUID group = TestRelations.group(jdbc, alice.id, bob.id);

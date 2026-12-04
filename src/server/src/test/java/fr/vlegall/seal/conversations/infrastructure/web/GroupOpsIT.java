@@ -145,6 +145,37 @@ class GroupOpsIT {
     }
 
     @Test
+    @DisplayName("GRP-10, ADR 0051 (décision 4) : un certificat inconnu donne 404 KEY_NOT_FOUND ; révoqué avant at, 403"
+            + " CERTIFICATE_REVOKED ; rien de journalisé")
+    void grp10ActorCertificateIsChecked() throws Exception {
+        TestAccount alice = account("cka");
+        TestAccount bob = account("ckb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+        Map<String, Object> unknown = new HashMap<>(groups.op(alice.id, group, GroupOpType.RENAME, List.of(), "Un"));
+        unknown.put("actorCertSerial", Base64Url.encode(new byte[16]));
+
+        mvc.perform(alice.unsafe(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                CONVERSATIONS + "/" + group),
+                        Map.of("name", "Un", "op", unknown)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+        Map<String, Object> revoked = groups.op(alice.id, group, GroupOpType.RENAME, List.of(), "Deux");
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = now() - interval '1 hour', revocation_reason = 1"
+                        + " WHERE user_id = ?")
+                .param(alice.id)
+                .update();
+        mvc.perform(alice.unsafe(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                CONVERSATIONS + "/" + group),
+                        Map.of("name", "Deux", "op", revoked)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CERTIFICATE_REVOKED"));
+        assertThat(ops(bob, group, "").get("items")).hasSize(1);
+    }
+
+    @Test
     @DisplayName("GRP-11, ADR 0051 (décision 1) : un identifiant de groupe déjà pris donne 409 STALE_GROUP_STATE ; une"
             + " opération au seq dépassé aussi")
     void grp11StaleOpsGive409() throws Exception {
@@ -164,6 +195,31 @@ class GroupOpsIT {
                         Map.of("name", "Un", "op", early)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("STALE_GROUP_STATE"));
+    }
+
+    @Test
+    @DisplayName("GRP-11, ADR 0051 (décision 1) : CREATE sur l'identifiant d'une conversation directe donne 409"
+            + " STALE_GROUP_STATE, sans rien journaliser")
+    void adr0051CreateOnADirectIdIsStale() throws Exception {
+        TestAccount alice = account("cda");
+        TestAccount bob = account("cdb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID direct = UUID.fromString(AuthClient.body(
+                        mvc.perform(alice.unsafe(post(CONVERSATIONS + "/direct"), Map.of("userId", bob.id)))
+                                .andExpect(status().isCreated())
+                                .andReturn())
+                .get("conversation")
+                .get("id")
+                .asString());
+
+        groups.create(alice, direct, "Détourné", List.of(bob.id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_GROUP_STATE"));
+        assertThat(jdbc.sql("SELECT count(*) FROM group_ops WHERE conversation_id = ?")
+                        .param(direct)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     @Test
@@ -249,7 +305,55 @@ class GroupOpsIT {
         UUID group = groups.createdId(alice, List.of(bob.id));
 
         mvc.perform(bob.unsafe(post(CONVERSATIONS + "/" + group + "/leave"), null))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        assertThat(ops(alice, group, "").get("items")).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("QA-05, SEC-01, ADR 0053 : champ inconnu (dans op ou à côté), op malformé ou daté hors tolérance :"
+            + " 400 VALIDATION_FAILED, rien de journalisé")
+    void qa05MalformedSignedBodiesAreRefused() throws Exception {
+        TestAccount alice = account("mfa");
+        TestAccount bob = account("mfb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = groups.createdId(alice, List.of(bob.id));
+        Map<String, Object> op = groups.op(alice.id, group, GroupOpType.RENAME, List.of(), "Autre");
+        Map<String, Object> extraInOp = new HashMap<>(op);
+        extraInOp.put("targets", List.of());
+        Map<String, Object> shortHash = new HashMap<>(op);
+        shortHash.put("prevHash", Base64Url.encode(new byte[31]));
+        Map<String, Object> badSignature = new HashMap<>(op);
+        badSignature.put("signature", "!!");
+        Map<String, Object> microseconds = new HashMap<>(op);
+        microseconds.put("at", "2026-12-04T10:00:00.000001Z");
+        List<Map<String, Object>> bodies = List.of(
+                Map.of("name", "Autre", "op", extraInOp),
+                Map.of("name", "Autre", "op", op, "extra", true),
+                Map.of("name", "Autre", "op", shortHash),
+                Map.of("name", "Autre", "op", badSignature),
+                Map.of("name", "Autre", "op", microseconds));
+
+        for (Map<String, Object> body : bodies) {
+            mvc.perform(alice.unsafe(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                    CONVERSATIONS + "/" + group),
+                            body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        Map<String, Object> skewed = new HashMap<>(op);
+        skewed.put("at", Instant.parse((String) op.get("at")).minusSeconds(360).toString());
+        mvc.perform(alice.unsafe(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                CONVERSATIONS + "/" + group),
+                        Map.of("name", "Autre", "op", skewed)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields[0]").value("op"));
+        mvc.perform(bob.unsafe(post(CONVERSATIONS + "/" + group + "/leave"), Map.of("op", op, "extra", true)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         assertThat(ops(alice, group, "").get("items")).hasSize(1);
     }
 }

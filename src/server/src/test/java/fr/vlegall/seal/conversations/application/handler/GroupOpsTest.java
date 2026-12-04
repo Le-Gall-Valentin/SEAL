@@ -55,8 +55,9 @@ class GroupOpsTest {
 
         assertThatThrownBy(() -> ops.verify(group, alice, GroupOpType.CREATE, both(), "Autre", signed))
                 .isInstanceOf(ConversationException.InvalidSignature.class);
+        // Le certificat d'Alice n'est pas celui de Bob : il est introuvable pour lui (ADR 0051, décision 4).
         assertThatThrownBy(() -> ops.verify(group, bob, GroupOpType.CREATE, both(), "Ski", signed))
-                .isInstanceOf(ConversationException.class);
+                .isExactlyInstanceOf(ConversationException.KeyNotFound.class);
     }
 
     @Test
@@ -139,5 +140,22 @@ class GroupOpsTest {
         ops.announce(leave);
 
         assertThat(store.announced.getLast().audience()).containsExactlyInAnyOrder(alice, bob);
+    }
+
+    @Test
+    @DisplayName("GRP-11, ADR 0051 (décision 7) : une action sur un groupe sans journal, même bien signée, est périmée")
+    void adr0051ActionOnAGroupWithoutJournalIsStale() {
+        ops.record(ops.verify(
+                group,
+                alice,
+                GroupOpType.CREATE,
+                both(),
+                "Ski",
+                store.sign(alice, group, GroupOpType.CREATE, both(), "Ski")));
+        GroupOpSignature rename = store.sign(alice, group, GroupOpType.RENAME, List.of(), "Autre");
+        store.dropJournal(group);
+
+        assertThatThrownBy(() -> ops.verify(group, alice, GroupOpType.RENAME, List.of(), "Autre", rename))
+                .isExactlyInstanceOf(ConversationException.StaleGroupState.class);
     }
 }

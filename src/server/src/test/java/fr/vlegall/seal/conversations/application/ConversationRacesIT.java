@@ -152,6 +152,40 @@ class ConversationRacesIT {
     }
 
     @RepeatedTest(3)
+    @DisplayName("GRP-11, ADR 0051 (décision 1), A06 : deux CREATE au même identifiant, en même temps : un seul crée le"
+            + " groupe, l'autre est périmé ; une seule opération journalisée")
+    void adr0051ConcurrentCreatesOnTheSameIdOnlyOnePasses() throws Exception {
+        UUID id = signing.newId();
+        List<UserId> creators = List.of(user(), user());
+        List<Set<UserId>> members =
+                creators.stream().map(creator -> friendsOf(creator, 1)).toList();
+        List<GroupOpSignature> signed = IntStream.range(0, 2)
+                .mapToObj(i -> {
+                    List<UUID> targets = new ArrayList<>(
+                            members.get(i).stream().map(UserId::value).toList());
+                    targets.add(creators.get(i).value());
+                    return signing.signature(creators.get(i).value(), id, GroupOpType.CREATE, targets, "Ski");
+                })
+                .toList();
+
+        List<String> outcomes = Race.run(2, i -> {
+            try {
+                groups.create(creators.get(i), new ConversationId(id), "Ski", members.get(i), signed.get(i));
+                return "créé";
+            } catch (ConversationException.StaleGroupState e) {
+                return "périmé";
+            }
+        });
+
+        assertThat(outcomes).containsExactlyInAnyOrder("créé", "périmé");
+        assertThat(jdbc.sql("SELECT count(*) FROM group_ops WHERE conversation_id = ?")
+                        .param(id)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @RepeatedTest(3)
     @DisplayName("GRP-03, GRP-11, A06 : l'administrateur et son successeur partent ensemble ; un seul départ passe et"
             + " le groupe garde un administrateur")
     void grp03AdminAndSuccessorLeavingTogetherKeepOneAdmin() throws Exception {
