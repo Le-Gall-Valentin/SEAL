@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { useRevocationListIssuedAt } from '@/entities/authority/@x/message'
 import { useContactRegistry, useContactsVersion } from '@/entities/contact/@x/message'
 import type { Member } from '@/entities/conversation/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
@@ -97,6 +98,7 @@ export function useGroupJournal(
   const gate = useMountedActivityGate()
   const contacts = useContactRegistry(me)
   const version = useContactsVersion(me)
+  const crl = useRevocationListIssuedAt()
   const sources = useOpeningSources(gate)
   const id = view?.id ?? ''
   const ops = useQuery({
@@ -128,6 +130,7 @@ export function useGroupJournal(
   const [verdict, setVerdict] = useState<GroupVerdict>(PENDING)
   const trusts = useRef(new Map<string, GroupOpTrust>())
   const rechecked = useRef(new Set<string>())
+  const rechecking = useRef(new Set<string>())
   const retries = useRef(0)
 
   useEffect(() => {
@@ -139,9 +142,10 @@ export function useGroupJournal(
 
     const judge = async (chain: readonly ServedGroupOp[]): Promise<GroupVerdict> => {
       for (const op of chain) {
-        // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge. GRP-13 : la clé
-        // couvre tous les champs : une opération resservie modifiée sous la même signature est revérifiée.
-        const key = `${String(version)}:${opKey(op)}`
+        // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge ; une nouvelle
+        // CRL aussi (KEY-14, ADR 0052 décision 6). GRP-13 : la clé couvre tous les champs : une opération resservie
+        // modifiée sous la même signature est revérifiée.
+        const key = `${String(version)}:${String(crl)}:${opKey(op)}`
         let trust = trusts.current.get(key)
         if (trust === undefined) {
           trust = await trustedGroupOp(deps, op)
@@ -168,12 +172,16 @@ export function useGroupJournal(
         return { state: 'verified', group, history }
       }
       // GRP-13 : un écart peut venir d'une vue ou d'un journal en retard d'une opération ; il n'est retenu qu'après
-      // avoir relu l'une et l'autre (sous la garde d'activité, AUTH-52).
+      // avoir relu l'une et l'autre (sous la garde d'activité, AUTH-52). ADR 0052 (décision 6) : l'écart ne compte pour
+      // relu qu'une fois la relecture terminée ; une vérification annulée n'en lance aucune.
       const mismatch = `${group?.opHash ?? ''}|${signatureOf(view)}`
       if (rechecked.current.has(mismatch)) {
         return { state: 'compromised', reason: 'server_list' }
       }
-      rechecked.current.add(mismatch)
+      if (run.cancelled || rechecking.current.has(mismatch)) {
+        return PENDING
+      }
+      rechecking.current.add(mismatch)
       gate.run(`group-recheck:${id}`, () => {
         void Promise.allSettled([
           refreshView(),
@@ -183,6 +191,8 @@ export function useGroupJournal(
             staleTime: 0,
           }),
         ]).then(() => {
+          rechecking.current.delete(mismatch)
+          rechecked.current.add(mismatch)
           setAttempt((value) => value + 1)
         })
       })
@@ -222,6 +232,7 @@ export function useGroupJournal(
     id,
     data,
     version,
+    crl,
     me,
     store,
     contacts,

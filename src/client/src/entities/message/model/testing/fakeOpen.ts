@@ -106,9 +106,13 @@ export const PHANTOM = '0192f7a1-ffff-7000-8000-0000000ca202'
  */
 export function fakeVerifyGroupOpFrom(
   _store: unknown,
-  op: { readonly signature: string; readonly targets: readonly string[] },
+  op: { readonly signature: string; readonly targets: readonly string[]; readonly at: number },
+  signer?: { readonly revokedAt: number | null },
 ): Promise<typeof BOB_RECEIPT_KEY | null> {
+  // KEY-14 : comme la vraie vérification, un certificat révoqué à `at` ou avant ne vaut plus.
+  const revoked =
+    signer?.revokedAt !== undefined && signer.revokedAt !== null && signer.revokedAt <= op.at
   return Promise.resolve(
-    op.signature === 'forged' || op.targets.includes(PHANTOM) ? null : BOB_RECEIPT_KEY,
+    revoked || op.signature === 'forged' || op.targets.includes(PHANTOM) ? null : BOB_RECEIPT_KEY,
   )
 }

@@ -128,8 +128,15 @@ export async function applyGroupOp(
 }
 
 /**
+ * ADR 0052 (décision 2) : de combien `at` peut reculer d'une opération à la suivante. Le serveur borne chaque `at` à
+ * ±5 minutes de son horloge (GRP-10) et sérialise les opérations : une chaîne honnête ne recule jamais de plus de 10.
+ */
+const AT_BACKWARD_TOLERANCE = 10 * 60_000
+
+/**
  * GRP-12 : l'état après chaque opération d'une chaîne entière, depuis CREATE, pour la conversation `conversationId` :
- * le journal valide d'un autre groupe, servi pour celle-ci, est refusé. Vide ou cassée, {@link GroupChainError}.
+ * le journal valide d'un autre groupe, servi pour celle-ci, est refusé, comme un `at` qui recule de plus de 10 minutes
+ * (un serveur ne date pas librement l'opération qu'il ajouterait). Vide ou cassée, {@link GroupChainError}.
  */
 export async function replayGroup(
   ops: readonly ServedGroupOp[],
@@ -143,7 +150,12 @@ export async function replayGroup(
   }
   const states: GroupState[] = []
   let state: GroupState | null = null
+  let previousAt: number | null = null
   for (const op of ops) {
+    if (previousAt !== null && op.at < previousAt - AT_BACKWARD_TOLERANCE) {
+      throw new GroupChainError('chain', 'at qui recule de plus de 10 minutes')
+    }
+    previousAt = op.at
     state = await applyGroupOp(state, op)
     states.push(state)
   }

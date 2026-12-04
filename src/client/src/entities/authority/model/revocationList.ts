@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { type KeyStore, type VerifiedCrl, verifyCrl } from '@/shared/crypto'
 import { useKeyStore } from '@/entities/keyring/@x/authority'
@@ -84,4 +84,16 @@ export function useRevocationReader(): (recent: boolean, now: number) => Promise
     (recent: boolean, now: number) => readRevocationList(client, api, store, recent, now),
     [client, api, store],
   )
+}
+
+/**
+ * ADR 0052 (décision 6) : l'émission de la liste vérifiée en cache, ou `undefined` ; change quand une nouvelle liste
+ * est lue, pour que les verdicts qui en dépendent se rejugent. N'en lit jamais une (AUTH-52).
+ */
+export function useRevocationListIssuedAt(): number | undefined {
+  return useQuery({
+    queryKey: REVOCATION_LIST_KEY,
+    queryFn: skipToken,
+    select: (read: ReadList) => read.crl.issuedAt,
+  }).data
 }

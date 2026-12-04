@@ -28,8 +28,9 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
  * GRP-12, ADR 0051 (décision 8), ADR 0052 (décision 2) : une opération est crue si son certificat est signé par
  * l'Autorité, valable et non révoqué à `at` (plus ancienne révocation entre le certificat servi et la CRL, KEY-14), si
  * sa signature porte sur cette opération, puis selon son acteur :
- * - soi : l'IK du trousseau ; une autre IK seulement sous un certificat révoqué depuis (son identité d'avant KEY-34 ou
- *   KEY-12) ; sous un certificat valide, c'est une substitution (comme un message de soi, ADR 0047 décision 7) ;
+ * - soi : l'IK du trousseau ; une autre IK seulement sous un certificat révoqué depuis et avant l'identité actuelle
+ *   (son identité d'avant KEY-34 ou KEY-12) ; sinon, c'est une substitution (comme un message de soi, ADR 0047
+ *   décision 7) ;
  * - un autre, sous un certificat valide : sa clé s'observe dans le registre des contacts (KEY-50, KEY-51) ;
  * - un autre, sous un certificat révoqué depuis : sa clé se juge sans rien écrire ({@link ContactRegistry.compareHistoric}).
  * Une lecture impossible pour l'instant (certificat ou CRL qui attend une action, AUTH-52 ; trousseau absent) rejette :
@@ -58,9 +59,10 @@ export async function trustedGroupOp(
     if (keyring === undefined) {
       throw new Error('GRP-12 : trousseau absent, opération de soi en attente')
     }
-    return sameBytes(signer.ikPublic, keyring.identityPublicKey) || revokedAt !== null
-      ? 'trusted'
-      : 'untrusted'
+    // ADR 0052 (décision 2) : une ancienne identité de soi n'a signé qu'avant l'identité actuelle (`createdAt`, tiré
+    // sur l'appareil) ; la chaîne ne laisse pas `at` reculer, le serveur ne la date donc pas librement.
+    const former = revokedAt !== null && op.at < keyring.createdAt
+    return sameBytes(signer.ikPublic, keyring.identityPublicKey) || former ? 'trusted' : 'untrusted'
   }
   const verdict =
     revokedAt === null

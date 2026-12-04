@@ -94,4 +94,14 @@ describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () =>
 
     await expect(applyGroupOp(create ?? null, other)).rejects.toMatchObject({ fault: 'chain' })
   })
+
+  it('ADR 0052 décision 2 : un `at` qui recule de plus de 10 minutes sur l’opération précédente casse la chaîne', async () => {
+    const [create, add] = chain
+    const conversation = create?.conversationId ?? ''
+    const at = (offset: number) =>
+      [create, { ...add, at: (create?.at ?? 0) - offset }] as ServedGroupOp[]
+
+    await expect(replayGroup(at(600_000), conversation)).resolves.toHaveLength(2)
+    await expect(replayGroup(at(600_001), conversation)).rejects.toMatchObject({ fault: 'chain' })
+  })
 })

@@ -140,6 +140,64 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
   })
 
+  it('ADR 0052 décision 6 : une vue en retard finit vérifiée sans paraître compromise, même rejugée pendant sa relecture', async () => {
+    const { wrapper, client } = setup([], { keyring: KEYRING, groupOps: new Map([[GROUP, CHAIN]]) })
+    let current: GroupView = { ...VIEW, name: 'Ancien nom' }
+    let release: () => void = () => undefined
+    const seen: string[] = []
+    const refresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            current = VIEW
+            resolve()
+          }
+        }),
+    )
+    const { result, rerender } = await renderHook(
+      () => {
+        const verdict = useGroupJournal(current, ME, refresh)
+        seen.push(verdict.state)
+        return verdict
+      },
+      { wrapper },
+    )
+    await expect.poll(() => refresh.mock.calls.length).toBe(1)
+
+    // KEY-51 : une acceptation de clé pendant la relecture fait rejuger le même journal contre la même vue.
+    client.setQueryData(['contacts', ME, 'version'], 1)
+    // Le rejugement va à son terme avant la fin de la relecture.
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    release()
+    await rerender()
+
+    await expect.poll(() => result.current.state).toBe('verified')
+    expect(seen).not.toContain('compromised')
+  })
+
+  it('ADR 0052 décision 6, KEY-14 : une nouvelle CRL qui révoque un acteur avant son opération fait rejuger le journal', async () => {
+    const { wrapper, client, clock } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+    })
+    const { result } = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
+      wrapper,
+    })
+    await expect.poll(() => result.current.state).toBe('verified')
+
+    const bob = CHAIN[1]
+    client.setQueryData(['authority', 'crl'], {
+      crl: {
+        issuedAt: clock.now() + 1,
+        nextUpdate: clock.now() + 3_600_001,
+        revokedAt: (serial: string) => (serial === bob?.actorCertSerial ? bob.at - 1 : undefined),
+      },
+      readAt: clock.now(),
+    })
+
+    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
+  })
+
   it('KEY-51 (décision 8) : une clé d’acteur changée met le groupe en attente de son acceptation', async () => {
     const alice = CHAIN[0]?.actorId ?? ''
     const { wrapper } = setup([], {

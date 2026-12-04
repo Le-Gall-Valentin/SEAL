@@ -43,13 +43,18 @@ function deps(changes: {
   readonly served?: RecordedCertificate | undefined
   readonly key?: ObservedKey | null
   readonly ownIk?: Uint8Array | null
+  readonly createdAt?: number
 }) {
   const observe = vi.fn(() => Promise.resolve(changes.verdict ?? 'known'))
   const compareHistoric = vi.fn(() => Promise.resolve(changes.verdict ?? 'known'))
   const verify = vi.fn(() => Promise.resolve(changes.key === undefined ? signer : changes.key))
   const ownIk = changes.ownIk === undefined ? new Uint8Array(32).fill(1) : changes.ownIk
   const loadKeyring = vi.fn(() =>
-    Promise.resolve(ownIk === null ? undefined : { identityPublicKey: ownIk }),
+    Promise.resolve(
+      ownIk === null
+        ? undefined
+        : { identityPublicKey: ownIk, createdAt: changes.createdAt ?? AT + 1 },
+    ),
   )
   return {
     observe,
@@ -124,13 +129,19 @@ describe('trustedGroupOp (GRP-12, ADR 0051 décision 8, ADR 0052 décision 2)', 
     expect(compareHistoric).not.toHaveBeenCalled()
   })
 
-  it('ADR 0052 décision 2, KEY-34 : une autre IK de soi n’est crue que sous un certificat révoqué depuis (son identité d’avant)', async () => {
+  it('ADR 0052 décision 2, KEY-34 : une autre IK de soi n’est crue que sous un certificat révoqué depuis, pour une opération antérieure à l’identité actuelle', async () => {
     expect(await trustedGroupOp(deps({}).deps, { ...op, actorId: ME.toUpperCase() })).toBe(
       'untrusted',
     )
     expect(await trustedGroupOp(deps({ listed: AT + 5_000 }).deps, { ...op, actorId: ME })).toBe(
       'trusted',
     )
+    expect(
+      await trustedGroupOp(deps({ listed: AT + 5_000, createdAt: AT }).deps, {
+        ...op,
+        actorId: ME,
+      }),
+    ).toBe('untrusted')
   })
 
   it('ADR 0052 décision 2 : sans trousseau, une opération de soi reste en attente (l’erreur remonte)', async () => {
