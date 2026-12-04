@@ -104,6 +104,27 @@ class GroupJournalTest {
     }
 
     @Test
+    @DisplayName(
+            "GRP-10, ADR 0053 : seul CREATE fonde un état ; une opération d'une autre conversation ne s'applique pas")
+    void grp10OnlyCreateFoundsAndOpsStayInTheirConversation() {
+        GroupOp add = GroupOpTest.op(CHAIN.get(1).get("fields"));
+        GroupOp foreign = new GroupOp(
+                new ConversationId(UUID.randomUUID()),
+                add.seq(),
+                add.prevHash(),
+                add.actor(),
+                add.actorCertSerial(),
+                add.type(),
+                add.targets(),
+                add.name(),
+                add.at());
+
+        assertThatThrownBy(() -> GroupJournal.create(add)).isExactlyInstanceOf(ConversationException.InvalidOp.class);
+        assertThatThrownBy(() -> GroupJournal.apply(after(1), foreign))
+                .isExactlyInstanceOf(ConversationException.InvalidOp.class);
+    }
+
+    @Test
     @DisplayName("GRP-03 : seul l'administrateur retire ou renomme ; il ne se retire pas lui-même")
     void grp03OnlyTheAdminRemovesOrRenames() {
         GroupState two = after(2); // Alice administratrice ; Bob et Carol membres
