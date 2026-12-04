@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * GRP-03, GRP-10, GRP-11 : les règles du journal de groupe signé (CDC 8.2, ADR 0039, ADR 0051), en fonctions pures. La
@@ -95,6 +96,32 @@ public final class GroupJournal {
             state = apply(state, op);
         }
         return state;
+    }
+
+    /**
+     * GRP-12, CNV-07 (ADR 0051 décision 5, ADR 0052 décision 1) : le dernier {@code seq} du journal que {@code reader}
+     * peut lire : tout, s'il est membre ; jusqu'à l'opération qui l'a fait partir (LEAVE ou REMOVE), s'il l'a été ;
+     * vide s'il n'a jamais été membre.
+     */
+    public static OptionalLong readableUpTo(UserId reader, List<GroupOp> chain) {
+        boolean member = false;
+        long departure = 0;
+        for (GroupOp op : chain) {
+            boolean arrives = (op.type() == GroupOpType.CREATE || op.type() == GroupOpType.ADD)
+                    && op.targets().contains(reader);
+            boolean leaves = (op.type() == GroupOpType.LEAVE && op.actor().equals(reader))
+                    || (op.type() == GroupOpType.REMOVE && op.targets().contains(reader));
+            if (arrives) {
+                member = true;
+            } else if (leaves) {
+                member = false;
+                departure = op.seq();
+            }
+        }
+        if (member) {
+            return OptionalLong.of(chain.getLast().seq());
+        }
+        return departure == 0 ? OptionalLong.empty() : OptionalLong.of(departure);
     }
 
     /** CNV-06 : un non-membre ne doit pas apprendre que le groupe existe. */

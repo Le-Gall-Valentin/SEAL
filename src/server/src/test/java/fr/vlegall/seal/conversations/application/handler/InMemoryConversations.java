@@ -147,6 +147,17 @@ final class InMemoryConversations {
             }
 
             @Override
+            public List<ConversationId> actedIn(UserId actor, UserId reader) {
+                return journals.entrySet().stream()
+                        .filter(entry -> entry.getValue().stream()
+                                .anyMatch(signed -> signed.op().actor().equals(actor)))
+                        .filter(entry -> entry.getValue().stream()
+                                .anyMatch(signed -> signed.op().targets().contains(reader)))
+                        .map(Map.Entry::getKey)
+                        .toList();
+            }
+
+            @Override
             public boolean keep(SignedGroupOp signed) {
                 List<SignedGroupOp> chain =
                         journals.computeIfAbsent(signed.op().conversationId(), id -> new ArrayList<>());

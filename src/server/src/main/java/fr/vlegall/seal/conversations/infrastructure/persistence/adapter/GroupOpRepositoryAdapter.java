@@ -1,5 +1,6 @@
 package fr.vlegall.seal.conversations.infrastructure.persistence.adapter;
 
+import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
@@ -24,6 +25,16 @@ public class GroupOpRepositoryAdapter implements GroupOpRepository {
         return jdbc.sql("SELECT op_bytes, signature FROM group_ops WHERE conversation_id = ? ORDER BY seq")
                 .param(id.value())
                 .query((rs, row) -> new SignedGroupOp(GroupOp.decode(rs.getBytes(1)), rs.getBytes(2)))
+                .list();
+    }
+
+    @Override
+    public List<ConversationId> actedIn(UserId actor, UserId reader) {
+        return jdbc.sql("SELECT DISTINCT o.conversation_id FROM group_ops o JOIN conversation_members m"
+                        + " ON m.conversation_id = o.conversation_id WHERE o.actor_id = ? AND m.user_id = ?")
+                .param(actor.value())
+                .param(reader.value())
+                .query((rs, row) -> new ConversationId(rs.getObject(1, java.util.UUID.class)))
                 .list();
     }
 

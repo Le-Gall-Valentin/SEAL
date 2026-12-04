@@ -1,5 +1,6 @@
 package fr.vlegall.seal.conversations.domain.port.out;
 
+import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import java.util.List;
@@ -9,6 +10,12 @@ public interface GroupOpRepository {
 
     /** GRP-12 : toutes les opérations du groupe, par {@code seq} croissant ; vide pour un groupe sans journal. */
     List<SignedGroupOp> chain(ConversationId id);
+
+    /**
+     * ADR 0052 (décision 1) : les groupes dont {@code actor} a signé une opération et dont {@code reader} est ou a été
+     * membre ; à confronter à {@link fr.vlegall.seal.conversations.domain.model.GroupJournal#readableUpTo}.
+     */
+    List<ConversationId> actedIn(UserId actor, UserId reader);
 
     /**
      * GRP-11 : garde l'opération dans le journal ; faux si son {@code seq} est déjà pris dans ce groupe. {@code keep}

@@ -20,6 +20,13 @@ public interface ConversationMembershipQuery {
      */
     boolean everShared(UserId caller, UserId owner);
 
+    /**
+     * ADR 0052 (décision 1) : {@code actor} a signé une opération du journal d'un groupe que {@code caller} peut lire
+     * (GRP-12, CNV-07). Sert à vérifier ce journal depuis CREATE, même pour un acteur parti avant l'arrivée de
+     * {@code caller}.
+     */
+    boolean readsActor(UserId caller, UserId actor);
+
     /** KEY-34, ADR 0046 : les membres actifs des conversations où {@code user} est actif, lui excepté. */
     Set<UserId> contactsOf(UserId user);
 }

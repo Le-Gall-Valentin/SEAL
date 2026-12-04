@@ -5,8 +5,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.GroupOpsQuery;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
-import fr.vlegall.seal.conversations.domain.model.GroupOp;
-import fr.vlegall.seal.conversations.domain.model.GroupOpType;
+import fr.vlegall.seal.conversations.domain.model.GroupJournal;
 import fr.vlegall.seal.conversations.domain.model.GroupOpsPage;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
@@ -31,7 +30,9 @@ public class GroupOpsHandler implements GroupOpsQuery {
     @Transactional(readOnly = true)
     public GroupOpsPage ops(UserId caller, ConversationId id, long after, int limit) {
         List<SignedGroupOp> chain = journal.chain(id);
-        long visibleUpTo = visibleUpTo(caller, chain);
+        long visibleUpTo = GroupJournal.readableUpTo(
+                        caller, chain.stream().map(SignedGroupOp::op).toList())
+                .orElseThrow(ConversationException.NotFound::new);
         List<SignedGroupOp> visible = chain.stream()
                 .filter(signed -> signed.op().seq() > after && signed.op().seq() <= visibleUpTo)
                 .toList();
@@ -41,30 +42,5 @@ public class GroupOpsHandler implements GroupOpsQuery {
                 visible.size() > page.size()
                         ? OptionalLong.of(page.getLast().op().seq())
                         : OptionalLong.empty());
-    }
-
-    private static long visibleUpTo(UserId caller, List<SignedGroupOp> chain) {
-        boolean member = false;
-        long departure = 0;
-        for (SignedGroupOp signed : chain) {
-            GroupOp op = signed.op();
-            boolean arrives = (op.type() == GroupOpType.CREATE || op.type() == GroupOpType.ADD)
-                    && op.targets().contains(caller);
-            boolean leaves = (op.type() == GroupOpType.LEAVE && op.actor().equals(caller))
-                    || (op.type() == GroupOpType.REMOVE && op.targets().contains(caller));
-            if (arrives) {
-                member = true;
-            } else if (leaves) {
-                member = false;
-                departure = op.seq();
-            }
-        }
-        if (member) {
-            return chain.getLast().op().seq();
-        }
-        if (departure == 0) {
-            throw new ConversationException.NotFound();
-        }
-        return departure;
     }
 }

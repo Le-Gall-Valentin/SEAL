@@ -195,6 +195,40 @@ class GroupOpsIT {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
+    private org.springframework.test.web.servlet.ResultActions certificate(TestAccount caller, UUID owner)
+            throws Exception {
+        return mvc.perform(caller.safe(get("/api/v1/keys/certificates/"
+                + Base64Url.encode(groups.signer(owner).serial()))));
+    }
+
+    @Test
+    @DisplayName(
+            "GRP-12, ADR 0052 (décision 1) : le certificat d'un acteur du journal se lit par qui lit son opération,"
+                    + " même arrivé après son départ ; pas par un ancien membre parti avant elle, ni par un tiers")
+    void adr0052JournalActorCertificateReads() throws Exception {
+        TestAccount alice = account("aca");
+        TestAccount bob = account("acb");
+        TestAccount carol = account("acc");
+        TestAccount dave = account("acd");
+        TestAccount stranger = account("acs");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        TestRelations.befriend(jdbc, alice.id, carol.id);
+        TestRelations.befriend(jdbc, bob.id, dave.id);
+        UUID group = groups.createdId(alice, List.of(bob.id, carol.id));
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.leave(alice, group).andExpect(status().isNoContent());
+        groups.add(bob, group, List.of(dave.id)).andExpect(status().isOk());
+
+        certificate(dave, alice.id).andExpect(status().isOk());
+        certificate(carol, alice.id).andExpect(status().isOk());
+        certificate(carol, bob.id)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+        certificate(stranger, alice.id)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+    }
+
     @Test
     @DisplayName("GRP-10, QA-05 : une action sans op est refusée en 400 ; une action de P0 non signée n'existe plus")
     void grp10UnsignedActionIsRefused() throws Exception {

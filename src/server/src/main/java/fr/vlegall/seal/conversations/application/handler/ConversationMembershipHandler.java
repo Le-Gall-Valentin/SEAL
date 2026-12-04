@@ -3,7 +3,13 @@ package fr.vlegall.seal.conversations.application.handler;
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.ConversationMembershipQuery;
+import fr.vlegall.seal.conversations.domain.model.GroupJournal;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
+import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
+import java.util.List;
+import java.util.OptionalLong;
 import java.util.Set;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ConversationMembershipHandler implements ConversationMembershipQuery {
 
     private final ConversationRepository conversations;
+    private final GroupOpRepository journal;
 
-    public ConversationMembershipHandler(ConversationRepository conversations) {
+    public ConversationMembershipHandler(ConversationRepository conversations, GroupOpRepository journal) {
         this.conversations = conversations;
+        this.journal = journal;
     }
 
     /** API-02 : membres actifs d'un même groupe ; ni un ancien membre ni une directe ne comptent (ADR 0039, point 7). */
@@ -28,6 +36,19 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
     @Transactional(readOnly = true)
     public boolean everShared(UserId caller, UserId owner) {
         return !caller.equals(owner) && conversations.everShared(caller, owner);
+    }
+
+    /** ADR 0052 (décision 1) : une opération de {@code actor} que {@code caller} lit dans le journal d'un groupe. */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean readsActor(UserId caller, UserId actor) {
+        return journal.actedIn(actor, caller).stream().anyMatch(group -> {
+            List<GroupOp> chain =
+                    journal.chain(group).stream().map(SignedGroupOp::op).toList();
+            OptionalLong upTo = GroupJournal.readableUpTo(caller, chain);
+            return upTo.isPresent()
+                    && chain.stream().anyMatch(op -> op.actor().equals(actor) && op.seq() <= upTo.getAsLong());
+        });
     }
 
     @Override

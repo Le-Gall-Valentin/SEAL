@@ -19,11 +19,30 @@ class ConversationQueriesHandlerTest {
     private final OpenDirectConversationHandler direct = new OpenDirectConversationHandler(
             store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
     private final ListConversationsHandler list = new ListConversationsHandler(store.repository(), store.summaries());
-    private final ConversationMembershipHandler membership = new ConversationMembershipHandler(store.repository());
+    private final ConversationMembershipHandler membership =
+            new ConversationMembershipHandler(store.repository(), store.journalRepository());
 
     private final UserId me = store.person("moi");
     private final UserId friend = store.person("ami");
     private final UserId other = store.person("autre");
+
+    @Test
+    @DisplayName("ADR 0052 (décision 1) : l'acteur d'une opération lisible du journal compte, même parti avant"
+            + " l'arrivée du lecteur ; pas une opération postérieure au départ du lecteur, ni pour un tiers")
+    void adr0052ReaderOfTheJournalReadsItsActors() {
+        UserId newcomer = store.person("arrivant");
+        UserId stranger = store.person("tiers");
+        store.befriend(friend, newcomer);
+        ConversationId group = groups.create(me, "Ski", Set.of(friend, other)).id();
+        groups.leave(other, group);
+        groups.leave(me, group);
+        groups.admit(friend, group, Set.of(newcomer));
+
+        assertThat(membership.readsActor(newcomer, me)).isTrue();
+        assertThat(membership.readsActor(other, me)).isTrue();
+        assertThat(membership.readsActor(other, friend)).isFalse();
+        assertThat(membership.readsActor(stranger, me)).isFalse();
+    }
 
     ConversationQueriesHandlerTest() {
         store.befriend(me, friend);
