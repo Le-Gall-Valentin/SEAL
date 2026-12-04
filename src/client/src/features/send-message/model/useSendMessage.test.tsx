@@ -92,6 +92,8 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
     loadAuthority: never,
     loadContact: () => Promise.resolve(undefined),
     updateContact: (_ownerId, _userId, change) => Promise.resolve(change(undefined)),
+    loadGroupHead: () => Promise.resolve(undefined),
+    advanceGroupHead: () => Promise.resolve(),
     close: () => undefined,
   }
   const wrapper = ({ children }: { children: ReactNode }) => (

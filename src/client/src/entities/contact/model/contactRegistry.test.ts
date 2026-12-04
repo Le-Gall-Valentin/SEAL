@@ -24,6 +24,8 @@ function memoryStore(): KeyStore & { readonly entries: Map<string, ContactEntry>
       entries.set(userId, next)
       return Promise.resolve(next)
     },
+    loadGroupHead: () => Promise.resolve(undefined),
+    advanceGroupHead: () => Promise.resolve(),
     close: () => undefined,
   }
 }

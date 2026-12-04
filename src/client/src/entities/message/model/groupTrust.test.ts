@@ -115,9 +115,9 @@ describe('trustedGroupOp (GRP-12, ADR 0051 décision 8, ADR 0052 décision 2)', 
     expect(observe).not.toHaveBeenCalled()
   })
 
-  it('ADR 0052 décision 2 : révoqué depuis, une clé changée met aussi le groupe en attente', async () => {
+  it('ADR 0053 décision 3 : révoqué depuis, une IK jamais vue d’un contact rencontré avant at rend l’opération non crue, pas une clé changée sans issue', async () => {
     expect(await trustedGroupOp(deps({ verdict: 'changed', listed: AT + 5_000 }).deps, op)).toBe(
-      'key_changed',
+      'untrusted',
     )
   })
 

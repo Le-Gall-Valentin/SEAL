@@ -32,7 +32,8 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
  *   (son identité d'avant KEY-34 ou KEY-12) ; sinon, c'est une substitution (comme un message de soi, ADR 0047
  *   décision 7) ;
  * - un autre, sous un certificat valide : sa clé s'observe dans le registre des contacts (KEY-50, KEY-51) ;
- * - un autre, sous un certificat révoqué depuis : sa clé se juge sans rien écrire ({@link ContactRegistry.compareHistoric}).
+ * - un autre, sous un certificat révoqué depuis : sa clé se juge sans rien écrire ({@link ContactRegistry.compareHistoric}) ;
+ *   une IK qu'il ne pouvait qu'avoir vue n'est pas crue (ADR 0053, décision 3).
  * Une lecture impossible pour l'instant (certificat ou CRL qui attend une action, AUTH-52 ; trousseau absent) rejette :
  * l'appelant réessaie après la prochaine action.
  */
@@ -64,9 +65,11 @@ export async function trustedGroupOp(
     const former = revokedAt !== null && op.at < keyring.createdAt
     return sameBytes(signer.ikPublic, keyring.identityPublicKey) || former ? 'trusted' : 'untrusted'
   }
-  const verdict =
-    revokedAt === null
-      ? await deps.contacts.observe(actor, signer)
-      : await deps.contacts.compareHistoric(actor, signer, op.at)
-  return verdict === 'changed' ? 'key_changed' : 'trusted'
+  if (revokedAt === null) {
+    return (await deps.contacts.observe(actor, signer)) === 'changed' ? 'key_changed' : 'trusted'
+  }
+  // ADR 0053 (décision 3) : une IK historique qu'aucun parcours ne peut faire accepter n'est pas crue.
+  return (await deps.contacts.compareHistoric(actor, signer, op.at)) === 'changed'
+    ? 'untrusted'
+    : 'trusted'
 }

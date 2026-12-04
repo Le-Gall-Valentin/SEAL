@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { ServedGroupOp } from '@/shared/crypto'
+import { type ServedGroupOp, servedGroupOpHash } from '@/shared/crypto'
 import { applyGroupOp, GroupChainError, replayGroup } from './groupChain'
 
 type Json = Record<string, unknown>
@@ -103,5 +103,40 @@ describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () =>
 
     await expect(replayGroup(at(600_000), conversation)).resolves.toHaveLength(2)
     await expect(replayGroup(at(600_001), conversation)).rejects.toMatchObject({ fault: 'chain' })
+  })
+
+  it('ADR 0053 décision 1 : CREATE est daté à 10 minutes au plus de l’identifiant UUIDv7 du groupe', async () => {
+    const [create] = chain
+    const conversation = create?.conversationId ?? ''
+    const dated = (offset: number) =>
+      [{ ...create, at: (create?.at ?? 0) + offset }] as ServedGroupOp[]
+
+    await expect(replayGroup(dated(600_000), conversation)).resolves.toHaveLength(1)
+    await expect(replayGroup(dated(-600_000), conversation)).resolves.toHaveLength(1)
+    await expect(replayGroup(dated(600_001), conversation)).rejects.toMatchObject({
+      fault: 'chain',
+    })
+    await expect(replayGroup(dated(-600_001), conversation)).rejects.toMatchObject({
+      fault: 'chain',
+    })
+  })
+
+  it('ADR 0053 décision 1 : aucune opération n’est antérieure à CREATE de plus de 10 minutes, même pas à pas', async () => {
+    const conversation = chain[0]?.conversationId ?? ''
+    const createdAt = chain[0]?.at ?? 0
+    // Chaque pas recule de 9 minutes : la règle des 10 minutes entre voisines laisserait passer. Les prevHash sont
+    // recalculés, pour que seule la date fasse refuser la chaîne.
+    const drifting: ServedGroupOp[] = []
+    for (const [index, op] of chain.slice(0, 3).entries()) {
+      const previous = drifting.at(-1)
+      drifting.push({
+        ...op,
+        at: createdAt - index * 540_000,
+        prevHash: previous === undefined ? op.prevHash : await servedGroupOpHash(previous),
+      })
+    }
+    await expect(replayGroup(drifting.slice(0, 2), conversation)).resolves.toHaveLength(2)
+
+    await expect(replayGroup(drifting, conversation)).rejects.toMatchObject({ fault: 'chain' })
   })
 })

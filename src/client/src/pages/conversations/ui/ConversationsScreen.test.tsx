@@ -47,6 +47,8 @@ const STORE: Parameters<typeof KeyStoreProvider>[0]['api'] = {
   loadAuthority: never,
   loadContact: () => Promise.resolve(undefined),
   updateContact: never,
+  loadGroupHead: () => Promise.resolve(undefined),
+  advanceGroupHead: () => Promise.resolve(),
   close: () => undefined,
 }
 const member = (

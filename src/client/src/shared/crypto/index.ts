@@ -35,6 +35,7 @@ export {
 } from './publication'
 export {
   type ContactEntry,
+  type GroupHead,
   type KeyStore,
   type ObservedKey,
   openKeyStore,

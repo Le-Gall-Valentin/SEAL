@@ -15,6 +15,7 @@ import {
   type GroupVerdict,
   markGroupOpsStale,
   readUpTo,
+  receptionHistory,
   useConversationMessages,
   useGroupJournal,
   useReceiptMarks,
@@ -78,7 +79,8 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   useEffect(() => {
     latestJournal.current = journal
   }, [journal])
-  const history = journal.state === 'verified' ? journal.history : null
+  // ADR 0053 (décision 2) : le journal cru juge l'étape 8, même pendant une relecture.
+  const history = receptionHistory(journal)
   const view = useMemo(
     () => ({
       id,

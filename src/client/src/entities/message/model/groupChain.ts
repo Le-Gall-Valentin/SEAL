@@ -133,10 +133,17 @@ export async function applyGroupOp(
  */
 const AT_BACKWARD_TOLERANCE = 10 * 60_000
 
+/** ADR 0053 (décision 1) : la date d'un UUIDv7, ses 48 premiers bits en millisecondes (RFC 9562). */
+function uuidV7Time(id: string): number {
+  return Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)
+}
+
 /**
  * GRP-12 : l'état après chaque opération d'une chaîne entière, depuis CREATE, pour la conversation `conversationId` :
- * le journal valide d'un autre groupe, servi pour celle-ci, est refusé, comme un `at` qui recule de plus de 10 minutes
- * (un serveur ne date pas librement l'opération qu'il ajouterait). Vide ou cassée, {@link GroupChainError}.
+ * le journal valide d'un autre groupe, servi pour celle-ci, est refusé. Un serveur ne date pas librement les
+ * opérations (ADR 0052 décision 2, ADR 0053 décision 1) : CREATE tombe à 10 minutes au plus de la date de l'identifiant
+ * du groupe, aucune opération n'est antérieure à CREATE de plus de 10 minutes, et `at` ne recule pas de plus de
+ * 10 minutes d'une opération à la suivante. Vide ou cassée, {@link GroupChainError}.
  */
 export async function replayGroup(
   ops: readonly ServedGroupOp[],
@@ -145,14 +152,21 @@ export async function replayGroup(
   if (ops.length === 0) {
     throw new GroupChainError('chain', 'journal vide : aucun CREATE')
   }
-  if (ops[0]?.conversationId.toLowerCase() !== conversationId.toLowerCase()) {
+  const create = ops[0]
+  if (create?.conversationId.toLowerCase() !== conversationId.toLowerCase()) {
     throw new GroupChainError('chain', 'journal d’une autre conversation')
+  }
+  if (Math.abs(create.at - uuidV7Time(conversationId)) > AT_BACKWARD_TOLERANCE) {
+    throw new GroupChainError('chain', 'CREATE daté loin de l’identifiant du groupe')
   }
   const states: GroupState[] = []
   let state: GroupState | null = null
   let previousAt: number | null = null
   for (const op of ops) {
-    if (previousAt !== null && op.at < previousAt - AT_BACKWARD_TOLERANCE) {
+    if (
+      op.at < create.at - AT_BACKWARD_TOLERANCE ||
+      (previousAt !== null && op.at < previousAt - AT_BACKWARD_TOLERANCE)
+    ) {
       throw new GroupChainError('chain', 'at qui recule de plus de 10 minutes')
     }
     previousAt = op.at

@@ -40,6 +40,8 @@ const STORE: KeyStore = {
   loadAuthority: never,
   loadContact: () => Promise.resolve(undefined),
   updateContact: never,
+  loadGroupHead: () => Promise.resolve(undefined),
+  advanceGroupHead: () => Promise.resolve(),
   close: () => undefined,
 }
 

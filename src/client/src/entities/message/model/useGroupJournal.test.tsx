@@ -17,7 +17,7 @@ vi.mock('@/shared/crypto', async (original) => ({
 
 const document = JSON.parse(await commands.readFile('../protocol/vectors/group-ops.json')) as {
   conversationId: string
-  chain: { fields: Record<string, unknown>; signature: string }[]
+  chain: { fields: Record<string, unknown>; signature: string; opHash: string }[]
 }
 
 const GROUP = document.conversationId
@@ -65,6 +65,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     expect(client.getQueryData(['group-verdict', GROUP])).toEqual({
       state: 'verified',
       members: expect.arrayContaining([CAROL, BOB]) as unknown,
+      seq: 6,
     })
     expect(result.current.state === 'verified' && result.current.history).toHaveLength(6)
   })
@@ -124,8 +125,13 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     const refresh = vi.fn(() => Promise.resolve())
     const { result } = await renderHook(() => useGroupJournal(phantom, ME, refresh), { wrapper })
 
-    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'server_list' })
+    await expect
+      .poll(() => result.current)
+      .toMatchObject({ state: 'compromised', reason: 'server_list' })
     expect(refresh).toHaveBeenCalledTimes(1)
+    // ADR 0053 (décision 2) : le journal, cru, juge toujours l'étape 8 ; le fantôme n'y figure pas.
+    const current = result.current
+    expect(current.state === 'compromised' && current.history).toHaveLength(6)
     // ADR 0052 (décision 5) : le panneau du groupe ne montre que les membres du journal, sans le fantôme.
     const standing = client.getQueryData<{ members: string[] }>(['group-verdict', GROUP])
     expect([...(standing?.members ?? [])].sort()).toEqual([BOB, CAROL].sort())
@@ -202,6 +208,30 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     })
 
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
+  })
+
+  it('ADR 0053 décision 1 : un journal vérifié retient sa tête ; un journal servi sans elle est cassé', async () => {
+    const opHash = document.chain[5]?.opHash ?? ''
+    const kept = setup([], { keyring: KEYRING, groupOps: new Map([[GROUP, CHAIN]]) })
+    const first = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
+      wrapper: kept.wrapper,
+    })
+    await expect.poll(() => first.result.current.state).toBe('verified')
+    await expect.poll(() => kept.groupHeads.get(GROUP)?.opHash).toBe(opHash)
+
+    const replaced = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN]]),
+      groupHeads: new Map([
+        [GROUP, { ownerId: ME, conversationId: GROUP, seq: 6, opHash: 'B'.repeat(43) }],
+      ]),
+    })
+    const second = await renderHook(() => useGroupJournal(VIEW, ME, () => Promise.resolve()), {
+      wrapper: replaced.wrapper,
+    })
+    await expect
+      .poll(() => second.result.current)
+      .toEqual({ state: 'compromised', reason: 'chain' })
   })
 
   it('KEY-51 (décision 8) : une clé d’acteur changée met le groupe en attente de son acceptation', async () => {

@@ -16,6 +16,8 @@ export function groupOpsKey(conversationId: string) {
 export interface GroupStanding {
   readonly state: 'pending' | 'verified' | 'key_changed' | 'compromised'
   readonly members: readonly string[] | null
+  /** ADR 0053 (décision 5) : le `seq` de la tête vérifiée, ou `null` hors du verdict « vérifié ». */
+  readonly seq: number | null
 }
 
 /** La clé du {@link GroupStanding} d'un groupe. */

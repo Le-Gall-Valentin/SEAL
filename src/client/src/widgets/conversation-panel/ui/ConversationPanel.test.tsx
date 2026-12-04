@@ -685,6 +685,16 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
   })
 
+  it('ADR 0053 décision 2 : pendant une relecture, le journal cru juge toujours l’étape 8 du fil', async () => {
+    const verified = VERIFIED.state === 'verified' ? VERIFIED.group : null
+    const history = verified === null ? [] : [verified]
+    fake.journal = { state: 'pending', history }
+    await show(GROUP)
+
+    const view = fake.calls.at(-1)?.[0] as { group?: { history: unknown } } | undefined
+    expect(view?.group?.history).toBe(history)
+  })
+
   it('ADR 0052 décision 3 : une clé d’acteur changée dans le journal bloque l’envoi jusqu’à son acceptation', async () => {
     fake.journal = { state: 'key_changed', userId: 'u1' }
     const { screen } = await show(GROUP)

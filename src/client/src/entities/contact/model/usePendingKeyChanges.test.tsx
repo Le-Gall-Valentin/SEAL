@@ -42,6 +42,8 @@ function setup(entries: Map<string, ContactEntry>) {
       entries.set(userId, next)
       return Promise.resolve(next)
     },
+    loadGroupHead: () => Promise.resolve(undefined),
+    advanceGroupHead: () => Promise.resolve(),
     close: () => undefined,
   }
   const client = new QueryClient()

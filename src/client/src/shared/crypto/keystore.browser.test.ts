@@ -207,6 +207,8 @@ describe('KEY-06 : certificat enregistré', () => {
       loadAuthority: () => Promise.resolve(undefined),
       loadContact: () => Promise.resolve(undefined),
       updateContact: () => Promise.reject(new Error('registre absent')),
+      loadGroupHead: () => Promise.resolve(undefined),
+      advanceGroupHead: () => Promise.resolve(),
       close: () => undefined,
     }
 
@@ -329,5 +331,37 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
 
     await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toBeUndefined()
     await expect(store.updateContact(USER_ID, OTHER_ID, () => entry)).resolves.toEqual(entry)
+  })
+})
+
+describe('GRP-13, ADR 0053 décision 1 : dernière tête vérifiée du journal de chaque groupe, par compte local', () => {
+  const GROUP = '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9'
+  const head = (seq: number) => ({
+    ownerId: USER_ID,
+    conversationId: GROUP,
+    seq,
+    opHash: String(seq).repeat(43).slice(0, 43),
+  })
+
+  it('ADR 0053 : une tête retenue se relit, ne recule jamais, et reste propre à son compte', async () => {
+    const store = await freshStore()
+
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toBeUndefined()
+    await store.advanceGroupHead(head(3))
+    await store.advanceGroupHead(head(2))
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(3))
+    await store.advanceGroupHead(head(5))
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(5))
+    await expect(store.loadGroupHead(OTHER_ID, GROUP)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0053 : la tête survit à la fermeture de la base, comme à un rechargement de la page', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const first = await freshStore(name)
+    await first.advanceGroupHead(head(4))
+    first.close()
+
+    const reopened = await freshStore(name)
+    await expect(reopened.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(4))
   })
 })

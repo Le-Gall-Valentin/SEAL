@@ -2,7 +2,8 @@
  * Trousseau de l'appareil dans IndexedDB (KEY-40, ADR 0027) : IndexedDB clone les CryptoKey sans les rendre
  * extractables ; un script injecté pourrait s'en servir, mais pas les exfiltrer. Trois magasins : la clé de l'Autorité
  * épinglée (KEY-11, une pour l'appareil), les trousseaux et les certificats, chacun sous l'identifiant de son compte ;
- * depuis la version 2, le registre des contacts (KEY-50, ADR 0043 point 11), qui ne garde que des clés publiques.
+ * depuis la version 2, le registre des contacts (KEY-50, ADR 0043 point 11), qui ne garde que des clés publiques ;
+ * depuis la version 4, la dernière tête vérifiée du journal de chaque groupe (GRP-13, ADR 0053).
  * L'épinglage et l'écriture d'un certificat restent internes : seuls leur contrôle (KEY-11) et leur vérification
  * (KEY-06) les appellent (ADR 0027, point 12).
  */
@@ -13,7 +14,7 @@ import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
 import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
 
 const DATABASE = 'seal'
-const VERSION = 3
+const VERSION = 4
 const AUTHORITY_KEY = 'ca'
 
 /** Certificat d'identité tel que reçu, avec la signature de l'Autorité (PROTOCOL.md, section 4.2). */
@@ -51,6 +52,17 @@ export interface ContactEntry extends ObservedKey {
   readonly formerIkPublics: readonly Uint8Array[]
 }
 
+/**
+ * GRP-13, ADR 0053 (décision 1) : la dernière opération vérifiée du journal d'un groupe, pour le compte `ownerId`. Un
+ * journal relu doit la contenir : un serveur ne remplace pas un journal déjà vérifié.
+ */
+export interface GroupHead {
+  readonly ownerId: string
+  readonly conversationId: string
+  readonly seq: number
+  readonly opHash: string
+}
+
 interface SealDatabase extends DBSchema {
   authority: { key: string; value: { readonly publicKey: Uint8Array<ArrayBuffer> } }
   keyrings: { key: string; value: StoredKeyring }
@@ -59,6 +71,7 @@ interface SealDatabase extends DBSchema {
     value: { readonly userId: string; readonly certificate: StoredCertificate }
   }
   contacts: { key: [string, string]; value: ContactEntry }
+  groupHeads: { key: [string, string]; value: GroupHead }
 }
 
 export interface KeyStore {
@@ -80,6 +93,10 @@ export interface KeyStore {
     userId: string,
     change: (current: ContactEntry | undefined) => ContactEntry,
   ): Promise<ContactEntry>
+  /** ADR 0053 (décision 1) : la dernière tête vérifiée du journal de ce groupe pour `ownerId`, ou rien. */
+  loadGroupHead(ownerId: string, conversationId: string): Promise<GroupHead | undefined>
+  /** ADR 0053 (décision 1) : retient `head` si elle est plus loin que la tête retenue ; jamais en arrière. */
+  advanceGroupHead(head: GroupHead): Promise<void>
   close(): void
 }
 
@@ -101,6 +118,9 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
           db.deleteObjectStore('contacts')
         }
         db.createObjectStore('contacts', { keyPath: ['ownerId', 'userId'] })
+      }
+      if (oldVersion < 4) {
+        db.createObjectStore('groupHeads', { keyPath: ['ownerId', 'conversationId'] })
       }
     },
   })
@@ -142,6 +162,18 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
     },
     async loadContact(ownerId, userId) {
       return database.get('contacts', [ownerId, userId])
+    },
+    async loadGroupHead(ownerId, conversationId) {
+      return database.get('groupHeads', [ownerId, conversationId.toLowerCase()])
+    },
+    async advanceGroupHead(head) {
+      const transaction = database.transaction('groupHeads', 'readwrite')
+      const key: [string, string] = [head.ownerId, head.conversationId.toLowerCase()]
+      const current = await transaction.store.get(key)
+      if (current === undefined || head.seq > current.seq) {
+        await transaction.store.put({ ...head, conversationId: key[1] })
+      }
+      await transaction.done
     },
     async updateContact(ownerId, userId, change) {
       const transaction = database.transaction('contacts', 'readwrite')

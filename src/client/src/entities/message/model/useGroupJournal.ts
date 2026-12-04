@@ -6,7 +6,8 @@ import type { Member } from '@/entities/conversation/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import type { ServedGroupOp } from '@/shared/crypto'
 import { useMountedActivityGate } from '@/shared/lib'
-import { GroupChainError, type GroupChainFault, type GroupState, replayGroup } from './groupChain'
+import type { GroupChainFault, GroupState } from './groupChain'
+import { judgeJournal } from './groupJudgement'
 import { type GroupStanding, groupOpsKey, groupVerdictKey, readGroupOps } from './groupOpsCache'
 import { type GroupOpTrust, trustedGroupOp } from './groupTrust'
 import { matchesServerView } from './groupView'
@@ -22,13 +23,15 @@ export interface GroupView {
 
 /**
  * GRP-12, GRP-13, ADR 0051 (décisions 8 et 9) : ce que le journal signé établit d'un groupe.
- * - `pending` : lecture ou vérification en cours, ou en attente d'une action (AUTH-52) ;
+ * - `pending` : lecture, vérification ou relecture en cours, ou en attente d'une action (AUTH-52) ;
  * - `verified` : la chaîne entière se vérifie et la vue du serveur la redonne ;
  * - `key_changed` : un acteur a signé par une clé autre que celle du registre (KEY-51), à accepter ;
  * - `compromised` : signature, forme, chaînage, droit ou liste du serveur différente.
+ * ADR 0053 (décision 2) : en attente ou contredit par la seule liste du serveur, `history` garde le journal cru, qui
+ * continue de juger l'étape 8 de 7.7.
  */
 export type GroupVerdict =
-  | { readonly state: 'pending' }
+  | { readonly state: 'pending'; readonly history?: readonly GroupState[] }
   | {
       readonly state: 'verified'
       readonly group: GroupState
@@ -39,7 +42,25 @@ export type GroupVerdict =
   | {
       readonly state: 'compromised'
       readonly reason: GroupChainFault | 'signature' | 'server_list'
+      readonly history?: readonly GroupState[]
     }
+
+/**
+ * CDC 7.7 étape 8, ADR 0053 (décision 2) : l'historique qui juge les destinataires d'un message de groupe : celui du
+ * journal vérifié, ou du dernier journal cru pendant une relecture ou face à une liste du serveur différente ; sinon
+ * rien, et les messages attendent.
+ */
+export function receptionHistory(verdict: GroupVerdict): readonly GroupState[] | null {
+  switch (verdict.state) {
+    case 'verified':
+      return verdict.history
+    case 'pending':
+    case 'compromised':
+      return verdict.history ?? null
+    case 'key_changed':
+      return null
+  }
+}
 
 const PENDING: GroupVerdict = { state: 'pending' }
 
@@ -71,14 +92,19 @@ function signatureOf(view: GroupView): string {
   return `${members}|${view.name ?? ''}`
 }
 
+/** Deux verdicts égaux pour l'écran : même état, même raison, même acteur, même fin d'historique. */
 function sameVerdict(left: GroupVerdict, right: GroupVerdict): boolean {
-  if (left.state !== right.state) {
-    return false
+  const fingerprint = (verdict: GroupVerdict) => {
+    const history = receptionHistory(verdict)
+    return JSON.stringify([
+      verdict.state,
+      verdict.state === 'compromised' ? verdict.reason : null,
+      verdict.state === 'key_changed' ? verdict.userId : null,
+      history?.length ?? null,
+      history?.at(-1)?.opHash ?? null,
+    ])
   }
-  if (left.state === 'verified' && right.state === 'verified') {
-    return left.group.opHash === right.group.opHash
-  }
-  return JSON.stringify(left) === JSON.stringify(right)
+  return fingerprint(left) === fingerprint(right)
 }
 
 /**
@@ -132,6 +158,8 @@ export function useGroupJournal(
   const rechecked = useRef(new Set<string>())
   // La garde ne garde qu'une tâche par clé : seul l'écart de la dernière relecture planifiée est « en cours ».
   const rechecking = useRef<string | null>(null)
+  // ADR 0053 (décision 2) : le dernier journal cru, qui juge l'étape 8 pendant une attente.
+  const lastTrusted = useRef<readonly GroupState[] | null>(null)
   const retries = useRef(0)
 
   useEffect(() => {
@@ -139,39 +167,25 @@ export function useGroupJournal(
       return
     }
     const run = { cancelled: false }
-    const deps = { me, store, contacts, ...sources }
-    // ADR 0052 (décision 5) : les membres que le journal établit quand il se rejoue, pour le panneau du groupe.
-    let members: readonly string[] | null = null
+    const trustDeps = { me, store, contacts, ...sources }
 
-    const judge = async (chain: readonly ServedGroupOp[]): Promise<GroupVerdict> => {
-      for (const op of chain) {
-        // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge ; une nouvelle
-        // CRL aussi (KEY-14, ADR 0052 décision 6). GRP-13 : la clé couvre tous les champs : une opération resservie
-        // modifiée sous la même signature est revérifiée.
-        const key = `${String(version)}:${String(crl)}:${opKey(op)}`
-        let trust = trusts.current.get(key)
-        if (trust === undefined) {
-          trust = await trustedGroupOp(deps, op)
-          trusts.current.set(key, trust)
-        }
-        if (trust === 'untrusted') {
-          return { state: 'compromised', reason: 'signature' }
-        }
-        if (trust === 'key_changed') {
-          return { state: 'key_changed', userId: op.actorId.toLowerCase() }
-        }
+    const trust = async (op: ServedGroupOp): Promise<GroupOpTrust> => {
+      // KEY-51 : une acceptation de clé change la version du registre, et chaque opération se rejuge ; une nouvelle
+      // CRL aussi (KEY-14, ADR 0052 décision 6). GRP-13 : la clé couvre tous les champs : une opération resservie
+      // modifiée sous la même signature est revérifiée.
+      const key = `${String(version)}:${String(crl)}:${opKey(op)}`
+      const known = trusts.current.get(key)
+      if (known !== undefined) {
+        return known
       }
-      let history: readonly GroupState[]
-      try {
-        history = await replayGroup(chain, id)
-      } catch (error) {
-        if (error instanceof GroupChainError) {
-          return { state: 'compromised', reason: error.fault }
-        }
-        throw error
-      }
+      const judged = await trustedGroupOp(trustDeps, op)
+      trusts.current.set(key, judged)
+      return judged
+    }
+
+    /** GRP-13 : le journal cru, confronté à la vue du serveur. */
+    const compare = (history: readonly GroupState[]): GroupVerdict => {
       const group = history.at(-1)
-      members = group === undefined ? null : [...group.arrivals.keys()]
       if (group !== undefined && matchesServerView(group, view)) {
         return { state: 'verified', group, history }
       }
@@ -181,10 +195,10 @@ export function useGroupJournal(
       // par une autre (même clé de la garde) ne bloque rien : son écart, revu, se replanifie.
       const mismatch = `${group?.opHash ?? ''}|${signatureOf(view)}`
       if (rechecked.current.has(mismatch)) {
-        return { state: 'compromised', reason: 'server_list' }
+        return { state: 'compromised', reason: 'server_list', history }
       }
       if (run.cancelled || rechecking.current === mismatch) {
-        return PENDING
+        return { state: 'pending', history }
       }
       rechecking.current = mismatch
       gate.run(`group-recheck:${id}`, () => {
@@ -203,33 +217,60 @@ export function useGroupJournal(
           setAttempt((value) => value + 1)
         })
       })
-      return PENDING
+      return { state: 'pending', history }
     }
 
     void (async () => {
       let next: GroupVerdict
+      let trusted: readonly GroupState[] | null = null
       let waiting = false
       try {
-        next = await judge(data)
+        const head = await store.loadGroupHead(me, id)
+        const judged = await judgeJournal({ trust, conversationId: id, head }, data)
+        if (judged.kind === 'trusted') {
+          trusted = judged.history
+          next = compare(judged.history)
+        } else if (judged.kind === 'key_changed') {
+          next = { state: 'key_changed', userId: judged.userId }
+        } else {
+          next = { state: 'compromised', reason: judged.reason }
+        }
       } catch {
-        // AUTH-52, A10 : certificat ou CRL qui attend une action, ou panne : en attente, rejugé après l'action.
-        next = PENDING
+        // AUTH-52, A10 : certificat ou CRL qui attend une action, ou panne : en attente, rejugé après l'action ; le
+        // dernier journal cru continue de juger les messages (ADR 0053, décision 2).
+        next =
+          lastTrusted.current === null
+            ? PENDING
+            : { state: 'pending', history: lastTrusted.current }
         waiting = true
       }
       if (run.cancelled) {
         return
       }
+      if (trusted !== null) {
+        lastTrusted.current = trusted
+      }
+      if (next.state === 'verified') {
+        // ADR 0053 (décision 1) : la tête vérifiée, retenue par le trousseau, borne tout journal servi ensuite.
+        void store
+          .advanceGroupHead({
+            ownerId: me,
+            conversationId: id,
+            seq: next.group.seq,
+            opHash: next.group.opHash,
+          })
+          .catch(() => undefined)
+      }
       setVerdict((current) => (sameVerdict(current, next) ? current : next))
       // GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5) : le verdict et les membres du journal, pour l'aperçu de
-      // la liste et le panneau du groupe (sans relire le journal, AUTH-52). Des membres seulement d'un journal qui se
-      // rejoue : vérifié, ou contredit par la liste du serveur.
+      // la liste et le panneau du groupe (sans relire le journal, AUTH-52). Des membres seulement d'un journal cru
+      // et jugé : vérifié, ou contredit par la liste du serveur. `seq`, la tête vérifiée, pour le signataire.
+      const settled =
+        next.state === 'verified' || (next.state === 'compromised' && next.reason === 'server_list')
       const standing: GroupStanding = {
         state: next.state,
-        members:
-          next.state === 'verified' ||
-          (next.state === 'compromised' && next.reason === 'server_list')
-            ? members
-            : null,
+        members: settled && trusted !== null ? [...(trusted.at(-1)?.arrivals.keys() ?? [])] : null,
+        seq: next.state === 'verified' ? next.group.seq : null,
       }
       client.setQueryData(groupVerdictKey(id), standing)
       if (!waiting) {
