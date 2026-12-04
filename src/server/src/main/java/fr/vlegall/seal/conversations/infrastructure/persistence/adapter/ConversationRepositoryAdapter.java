@@ -94,11 +94,6 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     }
 
     @Override
-    public ConversationId nextId() {
-        return new ConversationId(jdbc.sql("SELECT uuidv7()").query(UUID.class).single());
-    }
-
-    @Override
     public boolean createDirect(DirectKey key, UserId a, UserId b, Instant at) {
         boolean created = jdbc.sql(CREATE_DIRECT)
                         .param("key", key.value())

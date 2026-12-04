@@ -140,7 +140,10 @@ public class ConversationsController {
                 user, new ConversationId(id), new UserId(userId), body.op().toSignature());
     }
 
-    /** GRP-03, GRP-10 : 204, par l'opération LEAVE signée ; sans administrateur, le plus ancien le devient. */
+    /**
+     * GRP-03, GRP-10 : 204, par l'opération LEAVE signée ; sans administrateur, le membre arrivé au plus petit seq du
+     * journal le devient (ADR 0051, décision 6).
+     */
     @PostMapping("/{id}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@CurrentUser UserId user, @PathVariable UUID id, @Valid @RequestBody SignedOpBody body) {

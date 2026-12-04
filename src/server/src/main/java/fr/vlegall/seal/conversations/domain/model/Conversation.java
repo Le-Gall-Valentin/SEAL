@@ -3,7 +3,6 @@ package fr.vlegall.seal.conversations.domain.model;
 import fr.vlegall.seal.common.UserId;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,10 +27,6 @@ public record Conversation(
 
     /** GRP-01 : arrivants d'une seule requête au plus, l'appelant étant déjà membre. */
     public static final int MAX_NEWCOMERS = MAX_MEMBERS - 1;
-
-    /** ADR 0039 (point 4) : le plus tôt arrivé, puis le plus petit identifiant. */
-    private static final Comparator<Member> SENIORITY =
-            Comparator.comparing(Member::joinedAt).thenComparing(Member::user, UserId.POSTGRES_ORDER);
 
     public Conversation {
         Objects.requireNonNull(id, "id");
@@ -80,7 +75,10 @@ public record Conversation(
         }
     }
 
-    /** GRP-03 : tout membre ajoute des arrivants ; un membre actif est ignoré ; 50 membres actifs au plus. */
+    /**
+     * GRP-03 : tout membre ajoute des arrivants ; 50 membres actifs au plus. Un membre déjà actif ne s'ajoute pas deux
+     * fois ; l'opération signée qui en nomme un est refusée avant (ADR 0051, {@link GroupJournal}).
+     */
     public Conversation join(UserId adder, Set<UserId> newcomers, Instant at) {
         ensureGroup();
         ensureMember(adder);
@@ -105,11 +103,6 @@ public record Conversation(
             throw new ConversationException.NotAMember();
         }
         return with(name, without(target));
-    }
-
-    /** GRP-03 : tout membre peut partir ; sans administrateur, le plus ancien le devient (ADR 0039, point 4). */
-    public Conversation depart(UserId member) {
-        return depart(member, without(member).stream().min(SENIORITY).map(Member::user));
     }
 
     /**

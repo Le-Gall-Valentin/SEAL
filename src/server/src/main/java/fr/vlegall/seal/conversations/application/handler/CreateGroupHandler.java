@@ -2,6 +2,7 @@ package fr.vlegall.seal.conversations.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.common.Uuid7;
 import fr.vlegall.seal.conversations.application.port.in.CreateGroupUseCase;
 import fr.vlegall.seal.conversations.domain.model.Conversation;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
@@ -12,7 +13,6 @@ import fr.vlegall.seal.conversations.domain.model.GroupOpSignature;
 import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -70,11 +70,7 @@ public class CreateGroupHandler implements CreateGroupUseCase {
 
     /** ADR 0051, décision 1 : un UUIDv7 daté à moins de 5 minutes de l'horloge du serveur, comme MSG-25. */
     private static void requireFreshV7(ConversationId id, Instant now) {
-        if (id.value().version() != 7) {
-            throw new ConversationException.InvalidOp();
-        }
-        Instant stamped = Instant.ofEpochMilli(id.value().getMostSignificantBits() >>> 16);
-        if (Duration.between(stamped, now).abs().compareTo(GroupOps.CLOCK_TOLERANCE) > 0) {
+        if (!Uuid7.isV7(id.value()) || !Uuid7.isFresh(id.value(), now, GroupOps.CLOCK_TOLERANCE)) {
             throw new ConversationException.InvalidOp();
         }
     }

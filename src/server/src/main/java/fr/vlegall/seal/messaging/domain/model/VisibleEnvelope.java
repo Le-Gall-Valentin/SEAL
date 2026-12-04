@@ -1,5 +1,6 @@
 package fr.vlegall.seal.messaging.domain.model;
 
+import fr.vlegall.seal.common.Uuid7;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -70,15 +71,14 @@ public record VisibleEnvelope(
 
     /** MSG-25 : la date du messageId est à moins de 5 minutes de l'horloge du serveur, avant comme après. */
     public void requireFresh(Instant now) {
-        Instant minted = mintedAt();
-        if (!minted.isAfter(now.minus(CLOCK_TOLERANCE)) || !minted.isBefore(now.plus(CLOCK_TOLERANCE))) {
+        if (!Uuid7.isFresh(messageId, now, CLOCK_TOLERANCE)) {
             throw new MessageException.Invalid();
         }
     }
 
     /** Date d'un UUIDv7 : ses 48 premiers bits, en millisecondes Unix (RFC 9562). */
     public Instant mintedAt() {
-        return Instant.ofEpochMilli(messageId.getMostSignificantBits() >>> 16);
+        return Uuid7.mintedAt(messageId);
     }
 
     /** Les destinataires des encapsulations, distincts, sans ordre. */

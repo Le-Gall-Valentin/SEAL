@@ -92,12 +92,8 @@ public class GroupOps {
         if (!Ed25519.verify(ik, op.encode(), signature.signature())) {
             throw new ConversationException.InvalidSignature();
         }
-        SignedGroupOp signed;
-        try {
-            signed = new SignedGroupOp(op, signature.signature());
-        } catch (IllegalArgumentException malformed) {
-            throw new ConversationException.InvalidSignature();
-        }
+        // Ed25519.verify refuse déjà une signature qui n'a pas 64 octets : la construction ne peut plus échouer.
+        SignedGroupOp signed = new SignedGroupOp(op, signature.signature());
         List<SignedGroupOp> chain = journal.chain(id);
         if (chain.isEmpty()) {
             if (type != GroupOpType.CREATE) {

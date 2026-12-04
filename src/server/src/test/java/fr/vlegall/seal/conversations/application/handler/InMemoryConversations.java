@@ -104,6 +104,11 @@ final class InMemoryConversations {
         revoked.add(user);
     }
 
+    /** ADR 0051 (décision 7) : un groupe dont le journal a disparu, comme ceux qu'a supprimés la migration V8. */
+    void dropJournal(ConversationId group) {
+        journals.remove(group);
+    }
+
     List<SignedGroupOp> journal(ConversationId group) {
         return List.copyOf(journals.getOrDefault(group, List.of()));
     }
@@ -217,16 +222,11 @@ final class InMemoryConversations {
     ConversationRepository repository() {
         return new ConversationRepository() {
             @Override
-            public ConversationId nextId() {
-                return new ConversationId(new UUID(0L, next++));
-            }
-
-            @Override
             public boolean createDirect(DirectKey key, UserId a, UserId b, Instant at) {
                 if (directs.containsKey(key)) {
                     return false;
                 }
-                ConversationId id = nextId();
+                ConversationId id = new ConversationId(new UUID(0L, next++));
                 byId.put(id, TestConversations.direct(id, a, b, at));
                 directs.put(key, id);
                 return true;

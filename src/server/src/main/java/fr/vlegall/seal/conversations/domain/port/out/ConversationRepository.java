@@ -16,9 +16,6 @@ import java.util.Set;
 /** Conversations et membres ({@code conversations}, {@code conversation_members}, ADR 0039). */
 public interface ConversationRepository {
 
-    /** Identifiant UUIDv7 d'une conversation à créer. */
-    ConversationId nextId();
-
     /** CNV-01 : crée la directe de la paire et ses deux membres si elle n'existe pas ; vrai si cet appel l'a créée. */
     boolean createDirect(DirectKey key, UserId a, UserId b, Instant at);
 

@@ -14,6 +14,7 @@ import fr.vlegall.seal.conversations.domain.port.out.MessageHistoryPort;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -77,7 +78,7 @@ class ConversationMessagesHandlerTest {
         assertThatThrownBy(() -> handler.page(mallory, id, OptionalLong.empty(), OptionalLong.empty(), 50))
                 .isInstanceOf(ConversationException.NotFound.class);
         assertThatThrownBy(() -> handler.page(
-                        alice, store.repository().nextId(), OptionalLong.empty(), OptionalLong.empty(), 50))
+                        alice, new ConversationId(UUID.randomUUID()), OptionalLong.empty(), OptionalLong.empty(), 50))
                 .isInstanceOf(ConversationException.NotFound.class);
         assertThat(calls).isEmpty();
     }
