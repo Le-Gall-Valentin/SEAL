@@ -1,6 +1,5 @@
 package fr.vlegall.seal.common;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -20,9 +19,8 @@ public final class Uuid7 {
         return Instant.ofEpochMilli(id.getMostSignificantBits() >>> 16);
     }
 
-    /** Daté strictement à moins de {@code tolerance} de {@code now}, avant comme après. */
-    public static boolean isFresh(UUID id, Instant now, Duration tolerance) {
-        Instant minted = mintedAt(id);
-        return minted.isAfter(now.minus(tolerance)) && minted.isBefore(now.plus(tolerance));
+    /** MSG-25, ADR 0053 (décision 12) : daté selon {@link ClientClock}. */
+    public static boolean isFresh(UUID id, Instant now) {
+        return ClientClock.isFresh(mintedAt(id), now);
     }
 }

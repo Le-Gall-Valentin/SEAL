@@ -1,6 +1,7 @@
 package fr.vlegall.seal.messaging.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
+import fr.vlegall.seal.common.ClientClock;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.messaging.application.EnvelopeReader;
@@ -9,14 +10,12 @@ import fr.vlegall.seal.messaging.domain.model.MessageException;
 import fr.vlegall.seal.messaging.domain.model.Receipt;
 import fr.vlegall.seal.messaging.domain.model.ReceiptKind;
 import fr.vlegall.seal.messaging.domain.model.SignedReceipt;
-import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
 import fr.vlegall.seal.messaging.domain.port.out.ReadReceiptPolicyPort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptCertificatePort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptNotificationPort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptRepository;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -109,8 +108,7 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
         /** Les contrôles de NR-05, dans l'ordre ; rend l'émetteur du message accusé. */
         UUID verify(SignedReceipt signed) {
             Receipt receipt = signed.receipt();
-            if (!receipt.recipientId().equals(recipient.value())
-                    || Duration.between(receipt.at(), now).abs().compareTo(VisibleEnvelope.CLOCK_TOLERANCE) > 0) {
+            if (!receipt.recipientId().equals(recipient.value()) || !ClientClock.isFresh(receipt.at(), now)) {
                 throw new MessageException.Invalid();
             }
             Accused accused = messagesRead.computeIfAbsent(receipt.messageId(), this::accused);

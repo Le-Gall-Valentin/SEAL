@@ -70,6 +70,15 @@ class GroupOpsTest {
     }
 
     @Test
+    @DisplayName("MSG-25, ADR 0053 (décision 12) : un at à exactement 5 minutes de l'horloge du serveur est refusé")
+    void adr0053ExactlyFiveMinutesIsRefused() {
+        GroupOpSignature edge = store.sign(alice, group, GroupOpType.CREATE, both(), "Ski", Duration.ofMinutes(5));
+
+        assertThatThrownBy(() -> ops.verify(group, alice, GroupOpType.CREATE, both(), "Ski", edge))
+                .isInstanceOf(ConversationException.InvalidOp.class);
+    }
+
+    @Test
     @DisplayName("GRP-10 : certificat inconnu, KEY_NOT_FOUND ; révoqué, CERTIFICATE_REVOKED")
     void grp10CertificateMustBeTheActorsCurrentOne() {
         GroupOpSignature signed = store.sign(alice, group, GroupOpType.CREATE, both(), "Ski");

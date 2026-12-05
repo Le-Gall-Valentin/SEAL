@@ -1,7 +1,6 @@
 package fr.vlegall.seal.messaging.domain.model;
 
 import fr.vlegall.seal.common.Uuid7;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -36,8 +35,6 @@ public record VisibleEnvelope(
     public static final int MAX_CIPHERTEXT_BYTES = 24 * 1024;
     /** MSG-21 : 50 encapsulations au plus, une par membre. */
     public static final int MAX_WRAPS = 50;
-    /** MSG-25 : écart admis entre la date du messageId et l'horloge du serveur. */
-    public static final Duration CLOCK_TOLERANCE = Duration.ofMinutes(5);
 
     private static final int UUID_V7 = 7;
     private static final int RFC_9562_VARIANT = 2;
@@ -71,7 +68,7 @@ public record VisibleEnvelope(
 
     /** MSG-25 : la date du messageId est à moins de 5 minutes de l'horloge du serveur, avant comme après. */
     public void requireFresh(Instant now) {
-        if (!Uuid7.isFresh(messageId, now, CLOCK_TOLERANCE)) {
+        if (!Uuid7.isFresh(messageId, now)) {
             throw new MessageException.Invalid();
         }
     }

@@ -70,7 +70,7 @@ public class CreateGroupHandler implements CreateGroupUseCase {
 
     /** ADR 0051, décision 1 : un UUIDv7 daté à moins de 5 minutes de l'horloge du serveur, comme MSG-25. */
     private static void requireFreshV7(ConversationId id, Instant now) {
-        if (!Uuid7.isV7(id.value()) || !Uuid7.isFresh(id.value(), now, GroupOps.CLOCK_TOLERANCE)) {
+        if (!Uuid7.isV7(id.value()) || !Uuid7.isFresh(id.value(), now)) {
             throw new ConversationException.InvalidOp();
         }
     }

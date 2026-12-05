@@ -22,14 +22,10 @@ class Uuid7Test {
     @DisplayName("MSG-25 : la date tient dans les 48 premiers bits ; strictement moins de 5 minutes, avant comme après")
     void msg25FreshnessIsStrict() {
         assertThat(Uuid7.mintedAt(minted(NOW))).isEqualTo(NOW);
-        assertThat(Uuid7.isFresh(minted(NOW.minusSeconds(299)), NOW, FIVE_MINUTES))
-                .isTrue();
-        assertThat(Uuid7.isFresh(minted(NOW.plusSeconds(299)), NOW, FIVE_MINUTES))
-                .isTrue();
-        assertThat(Uuid7.isFresh(minted(NOW.minus(FIVE_MINUTES)), NOW, FIVE_MINUTES))
-                .isFalse();
-        assertThat(Uuid7.isFresh(minted(NOW.plus(FIVE_MINUTES)), NOW, FIVE_MINUTES))
-                .isFalse();
+        assertThat(Uuid7.isFresh(minted(NOW.minusSeconds(299)), NOW)).isTrue();
+        assertThat(Uuid7.isFresh(minted(NOW.plusSeconds(299)), NOW)).isTrue();
+        assertThat(Uuid7.isFresh(minted(NOW.minus(FIVE_MINUTES)), NOW)).isFalse();
+        assertThat(Uuid7.isFresh(minted(NOW.plus(FIVE_MINUTES)), NOW)).isFalse();
     }
 
     @Test

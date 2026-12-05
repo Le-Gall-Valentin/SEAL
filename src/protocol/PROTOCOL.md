@@ -727,8 +727,9 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
 - `receipt.send` porte de 1 à 50 accusés ; le destinataire est le compte de la session, jamais un champ de la trame.
   `at` est en ISO 8601 à la milliseconde, les octets en base64url.
 - Le serveur contrôle chaque accusé, puis refuse la trame entière au premier écart :
-  - `at` à plus de 5 minutes de son horloge ou antérieur à l'arrivée du message, accusé de son propre message, même
-    message et type accusés deux fois dans le lot, champ mal formé : `VALIDATION_FAILED` ;
+  - `at` à 5 minutes ou plus de son horloge (borne stricte de MSG-25, ADR 0053) ou antérieur à l'arrivée du message,
+    accusé de son propre message, même message et type accusés deux fois dans le lot, champ mal formé :
+    `VALIDATION_FAILED` ;
   - message inconnu, d'une autre conversation, ou dont le compte n'est pas destinataire de l'enveloppe : `NOT_FOUND` ;
   - READ d'un compte qui a désactivé les accusés de lecture (ACC-06) : `FORBIDDEN` ;
   - certificat qui n'est pas un certificat courant du compte : `KEY_NOT_FOUND`, ou `CERTIFICATE_REVOKED` s'il est

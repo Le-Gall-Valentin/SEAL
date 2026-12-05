@@ -1,6 +1,7 @@
 package fr.vlegall.seal.conversations.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
+import fr.vlegall.seal.common.ClientClock;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
@@ -15,7 +16,6 @@ import fr.vlegall.seal.conversations.domain.port.out.GroupOpNotificationPort;
 import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
 import fr.vlegall.seal.crypto.Ed25519;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -30,9 +30,6 @@ import java.util.Set;
  */
 @ApplicationService
 public class GroupOps {
-
-    /** Comme {@code messageId} (MSG-25) : 5 minutes d'écart au plus avec l'horloge du serveur. */
-    static final Duration CLOCK_TOLERANCE = Duration.ofMinutes(5);
 
     private final GroupOpRepository journal;
     private final ActorCertificatePort certificates;
@@ -80,7 +77,8 @@ public class GroupOps {
             throw new ConversationException.InvalidOp();
         }
         Instant now = clock.instant();
-        if (Duration.between(op.at(), now).abs().compareTo(CLOCK_TOLERANCE) > 0) {
+        // MSG-25, ADR 0053 (décision 12) : comme messageId, strictement à moins de 5 minutes de l'horloge du serveur.
+        if (!ClientClock.isFresh(op.at(), now)) {
             throw new ConversationException.InvalidOp();
         }
         byte[] serial = op.actorCertSerial();
