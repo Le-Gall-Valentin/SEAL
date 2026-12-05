@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { GroupState } from './groupChain'
 import type { ContactRegistry } from '@/entities/contact/@x/message'
 import type { Keyring, KeyStore, OpenedMessage } from '@/shared/crypto'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
@@ -41,6 +42,7 @@ function verified(
     sentAt?: number
     recipientIds?: string[]
     conversationId?: string
+    groupSeq?: number
   } = {},
 ): Extract<OpenedMessage, { readonly status: 'verified' | 'recipients_mismatch' }> {
   return {
@@ -55,7 +57,7 @@ function verified(
       conversationType: 2,
       sentAt: overrides.sentAt ?? RECEIVED,
       senderSeq,
-      groupSeq: 0,
+      groupSeq: overrides.groupSeq ?? 0,
       salt: new Uint8Array(16),
       recipientIds: overrides.recipientIds ?? [ME, BOB],
       contentType: 'text/plain',
@@ -83,6 +85,7 @@ function deps(
     load: () => Promise.resolve(undefined),
     observe,
     compare,
+    compareHistoric: () => Promise.resolve('known'),
     accept: () => Promise.resolve(false),
     sendBlocked: () => Promise.resolve(false),
   }
@@ -382,5 +385,38 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
 
     expect(entry.opened).toBe('integrity_failed')
     expect(certificate).not.toHaveBeenCalled()
+  })
+})
+
+describe('entities/message : étape 8 d’un message de groupe, par le journal signé (GRP-12, ADR 0051)', () => {
+  const state = (seq: number, members: readonly string[]): GroupState => ({
+    conversationId: CONV,
+    seq,
+    opHash: 'A'.repeat(43),
+    arrivals: new Map(members.map((member) => [member, 1])),
+    admin: BOB,
+    name: 'Ski',
+  })
+  const GROUP_VIEW = { ...VIEW, group: { history: [state(1, [ME, BOB])] } }
+
+  it('GRP-12 : des destinataires égaux aux membres du journal à groupSeq donnent verified, quelles que soient les périodes', async () => {
+    const entry = await openEntry(deps(verified(1, { groupSeq: 1 })), item(1), CONV)
+
+    expect(present([entry], { ...GROUP_VIEW, memberships: [] })[0]?.status).toBe('verified')
+  })
+
+  it('ADR 0051 (décision 9) : groupSeq 0 en groupe donne recipients_mismatch', async () => {
+    const entry = await openEntry(deps(verified(1, { groupSeq: 0 })), item(1), CONV)
+
+    expect(present([entry], GROUP_VIEW)[0]?.status).toBe('recipients_mismatch')
+  })
+
+  it('ADR 0051 (décision 9) : tant que le journal n’est pas vérifié, le message attend (échec fermé)', async () => {
+    const entry = await openEntry(deps(verified(1, { groupSeq: 1 })), item(1), CONV)
+
+    expect(present([entry], { ...VIEW, group: { history: null } })[0]).toMatchObject({
+      status: 'pending',
+      body: null,
+    })
   })
 })

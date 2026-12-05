@@ -13,6 +13,15 @@ const { renameGroupApi } = await import('./renameGroupApi')
 
 const ID = '0193a1b2-0000-7000-8000-000000000003'
 
+/** GRP-10 : une opération signée, opaque pour l'adaptateur, qui la transmet telle quelle (ADR 0051). */
+const OP = {
+  seq: 2,
+  prevHash: 'A'.repeat(43),
+  actorCertSerial: 'A'.repeat(22),
+  at: '2026-12-03T10:00:00.000Z',
+  signature: 'A'.repeat(86),
+}
+
 describe('features/rename-group : adaptateur du renommage (GRP-03)', () => {
   afterEach(() => {
     vi.resetAllMocks()
@@ -42,11 +51,12 @@ describe('features/rename-group : adaptateur du renommage (GRP-03)', () => {
     const group = await renameGroupApi.rename(
       ID,
       `E${String.fromCodePoint(0x301)}te${String.fromCodePoint(0x301)}`,
+      OP,
     )
 
     expect(request).toHaveBeenCalledWith(`/api/v1/conversations/${ID}`, expect.anything(), {
       method: 'PATCH',
-      body: { name: 'Été' },
+      body: { name: 'Été', op: OP },
     })
     expect(group.name).toBe('Été')
   })

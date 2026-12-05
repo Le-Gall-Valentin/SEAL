@@ -20,13 +20,18 @@ public class ReadCertificateHandler implements CertificateQuery {
         this.correspondents = correspondents;
     }
 
-    /** ADR 0046 (point 5) : son propre certificat, ou celui d'un correspondant ; sinon vide (A01). */
+    /**
+     * ADR 0046 (point 5) : son propre certificat, celui d'un correspondant, ou celui qui signe une opération d'un journal
+     * de groupe lisible (ADR 0052, ADR 0053) ; sinon vide (A01).
+     */
     @Override
     @Transactional(readOnly = true)
     public Optional<RecordedIdentity> bySerial(UserId caller, byte[] serial) {
         return certification.bySerial(serial).filter(recorded -> {
             UserId owner = recorded.certificate().subject();
-            return owner.equals(caller) || correspondents.correspondents(caller, owner);
+            return owner.equals(caller)
+                    || correspondents.correspondents(caller, owner)
+                    || correspondents.signsReadableGroupOp(caller, owner, serial);
         });
     }
 }

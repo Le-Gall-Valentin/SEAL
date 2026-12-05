@@ -142,6 +142,15 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     ).toBeNull()
   })
 
+  it('GRP-10, ADR 0051 : group.op porte une opération du journal, opaque ici', () => {
+    const op = { conversationId: UUID, seq: 2, type: 2 }
+
+    expect(parseServerFrame(JSON.stringify({ type: 'group.op', id: 's10', payload: op }))).toEqual({
+      kind: 'event',
+      event: { type: 'group.op', op },
+    })
+  })
+
   it('KEY-34, ADR 0046 : key.changed porte le titulaire', () => {
     expect(
       parseServerFrame(

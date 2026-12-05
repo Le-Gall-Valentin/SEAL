@@ -233,6 +233,14 @@ class SubmitReceiptsHandlerTest {
     }
 
     @Test
+    @DisplayName("NR-04, ADR 0053 (décision 12) : une date à exactement 5 minutes de l'horloge du serveur est refusée")
+    void adr0053ExactlyFiveMinutesIsRefused() {
+        Instant edge = NOW.plus(Duration.ofMinutes(5));
+
+        refused(List.of(signed(ReceiptKind.DELIVERED, BOB, MESSAGE, CONVERSATION, edge)), ErrorCode.VALIDATION_FAILED);
+    }
+
+    @Test
     @DisplayName("NR-04, ADR 0049 (décision 19) : un accusé daté avant l'arrivée du message donne VALIDATION_FAILED")
     void nr04ReceiptBeforeTheMessageIsRefused() {
         Instant before = RECEIVED.minusMillis(1);

@@ -96,3 +96,23 @@ export function fakeVerifyReceiptFrom(
 ): Promise<typeof BOB_RECEIPT_KEY | null> {
   return Promise.resolve(receipt.signature === 'forged' ? null : BOB_RECEIPT_KEY)
 }
+
+/** GRP-13 : un compte qu'aucune opération signée n'a fait entrer ; la signature factice ne le couvre jamais. */
+export const PHANTOM = '0192f7a1-ffff-7000-8000-0000000ca202'
+
+/**
+ * GRP-12 : la vérification d'une opération de groupe, factice : une signature `forged`, ou une opération qui vise
+ * {@link PHANTOM} (contenu changé sous une signature d'origine), est refusée.
+ */
+export function fakeVerifyGroupOpFrom(
+  _store: unknown,
+  op: { readonly signature: string; readonly targets: readonly string[]; readonly at: number },
+  signer?: { readonly revokedAt: number | null },
+): Promise<typeof BOB_RECEIPT_KEY | null> {
+  // KEY-14 : comme la vraie vérification, un certificat révoqué à `at` ou avant ne vaut plus.
+  const revoked =
+    signer?.revokedAt !== undefined && signer.revokedAt !== null && signer.revokedAt <= op.at
+  return Promise.resolve(
+    revoked || op.signature === 'forged' || op.targets.includes(PHANTOM) ? null : BOB_RECEIPT_KEY,
+  )
+}

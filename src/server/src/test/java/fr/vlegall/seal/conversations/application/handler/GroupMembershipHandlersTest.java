@@ -8,6 +8,7 @@ import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.ConversationSummary;
 import fr.vlegall.seal.conversations.domain.model.GroupName;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.domain.model.Role;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -19,18 +20,9 @@ import org.junit.jupiter.api.Test;
 class GroupMembershipHandlersTest {
 
     private final InMemoryConversations store = new InMemoryConversations();
-    private final CreateGroupHandler groups = new CreateGroupHandler(
-            store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
+    private final GroupActions groups = new GroupActions(store);
     private final OpenDirectConversationHandler direct = new OpenDirectConversationHandler(
             store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
-    private final AddMembersHandler add = new AddMembersHandler(
-            store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
-    private final ExcludeMemberHandler exclude =
-            new ExcludeMemberHandler(store.repository(), store.notifications(), store.clock);
-    private final LeaveConversationHandler leave =
-            new LeaveConversationHandler(store.repository(), store.notifications(), store.clock);
-    private final RenameGroupHandler rename =
-            new RenameGroupHandler(store.repository(), store.summaries(), store.notifications(), store.clock);
     private final GetConversationHandler get = new GetConversationHandler(store.repository(), store.summaries());
 
     private final UserId admin = store.person("admin");
@@ -48,82 +40,92 @@ class GroupMembershipHandlersTest {
     }
 
     @Test
-    @DisplayName(
-            "GRP-03, CNV-04 : un ajout est annoncé à l'arrivant et aux membres ; un ajout sans arrivant, à personne")
-    void grp03AdditionIsAnnouncedToNewcomerAndMembers() {
-        store.notified.clear();
+    @DisplayName("GRP-10, ADR 0051 (décision 5) : un ajout est annoncé par group.op à l'arrivant et aux membres")
+    void grp10AdditionIsAnnouncedToNewcomerAndMembers() {
+        store.announced.clear();
 
-        add.admit(member, group, Set.of(membersFriend));
-        add.admit(admin, group, Set.of(member, admin));
+        groups.admit(member, group, Set.of(membersFriend));
 
-        assertThat(store.notified)
-                .containsExactly(new InMemoryConversations.Notified(group, Set.of(admin, member, membersFriend)));
+        assertThat(store.announced).singleElement().satisfies(announced -> {
+            assertThat(announced.audience()).containsExactlyInAnyOrder(admin, member, membersFriend);
+            assertThat(announced.op().op().type()).isEqualTo(GroupOpType.ADD);
+        });
+        assertThat(store.notified).isEmpty();
     }
 
     @Test
-    @DisplayName("GRP-03, CNV-04 : un retrait et un départ sont annoncés aux membres restants et à celui qui part")
-    void grp03ExclusionAndDepartureAreAnnouncedToFormerMembersToo() {
-        add.admit(admin, group, Set.of(adminsFriend));
-        store.notified.clear();
+    @DisplayName("GRP-10 : un retrait et un départ sont annoncés aux membres restants et à celui qui part")
+    void grp10ExclusionAndDepartureAreAnnouncedToFormerMembersToo() {
+        groups.admit(admin, group, Set.of(adminsFriend));
+        store.announced.clear();
 
-        exclude.exclude(admin, group, adminsFriend);
-        leave.leave(member, group);
+        groups.exclude(admin, group, adminsFriend);
+        groups.leave(member, group);
 
-        assertThat(store.notified)
-                .containsExactly(
-                        new InMemoryConversations.Notified(group, Set.of(admin, member, adminsFriend)),
-                        new InMemoryConversations.Notified(group, Set.of(admin, member)));
+        assertThat(store.announced)
+                .extracting(InMemoryConversations.Announced::audience)
+                .containsExactly(Set.of(admin, member, adminsFriend), Set.of(admin, member));
     }
 
     @Test
-    @DisplayName("GRP-03, CNV-04 : un renommage est annoncé aux membres ; un refus, à personne")
-    void grp03RenameIsAnnouncedToMembers() {
-        store.notified.clear();
+    @DisplayName("GRP-10 : un renommage est annoncé aux membres ; un refus, à personne, et rien n'est journalisé")
+    void grp10RenameIsAnnouncedToMembers() {
+        store.announced.clear();
 
-        assertThatThrownBy(() -> rename.rename(member, group, "Autre"))
+        assertThatThrownBy(() -> groups.rename(member, group, "Autre"))
                 .isInstanceOf(ConversationException.Forbidden.class);
-        rename.rename(admin, group, "Autre");
+        assertThat(store.journal(group)).hasSize(1);
+        groups.rename(admin, group, "Autre");
 
-        assertThat(store.notified).containsExactly(new InMemoryConversations.Notified(group, Set.of(admin, member)));
+        assertThat(store.announced)
+                .extracting(InMemoryConversations.Announced::audience)
+                .containsExactly(Set.of(admin, member));
+        assertThat(store.journal(group)).hasSize(2);
     }
 
     @Test
     @DisplayName("GRP-03, GRP-04 : un membre ajoute ses propres amis, qui n'ont pas à être amis des autres")
     void grp03MemberAddsOwnFriends() {
-        ConversationSummary after = add.admit(member, group, Set.of(membersFriend));
+        ConversationSummary after = groups.admit(member, group, Set.of(membersFriend));
 
         assertThat(after.members()).extracting(m -> m.profile().user()).contains(membersFriend);
     }
 
     @Test
-    @DisplayName(
-            "GRP-04, ADR 0039 (point 3) : un membre déjà là, même non ami de l'appelant, et l'appelant sont ignorés")
-    void grp04ActiveMembersAreIgnoredBeforeTheFriendshipCheck() {
-        add.admit(member, group, Set.of(membersFriend));
+    @DisplayName("GRP-10, ADR 0051 : un membre déjà actif parmi les arrivants est refusé, sans écriture ;"
+            + " l'opération signée ne s'amende pas")
+    void grp10ActiveMemberAmongNewcomersIsRefused() {
+        groups.admit(member, group, Set.of(membersFriend));
 
-        ConversationSummary after = add.admit(admin, group, Set.of(membersFriend, admin, adminsFriend));
-        ConversationSummary unchanged = add.admit(admin, group, Set.of(member, admin));
-
-        assertThat(after.members())
-                .extracting(m -> m.profile().user())
-                .containsExactlyInAnyOrder(admin, member, membersFriend, adminsFriend);
-        assertThat(unchanged.members()).hasSize(4);
+        assertThatThrownBy(() -> groups.admit(admin, group, Set.of(member, adminsFriend)))
+                .isInstanceOf(ConversationException.InvalidOp.class);
+        assertThat(get.get(admin, group).members()).hasSize(3);
+        assertThat(store.journal(group)).hasSize(2);
     }
 
     @Test
     @DisplayName(
             "FRD-21, ADR 0039 (point 2) : un ajout mêlant un ami et un non-ami est refusé en entier, sans écriture")
     void frd21MixedAdditionIsRefusedWhole() {
-        assertThatThrownBy(() -> add.admit(member, group, Set.of(membersFriend, adminsFriend)))
+        assertThatThrownBy(() -> groups.admit(member, group, Set.of(membersFriend, adminsFriend)))
                 .isInstanceOf(ConversationException.NotFriends.class);
         assertThat(store.byId.get(group).isActiveMember(membersFriend)).isFalse();
         assertThat(store.byId.get(group).activeMembers()).hasSize(2);
     }
 
     @Test
+    @DisplayName("FRD-21, ADR 0051 (décision 4) : s'ajouter soi-même donne NOT_FRIENDS, sans écriture")
+    void frd21AddingOneselfIsNotFriends() {
+        assertThatThrownBy(() -> groups.admit(admin, group, Set.of(admin)))
+                .isInstanceOf(ConversationException.NotFriends.class);
+        assertThat(get.get(admin, group).members()).hasSize(2);
+        assertThat(store.journal(group)).hasSize(1);
+    }
+
+    @Test
     @DisplayName("FRD-21, GRP-03 : un arrivant doit être ami de celui qui l'ajoute")
     void frd21NewcomerMustBeAFriendOfTheCaller() {
-        assertThatThrownBy(() -> add.admit(member, group, Set.of(adminsFriend)))
+        assertThatThrownBy(() -> groups.admit(member, group, Set.of(adminsFriend)))
                 .isInstanceOf(ConversationException.NotFriends.class);
         assertThat(get.get(admin, group).members()).hasSize(2);
     }
@@ -133,7 +135,7 @@ class GroupMembershipHandlersTest {
     void frd21InactiveFriendIsNotAdmitted() {
         store.deactivate(adminsFriend);
 
-        assertThatThrownBy(() -> add.admit(admin, group, Set.of(adminsFriend)))
+        assertThatThrownBy(() -> groups.admit(admin, group, Set.of(adminsFriend)))
                 .isInstanceOf(ConversationException.NotFriends.class);
         assertThat(store.byId.get(group).activeMembers()).hasSize(2);
     }
@@ -148,9 +150,9 @@ class GroupMembershipHandlersTest {
             friends.add(user);
         });
         Set<UserId> first = new LinkedHashSet<>(friends.stream().limit(48).toList());
-        add.admit(admin, group, first);
+        groups.admit(admin, group, first);
 
-        assertThatThrownBy(() -> add.admit(
+        assertThatThrownBy(() -> groups.admit(
                         admin,
                         group,
                         Set.of(
@@ -163,17 +165,17 @@ class GroupMembershipHandlersTest {
     @Test
     @DisplayName("GRP-03 : seul l'administrateur retire et renomme ; à son départ, un successeur est désigné")
     void grp03AdminRightsAndSuccession() {
-        add.admit(member, group, Set.of(membersFriend));
+        groups.admit(member, group, Set.of(membersFriend));
 
-        assertThatThrownBy(() -> exclude.exclude(member, group, membersFriend))
+        assertThatThrownBy(() -> groups.exclude(member, group, membersFriend))
                 .isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> rename.rename(member, group, "Autre"))
+        assertThatThrownBy(() -> groups.rename(member, group, "Autre"))
                 .isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> exclude.exclude(admin, group, stranger))
+        assertThatThrownBy(() -> groups.exclude(admin, group, stranger))
                 .isInstanceOf(ConversationException.NotAMember.class);
-        assertThat(rename.rename(admin, group, "Autre").name()).contains(GroupName.parse("Autre"));
-        exclude.exclude(admin, group, membersFriend);
-        leave.leave(admin, group);
+        assertThat(groups.rename(admin, group, "Autre").name()).contains(GroupName.parse("Autre"));
+        groups.exclude(admin, group, membersFriend);
+        groups.leave(admin, group);
 
         ConversationSummary after = get.get(member, group);
         assertThat(after.members()).singleElement().satisfies(m -> {
@@ -185,12 +187,12 @@ class GroupMembershipHandlersTest {
     @Test
     @DisplayName("CNV-06 : un non-membre reçoit NOT_FOUND pour toute action")
     void cnv06NonMemberGetsNotFound() {
-        assertThatThrownBy(() -> add.admit(stranger, group, Set.of(member)))
+        assertThatThrownBy(() -> groups.admit(stranger, group, Set.of(member)))
                 .isInstanceOf(ConversationException.NotFound.class);
-        assertThatThrownBy(() -> exclude.exclude(stranger, group, member))
+        assertThatThrownBy(() -> groups.exclude(stranger, group, member))
                 .isInstanceOf(ConversationException.NotFound.class);
-        assertThatThrownBy(() -> leave.leave(stranger, group)).isInstanceOf(ConversationException.NotFound.class);
-        assertThatThrownBy(() -> rename.rename(stranger, group, "Autre"))
+        assertThatThrownBy(() -> groups.leave(stranger, group)).isInstanceOf(ConversationException.NotFound.class);
+        assertThatThrownBy(() -> groups.rename(stranger, group, "Autre"))
                 .isInstanceOf(ConversationException.NotFound.class);
         assertThatThrownBy(() -> get.get(stranger, group)).isInstanceOf(ConversationException.NotFound.class);
     }
@@ -200,12 +202,12 @@ class GroupMembershipHandlersTest {
     void grp01DirectRefusesGroupActions() {
         ConversationId pair = direct.open(admin, member).conversation().id();
 
-        assertThatThrownBy(() -> add.admit(admin, pair, Set.of(adminsFriend)))
+        assertThatThrownBy(() -> groups.admit(admin, pair, Set.of(adminsFriend)))
                 .isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> exclude.exclude(admin, pair, member))
+        assertThatThrownBy(() -> groups.exclude(admin, pair, member))
                 .isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> leave.leave(admin, pair)).isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> rename.rename(admin, pair, "Autre"))
+        assertThatThrownBy(() -> groups.leave(admin, pair)).isInstanceOf(ConversationException.Forbidden.class);
+        assertThatThrownBy(() -> groups.rename(admin, pair, "Autre"))
                 .isInstanceOf(ConversationException.Forbidden.class);
     }
 }

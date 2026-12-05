@@ -22,6 +22,8 @@ export const conversationListMessages = defineMessages({
     previewKeyChanged: 'Clé modifiée — à vérifier',
     previewSignatureInvalid: 'Signature invalide',
     previewIntegrity: 'Message altéré',
+    // GRP-13, ADR 0051 (décision 11) : aperçu d'un groupe dont le journal signé ne tient pas.
+    previewGroupCompromised: 'Intégrité compromise',
     previewUndecryptable: 'Message illisible sur cet appareil',
   },
 })

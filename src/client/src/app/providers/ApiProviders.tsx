@@ -14,7 +14,7 @@ import {
 } from '@/entities/conversation'
 import { FriendsApiProvider, type IFriendsApi } from '@/entities/friend'
 import { type IKeysApi, KeysApiProvider } from '@/entities/keyring'
-import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
+import { GroupOpSigning, type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { type IOAuthProvidersApi, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { type IPasswordBlocklist, PasswordBlocklistProvider } from '@/entities/password'
 import {
@@ -161,5 +161,9 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     ),
     (inner) => <RemoveFriendApiProvider api={apis.removeFriend}>{inner}</RemoveFriendApiProvider>,
   ]
-  return layers.reduceRight<ReactNode>((inner, layer) => layer(inner), children)
+  // GRP-10, ADR 0051 : le signataire des actions de groupe, sous le port des messages et le trousseau (CryptoGate).
+  return layers.reduceRight<ReactNode>(
+    (inner, layer) => layer(inner),
+    <GroupOpSigning>{children}</GroupOpSigning>,
+  )
 }

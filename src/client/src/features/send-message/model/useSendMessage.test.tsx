@@ -31,7 +31,13 @@ vi.mock('@/shared/crypto', async (original) => ({
   sealMessage: () => Promise.resolve({ v: 1, messageId: MESSAGE }),
 }))
 
-const TARGET: SendTarget = { id: CONV, type: 'DIRECT', memberIds: [ME, BOB], lastSenderSeq: null }
+const TARGET: SendTarget = {
+  id: CONV,
+  type: 'DIRECT',
+  memberIds: [ME, BOB],
+  lastSenderSeq: null,
+  groupSeq: 0,
+}
 
 function setup(keyring: Keyring | undefined, missingMember?: string) {
   const client = new QueryClient()
@@ -63,6 +69,7 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
     history: () => Promise.reject(new Error('non attendu')),
     certificate: () => Promise.reject(new Error('non attendu')),
     receipts: () => Promise.resolve([]),
+    groupOps: () => Promise.resolve({ items: [], next: null }),
     userKeys: (userId) =>
       Promise.resolve(userId === missingMember ? undefined : { certificate, subkeys: [] }),
   }
@@ -85,6 +92,8 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
     loadAuthority: never,
     loadContact: () => Promise.resolve(undefined),
     updateContact: (_ownerId, _userId, change) => Promise.resolve(change(undefined)),
+    loadGroupHead: () => Promise.resolve(undefined),
+    advanceGroupHead: () => Promise.resolve(),
     close: () => undefined,
   }
   const wrapper = ({ children }: { children: ReactNode }) => (

@@ -1,0 +1,567 @@
+{
+  "format": "seal-group-ops-v1",
+  "subject": "Journal d'op\u00e9rations de groupe sign\u00e9es : PROTOCOL.md, section 12 (CDC 8.2, GRP-10 \u00e0 GRP-13, ADR 0051)",
+  "generator": "src/protocol/tools/gen_vectors.py",
+  "authority": {
+    "publicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+  },
+  "members": {
+    "alice": {
+      "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+      "seed": "TM0Imyj_ltqdtsNG7BFOD1uKMZ81q6Yk2oz27U-4pvs",
+      "publicKey": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw",
+      "certificate": {
+        "serial": "EBESExQVFhcYGRobHB0eHw",
+        "issuerKeyId": "If4x36FUomE",
+        "subjectId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "username": "alice",
+        "ikPublic": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw",
+        "notBefore": "1794009600000",
+        "notAfter": "1828310400000",
+        "usage": 3,
+        "signature": "u47jhb_zVIqOL8W7tQ-FPhqXMPvc-WAEzZwa4e-G4AtFEtZIOzJtHMGp-1ZRgzl2FYVBAC8yr0wXFCqqOE74Aw"
+      }
+    },
+    "bob": {
+      "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+      "seed": "xaqN9D-fg3vtt0QvMdy3sWbThTUHbwlLhc46LgtEWPc",
+      "publicKey": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+      "certificate": {
+        "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "issuerKeyId": "If4x36FUomE",
+        "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "username": "bob",
+        "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+        "notBefore": "1794009600000",
+        "notAfter": "1828310400000",
+        "usage": 3,
+        "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+      }
+    },
+    "carol": {
+      "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+      "seed": "qedBEkuiW_OrmJ8l_gerbQgC074ifPnLsQKO3GcEBs4",
+      "publicKey": "S_0CICW9sGX69R52DgJJAeTN7VtYWHpLfk7kz05bI2A",
+      "certificate": {
+        "serial": "cHFyc3R1dnd4eXp7fH1-fw",
+        "issuerKeyId": "If4x36FUomE",
+        "subjectId": "0192f7a1-ffff-7000-8000-0000000ca201",
+        "username": "carol",
+        "ikPublic": "S_0CICW9sGX69R52DgJJAeTN7VtYWHpLfk7kz05bI2A",
+        "notBefore": "1794009600000",
+        "notAfter": "1828310400000",
+        "usage": 3,
+        "signature": "sg-EpDQ5W5oqV8yu7iAr1ExSf8-mKu-FOurP8Ro7yL3b82QJ8oGJj_H-3rRPb3FG2fDXTfnf3HOOj9OcthW7Ag"
+      }
+    }
+  },
+  "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+  "chain": [
+    {
+      "name": "CREATE par Alice, avec Bob",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b",
+          "0192f7a1-ffff-7000-8000-00000000a11c"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAAAQAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGS96H__3AAgAAAAAAAoRwAAAAQEBESExQVFhcYGRobHB0eHwEAAAACAZL3of__cACAAAAAAAALCwGS96H__3AAgAAAAAAAoRwAAAAPw4lxdWlwZSA4SU5GMTM4AAABobNYIiA",
+      "opHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+      "signature": "HdnLxfQolnJhpoEY2_ipNYb5ZLaBOlCI7QenSqOIunmtNjQBT7GZeN_1Mr-hgz7QIM1p6n0ZsMUFa6l0skNFDg",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "arrivalSeq": "1"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "name": "\u00c9quipe 8INF138",
+        "seq": "1",
+        "opHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q"
+      }
+    },
+    {
+      "name": "ADD de Carol par Bob, simple membre",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAAAgAAACDncAmsHassR2nWFcNCigtk0q-e-jtzwzb0plE3BqxTlAGS96H__3AAgAAAAAAACwsAAAAQMDEyMzQ1Njc4OTo7PD0-PwIAAAABAZL3of__cACAAAAAAAyiAQAAAAAAAAGhs1kMgA",
+      "opHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+      "signature": "Kg9TXYg_p8RG6zZLjDT4UdDGCZJAeth7sRyDlnQdq2iz9nPF7TMRCm3UqI0xy8XrWG5O3W2JYvRXKMIUFPLCAw",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+            "arrivalSeq": "2"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "name": "\u00c9quipe 8INF138",
+        "seq": "2",
+        "opHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU"
+      }
+    },
+    {
+      "name": "RENAME par Alice, administratrice",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "3",
+        "prevHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 5,
+        "targets": [],
+        "name": "\u00c9quipe 8INF138 \u2014 r\u00e9visions",
+        "at": "1794010380000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAAAwAAACDyyjZ88ZzhqH1qOuuYtu-ID6SVQu80cJHrvqnOAHKy1QGS96H__3AAgAAAAAAAoRwAAAAQEBESExQVFhcYGRobHB0eHwUAAAAAAAAAHsOJcXVpcGUgOElORjEzOCDigJQgcsOpdmlzaW9ucwAAAaGzWfbg",
+      "opHash": "ZL6b8Yohzjo_jAhsji3q-iCyDiqXsKtH4fauUV2N78s",
+      "signature": "8a7xmq9MlXZE5Pdpwh05kpSA4MZsfd5c2G9KT0XEVXhHQb5emFD8aX4lAPXXtEKPAk56aR6L0QzSxkgWsAYyDg",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+            "arrivalSeq": "2"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "name": "\u00c9quipe 8INF138 \u2014 r\u00e9visions",
+        "seq": "3",
+        "opHash": "ZL6b8Yohzjo_jAhsji3q-iCyDiqXsKtH4fauUV2N78s"
+      }
+    },
+    {
+      "name": "REMOVE de Bob par Alice",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "4",
+        "prevHash": "ZL6b8Yohzjo_jAhsji3q-iCyDiqXsKtH4fauUV2N78s",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 3,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b"
+        ],
+        "name": "",
+        "at": "1794010440000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAABAAAACBkvpvxiiHOOj-MCGyOLer6ILIOKpewq0fh9q5RXY3vywGS96H__3AAgAAAAAAAoRwAAAAQEBESExQVFhcYGRobHB0eHwMAAAABAZL3of__cACAAAAAAAALCwAAAAAAAAGhs1rhQA",
+      "opHash": "aQxMIMbLVw4pQnw6hZcv2kkFT6UM4Ihrchxu31htk0s",
+      "signature": "Rq-WiY7kPSDw0MRR8-rkXfE-azEZi1X9KnmNAGy9FJgCHP29E64WRllbdGa9oFPE-xlkxKKIIpgbuIcYp37ODQ",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+            "arrivalSeq": "2"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "name": "\u00c9quipe 8INF138 \u2014 r\u00e9visions",
+        "seq": "4",
+        "opHash": "aQxMIMbLVw4pQnw6hZcv2kkFT6UM4Ihrchxu31htk0s"
+      }
+    },
+    {
+      "name": "ADD de Bob de nouveau, par Carol : son arriv\u00e9e compte \u00e0 partir de ce seq",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "5",
+        "prevHash": "aQxMIMbLVw4pQnw6hZcv2kkFT6UM4Ihrchxu31htk0s",
+        "actorId": "0192f7a1-ffff-7000-8000-0000000ca201",
+        "actorCertSerial": "cHFyc3R1dnd4eXp7fH1-fw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b"
+        ],
+        "name": "",
+        "at": "1794010500000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAABQAAACBpDEwgxstXDilCfDqFly_aSQVPpQzgiGtyHG7fWG2TSwGS96H__3AAgAAAAAAMogEAAAAQcHFyc3R1dnd4eXp7fH1-fwIAAAABAZL3of__cACAAAAAAAALCwAAAAAAAAGhs1vLoA",
+      "opHash": "9Tp2B_JiguYN8eypTKaM-kmWCT2WbJjOJgz7d36KwD4",
+      "signature": "JvDv0CvfyQ8zYLXE1103Obo_m6D3sLmK7R2XIuFx0yqpN3TdnJU3fBFsh8DoSKY8tEAccvoi_M7dh_ODh-tPDw",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "arrivalSeq": "5"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "arrivalSeq": "1"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+            "arrivalSeq": "2"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "name": "\u00c9quipe 8INF138 \u2014 r\u00e9visions",
+        "seq": "5",
+        "opHash": "9Tp2B_JiguYN8eypTKaM-kmWCT2WbJjOJgz7d36KwD4"
+      }
+    },
+    {
+      "name": "LEAVE d'Alice : Carol, arriv\u00e9e avant Bob, devient administratrice",
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "6",
+        "prevHash": "9Tp2B_JiguYN8eypTKaM-kmWCT2WbJjOJgz7d36KwD4",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 4,
+        "targets": [],
+        "name": "",
+        "at": "1794010560000"
+      },
+      "encoded": "AAAAD1NFQUwtZ3JvdXBvcC12MQGhs1giIHChoqOkpaanqKkAAAAAAAAABgAAACD1OnYH8mKC5g3x7KlMpoz6SZYJPZZsmM4mDPt3forAPgGS96H__3AAgAAAAAAAoRwAAAAQEBESExQVFhcYGRobHB0eHwQAAAAAAAAAAAAAAaGzXLYA",
+      "opHash": "vNh_Xoe6iQuSCdqHh-ipwRfU8csMYke4OZiRpybPCzk",
+      "signature": "M2iGKjE_mn4-OMF7Pv9V07We0A9xLHabE2pEkVjt230UiUXAgepsYaeouK_oU24sDC_U276zvfEhSdSzYSx9CQ",
+      "state": {
+        "members": [
+          {
+            "userId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "arrivalSeq": "5"
+          },
+          {
+            "userId": "0192f7a1-ffff-7000-8000-0000000ca201",
+            "arrivalSeq": "2"
+          }
+        ],
+        "admin": "0192f7a1-ffff-7000-8000-0000000ca201",
+        "name": "\u00c9quipe 8INF138 \u2014 r\u00e9visions",
+        "seq": "6",
+        "opHash": "vNh_Xoe6iQuSCdqHh-ipwRfU8csMYke4OZiRpybPCzk"
+      }
+    }
+  ],
+  "forgeries": [
+    {
+      "name": "prevHash qui ne reprend pas l'op\u00e9ration pr\u00e9c\u00e9dente",
+      "replaces": 2,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "signature": "KgOQT0jo4G_pAPOY_4u-L0Q_xoVhPxFRk7gLJHKbi1xmCq9p_UC2xpjqK7zHfqcQJxvGXj81vrZ-DxeFLNMNAQ",
+      "rejectedBy": "chain",
+      "serverError": "STALE_GROUP_STATE"
+    },
+    {
+      "name": "seq saut\u00e9",
+      "replaces": 3,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "4",
+        "prevHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 5,
+        "targets": [],
+        "name": "Autre nom",
+        "at": "1794010440000"
+      },
+      "signature": "IJzQnNKGtHIDiedFC4y6QCKP4r5csgy5c1uFpAhSa4J3N5HrYbeNHcdGqqidXQExtyH-1bBQHb_cb0l6xDH8BQ",
+      "rejectedBy": "chain",
+      "serverError": "STALE_GROUP_STATE"
+    },
+    {
+      "name": "CREATE au prevHash non nul",
+      "replaces": 1,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b",
+          "0192f7a1-ffff-7000-8000-00000000a11c"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "signature": "xwrWSbLO1iuvAq5SKu2PZKLK-fAVmHBqjP8P6df5Kv7d1Hum_iZWhjUq0uAr6Gp3_bTy9jjf0lawjJtr0UkQCQ",
+      "rejectedBy": "chain",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "ADD de Bob sign\u00e9 par Carol",
+      "replaces": 2,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "signature": "F_sU7MHKKvAyLKXPp801iTl0YLczvNq4pQMIQNpjInGG25sVb1YvAZzQnyLlbPv9qHYMkLrK43j7-9H9Q_eIBw",
+      "rejectedBy": "signature",
+      "serverError": "INVALID_SIGNATURE"
+    },
+    {
+      "name": "REMOVE par un membre qui n'est pas administrateur",
+      "replaces": 3,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "3",
+        "prevHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 3,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "",
+        "at": "1794010380000"
+      },
+      "signature": "jynnj-PNuH6i4zyYCy6UH9ZzuprkbBJoUQKXYiCpGMbf8NapuHEH_IR3g2W10e9oQkHzQpdXjyTrhexW3m1LCg",
+      "rejectedBy": "rights",
+      "serverError": "FORBIDDEN"
+    },
+    {
+      "name": "ADD d'un membre d\u00e9j\u00e0 actif",
+      "replaces": 2,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-00000000a11c"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "signature": "CpMP2cBTnCyOYx6CUT4pRKHdSsh9LCPmToq02ZiSIsP3xS1RONGLCehz9HUp2LWkemMF1bwMcYlaI1HXXOejBw",
+      "rejectedBy": "rights",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "CREATE sans le cr\u00e9ateur",
+      "replaces": 1,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000b0b",
+          "0192f7a1-ffff-7000-8000-0000000ca201"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "signature": "CLqkVmjYWLMuL_IIIeEDi5bi2-1oxLe8CichPVFlqSyBOW3kG4SJJPsOKSXT6uQZGTj8RbTFXfFM63VEvLqCBQ",
+      "rejectedBy": "rights",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "ADD au-del\u00e0 de 50 membres",
+      "replaces": 2,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "2",
+        "prevHash": "53AJrB2rLEdp1hXDQooLZNKvnvo7c8M29KZRNwasU5Q",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 2,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-000000000100",
+          "0192f7a1-ffff-7000-8000-000000000101",
+          "0192f7a1-ffff-7000-8000-000000000102",
+          "0192f7a1-ffff-7000-8000-000000000103",
+          "0192f7a1-ffff-7000-8000-000000000104",
+          "0192f7a1-ffff-7000-8000-000000000105",
+          "0192f7a1-ffff-7000-8000-000000000106",
+          "0192f7a1-ffff-7000-8000-000000000107",
+          "0192f7a1-ffff-7000-8000-000000000108",
+          "0192f7a1-ffff-7000-8000-000000000109",
+          "0192f7a1-ffff-7000-8000-00000000010a",
+          "0192f7a1-ffff-7000-8000-00000000010b",
+          "0192f7a1-ffff-7000-8000-00000000010c",
+          "0192f7a1-ffff-7000-8000-00000000010d",
+          "0192f7a1-ffff-7000-8000-00000000010e",
+          "0192f7a1-ffff-7000-8000-00000000010f",
+          "0192f7a1-ffff-7000-8000-000000000110",
+          "0192f7a1-ffff-7000-8000-000000000111",
+          "0192f7a1-ffff-7000-8000-000000000112",
+          "0192f7a1-ffff-7000-8000-000000000113",
+          "0192f7a1-ffff-7000-8000-000000000114",
+          "0192f7a1-ffff-7000-8000-000000000115",
+          "0192f7a1-ffff-7000-8000-000000000116",
+          "0192f7a1-ffff-7000-8000-000000000117",
+          "0192f7a1-ffff-7000-8000-000000000118",
+          "0192f7a1-ffff-7000-8000-000000000119",
+          "0192f7a1-ffff-7000-8000-00000000011a",
+          "0192f7a1-ffff-7000-8000-00000000011b",
+          "0192f7a1-ffff-7000-8000-00000000011c",
+          "0192f7a1-ffff-7000-8000-00000000011d",
+          "0192f7a1-ffff-7000-8000-00000000011e",
+          "0192f7a1-ffff-7000-8000-00000000011f",
+          "0192f7a1-ffff-7000-8000-000000000120",
+          "0192f7a1-ffff-7000-8000-000000000121",
+          "0192f7a1-ffff-7000-8000-000000000122",
+          "0192f7a1-ffff-7000-8000-000000000123",
+          "0192f7a1-ffff-7000-8000-000000000124",
+          "0192f7a1-ffff-7000-8000-000000000125",
+          "0192f7a1-ffff-7000-8000-000000000126",
+          "0192f7a1-ffff-7000-8000-000000000127",
+          "0192f7a1-ffff-7000-8000-000000000128",
+          "0192f7a1-ffff-7000-8000-000000000129",
+          "0192f7a1-ffff-7000-8000-00000000012a",
+          "0192f7a1-ffff-7000-8000-00000000012b",
+          "0192f7a1-ffff-7000-8000-00000000012c",
+          "0192f7a1-ffff-7000-8000-00000000012d",
+          "0192f7a1-ffff-7000-8000-00000000012e",
+          "0192f7a1-ffff-7000-8000-00000000012f",
+          "0192f7a1-ffff-7000-8000-000000000130"
+        ],
+        "name": "",
+        "at": "1794010320000"
+      },
+      "signature": "IowUarbx2XQeRwp5xgs8MC032VQLBrQN8NdorbYv95aM4NiVvDtV_g0I0jQK_W_00zhA1WQSaXDkalIalHjrCQ",
+      "rejectedBy": "rights",
+      "serverError": "GROUP_FULL"
+    },
+    {
+      "name": "LEAVE d'un ancien membre",
+      "replaces": 5,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "5",
+        "prevHash": "aQxMIMbLVw4pQnw6hZcv2kkFT6UM4Ihrchxu31htk0s",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 4,
+        "targets": [],
+        "name": "",
+        "at": "1794010500000"
+      },
+      "signature": "9uZ6yEAPzzmYed8zffjzCvvwD_ClxSlK-a1efz3lKj-m0eOUy_72PCXCAWSqSN0pjVEsn88kIAP-jeTcXd76AQ",
+      "rejectedBy": "rights",
+      "serverError": "NOT_FOUND"
+    },
+    {
+      "name": "RENAME par un membre qui n'est pas administrateur",
+      "replaces": 3,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "3",
+        "prevHash": "8so2fPGc4ah9ajrrmLbviA-klULvNHCR676pzgBystU",
+        "actorId": "0192f7a1-ffff-7000-8000-000000000b0b",
+        "actorCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+        "type": 5,
+        "targets": [],
+        "name": "Autre nom",
+        "at": "1794010380000"
+      },
+      "signature": "-SCCz-RxPBBlMfdRWFdbT1BootXkKvh093qLgxAZ_c7YnPH78sdMlcex5uP8PQ4qX1DU4yv7m_FuZqZiDfUoDw",
+      "rejectedBy": "rights",
+      "serverError": "FORBIDDEN"
+    },
+    {
+      "name": "CREATE aux cibles non tri\u00e9es",
+      "replaces": 1,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "1",
+        "prevHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 1,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-00000000a11c",
+          "0192f7a1-ffff-7000-8000-000000000b0b"
+        ],
+        "name": "\u00c9quipe 8INF138",
+        "at": "1794010260000"
+      },
+      "signature": "1wJmoHPgKV7PA8UgcxOhbTU-QC9cFZYlRs2yQ6b7WyBZW7Cd1zjwa16yUVQuNitekS8AN33WmaZDBa91xoUVBQ",
+      "rejectedBy": "shape",
+      "serverError": "VALIDATION_FAILED"
+    },
+    {
+      "name": "LEAVE portant une cible",
+      "replaces": 6,
+      "fields": {
+        "conversationId": "01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9",
+        "seq": "6",
+        "prevHash": "9Tp2B_JiguYN8eypTKaM-kmWCT2WbJjOJgz7d36KwD4",
+        "actorId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "actorCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "type": 4,
+        "targets": [
+          "0192f7a1-ffff-7000-8000-00000000a11c"
+        ],
+        "name": "",
+        "at": "1794010560000"
+      },
+      "signature": "dRhPxi6Utldi3pxUhXzCINHsFY7sxS65xgja-mIzIp1wKXuzr9arAZlqGKuKiO4QuUdNO3j6o14_la3uBYU5Aw",
+      "rejectedBy": "shape",
+      "serverError": "VALIDATION_FAILED"
+    }
+  ]
+}

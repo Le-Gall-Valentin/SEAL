@@ -16,16 +16,13 @@ import java.util.Set;
 /** Conversations et membres ({@code conversations}, {@code conversation_members}, ADR 0039). */
 public interface ConversationRepository {
 
-    /** Identifiant UUIDv7 d'une conversation à créer. */
-    ConversationId nextId();
-
     /** CNV-01 : crée la directe de la paire et ses deux membres si elle n'existe pas ; vrai si cet appel l'a créée. */
     boolean createDirect(DirectKey key, UserId a, UserId b, Instant at);
 
     Optional<Conversation> findDirect(DirectKey key);
 
-    /** CNV-03 : le groupe et ses membres initiaux. */
-    void createGroup(Conversation group);
+    /** CNV-03 : le groupe et ses membres initiaux ; faux si son identifiant, tiré par le client, est déjà pris. */
+    boolean createGroup(Conversation group);
 
     /** CNV-06 : la conversation dont {@code member} est membre actif, sans verrou ; vide sinon. */
     Optional<Conversation> findForMember(ConversationId id, UserId member);

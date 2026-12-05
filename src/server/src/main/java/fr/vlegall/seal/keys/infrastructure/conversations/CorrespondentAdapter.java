@@ -6,8 +6,9 @@ import fr.vlegall.seal.keys.domain.port.out.CorrespondentPort;
 import org.springframework.stereotype.Component;
 
 /**
- * ADR 0046 (point 5) : demande au contexte {@code conversations}, par son port d'entrée (ADR 0008, règle 7), si le
- * titulaire d'un certificat figure dans l'historique de l'appelant.
+ * ADR 0046 (point 5), ADR 0052 (décision 1), ADR 0053 (décision 6) : demande au contexte {@code conversations}, par son
+ * port d'entrée (ADR 0008, règle 7), si le titulaire d'un certificat figure dans l'historique de l'appelant, ou si ce
+ * certificat, par son numéro de série, signe une opération d'un journal de groupe qu'il peut lire.
  */
 @Component
 public class CorrespondentAdapter implements CorrespondentPort {
@@ -21,5 +22,10 @@ public class CorrespondentAdapter implements CorrespondentPort {
     @Override
     public boolean correspondents(UserId caller, UserId owner) {
         return memberships.everShared(caller, owner);
+    }
+
+    @Override
+    public boolean signsReadableGroupOp(UserId caller, UserId owner, byte[] serial) {
+        return memberships.readsActorCertificate(caller, owner, serial);
     }
 }

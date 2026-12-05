@@ -7,6 +7,8 @@ import { leaveGroupMessages } from '../i18n'
 import { useLeaveGroup } from '../model/useLeaveGroup'
 
 interface LeaveGroupDialogProps {
+  /** GRP-10 : le compte qui signe l'opération du groupe (ADR 0051). */
+  readonly me: string
   readonly conversation: Conversation
   readonly open: boolean
   /** `left` : l'appelant n'est plus membre, la conversation n'est plus à montrer. */
@@ -14,10 +16,10 @@ interface LeaveGroupDialogProps {
 }
 
 /** GRP-03 : confirmation du départ d'un groupe, dans le cadre de Dialogue-Suppression (ADR 0041, point 3). */
-export function LeaveGroupDialog({ conversation, open, onClose }: LeaveGroupDialogProps) {
+export function LeaveGroupDialog({ me, conversation, open, onClose }: LeaveGroupDialogProps) {
   const t = useMessages(leaveGroupMessages)
   const textId = useId()
-  const departure = useLeaveGroup(() => {
+  const departure = useLeaveGroup(me, () => {
     onClose(true)
   })
   const cancel = () => {

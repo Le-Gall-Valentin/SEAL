@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
@@ -6,16 +7,38 @@ import { ApiError } from '@/shared/lib'
 import { AddMembersApiProvider } from './addMembersPort'
 import { useAddMembers } from './useAddMembers'
 
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+}
+
 describe('features/add-group-members : un seul envoi à la fois (A06)', () => {
   it('GRP-03, A06 : deux demandes rapprochées n’envoient qu’une requête', async () => {
     const call = vi.fn(() => new Promise<never>(() => undefined))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
-        <AddMembersApiProvider api={{ admit: call }}>{children}</AddMembersApiProvider>
+        <AddMembersApiProvider api={{ admit: call }}>
+          <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+        </AddMembersApiProvider>
       </QueryClientProvider>
     )
-    const { result } = await renderHook(() => useAddMembers(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useAddMembers('me', () => undefined), { wrapper })
 
     result.current.admit({ conversationId: 'g-1', userIds: ['u-1'] })
     result.current.admit({ conversationId: 'g-1', userIds: ['u-1'] })
@@ -33,11 +56,11 @@ describe('features/add-group-members : un seul envoi à la fois (A06)', () => {
         <AddMembersApiProvider
           api={{ admit: () => Promise.reject(new ApiError(409, 'GROUP_FULL')) }}
         >
-          {children}
+          <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
         </AddMembersApiProvider>
       </QueryClientProvider>
     )
-    const { result } = await renderHook(() => useAddMembers(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useAddMembers('me', () => undefined), { wrapper })
 
     result.current.admit({ conversationId: 'g-1', userIds: ['u-1'] })
 
@@ -53,11 +76,11 @@ describe('features/add-group-members : un seul envoi à la fois (A06)', () => {
         <AddMembersApiProvider
           api={{ admit: () => Promise.reject(new ApiError(404, 'NOT_FOUND')) }}
         >
-          {children}
+          <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
         </AddMembersApiProvider>
       </QueryClientProvider>
     )
-    const { result } = await renderHook(() => useAddMembers(() => undefined), { wrapper })
+    const { result } = await renderHook(() => useAddMembers('me', () => undefined), { wrapper })
 
     result.current.admit({ conversationId: 'g-1', userIds: ['u-1'] })
 

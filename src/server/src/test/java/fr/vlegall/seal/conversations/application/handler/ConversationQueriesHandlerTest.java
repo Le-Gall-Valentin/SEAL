@@ -15,18 +15,40 @@ import org.junit.jupiter.api.Test;
 class ConversationQueriesHandlerTest {
 
     private final InMemoryConversations store = new InMemoryConversations();
-    private final CreateGroupHandler groups = new CreateGroupHandler(
-            store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
+    private final GroupActions groups = new GroupActions(store);
     private final OpenDirectConversationHandler direct = new OpenDirectConversationHandler(
             store.repository(), store.activeFriends(), store.summaries(), store.notifications(), store.clock);
-    private final LeaveConversationHandler leave =
-            new LeaveConversationHandler(store.repository(), store.notifications(), store.clock);
     private final ListConversationsHandler list = new ListConversationsHandler(store.repository(), store.summaries());
-    private final ConversationMembershipHandler membership = new ConversationMembershipHandler(store.repository());
+    private final ConversationMembershipHandler membership =
+            new ConversationMembershipHandler(store.repository(), store.journalRepository());
 
     private final UserId me = store.person("moi");
     private final UserId friend = store.person("ami");
     private final UserId other = store.person("autre");
+
+    @Test
+    @DisplayName(
+            "ADR 0052 (décision 1), ADR 0053 (décision 6) : le certificat qui signe une opération lisible du journal"
+                    + " compte, même parti avant l'arrivée du lecteur ; pas une opération postérieure au départ du lecteur, ni"
+                    + " pour un tiers, ni un autre certificat")
+    void adr0052ReaderOfTheJournalReadsItsActors() {
+        UserId newcomer = store.person("arrivant");
+        UserId stranger = store.person("tiers");
+        store.befriend(friend, newcomer);
+        ConversationId group = groups.create(me, "Ski", Set.of(friend, other)).id();
+        groups.leave(other, group);
+        groups.leave(me, group);
+        groups.admit(friend, group, Set.of(newcomer));
+
+        byte[] mine = store.serialOf(me);
+        assertThat(membership.readsActorCertificate(newcomer, me, mine)).isTrue();
+        assertThat(membership.readsActorCertificate(other, me, mine)).isTrue();
+        assertThat(membership.readsActorCertificate(other, friend, store.serialOf(friend)))
+                .isFalse();
+        assertThat(membership.readsActorCertificate(stranger, me, mine)).isFalse();
+        // ADR 0053 (décision 6) : un autre certificat de l'acteur, qui ne signe aucune opération, ne compte pas.
+        assertThat(membership.readsActorCertificate(newcomer, me, new byte[16])).isFalse();
+    }
 
     ConversationQueriesHandlerTest() {
         store.befriend(me, friend);
@@ -39,7 +61,7 @@ class ConversationQueriesHandlerTest {
         ConversationId first = groups.create(me, "Un", Set.of(friend)).id();
         ConversationId left = groups.create(me, "Deux", Set.of(friend)).id();
         ConversationId third = groups.create(me, "Trois", Set.of(friend)).id();
-        leave.leave(me, left);
+        groups.leave(me, left);
 
         Page<ConversationSummary> page = list.list(me, Optional.empty(), 1);
         Page<ConversationSummary> next = list.list(me, page.next().map(ConversationId::new), 1);
@@ -79,7 +101,7 @@ class ConversationQueriesHandlerTest {
 
         assertThat(membership.shareGroup(me, friend)).isTrue();
         assertThat(membership.shareGroup(me, other)).isFalse();
-        leave.leave(friend, group);
+        groups.leave(friend, group);
         assertThat(membership.shareGroup(me, friend)).isFalse();
     }
 }

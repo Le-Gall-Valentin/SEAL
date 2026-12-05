@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -52,7 +53,14 @@ class ConversationsPersistenceIT {
 
     private Conversation group(UserId creator, UserId... others) {
         Conversation group = Conversation.group(
-                conversations.nextId(), creator, GroupName.parse("Ski du dimanche"), Set.of(others), T0);
+                // CNV-04 : un UUIDv7 de la base, croissant comme les identifiants que tirent les clients ; la
+                // pagination
+                // suit cet ordre.
+                new ConversationId(jdbc.sql("SELECT uuidv7()").query(UUID.class).single()),
+                creator,
+                GroupName.parse("Ski du dimanche"),
+                Set.of(others),
+                T0);
         conversations.createGroup(group);
         return group;
     }
@@ -126,7 +134,7 @@ class ConversationsPersistenceIT {
 
         Conversation joined = created.join(b, Set.of(c), T1);
         conversations.save(created, joined, T1);
-        Conversation departed = reload(created.id(), b).depart(creator);
+        Conversation departed = reload(created.id(), b).depart(creator, Optional.of(b));
         conversations.save(reload(created.id(), b), departed, T2);
         UserId successor = departed.admin().orElseThrow();
         Conversation renamed = reload(created.id(), b).rename(successor, GroupName.parse("Autre nom"));
@@ -169,7 +177,7 @@ class ConversationsPersistenceIT {
         conversations.save(current, current.join(creator, Set.of(c), T1), T1);
         Conversation withC = reload(created.id(), creator);
 
-        conversations.save(withC, withC.depart(creator), T2);
+        conversations.save(withC, withC.depart(creator, Optional.of(b)), T2);
 
         MemberRow departed = row(created.id(), creator);
         assertThat(departed.role()).isEqualTo("MEMBER");
@@ -184,7 +192,7 @@ class ConversationsPersistenceIT {
         UserId creator = user();
         UserId b = user();
         Conversation created = group(creator, b);
-        Conversation stale = created.depart(b);
+        Conversation stale = created.depart(b, Optional.empty());
 
         conversations.save(stale, stale.join(creator, Set.of(b), T2), T2);
 
@@ -280,7 +288,7 @@ class ConversationsPersistenceIT {
         Conversation first = group(member, other);
         Conversation second = group(other, member);
         Conversation third = group(member, other);
-        conversations.save(second, second.depart(member), T1);
+        conversations.save(second, second.depart(member, Optional.empty()), T1);
 
         List<Conversation> page = conversations.pageForMember(member, Optional.empty(), 10);
         assertThat(page).extracting(Conversation::id).containsExactly(first.id(), third.id());
@@ -298,7 +306,7 @@ class ConversationsPersistenceIT {
 
         assertThat(conversations.shareActiveGroup(a, b)).isTrue();
         assertThat(conversations.shareActiveGroup(a, user())).isFalse();
-        conversations.save(created, created.depart(b), T1);
+        conversations.save(created, created.depart(b, Optional.empty()), T1);
         assertThat(conversations.shareActiveGroup(a, b)).isFalse();
     }
 

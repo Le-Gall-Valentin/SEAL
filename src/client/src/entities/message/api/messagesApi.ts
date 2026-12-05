@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CERTIFICATE, OWN_KEYS } from '@/entities/keyring/@x/message'
 import { base64url, isoMillis, lowercaseUuid, PAGE_LIMIT, request } from '@/shared/api'
 import { ApiError } from '@/shared/lib'
-import type { HistoryCursor, IMessagesApi, ReceiptView } from './IMessagesApi'
+import type { GroupOpView, HistoryCursor, IMessagesApi, ReceiptView } from './IMessagesApi'
 
 /**
  * CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope, timestampToken}` ; l'enveloppe et le jeton (NR-03, ADR
@@ -49,6 +49,31 @@ export function parseRelayedReceipts(relayed: readonly unknown[]): ReceiptView[]
   })
 }
 
+/** GRP-12, SEC-01 : une opération du journal de groupe, stricte (ADR 0051, décision 5) ; la date passe en millisecondes. */
+const GROUP_OP = z.strictObject({
+  conversationId: UUID,
+  seq: z.int().min(1),
+  actorId: UUID,
+  type: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  prevHash: base64url(32),
+  actorCertSerial: base64url(16),
+  targets: z.array(UUID).max(50),
+  name: z.string().max(128),
+  at: isoMillis,
+  signature: base64url(64),
+})
+
+const GROUP_OPS = z.strictObject({
+  items: z.array(GROUP_OP).max(50),
+  next: z.int().min(1).nullable(),
+})
+
+/** GRP-10, SEC-01 : l'opération de `group.op`, lue strictement ; hors schéma, `null`. */
+export function parseRelayedGroupOp(relayed: unknown): GroupOpView | null {
+  const parsed = GROUP_OP.safeParse(relayed)
+  return parsed.success ? parsed.data : null
+}
+
 /** NR-05 : au plus un accusé par destinataire et par type ; un groupe compte 50 membres au plus. */
 const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })
 
@@ -88,6 +113,12 @@ export const messagesApi: IMessagesApi = {
         signal === undefined ? {} : { signal },
       )
     ).items,
+  groupOps: (conversationId, after, signal) =>
+    request(
+      `/api/v1/conversations/${encodeURIComponent(conversationId)}/ops?after=${String(after)}&limit=${String(PAGE_LIMIT)}`,
+      GROUP_OPS,
+      signal === undefined ? {} : { signal },
+    ),
   history: (conversationId, cursor, signal) =>
     request(
       historyPath(conversationId, cursor),

@@ -13,6 +13,7 @@ import {
   claimedSenderOf,
   markKeysStale,
   readUserKeys,
+  receiveGroupOp,
   receiveRealtime,
   receiveRelayedReceipts,
   useMessagesApi,
@@ -89,6 +90,12 @@ export function useRealtimeUpdates(): RealtimeStatus {
           }
           break
         }
+        case 'group.op':
+          // GRP-10, ADR 0051 (décision 5) : l'opération rejoint le journal en cache, vérifié à l'affichage du groupe ;
+          // la liste se relit sous la garde d'activité, comme pour conv.update qu'elle remplace.
+          receiveGroupOp(client, event.op)
+          conversations()
+          break
         case 'receipt.new':
           // NR-05 : accusés relayés, vérifiés à l'affichage de ses messages (ADR 0049, décision 13).
           receiveRelayedReceipts(client, event.receipts)

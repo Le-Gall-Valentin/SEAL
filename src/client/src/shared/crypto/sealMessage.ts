@@ -194,7 +194,7 @@ function sortedRecipients(
 }
 
 /** RFC 9562 : 48 bits de millisecondes, version 7, variante 10, puis 74 bits pris dans `random`. */
-function uuidV7(millis: number, random: Uint8Array): string {
+export function uuidV7(millis: number, random: Uint8Array): string {
   if (!Number.isSafeInteger(millis) || millis < 0 || millis >= 2 ** 48) {
     throw new MessageFormatError('UUIDv7 : horodatage hors de 48 bits')
   }

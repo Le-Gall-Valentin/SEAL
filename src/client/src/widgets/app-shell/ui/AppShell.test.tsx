@@ -43,6 +43,7 @@ const messages: IMessagesApi = {
   history: () => Promise.resolve({ items: [], next: null }),
   certificate: () => Promise.resolve(undefined),
   receipts: () => Promise.resolve([]),
+  groupOps: () => Promise.resolve({ items: [], next: null }),
   userKeys: () => Promise.resolve(undefined),
 }
 
@@ -55,6 +56,8 @@ const store: Parameters<typeof KeyStoreProvider>[0]['api'] = {
   loadAuthority: refuse,
   loadContact: () => Promise.resolve(undefined),
   updateContact: refuse,
+  loadGroupHead: () => Promise.resolve(undefined),
+  advanceGroupHead: () => Promise.resolve(),
   close: () => undefined,
 }
 

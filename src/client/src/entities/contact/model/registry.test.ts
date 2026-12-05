@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ContactEntry } from '@/shared/crypto'
-import { accept, observe, sendBlocked } from './registry'
+import { accept, judgeHistoric, observe, sendBlocked } from './registry'
 
 const OWNER = '0192f7a1-ffff-7000-8000-00000000a11c'
 const USER = '0192f7a1-ffff-7000-8000-000000000b0b'
@@ -99,5 +99,25 @@ describe('entities/contact : registre des contacts (KEY-50, KEY-51)', () => {
       verdict: 'known',
     })
     expect(observe(OWNER, USER, adopted, key(1, 1), NOW + 9).verdict).toBe('changed')
+  })
+
+  it('ADR 0052 décision 2 : sous un certificat révoqué depuis, un contact inconnu est un premier contact', () => {
+    expect(judgeHistoric(undefined, key(1, 1), NOW)).toBe('first')
+  })
+
+  it('ADR 0052 décision 2 : l’IK acceptée ou acceptée auparavant est connue', () => {
+    const adopted = accept(
+      observe(OWNER, USER, known(), key(3, 9), NOW + 5).entry,
+      key(3, 9).ikPublic,
+    )
+
+    expect(judgeHistoric(adopted, key(3, 9), NOW - 1)).toBe('known')
+    expect(judgeHistoric(adopted, key(1, 1), NOW - 1)).toBe('known')
+  })
+
+  it('ADR 0052 décision 2 : une IK jamais vue d’un contact rencontré après `at` est acceptée ; rencontré avant, elle a changé', () => {
+    expect(judgeHistoric(known(), key(2, 5), NOW - 1)).toBe('known')
+    expect(judgeHistoric(known(), key(2, 5), NOW)).toBe('changed')
+    expect(judgeHistoric(known(), key(2, 5), NOW + 1)).toBe('changed')
   })
 })

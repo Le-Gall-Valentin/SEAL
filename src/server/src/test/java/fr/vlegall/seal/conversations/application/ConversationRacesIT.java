@@ -10,17 +10,24 @@ import fr.vlegall.seal.conversations.application.port.in.ExcludeMemberUseCase;
 import fr.vlegall.seal.conversations.application.port.in.LeaveConversationUseCase;
 import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.GroupOpSignature;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.support.LockWaits;
 import fr.vlegall.seal.support.Race;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import fr.vlegall.seal.support.TestGroups;
 import fr.vlegall.seal.support.TestRelations;
+import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -29,8 +36,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * GRP-01, GRP-03, CNV-06, A06 : courses entre actions de groupe, sous le verrou de la conversation (ADR 0039). Chacune
- * échoue sans le verrou.
+ * GRP-03, GRP-11, CNV-06, A06 : courses entre actions de groupe signées, sous le verrou de la conversation (ADR 0039,
+ * ADR 0051). Deux opérations signées au même {@code seq} ne passent jamais toutes deux.
  */
 @SealIntegrationTest
 class ConversationRacesIT {
@@ -52,6 +59,39 @@ class ConversationRacesIT {
 
     @Autowired
     private TransactionTemplate transactions;
+
+    @Autowired
+    private Clock clock;
+
+    private TestGroups signing;
+
+    @BeforeEach
+    void signers() {
+        signing = new TestGroups(jdbc, clock);
+    }
+
+    /** CREATE signé par {@code admin}, avec un identifiant neuf (ADR 0051, décision 1). */
+    private ConversationId create(UserId admin, Set<UserId> members) {
+        UUID id = signing.newId();
+        List<UUID> targets = new ArrayList<>(members.stream().map(UserId::value).toList());
+        targets.add(admin.value());
+        return groups.create(
+                        admin,
+                        new ConversationId(id),
+                        "Ski",
+                        members,
+                        signing.signature(admin.value(), id, GroupOpType.CREATE, targets, "Ski"))
+                .id();
+    }
+
+    private GroupOpSignature sign(UserId actor, ConversationId id, GroupOpType type, Set<UserId> targets) {
+        return signing.signature(
+                actor.value(),
+                id.value(),
+                type,
+                targets.stream().map(UserId::value).toList(),
+                "");
+    }
 
     private UserId user() {
         return new UserId(TestRelations.activeUser(jdbc));
@@ -84,42 +124,92 @@ class ConversationRacesIT {
     }
 
     @RepeatedTest(3)
-    @DisplayName("GRP-01, A06 : deux ajouts simultanés ne dépassent jamais 50 membres actifs")
-    void grp01ConcurrentAdditionsNeverExceedFifty() throws Exception {
+    @DisplayName("GRP-11, A06 : deux ajouts signés au même seq, en même temps : un seul passe, l'autre est périmé")
+    void grp11ConcurrentAdditionsAtTheSameSeqOnlyOnePasses() throws Exception {
         UserId admin = user();
-        ConversationId id = groups.create(admin, "Ski", friendsOf(admin, 47)).id();
+        ConversationId id = create(admin, friendsOf(admin, 2));
         List<Set<UserId>> batches = List.of(friendsOf(admin, 2), friendsOf(admin, 2));
+        List<GroupOpSignature> signed = batches.stream()
+                .map(batch -> sign(admin, id, GroupOpType.ADD, batch))
+                .toList();
 
         List<String> outcomes = Race.run(2, i -> {
             try {
-                add.admit(admin, id, batches.get(i));
+                add.admit(admin, id, batches.get(i), signed.get(i));
                 return "ajouté";
-            } catch (ConversationException.GroupFull e) {
-                return "plein";
+            } catch (ConversationException.StaleGroupState e) {
+                return "périmé";
             }
         });
 
-        assertThat(outcomes).containsExactlyInAnyOrder("ajouté", "plein");
-        assertThat(activeRoles(id)).hasSize(50);
+        assertThat(outcomes).containsExactlyInAnyOrder("ajouté", "périmé");
+        assertThat(activeRoles(id)).hasSize(5);
+        assertThat(jdbc.sql("SELECT count(*) FROM group_ops WHERE conversation_id = ?")
+                        .param(id.value())
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(2);
     }
 
     @RepeatedTest(3)
-    @DisplayName("GRP-03, A06 : l'administrateur et son successeur partent ensemble ; le dernier membre devient ADMIN")
-    void grp03AdminAndSuccessorLeavingTogetherLeaveOneAdmin() throws Exception {
+    @DisplayName("GRP-11, ADR 0051 (décision 1), A06 : deux CREATE au même identifiant, en même temps : un seul crée le"
+            + " groupe, l'autre est périmé ; une seule opération journalisée")
+    void adr0051ConcurrentCreatesOnTheSameIdOnlyOnePasses() throws Exception {
+        UUID id = signing.newId();
+        List<UserId> creators = List.of(user(), user());
+        List<Set<UserId>> members =
+                creators.stream().map(creator -> friendsOf(creator, 1)).toList();
+        List<GroupOpSignature> signed = IntStream.range(0, 2)
+                .mapToObj(i -> {
+                    List<UUID> targets = new ArrayList<>(
+                            members.get(i).stream().map(UserId::value).toList());
+                    targets.add(creators.get(i).value());
+                    return signing.signature(creators.get(i).value(), id, GroupOpType.CREATE, targets, "Ski");
+                })
+                .toList();
+
+        List<String> outcomes = Race.run(2, i -> {
+            try {
+                groups.create(creators.get(i), new ConversationId(id), "Ski", members.get(i), signed.get(i));
+                return "créé";
+            } catch (ConversationException.StaleGroupState e) {
+                return "périmé";
+            }
+        });
+
+        assertThat(outcomes).containsExactlyInAnyOrder("créé", "périmé");
+        assertThat(jdbc.sql("SELECT count(*) FROM group_ops WHERE conversation_id = ?")
+                        .param(id)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @RepeatedTest(3)
+    @DisplayName("GRP-03, GRP-11, A06 : l'administrateur et son successeur partent ensemble ; un seul départ passe et"
+            + " le groupe garde un administrateur")
+    void grp03AdminAndSuccessorLeavingTogetherKeepOneAdmin() throws Exception {
         UserId admin = user();
         List<UserId> members =
                 friendsOf(admin, 2).stream().sorted(UserId.POSTGRES_ORDER).toList();
         UserId successor = members.getFirst();
-        UserId last = members.getLast();
-        ConversationId id = groups.create(admin, "Ski", Set.copyOf(members)).id();
+        ConversationId id = create(admin, Set.copyOf(members));
+        List<UserId> leavers = List.of(admin, successor);
+        List<GroupOpSignature> signed = leavers.stream()
+                .map(leaver -> sign(leaver, id, GroupOpType.LEAVE, Set.of()))
+                .toList();
 
-        Race.run(2, i -> {
-            leave.leave(i == 0 ? admin : successor, id);
-            return null;
+        List<String> outcomes = Race.run(2, i -> {
+            try {
+                leave.leave(leavers.get(i), id, signed.get(i));
+                return "parti";
+            } catch (ConversationException.StaleGroupState e) {
+                return "périmé";
+            }
         });
 
-        assertThat(activeRoles(id)).containsExactly("ADMIN");
-        assertThat(isActive(id, last)).isTrue();
+        assertThat(outcomes).containsExactlyInAnyOrder("parti", "périmé");
+        assertThat(activeRoles(id)).hasSize(2).containsOnlyOnce("ADMIN");
     }
 
     @Test
@@ -128,17 +218,20 @@ class ConversationRacesIT {
         UserId admin = user();
         UserId member = friendsOf(admin, 1).iterator().next();
         UserId newcomer = friendsOf(member, 1).iterator().next();
-        ConversationId id = groups.create(admin, "Ski", Set.of(member)).id();
+        ConversationId id = create(admin, Set.of(member));
+        GroupOpSignature exclusionOp = sign(admin, id, GroupOpType.REMOVE, Set.of(member));
+        GroupOpSignature additionOp = sign(member, id, GroupOpType.ADD, Set.of(newcomer));
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
 
         CompletableFuture<Void> exclusion = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(s -> {
-            exclude.exclude(admin, id, member);
+            exclude.exclude(admin, id, member, exclusionOp);
             locked.countDown();
             LockWaits.awaitQuietly(release);
         }));
         assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<Void> addition = CompletableFuture.runAsync(() -> add.admit(member, id, Set.of(newcomer)));
+        CompletableFuture<Void> addition =
+                CompletableFuture.runAsync(() -> add.admit(member, id, Set.of(newcomer), additionOp));
         // Sans verrou, l'ajout n'attendrait pas : le test échoue ici.
         LockWaits.awaitWaiter(jdbc, "FOR UPDATE OF c");
         release.countDown();

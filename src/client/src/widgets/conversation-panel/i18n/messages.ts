@@ -17,6 +17,11 @@ export const conversationPanelMessages = defineMessages({
     threadLabel: 'Messages avec {title}',
     composeGroup: 'Écrire dans {name}…',
     composeDirect: 'Écrire à {name}…',
+    // GRP-13, ADR 0051 (décision 11) : textes ajoutés à la maquette Etats-Conversations.
+    groupCompromisedTitle: 'Intégrité du groupe compromise',
+    groupCompromisedText:
+      'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
+    groupCompromisedComposer: 'Envoi bloqué : intégrité du groupe compromise',
     // Maquette Conv-Ordinateur, KEY-51 (ADR 0048, décision 11).
     keyReset:
       '{name} a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',

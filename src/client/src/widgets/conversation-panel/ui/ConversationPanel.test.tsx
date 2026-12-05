@@ -4,14 +4,39 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation } from '@/entities/conversation'
-import type { ConversationMessages, MessageStatus, MessageView } from '@/entities/message'
+import type {
+  ConversationMessages,
+  GroupVerdict,
+  MessageStatus,
+  MessageView,
+} from '@/entities/message'
 import type { SendResult, SendTarget } from '@/features/send-message'
-import { ClockProvider } from '@/shared/lib'
+import { ClockProvider, isolate } from '@/shared/lib'
 import { ConversationPanel } from './ConversationPanel'
 
 // Le moteur des messages, l'envoi, l'acceptation d'une clé et le pointeur sont éprouvés dans leurs tranches ; ici, le
 // panneau les assemble. Le fil factice se met à jour comme le vrai, par un abonnement.
 const fake = vi.hoisted(() => {
+  // GRP-12 : le journal du groupe, vérifié, de mêmes membres que sa vue (ADR 0051).
+  const verdict = (value: GroupVerdict): GroupVerdict => value
+  const journal = verdict({
+    state: 'verified',
+    group: {
+      conversationId: 'g',
+      seq: 3,
+      opHash: 'A'.repeat(43),
+      arrivals: new Map([
+        ['u1', 1],
+        ['me', 1],
+        ['u2', 2],
+        ['u3', 3],
+      ]),
+      admin: 'u1',
+      name: 'Ski',
+    },
+    history: [],
+  })
+
   const listeners = new Set<() => void>()
   let state: Record<string, unknown> = {}
   return {
@@ -20,7 +45,9 @@ const fake = vi.hoisted(() => {
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
+    pendingAsked: [] as string[][],
     receipts: new Map<string, 'delivered' | 'read'>(),
+    journal,
     receiptSender: [] as unknown[][],
     get: () => state,
     set(next: Record<string, unknown>) {
@@ -41,6 +68,9 @@ const fake = vi.hoisted(() => {
   }
 })
 
+/** GRP-12 : le journal vérifié par défaut, de mêmes membres que la vue du groupe. */
+const VERIFIED = fake.journal
+
 vi.mock('@/entities/message', async (original) => {
   const react = await import('react')
   return {
@@ -50,6 +80,7 @@ vi.mock('@/entities/message', async (original) => {
       return react.useSyncExternalStore(fake.subscribe, fake.get)
     },
     useReceiptMarks: () => fake.receipts,
+    useGroupJournal: () => fake.journal,
   }
 })
 vi.mock('@/features/send-receipts', async (original) => ({
@@ -74,7 +105,10 @@ vi.mock('@/features/accept-key-change', async (original) => ({
 }))
 vi.mock('@/entities/contact', async (original) => ({
   ...(await original<typeof import('@/entities/contact')>()),
-  usePendingKeyChanges: () => fake.pendingKeys,
+  usePendingKeyChanges: (_owner: string, userIds: readonly string[]) => {
+    fake.pendingAsked.push([...userIds])
+    return fake.pendingKeys
+  },
 }))
 vi.mock('@/entities/conversation', async (original) => ({
   ...(await original<typeof import('@/entities/conversation')>()),
@@ -232,6 +266,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.accepts.length = 0
     fake.pointer.length = 0
     fake.pendingKeys = new Map()
+    fake.journal = VERIFIED
     clock.shift = 0
     await page.viewport(1280, 800)
   })
@@ -632,7 +667,55 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.poll(() => box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThan(2)
   })
 
-  it('7.5 : le composeur envoie le texte avec la vue de la conversation', async () => {
+  it('GRP-13, ADR 0051 (décision 11) : un groupe à l’intégrité compromise l’annonce en tête du fil et bloque l’envoi', async () => {
+    fake.journal = { state: 'compromised', reason: 'server_list' }
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByText('Intégrité du groupe compromise')).toBeVisible()
+    await expect
+      .element(
+        screen.getByText(
+          'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
+        ),
+      )
+      .toBeVisible()
+    await expect.element(screen.getByRole('textbox')).toBeDisabled()
+    await expect
+      .element(screen.getByRole('textbox'))
+      .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
+  })
+
+  it('ADR 0053 décision 2 : pendant une relecture, le journal cru juge toujours l’étape 8 du fil', async () => {
+    const verified = VERIFIED.state === 'verified' ? VERIFIED.group : null
+    const history = verified === null ? [] : [verified]
+    fake.journal = { state: 'pending', history }
+    await show(GROUP)
+
+    const view = fake.calls.at(-1)?.[0] as { group?: { history: unknown } } | undefined
+    expect(view?.group?.history).toBe(history)
+  })
+
+  it('ADR 0052 décision 3 : une clé d’acteur changée dans le journal bloque l’envoi jusqu’à son acceptation', async () => {
+    fake.journal = { state: 'key_changed', userId: 'u1' }
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByRole('textbox')).toBeDisabled()
+    await expect
+      .element(screen.getByRole('textbox'))
+      .toHaveAttribute(
+        'placeholder',
+        `La clé de ${isolate('Camille')} a changé : acceptez-la avant d’écrire.`,
+      )
+  })
+
+  it('ADR 0052 décision 3 : l’alerte de changement de clé vaut aussi pour un acteur du journal qui n’est plus membre', async () => {
+    fake.journal = { state: 'key_changed', userId: 'u9' }
+    await show(GROUP)
+
+    await expect.poll(() => fake.pendingAsked.some((ids) => ids.includes('u9'))).toBe(true)
+  })
+
+  it('7.5, GRP-12 : le composeur envoie le texte aux membres du journal vérifié, avec son groupSeq', async () => {
     const { screen } = await show(GROUP)
 
     await userEvent.fill(screen.getByRole('textbox'), 'Bonjour')
@@ -646,6 +729,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       type: 'GROUP',
       memberIds: ['u1', ME, 'u2', 'u3'],
       lastSenderSeq: 4,
+      groupSeq: 3,
     } satisfies SendTarget)
   })
 

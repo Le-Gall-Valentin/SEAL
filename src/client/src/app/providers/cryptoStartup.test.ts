@@ -10,6 +10,8 @@ const STORE: KeyStore = {
   loadAuthority: () => Promise.resolve(undefined),
   loadContact: () => Promise.resolve(undefined),
   updateContact: () => Promise.reject(new Error('registre absent')),
+  loadGroupHead: () => Promise.resolve(undefined),
+  advanceGroupHead: () => Promise.resolve(),
   close: () => undefined,
 }
 

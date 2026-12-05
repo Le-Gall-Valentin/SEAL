@@ -35,8 +35,10 @@ export {
 } from './publication'
 export {
   type ContactEntry,
+  type GroupHead,
   type KeyStore,
   type ObservedKey,
+  KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
   type StoredCertificate,
@@ -90,5 +92,22 @@ export {
   verifyReceipt,
   verifyReceiptFrom,
 } from './receipt'
+// GRP-10, GRP-12 : opération de groupe signée (PROTOCOL.md 12, ADR 0051).
+export {
+  GROUP_MAX_MEMBERS,
+  GROUP_OP,
+  ZERO_OP_HASH,
+  encodeGroupOp,
+  GroupOpFormatError,
+  type GroupOpFields,
+  groupOpHash,
+  type GroupOpRequest,
+  newGroupId,
+  type GroupOpType,
+  type ServedGroupOp,
+  servedGroupOpHash,
+  signGroupOp,
+  verifyGroupOpFrom,
+} from './groupOp'
 // NR-06 : fichier de preuve d'un message (PROTOCOL.md 11, ADR 0049).
 export { buildProof, type ProofReceipt, type ProofSource } from './proof'

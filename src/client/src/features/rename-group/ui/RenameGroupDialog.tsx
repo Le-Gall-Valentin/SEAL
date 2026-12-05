@@ -11,6 +11,8 @@ import { renameGroupMessages } from '../i18n'
 import { useRenameGroup } from '../model/useRenameGroup'
 
 interface RenameGroupDialogProps {
+  /** GRP-10 : le compte qui signe l'opération du groupe (ADR 0051). */
+  readonly me: string
   readonly conversation: Conversation
   readonly open: boolean
   readonly onClose: () => void
@@ -20,7 +22,7 @@ interface RenameGroupDialogProps {
  * GRP-03 : « Renommer le groupe » (ADR 0041, point 3), réservé à l'administrateur. Le champ part du nom actuel ;
  * « Enregistrer » n'agit qu'après un changement valide.
  */
-export function RenameGroupDialog({ conversation, open, onClose }: RenameGroupDialogProps) {
+export function RenameGroupDialog({ me, conversation, open, onClose }: RenameGroupDialogProps) {
   const t = useMessages(renameGroupMessages)
   const current = conversation.name ?? ''
   // Brouillon : null tant que rien n'est saisi, pour repartir du nom actuel à chaque ouverture.
@@ -35,7 +37,7 @@ export function RenameGroupDialog({ conversation, open, onClose }: RenameGroupDi
     clear()
     onClose()
   }
-  const renaming = useRenameGroup(done)
+  const renaming = useRenameGroup(me, done)
   const cancel = () => {
     clear()
     renaming.reset()

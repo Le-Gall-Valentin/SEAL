@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { AuthorityApiProvider, type IAuthorityApi } from '@/entities/authority/@x/message'
 import { KeyStoreProvider } from '@/entities/keyring/@x/message'
 import { ClockProvider } from '@/shared/lib'
-import type { ContactEntry, Keyring, KeyStore } from '@/shared/crypto'
+import type { ContactEntry, GroupHead, Keyring, KeyStore, ServedGroupOp } from '@/shared/crypto'
 import type { HistoryPage, IMessagesApi, ReceiptView, StoredEnvelope } from '../../api/IMessagesApi'
 import { MessagesApiProvider } from '../messagesPort'
 import { BOB, type Fake, ME, RECEIVED } from './fakeOpen'
@@ -35,6 +35,10 @@ export interface SetupOptions {
   readonly missingSerial?: string
   readonly keyring?: Keyring | undefined
   readonly history?: IMessagesApi['history']
+  /** GRP-12 : journal servi par GET /conversations/{id}/ops, par conversation. */
+  readonly groupOps?: ReadonlyMap<string, readonly ServedGroupOp[]>
+  /** GRP-13, ADR 0053 (décision 1) : têtes déjà retenues par le trousseau, par groupe. */
+  readonly groupHeads?: ReadonlyMap<string, GroupHead>
   /** NR-05 : accusés servis par GET /messages/{id}/receipts, par message. */
   readonly receipts?: ReadonlyMap<string, readonly ReceiptView[]>
   /** KEY-13 : entrées de la liste de révocation servie. */
@@ -52,6 +56,8 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
   const cursors: unknown[] = []
   const serials: string[] = []
   const receiptReads: string[] = []
+  /** GRP-12 : lectures du journal, `conversationId:after`. */
+  const opsReads: string[] = []
   const clock = {
     at: RECEIVED,
     now() {
@@ -87,8 +93,14 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
       return Promise.resolve(options.receipts?.get(messageId) ?? [])
     },
     userKeys: () => Promise.reject(new Error('non attendu')),
+    groupOps: (conversationId, after) => {
+      opsReads.push(`${conversationId}:${String(after)}`)
+      const items = (options.groupOps?.get(conversationId) ?? []).filter((op) => op.seq > after)
+      return Promise.resolve({ items, next: null })
+    },
   }
   const never = () => Promise.reject(new Error('non attendu'))
+  const heads = new Map<string, GroupHead>(options.groupHeads ?? [])
   const store: KeyStore = {
     loadKeyring: () =>
       Promise.resolve('keyring' in options ? options.keyring : ({ userId: ME } as Keyring)),
@@ -100,6 +112,15 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
       const next = change(contacts.get(userId))
       contacts.set(userId, next)
       return Promise.resolve(next)
+    },
+    // ADR 0053 (décision 1) : les têtes retenues, comme le trousseau réel, sans jamais reculer.
+    loadGroupHead: (_ownerId, conversationId) => Promise.resolve(heads.get(conversationId)),
+    advanceGroupHead: (head) => {
+      const current = heads.get(head.conversationId)
+      if (current === undefined || head.seq > current.seq) {
+        heads.set(head.conversationId, head)
+      }
+      return Promise.resolve()
     },
     close: () => undefined,
   }
@@ -128,5 +149,16 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
       </ClockProvider>
     </QueryClientProvider>
   )
-  return { client, cursors, wrapper, contacts, serials, clock, crlReads, receiptReads }
+  return {
+    client,
+    cursors,
+    wrapper,
+    contacts,
+    serials,
+    clock,
+    crlReads,
+    receiptReads,
+    opsReads,
+    groupHeads: heads,
+  }
 }

@@ -90,9 +90,10 @@ async function show(
     variant: 'large' | 'medium' | 'small'
     selectedId: string | null
     onNew: () => void
+    client: QueryClient
   }> = {},
 ) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = props.client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const api: IConversationsApi = { list, get: () => Promise.reject(new Error('non attendu')) }
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -340,5 +341,14 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
 
     await expect.element(screen.getByRole('link', { name: 'Ski du dimanche' })).toBeVisible()
     expect(screen.getByRole('link').all()).toHaveLength(1)
+  })
+  it('GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis montre « Intégrité compromise », sceau en échec', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['group-verdict', SKI.id], { state: 'compromised', members: null })
+
+    const screen = await show(both, { client })
+
+    await expect.element(screen.getByText('Intégrité compromise')).toBeVisible()
+    expect(screen.getByText('Intégrité compromise').all()).toHaveLength(1)
   })
 })

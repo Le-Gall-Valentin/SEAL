@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ComponentProps, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -52,15 +53,37 @@ async function open(
           sentRequests: () => Promise.resolve({ items: [], next: null }),
         }}
       >
-        <AddMembersApiProvider api={api}>{children}</AddMembersApiProvider>
+        <AddMembersApiProvider api={api}>
+          <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+        </AddMembersApiProvider>
       </FriendsApiProvider>
     </QueryClientProvider>
   )
   const screen = await render(
-    <AddMembersDialog conversation={conversation} open onClose={onClose} />,
+    <AddMembersDialog me="me" conversation={conversation} open onClose={onClose} />,
     { wrapper },
   )
   return { screen, onClose, client }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('features/add-group-members : Ajouter des membres (GRP-03, GRP-04, ADR 0041)', () => {
@@ -76,7 +99,11 @@ describe('features/add-group-members : Ajouter des membres (GRP-03, GRP-04, ADR 
     await screen.getByRole('button', { name: 'Ajouter (1)' }).click()
 
     await expect.poll(() => onClose.mock.calls.length).toBe(1)
-    expect(admit).toHaveBeenCalledWith('g-1', ['u-2'])
+    expect(admit).toHaveBeenCalledWith(
+      'g-1',
+      ['u-2'],
+      expect.objectContaining({ signature: 'A'.repeat(86) }),
+    )
     expect(
       client.getQueryData<Conversation>(['conversations', 'detail', 'g-1'])?.members,
     ).toHaveLength(3)

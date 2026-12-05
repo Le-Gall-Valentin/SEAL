@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { usePendingKeyChanges } from '@/entities/contact'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   type Conversation,
   counterpartOf,
@@ -11,13 +11,22 @@ import {
   useConversationReader,
   useReadPointer,
 } from '@/entities/conversation'
-import { readUpTo, useConversationMessages, useReceiptMarks } from '@/entities/message'
+import {
+  type GroupVerdict,
+  markGroupOpsStale,
+  readUpTo,
+  receptionHistory,
+  useConversationMessages,
+  useGroupJournal,
+  useReceiptMarks,
+} from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
 import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
 import { conversationPanelMessages } from '../i18n'
+import { GroupIntegrityAlert } from './GroupIntegrityAlert'
 import { KeyChangeAlert } from './KeyChangeAlert'
 import { MessageThread } from './MessageThread'
 
@@ -28,14 +37,23 @@ interface OpenConversationProps {
   readonly variant: 'large' | 'medium' | 'small'
 }
 
-/** CDC 7.5 étape 1 : la conversation telle que l'envoi la lit (membres actifs, dernier `senderSeq`). */
-function targetOf(conversation: Conversation): SendTarget {
-  return {
+/**
+ * CDC 7.5 étape 1 : la conversation telle que l'envoi la lit (membres actifs, dernier `senderSeq`). En groupe, les
+ * membres et `groupSeq` viennent du journal signé vérifié ; tant qu'il ne l'est pas, `groupSeq` vaut 0 et rien ne part
+ * (GRP-12, GRP-13, ADR 0051).
+ */
+function targetOf(conversation: Conversation, journal: GroupVerdict): SendTarget {
+  const base = {
     id: conversation.id,
     type: conversation.type,
-    memberIds: conversation.members.map((member) => member.userId),
     lastSenderSeq: conversation.lastSenderSeq,
   }
+  if (conversation.type === 'DIRECT') {
+    return { ...base, memberIds: conversation.members.map((member) => member.userId), groupSeq: 0 }
+  }
+  return journal.state === 'verified'
+    ? { ...base, memberIds: [...journal.group.arrivals.keys()], groupSeq: journal.group.seq }
+    : { ...base, memberIds: [], groupSeq: 0 }
 }
 
 /**
@@ -49,15 +67,42 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   const client = useQueryClient()
   const gate = useMountedActivityGate()
   const reader = useConversationReader()
-  const { id, lastServerSeq, memberships } = conversation
-  const view = useMemo(() => ({ id, lastServerSeq, memberships }), [id, lastServerSeq, memberships])
+  const { id, lastServerSeq, memberships, type, name, members } = conversation
+  // GRP-12, GRP-13 (ADR 0051) : le journal signé d'un groupe, vérifié et confronté à sa vue.
+  const groupView = useMemo(
+    () => (type === 'GROUP' ? { id, name, members } : null),
+    [type, id, name, members],
+  )
+  const refreshView = useCallback(() => reader(id), [reader, id])
+  const journal = useGroupJournal(groupView, me, refreshView)
+  const latestJournal = useRef(journal)
+  useEffect(() => {
+    latestJournal.current = journal
+  }, [journal])
+  // ADR 0053 (décision 2) : le journal cru juge l'étape 8, même pendant une relecture.
+  const history = receptionHistory(journal)
+  const view = useMemo(
+    () => ({
+      id,
+      lastServerSeq,
+      memberships,
+      ...(type === 'GROUP' ? { group: { history } } : {}),
+    }),
+    [id, lastServerSeq, memberships, type, history],
+  )
   const onPeriodsStale = useCallback(() => {
     void markConversationsStale(client)
+    if (type === 'GROUP') {
+      void markGroupOpsStale(client, id)
+    }
     gate.run('periods', () => void refetchConversations(client))
-  }, [client, gate])
+  }, [client, gate, type, id])
   const thread = useConversationMessages(view, me, onPeriodsStale)
   const accept = useAcceptKeyChange(me, thread.rejudgeSender)
-  const readTarget = useCallback(async () => targetOf(await reader(id)), [reader, id])
+  const readTarget = useCallback(
+    async () => targetOf(await reader(id), latestJournal.current),
+    [reader, id],
+  )
   const send = useSendMessage(me, readTarget)
 
   const upTo = readUpTo(thread.messages)
@@ -66,11 +111,15 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   useReceiptSender(id, thread.messages, me, upTo)
   const receipts = useReceiptMarks(thread.messages, me)
 
-  // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11).
-  const others = useMemo(
-    () => conversation.members.map((member) => member.userId).filter((userId) => userId !== me),
-    [conversation.members, me],
-  )
+  // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11), et pour l'acteur
+  // du journal dont la clé a changé, même parti (ADR 0052, décision 3).
+  const changedActor = journal.state === 'key_changed' ? journal.userId : null
+  const others = useMemo(() => {
+    const ids = conversation.members
+      .map((member) => member.userId)
+      .filter((userId) => userId !== me)
+    return changedActor === null || ids.includes(changedActor) ? ids : [...ids, changedActor]
+  }, [conversation.members, me, changedActor])
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
@@ -80,6 +129,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       : t('composeDirect', { name: isolate(firstNameOf(counterpart?.displayName ?? title)) })
   return (
     <>
+      {journal.state === 'compromised' && <GroupIntegrityAlert />}
       {[...changedKeys.keys()].map((userId) => (
         <KeyChangeAlert key={userId} name={memberFirstName(conversation, userId) ?? ''} />
       ))}
@@ -95,9 +145,16 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
       />
       <Composer
         placeholder={placeholder}
-        onSend={(body) => send(targetOf(conversation), body)}
+        onSend={(body) => send(targetOf(conversation, journal), body)}
         firstNameOf={(userId) => memberFirstName(conversation, userId)}
         variant={variant}
+        blocked={
+          journal.state === 'compromised'
+            ? t('groupCompromisedComposer')
+            : journal.state === 'key_changed'
+              ? { keyChangedFor: journal.userId }
+              : undefined
+        }
       />
     </>
   )

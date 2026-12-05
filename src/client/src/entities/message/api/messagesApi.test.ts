@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import { ApiError } from '@/shared/lib'
 
@@ -150,5 +150,52 @@ describe('entities/message : accusés d’un message (NR-05, ADR 0049 décision 
     failure = undefined
 
     await expect(messagesApi.receipts(MESSAGE)).rejects.toThrow()
+  })
+})
+
+describe('entities/message : journal d’un groupe (GRP-12, ADR 0051 décision 5)', () => {
+  const OP = {
+    conversationId: CONVERSATION,
+    seq: 2,
+    actorId: USER_ID,
+    type: 2,
+    prevHash: B32,
+    actorCertSerial: B16,
+    targets: ['0192f7a1-ffff-7000-8000-000000000b0b'],
+    name: '',
+    at: '2026-12-03T10:00:00.123Z',
+    signature: B64,
+  }
+
+  beforeEach(() => {
+    calls.length = 0
+    failure = undefined
+  })
+
+  it('GRP-12 : une page du journal après un seq, date en millisecondes, curseur suivant', async () => {
+    response = { items: [OP], next: 2 }
+
+    const page = await messagesApi.groupOps(CONVERSATION, 1)
+
+    expect(calls).toEqual([`/api/v1/conversations/${CONVERSATION}/ops?after=1&limit=50`])
+    expect(page).toEqual({ items: [{ ...OP, at: Date.parse(OP.at) }], next: 2 })
+  })
+
+  it.each<[string, unknown]>([
+    ['un type inconnu', { ...OP, type: 6 }],
+    ['un champ en trop', { ...OP, extra: 1 }],
+    ['un prevHash de 31 octets', { ...OP, prevHash: 'A'.repeat(42) }],
+    ['un identifiant en majuscules', { ...OP, actorId: USER_ID.toUpperCase() }],
+  ])('SEC-01 : une opération avec %s est refusée', async (_name, item) => {
+    response = { items: [item], next: null }
+
+    await expect(messagesApi.groupOps(CONVERSATION, 0)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('GRP-10 : group.op se lit strictement ; hors schéma, rien', async () => {
+    const { parseRelayedGroupOp } = await import('./messagesApi')
+
+    expect(parseRelayedGroupOp(OP)).toEqual({ ...OP, at: Date.parse(OP.at) })
+    expect(parseRelayedGroupOp({ ...OP, seq: 0 })).toBeNull()
   })
 })

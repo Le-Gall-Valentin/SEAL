@@ -2,8 +2,8 @@ package fr.vlegall.seal.keys.application.handler;
 
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
-import fr.vlegall.seal.keys.application.port.in.ReceiptKeysQuery;
 import fr.vlegall.seal.keys.application.port.in.SenderKeysQuery;
+import fr.vlegall.seal.keys.application.port.in.SignerKeysQuery;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
@@ -14,7 +14,7 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 @ApplicationService
-public class SenderKeysHandler implements SenderKeysQuery, ReceiptKeysQuery {
+public class SenderKeysHandler implements SenderKeysQuery, SignerKeysQuery {
 
     private final CertificationPort certification;
     private final SubkeyRepository subkeys;

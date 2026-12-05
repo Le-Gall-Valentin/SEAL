@@ -7,6 +7,7 @@ import {
   type Member,
 } from '@/entities/conversation'
 import { useFriends } from '@/entities/friend'
+import { useGroupStanding } from '@/entities/message'
 import { AddMembersDialog } from '@/features/add-group-members'
 import { LeaveGroupDialog } from '@/features/leave-group'
 import { RemoveMemberDialog } from '@/features/remove-group-member'
@@ -37,17 +38,27 @@ type Dialog = 'add' | 'rename' | 'leave'
 /**
  * GRP-03, GRP-04 : infos d'un groupe (Conv-Ordinateur, Conv-Tablette). Tout membre ajoute ses amis et part ; seul
  * l'administrateur renomme et retire, jamais lui-même. Un membre qui n'est pas un ami le dit (« Pas dans vos amis »).
- * Empreintes et état des clés attendent leur lot (ADR 0041, point 7).
+ * Empreintes et état des clés attendent leur lot (ADR 0041, point 7). ADR 0052 (décision 5) : ajout, retrait et
+ * renommage ne s'offrent que sur un groupe dont le journal signé est vérifié ; « Quitter » reste offert. La liste est
+ * celle du serveur restreinte aux membres du journal quand il se rejoue : un membre fantôme n'y paraît pas.
  */
 export function GroupDetails({
   me,
-  conversation,
+  conversation: served,
   variant,
   open,
   onClose,
   onLeft,
 }: GroupDetailsProps) {
   const t = useMessages(groupDetailsMessages)
+  const standing = useGroupStanding(served.id)
+  const verified = standing?.state === 'verified'
+  const journal =
+    standing?.members === undefined || standing.members === null ? null : new Set(standing.members)
+  const conversation =
+    journal === null
+      ? served
+      : { ...served, members: served.members.filter((member) => journal.has(member.userId)) }
   const titleId = useId()
   const membersRef = useRef<HTMLHeadingElement>(null)
   const friends = useFriends()
@@ -67,6 +78,8 @@ export function GroupDetails({
   const friendIds =
     friends.data === undefined ? null : new Set(friends.data.map((friend) => friend.userId))
   const aside = variant === 'aside'
+  // ADR 0052 (décision 5) : l'ajout, et son aide, ne s'offrent que sur un groupe vérifié.
+  const adding = verified && canAdd(conversation)
 
   const content = (
     <>
@@ -88,7 +101,7 @@ export function GroupDetails({
           me={me}
           conversation={conversation}
           onRename={
-            canRename(conversation, me)
+            verified && canRename(conversation, me)
               ? () => {
                   setDialog('rename')
                 }
@@ -111,7 +124,7 @@ export function GroupDetails({
             >
               {count === 1 ? t('membersOne') : t('members', { count: String(count) })}
             </h3>
-            {canAdd(conversation) && (
+            {adding && (
               <LinkButton
                 onClick={() => {
                   setDialog('add')
@@ -122,7 +135,9 @@ export function GroupDetails({
               </LinkButton>
             )}
           </div>
-          {!aside && <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>}
+          {!aside && adding && (
+            <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>
+          )}
           {friendIds !== null ? (
             <ul className="m-0 flex list-none flex-col p-0">
               {conversation.members.map((member) => (
@@ -132,7 +147,7 @@ export function GroupDetails({
                   isMe={member.userId === me}
                   friend={friendIds.has(member.userId)}
                   onRemove={
-                    canRemove(conversation, me, member.userId)
+                    verified && canRemove(conversation, me, member.userId)
                       ? () => {
                           setRemoving(member)
                         }
@@ -164,6 +179,7 @@ export function GroupDetails({
         </button>
       </div>
       <RenameGroupDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'rename'}
         onClose={() => {
@@ -173,6 +189,7 @@ export function GroupDetails({
         }}
       />
       <AddMembersDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'add'}
         onClose={() => {
@@ -180,6 +197,7 @@ export function GroupDetails({
         }}
       />
       <RemoveMemberDialog
+        me={me}
         conversation={conversation}
         member={removing}
         onClose={(removed) => {
@@ -188,6 +206,7 @@ export function GroupDetails({
         }}
       />
       <LeaveGroupDialog
+        me={me}
         conversation={conversation}
         open={dialog === 'leave'}
         onClose={(left) => {

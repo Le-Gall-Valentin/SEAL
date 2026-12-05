@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ComponentProps, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -33,16 +34,38 @@ async function open(api: Api) {
   const onClose = vi.fn()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <RemoveMemberApiProvider api={api}>{children}</RemoveMemberApiProvider>
+      <RemoveMemberApiProvider api={api}>
+        <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+      </RemoveMemberApiProvider>
     </QueryClientProvider>
   )
   const screen = await render(
-    <RemoveMemberDialog conversation={GROUP} member={CAMILLE} onClose={onClose} />,
+    <RemoveMemberDialog me="me" conversation={GROUP} member={CAMILLE} onClose={onClose} />,
     {
       wrapper,
     },
   )
   return { screen, onClose }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('features/remove-group-member : retirer un membre (GRP-03, ADR 0041)', () => {
@@ -67,7 +90,11 @@ describe('features/remove-group-member : retirer un membre (GRP-03, ADR 0041)', 
     await screen.getByRole('button', { name: 'Retirer', exact: true }).click()
 
     await expect.poll(() => onClose.mock.calls).toEqual([[true]])
-    expect(exclude).toHaveBeenCalledWith('g-1', 'u-1')
+    expect(exclude).toHaveBeenCalledWith(
+      'g-1',
+      'u-1',
+      expect.objectContaining({ signature: 'A'.repeat(86) }),
+    )
   })
 
   it('GRP-03, ADR 0041 (point 4) : un membre déjà parti (NOT_A_MEMBER) vaut un retrait réussi', async () => {

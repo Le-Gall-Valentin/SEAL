@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CertificateFields } from './identity'
 import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
-import { openDB } from 'idb'
+import { deleteDB, openDB } from 'idb'
 import {
   type ContactEntry,
   type KeyStore,
+  KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
   pinAuthority,
@@ -207,6 +208,8 @@ describe('KEY-06 : certificat enregistré', () => {
       loadAuthority: () => Promise.resolve(undefined),
       loadContact: () => Promise.resolve(undefined),
       updateContact: () => Promise.reject(new Error('registre absent')),
+      loadGroupHead: () => Promise.resolve(undefined),
+      advanceGroupHead: () => Promise.resolve(),
       close: () => undefined,
     }
 
@@ -329,5 +332,68 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
 
     await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toBeUndefined()
     await expect(store.updateContact(USER_ID, OTHER_ID, () => entry)).resolves.toEqual(entry)
+  })
+})
+
+describe('GRP-13, ADR 0053 décision 1 : dernière tête vérifiée du journal de chaque groupe, par compte local', () => {
+  const GROUP = '01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9'
+  const head = (seq: number) => ({
+    ownerId: USER_ID,
+    conversationId: GROUP,
+    seq,
+    opHash: String(seq).repeat(43).slice(0, 43),
+  })
+
+  it('ADR 0053 : une tête retenue se relit, ne recule jamais, et reste propre à son compte', async () => {
+    const store = await freshStore()
+
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toBeUndefined()
+    await store.advanceGroupHead(head(3))
+    await store.advanceGroupHead(head(2))
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(3))
+    await store.advanceGroupHead(head(5))
+    await expect(store.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(5))
+    await expect(store.loadGroupHead(OTHER_ID, GROUP)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0053 : la tête survit à la fermeture de la base, comme à un rechargement de la page', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const first = await freshStore(name)
+    await first.advanceGroupHead(head(4))
+    first.close()
+
+    const reopened = await freshStore(name)
+    await expect(reopened.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(4))
+  })
+})
+
+describe('A10, ADR 0053 : montée de version de la base', () => {
+  it('A10 : un trousseau ouvert cède sa connexion à une version plus récente, au lieu de la bloquer', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    await freshStore(name)
+
+    const newer = await Promise.race([
+      openDB(name, 99).then((database) => {
+        database.close()
+        return 'ouverte'
+      }),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('bloquée')
+        }, 2_000)
+      }),
+    ])
+
+    expect(newer).toBe('ouverte')
+  })
+
+  it('ADR 0053 décision 11 : bloquée par un onglet resté sur une version précédente, l’ouverture échoue au lieu d’attendre', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    // Un onglet ancien : une connexion à la version 3 qui ne cède pas à la montée de version.
+    const old = await openDB(name, 3)
+
+    await expect(openKeyStore(name)).rejects.toBeInstanceOf(KeyStoreBlockedError)
+    old.close()
+    await deleteDB(name)
   })
 })

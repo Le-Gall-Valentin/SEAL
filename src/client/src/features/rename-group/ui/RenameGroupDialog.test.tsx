@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ComponentProps, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -27,13 +28,38 @@ async function open(api: Api) {
   const onClose = vi.fn()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <RenameGroupApiProvider api={api}>{children}</RenameGroupApiProvider>
+      <RenameGroupApiProvider api={api}>
+        <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+      </RenameGroupApiProvider>
     </QueryClientProvider>
   )
-  const screen = await render(<RenameGroupDialog conversation={GROUP} open onClose={onClose} />, {
-    wrapper,
-  })
+  const screen = await render(
+    <RenameGroupDialog me="me" conversation={GROUP} open onClose={onClose} />,
+    {
+      wrapper,
+    },
+  )
   return { screen, onClose, client }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('features/rename-group : Renommer le groupe (GRP-03, ADR 0041)', () => {
@@ -49,7 +75,11 @@ describe('features/rename-group : Renommer le groupe (GRP-03, ADR 0041)', () => 
     await screen.getByRole('button', { name: 'Enregistrer' }).click()
 
     await expect.poll(() => onClose.mock.calls.length).toBe(1)
-    expect(rename).toHaveBeenCalledWith('g-1', 'Raquette')
+    expect(rename).toHaveBeenCalledWith(
+      'g-1',
+      'Raquette',
+      expect.objectContaining({ signature: 'A'.repeat(86) }),
+    )
     expect(client.getQueryData<Conversation>(['conversations', 'detail', 'g-1'])?.name).toBe(
       'Raquette',
     )

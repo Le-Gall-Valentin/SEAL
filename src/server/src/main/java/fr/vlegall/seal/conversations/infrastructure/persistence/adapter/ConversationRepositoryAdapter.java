@@ -94,11 +94,6 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     }
 
     @Override
-    public ConversationId nextId() {
-        return new ConversationId(jdbc.sql("SELECT uuidv7()").query(UUID.class).single());
-    }
-
-    @Override
     public boolean createDirect(DirectKey key, UserId a, UserId b, Instant at) {
         boolean created = jdbc.sql(CREATE_DIRECT)
                         .param("key", key.value())
@@ -128,15 +123,20 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     }
 
     @Override
-    public void createGroup(Conversation group) {
-        jdbc.sql("INSERT INTO conversations (id, type, name, created_by, created_at) VALUES (:id, 'GROUP', :name,"
-                        + " :createdBy, :at)")
+    public boolean createGroup(Conversation group) {
+        int created = jdbc.sql(
+                        "INSERT INTO conversations (id, type, name, created_by, created_at) VALUES (:id, 'GROUP',"
+                                + " :name, :createdBy, :at) ON CONFLICT (id) DO NOTHING")
                 .param("id", group.id().value())
                 .param("name", group.name().map(GroupName::value).orElseThrow())
                 .param("createdBy", group.createdBy().value())
                 .param("at", Timestamp.from(group.createdAt()))
                 .update();
+        if (created == 0) {
+            return false;
+        }
         join(group.id(), group.activeMembers(), group.lastServerSeq());
+        return true;
     }
 
     @Override

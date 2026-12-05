@@ -52,6 +52,7 @@ ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
 PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
+GROUP_OPS_OUTPUT = PROTOCOL_DIR / "vectors" / "group-ops.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -2258,6 +2259,255 @@ def build_proof() -> str:
     return json.dumps(proof_document(), ensure_ascii=True, indent=2) + "\n"
 
 
+# ---------------------------------------------------------------------------------------------
+# Journal de groupe signé (CDC 8.2 ; GRP-10 à GRP-13 ; PROTOCOL.md section 12 ; ADR 0051). Troisième implémentation des
+# règles, à côté de Java et de TypeScript : une falsification n'est publiée que si elle est refusée pour la raison
+# annoncée (forme, signature, chaînage ou droits).
+# ---------------------------------------------------------------------------------------------
+
+GROUP_OP_TYPES = {"CREATE": 1, "ADD": 2, "REMOVE": 3, "LEAVE": 4, "RENAME": 5}
+GROUP_MAX_MEMBERS = 50  # GRP-01, créateur compris
+GROUP_NAME_MAX = 64  # GRP-01, en points de code après NFC
+ZERO_HASH = bytes(32)
+CAROL_SEED = sha256(b"SEAL vecteurs, groupe : Carol")
+CAROL_ID = "0192f7a1-ffff-7000-8000-0000000ca201"
+CAROL_SERIAL = bytes(range(0x70, 0x80))
+GROUP_CREATED_AT = SENT_AT + 10 * 60_000
+GROUP_ID = uuid_v7(GROUP_CREATED_AT, bytes(range(0xA0, 0xAA)))
+# Rôle : (compte, graine de l'IK, numéro de série du certificat).
+GROUP_MEMBERS = {
+    "alice": (USER_ID, IK_SEED, SERIAL),
+    "bob": (VICTIM_ID, OTHER_SEED, RECIPIENT_SERIAL),
+    "carol": (CAROL_ID, CAROL_SEED, CAROL_SERIAL),
+}
+
+
+class GroupOpRefused(Exception):
+    def __init__(self, reason: str, detail: str) -> None:
+        super().__init__(f"{reason} : {detail}")
+        self.reason = reason
+
+
+def group_op_struct(f: dict) -> dict:
+    return STRUCT(
+        "SEAL-groupop-v1",
+        UUID(f["conversationId"]),
+        U64(int(f["seq"])),
+        BYTES(from_b64url(f["prevHash"])),
+        UUID(f["actorId"]),
+        BYTES(from_b64url(f["actorCertSerial"])),
+        U8(f["type"]),
+        LIST(*[UUID(target) for target in f["targets"]]),
+        TEXT(f["name"]),
+        U64(int(f["at"])),
+    )
+
+
+STRUCTURES["groupOp"] = group_op_struct
+
+
+def uuid_key(value: str) -> bytes:
+    return bytes.fromhex(value.replace("-", ""))
+
+
+def check_group_op_shape(f: dict) -> None:
+    """ADR 0051, décision 3 : cibles triées et uniques, leur nombre et le nom selon le type, seq 1 pour CREATE seul."""
+    kind, targets, name = f["type"], f["targets"], f["name"]
+    keys = [uuid_key(target) for target in targets]
+    if keys != sorted(set(keys)):
+        raise GroupOpRefused("shape", "cibles non triées ou en double")
+    counts = {1: (2, GROUP_MAX_MEMBERS), 2: (1, GROUP_MAX_MEMBERS - 1), 3: (1, 1), 4: (0, 0), 5: (0, 0)}
+    if kind not in counts:
+        raise GroupOpRefused("shape", "type inconnu")
+    low, high = counts[kind]
+    if not low <= len(targets) <= high:
+        raise GroupOpRefused("shape", "nombre de cibles")
+    named = kind in (1, 5)
+    length = len(unicodedata.normalize("NFC", name))
+    if (named and not 1 <= length <= GROUP_NAME_MAX) or (not named and name != ""):
+        raise GroupOpRefused("shape", "nom")
+    if len(from_b64url(f["prevHash"])) != 32 or (int(f["seq"]) == 1) != (kind == 1):
+        raise GroupOpRefused("shape", "seq ou prevHash")
+
+
+def group_successor(members: dict) -> str | None:
+    """ADR 0051, décision 6 : l'arrivée au plus petit seq, puis le plus petit identifiant."""
+    if not members:
+        return None
+    return min(members, key=lambda member: (members[member], uuid_key(member)))
+
+
+def apply_group_op(state: dict | None, f: dict, signature: bytes) -> dict:
+    """GRP-10 à GRP-13 : l'état après l'opération, ou GroupOpRefused avec sa raison."""
+    check_group_op_shape(f)
+    encoded = encode(group_op_struct(f))
+    actor = f["actorId"]
+    signer = next((seed for user, seed, serial in GROUP_MEMBERS.values()
+                   if user == actor and serial == from_b64url(f["actorCertSerial"])), None)
+    if signer is None or not verifies(public_key(signer), encoded, signature):
+        raise GroupOpRefused("signature", "signature de l'acteur")
+    seq = int(f["seq"])
+    if state is None:
+        chained = seq == 1 and from_b64url(f["prevHash"]) == ZERO_HASH
+    else:
+        chained = (seq == state["seq"] + 1 and from_b64url(f["prevHash"]) == state["hash"]
+                   and f["conversationId"] == state["conversationId"])
+    if not chained:
+        raise GroupOpRefused("chain", "seq ou prevHash")
+    members = dict(state["members"]) if state else {}
+    admin = state["admin"] if state else None
+    name = state["name"] if state else ""
+    kind, targets = f["type"], f["targets"]
+    if kind == 1:
+        if actor not in targets:
+            raise GroupOpRefused("rights", "le créateur est membre")
+        members, admin, name = {target: seq for target in targets}, actor, f["name"]
+    elif kind == 2:
+        if actor not in members or any(target in members for target in targets):
+            raise GroupOpRefused("rights", "ajout par un non-membre ou d'un membre actif")
+        if len(members) + len(targets) > GROUP_MAX_MEMBERS:
+            raise GroupOpRefused("rights", "plus de 50 membres")
+        members.update({target: seq for target in targets})
+    elif kind == 3:
+        target = targets[0]
+        if actor != admin or target == actor or target not in members:
+            raise GroupOpRefused("rights", "retrait réservé à l'administrateur, d'un autre membre actif")
+        del members[target]
+    elif kind == 4:
+        if actor not in members:
+            raise GroupOpRefused("rights", "départ d'un non-membre")
+        del members[actor]
+        if admin == actor:
+            admin = group_successor(members)
+    else:
+        if actor != admin:
+            raise GroupOpRefused("rights", "renommage réservé à l'administrateur")
+        name = f["name"]
+    return {"conversationId": f["conversationId"], "seq": seq, "hash": sha256(encoded), "members": members,
+            "admin": admin, "name": unicodedata.normalize("NFC", name)}
+
+
+def group_op_fields(seq: int, prev: bytes, actor: str, kind: str, targets: list[str], name: str = "") -> dict:
+    user, _, serial = GROUP_MEMBERS[actor]
+    return {
+        "conversationId": GROUP_ID,
+        "seq": str(seq),
+        "prevHash": b64url(prev),
+        "actorId": user,
+        "actorCertSerial": b64url(serial),
+        "type": GROUP_OP_TYPES[kind],
+        "targets": sorted((GROUP_MEMBERS[target][0] for target in targets), key=uuid_key),
+        "name": name,
+        "at": str(GROUP_CREATED_AT + (seq - 1) * 60_000),
+    }
+
+
+def group_signature(fields: dict, signer: str) -> bytes:
+    return sign(GROUP_MEMBERS[signer][1], encode(group_op_struct(fields)))
+
+
+def group_state_view(state: dict) -> dict:
+    return {
+        "members": [{"userId": member, "arrivalSeq": str(state["members"][member])}
+                    for member in sorted(state["members"], key=uuid_key)],
+        "admin": state["admin"],
+        "name": state["name"],
+        "seq": str(state["seq"]),
+        "opHash": b64url(state["hash"]),
+    }
+
+
+def member_certificate(username: str, role: str) -> dict:
+    user, seed, serial = GROUP_MEMBERS[role]
+    fields = dict(certificate_fields(username), serial=b64url(serial), subjectId=user, ikPublic=b64url(public_key(seed)))
+    return dict(fields, signature=b64url(sign(CA_SEED, encode(certificate_struct(fields)))))
+
+
+def build_group_ops() -> str:
+    steps = [
+        ("CREATE par Alice, avec Bob", "alice", "CREATE", ["alice", "bob"], "Équipe 8INF138"),
+        ("ADD de Carol par Bob, simple membre", "bob", "ADD", ["carol"], ""),
+        ("RENAME par Alice, administratrice", "alice", "RENAME", [], "Équipe 8INF138 — révisions"),
+        ("REMOVE de Bob par Alice", "alice", "REMOVE", ["bob"], ""),
+        ("ADD de Bob de nouveau, par Carol : son arrivée compte à partir de ce seq", "carol", "ADD", ["bob"], ""),
+        ("LEAVE d'Alice : Carol, arrivée avant Bob, devient administratrice", "alice", "LEAVE", [], ""),
+    ]
+    chain, states, state = [], [None], None
+    for seq, (label, actor, kind, targets, name) in enumerate(steps, start=1):
+        fields = group_op_fields(seq, ZERO_HASH if state is None else state["hash"], actor, kind, targets, name)
+        signature = group_signature(fields, actor)
+        state = apply_group_op(state, fields, signature)
+        states.append(state)
+        chain.append({"name": label, "fields": fields, "encoded": b64url(encode(group_op_struct(fields))),
+                      "opHash": b64url(state["hash"]), "signature": b64url(signature), "state": group_state_view(state)})
+    if state["admin"] != CAROL_ID or state["members"] != {CAROL_ID: 2, VICTIM_ID: 5}:
+        raise SystemExit("gen_vectors.py : la succession de l'administrateur ne suit pas l'ADR 0051")
+
+    def forged(label: str, replaces: int, fields: dict, signer: str, reason: str, server_error: str) -> dict:
+        """`serverError` : le code de 14.6 que rend le serveur pour cette opération (ADR 0053, décision 8)."""
+        signature = group_signature(fields, signer)
+        try:
+            apply_group_op(states[replaces - 1], fields, signature)
+        except GroupOpRefused as refused:
+            if refused.reason != reason:
+                raise AssertionError(f"« {label} » refusée pour {refused.reason}, pas {reason}") from refused
+        else:
+            raise AssertionError(f"la falsification « {label} » passe")
+        return {"name": label, "replaces": replaces, "fields": fields, "signature": b64url(signature),
+                "rejectedBy": reason, "serverError": server_error}
+
+    def hash_before(seq: int) -> bytes:
+        return states[seq - 1]["hash"]
+
+    # ADR 0053 (décision 8) : 49 arrivants de plus que les deux membres fondateurs, soit 51 membres.
+    crowd = sorted((f"0192f7a1-ffff-7000-8000-{index:012x}" for index in range(0x100, 0x100 + 49)), key=uuid_key)
+    forgeries = [
+        forged("prevHash qui ne reprend pas l'opération précédente", 2,
+               group_op_fields(2, ZERO_HASH, "bob", "ADD", ["carol"]), "bob", "chain", "STALE_GROUP_STATE"),
+        forged("seq sauté", 3, group_op_fields(4, hash_before(3), "alice", "RENAME", [], "Autre nom"), "alice", "chain",
+               "STALE_GROUP_STATE"),
+        forged("CREATE au prevHash non nul", 1,
+               group_op_fields(1, bytes([0x42]) * 32, "alice", "CREATE", ["alice", "bob"], "Équipe 8INF138"), "alice",
+               "chain", "VALIDATION_FAILED"),
+        forged("ADD de Bob signé par Carol", 2, group_op_fields(2, hash_before(2), "bob", "ADD", ["carol"]), "carol",
+               "signature", "INVALID_SIGNATURE"),
+        forged("REMOVE par un membre qui n'est pas administrateur", 3,
+               group_op_fields(3, hash_before(3), "bob", "REMOVE", ["carol"]), "bob", "rights", "FORBIDDEN"),
+        forged("ADD d'un membre déjà actif", 2, group_op_fields(2, hash_before(2), "bob", "ADD", ["alice"]), "bob",
+               "rights", "VALIDATION_FAILED"),
+        forged("CREATE sans le créateur", 1,
+               group_op_fields(1, ZERO_HASH, "alice", "CREATE", ["bob", "carol"], "Équipe 8INF138"), "alice", "rights",
+               "VALIDATION_FAILED"),
+        forged("ADD au-delà de 50 membres", 2, dict(group_op_fields(2, hash_before(2), "bob", "ADD", []), targets=crowd),
+               "bob", "rights", "GROUP_FULL"),
+        forged("LEAVE d'un ancien membre", 5, group_op_fields(5, hash_before(5), "bob", "LEAVE", []), "bob", "rights",
+               "NOT_FOUND"),
+        forged("RENAME par un membre qui n'est pas administrateur", 3,
+               group_op_fields(3, hash_before(3), "bob", "RENAME", [], "Autre nom"), "bob", "rights", "FORBIDDEN"),
+        forged("CREATE aux cibles non triées", 1,
+               dict(group_op_fields(1, ZERO_HASH, "alice", "CREATE", ["alice", "bob"], "Équipe 8INF138"),
+                    targets=[USER_ID, VICTIM_ID]), "alice", "shape", "VALIDATION_FAILED"),
+        forged("LEAVE portant une cible", 6, dict(group_op_fields(6, hash_before(6), "alice", "LEAVE", []),
+                                                    targets=[USER_ID]), "alice", "shape", "VALIDATION_FAILED"),
+    ]
+    document = {
+        "format": "seal-group-ops-v1",
+        "subject": "Journal d'opérations de groupe signées : PROTOCOL.md, section 12 (CDC 8.2, GRP-10 à GRP-13,"
+        " ADR 0051)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "authority": {"publicKey": b64url(public_key(CA_SEED))},
+        "members": {
+            role: {"userId": user, "seed": b64url(seed), "publicKey": b64url(public_key(seed)),
+                   "certificate": member_certificate(role, role)}
+            for role, (user, seed, _) in GROUP_MEMBERS.items()
+        },
+        "conversationId": GROUP_ID,
+        "chain": chain,
+        "forgeries": forgeries,
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
 # U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
 UNASSIGNED_PROBE = "seal\ufdd0"
 
@@ -2293,6 +2543,7 @@ def main() -> int:
         (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
         (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),
         (PROOF_FORGERIES_OUTPUT, build_proof_forgeries(), "preuves falsifiées, une par étape du vérificateur"),
+        (GROUP_OPS_OUTPUT, build_group_ops(), "chaîne de six opérations de groupe et falsifications"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

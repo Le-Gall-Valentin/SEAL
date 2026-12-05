@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -63,9 +64,18 @@ async function show(
     exclude?: () => Promise<void>
     rename?: () => Promise<Conversation>
     friends?: () => Promise<{ items: Friend[]; next: string | null }>
+    /** ADR 0052 (décision 5) : le verdict du journal ; vérifié, avec tous les membres, par défaut. */
+    standing?: { state: string; members: readonly string[] | null }
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(
+    ['group-verdict', conversation.id],
+    apis.standing ?? {
+      state: 'verified',
+      members: conversation.members.map((shown) => shown.userId),
+    },
+  )
   const onLeft = vi.fn()
   const onClose = vi.fn()
   const exclude = vi.fn(apis.exclude ?? (() => Promise.resolve()))
@@ -85,7 +95,7 @@ async function show(
           >
             <RemoveMemberApiProvider api={{ exclude }}>
               <LeaveGroupApiProvider api={{ leave: apis.leave ?? (() => Promise.resolve()) }}>
-                {children}
+                <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
               </LeaveGroupApiProvider>
             </RemoveMemberApiProvider>
           </RenameGroupApiProvider>
@@ -108,6 +118,26 @@ async function show(
   const screen = await render(ui(conversation))
   const rerender = (shown: Conversation) => screen.rerender(ui(shown))
   return { screen, onLeft, onClose, exclude, rerender }
+}
+
+/** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */
+const SIGNER: IGroupOpSigner = {
+  act: (_me, _id, _type, _targets, _name, send) =>
+    send({
+      seq: 2,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
+  create: (_me, _members, _name, send) =>
+    send('01a1b358-2220-70a1-a2a3-a4a5a6a7a8a9', {
+      seq: 1,
+      prevHash: 'A'.repeat(43),
+      actorCertSerial: 'A'.repeat(22),
+      at: '2026-12-03T10:00:00.000Z',
+      signature: 'A'.repeat(86),
+    }),
 }
 
 describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', () => {
@@ -190,7 +220,9 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
       .getByRole('button', { name: 'Retirer', exact: true })
       .click()
 
-    await expect.poll(() => exclude.mock.calls).toEqual([['g-1', 'u1']])
+    await expect
+      .poll(() => exclude.mock.calls)
+      .toEqual([['g-1', 'u1', expect.objectContaining({ signature: 'A'.repeat(86) })]])
   })
 
   it('GRP-04, ADR 0041 (point 4) : un groupe d’un seul membre se dit au singulier', async () => {
@@ -308,5 +340,50 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
 
     const title = screen.getByRole('heading', { level: 3 }).first().element()
     expect(getComputedStyle(title).overflowY).toBe('hidden')
+  })
+
+  it('ADR 0052 décision 5 : sur un groupe compromis, ni ajout, ni renommage, ni retrait ; « Quitter » reste ; le membre hors du journal n’est pas listé', async () => {
+    const { screen } = await show(group('ADMIN'), 'aside', {
+      standing: { state: 'compromised', members: [ME, 'u1', 'u3'] },
+    })
+
+    await expect.element(screen.getByText('3 membres · Créé le 28 oct.')).toBeVisible()
+    await expect.element(screen.getByText('Camille Tremblay')).toBeVisible()
+    await expect.element(screen.getByText('Mathis Bouchard')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Renommer le groupe' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Ajouter des membres' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(
+        screen.getByRole('button', { name: `Retirer ${isolate('Camille Tremblay')} du groupe` }),
+      )
+      .not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
+  })
+
+  it('ADR 0052 décision 5 : en attente de vérification, pas d’action de groupe, la liste du serveur', async () => {
+    const { screen } = await show(group('ADMIN'), 'aside', {
+      standing: { state: 'pending', members: null },
+    })
+
+    await expect.element(screen.getByText('Mathis Bouchard')).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Ajouter des membres' }))
+      .not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
+  })
+
+  it('GRP-03, ADR 0053 décision 8 : sans ajout offert, le tiroir ne montre pas l’aide d’ajout', async () => {
+    const { screen } = await show(group('ADMIN'), 'drawer', {
+      standing: { state: 'compromised', members: [ME, 'u1', 'u3'] },
+    })
+
+    await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
+    await expect
+      .element(screen.getByText('Vous pouvez ajouter uniquement vos amis', { exact: false }))
+      .not.toBeInTheDocument()
   })
 })

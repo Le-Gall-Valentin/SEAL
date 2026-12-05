@@ -60,6 +60,11 @@ public final class ProtocolVectors {
         return read("non-repudiation.json");
     }
 
+    /** vectors/group-ops.json : journal d'opérations de groupe signées (PROTOCOL.md, section 12 ; ADR 0051). */
+    public static ProtocolVectors groupOps() {
+        return read("group-ops.json");
+    }
+
     private static ProtocolVectors read(String file) {
         try {
             return new ProtocolVectors(

@@ -7,6 +7,7 @@ import fr.vlegall.seal.common.UserId;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -99,27 +100,33 @@ class ConversationTest {
     }
 
     @Test
-    @DisplayName("GRP-03, ADR 0039 (point 4) : sans administrateur, le plus tôt arrivé, puis le plus petit identifiant")
-    void grp03SuccessorIsEarliestThenSmallestIdentifier() {
+    @DisplayName(
+            "GRP-03, ADR 0051 (décision 6) : au départ de l'administrateur, le successeur que désigne le journal le"
+                    + " devient ; un successeur absent ou qui n'est pas un membre restant est refusé")
+    void grp03SuccessorComesFromTheJournal() {
         UserId latecomer = user("00000001");
         Conversation conversation = group(large, small).join(small, Set.of(latecomer), T1);
 
-        Conversation after = conversation.depart(admin);
+        Conversation after = conversation.depart(admin, Optional.of(latecomer));
 
-        assertThat(after.admin()).contains(small);
+        assertThat(after.admin()).contains(latecomer);
         assertThat(after.activeMembers())
                 .filteredOn(m -> m.role() == Role.ADMIN)
                 .hasSize(1);
+        assertThatThrownBy(() -> conversation.depart(admin, Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> conversation.depart(admin, Optional.of(admin)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("GRP-03, ADR 0039 (point 5) : un groupe vit avec un seul membre ; vide, il n'a plus d'administrateur")
     void grp03GroupLivesWithOneMemberAndHasNoAdminWhenEmpty() {
-        Conversation alone = group(small).depart(admin);
+        Conversation alone = group(small).depart(admin, Optional.of(small));
 
         assertThat(alone.admin()).contains(small);
         assertThat(alone.activeMembers()).hasSize(1);
-        Conversation empty = alone.depart(small);
+        Conversation empty = alone.depart(small, Optional.empty());
         assertThat(empty.activeMembers()).isEmpty();
         assertThat(empty.admin()).isEmpty();
     }
@@ -135,7 +142,8 @@ class ConversationTest {
         assertThatThrownBy(() -> direct.join(admin, Set.of(large), T1))
                 .isInstanceOf(ConversationException.Forbidden.class);
         assertThatThrownBy(() -> direct.exclude(admin, small)).isInstanceOf(ConversationException.Forbidden.class);
-        assertThatThrownBy(() -> direct.depart(admin)).isInstanceOf(ConversationException.Forbidden.class);
+        assertThatThrownBy(() -> direct.depart(admin, Optional.empty()))
+                .isInstanceOf(ConversationException.Forbidden.class);
         assertThatThrownBy(() -> direct.rename(admin, name)).isInstanceOf(ConversationException.Forbidden.class);
     }
 
@@ -146,6 +154,7 @@ class ConversationTest {
 
         conversation.ensureMember(small);
         assertThatThrownBy(() -> conversation.ensureMember(large)).isInstanceOf(ConversationException.NotFound.class);
-        assertThat(conversation.depart(small).isActiveMember(small)).isFalse();
+        assertThat(conversation.depart(small, Optional.empty()).isActiveMember(small))
+                .isFalse();
     }
 }

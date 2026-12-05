@@ -195,12 +195,13 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // Section 14.5, ADR 0039, ADR 0046 : conversations, historique et pointeur de lecture, pour la
                         // seule session complète ; l'appartenance est contrôlée par chaque handler (CNV-06, SEC-03).
-                        // Les routes P1 restent fermées.
+                        // GRP-12, ADR 0051 (décision 5) : le journal signé d'un groupe.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/conversations",
                                 "/api/v1/conversations/*",
-                                "/api/v1/conversations/*/messages")
+                                "/api/v1/conversations/*/messages",
+                                "/api/v1/conversations/*/ops")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // NR-05, ADR 0049 (décision 13) : accusés d'un message, pour son émetteur seul.
                         .requestMatchers(HttpMethod.GET, "/api/v1/messages/*/receipts")
