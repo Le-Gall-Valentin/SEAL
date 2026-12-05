@@ -53,7 +53,14 @@ class ConversationsPersistenceIT {
 
     private Conversation group(UserId creator, UserId... others) {
         Conversation group = Conversation.group(
-                new ConversationId(UUID.randomUUID()), creator, GroupName.parse("Ski du dimanche"), Set.of(others), T0);
+                // CNV-04 : un UUIDv7 de la base, croissant comme les identifiants que tirent les clients ; la
+                // pagination
+                // suit cet ordre.
+                new ConversationId(jdbc.sql("SELECT uuidv7()").query(UUID.class).single()),
+                creator,
+                GroupName.parse("Ski du dimanche"),
+                Set.of(others),
+                T0);
         conversations.createGroup(group);
         return group;
     }
