@@ -9,6 +9,8 @@ const EXCEPTIONS: readonly AuditException[] = [
   { advisory: 'GHSA-ghv9-86vm-4v8m', until: '2026-12-13' },
   // Même paquet, même correctif (7.1.0), avis publié le 2026-12-03 : même échéance (ADR 0050, amendement du 2026-12-04).
   { advisory: 'GHSA-m6qr-m48x-3xhh', until: '2026-12-13' },
+  // Troisième avis, corrigé en 7.1.1 ; la mise à jour du 13 décembre (7.1.2) retire les trois lignes.
+  { advisory: 'GHSA-w3gc-668g-rf8f', until: '2026-12-13' },
 ]
 
 const audit = spawnSync('npm', ['audit', '--json'], {
