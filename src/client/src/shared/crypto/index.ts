@@ -38,6 +38,7 @@ export {
   type GroupHead,
   type KeyStore,
   type ObservedKey,
+  KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
   type StoredCertificate,

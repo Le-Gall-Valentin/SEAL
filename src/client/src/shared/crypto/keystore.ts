@@ -100,11 +100,20 @@ export interface KeyStore {
   close(): void
 }
 
+/**
+ * ADR 0053 (décision 11) : un onglet resté sur une version précédente de la base empêche sa montée de version ;
+ * l'ouverture échoue au lieu d'attendre sans fin, et l'application montre l'échec des clés (« Réessayer »).
+ */
+export class KeyStoreBlockedError extends Error {
+  override readonly name = 'KeyStoreBlockedError'
+}
+
 /** Base de chaque trousseau ouvert par openKeyStore, hors de son interface publique. */
 const DATABASES = new WeakMap<KeyStore, IDBPDatabase<SealDatabase>>()
 
 export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
-  const database = await openDB<SealDatabase>(name, VERSION, {
+  const refusal: { blocked: () => void } = { blocked: () => undefined }
+  const opening = openDB<SealDatabase>(name, VERSION, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore('authority')
@@ -128,6 +137,28 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
     blocking() {
       database.close()
     },
+    blocked() {
+      refusal.blocked()
+    },
+  })
+  const database = await new Promise<IDBPDatabase<SealDatabase>>((resolve, reject) => {
+    let refused = false
+    refusal.blocked = () => {
+      refused = true
+      reject(
+        new KeyStoreBlockedError(
+          'KEY-40 : la base est retenue par un onglet d’une version précédente',
+        ),
+      )
+    }
+    opening.then((opened) => {
+      // Ouverte après le refus (l'ancien onglet s'est fermé) : personne ne s'en sert, elle se referme.
+      if (refused) {
+        opened.close()
+      } else {
+        resolve(opened)
+      }
+    }, reject)
   })
   const store: KeyStore = {
     async loadKeyring(userId) {

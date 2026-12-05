@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CertificateFields } from './identity'
 import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
-import { openDB } from 'idb'
+import { deleteDB, openDB } from 'idb'
 import {
   type ContactEntry,
   type KeyStore,
+  KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
   pinAuthority,
@@ -384,5 +385,15 @@ describe('A10, ADR 0053 : montée de version de la base', () => {
     ])
 
     expect(newer).toBe('ouverte')
+  })
+
+  it('ADR 0053 décision 11 : bloquée par un onglet resté sur une version précédente, l’ouverture échoue au lieu d’attendre', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    // Un onglet ancien : une connexion à la version 3 qui ne cède pas à la montée de version.
+    const old = await openDB(name, 3)
+
+    await expect(openKeyStore(name)).rejects.toBeInstanceOf(KeyStoreBlockedError)
+    old.close()
+    await deleteDB(name)
   })
 })
