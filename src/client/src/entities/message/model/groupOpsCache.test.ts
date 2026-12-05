@@ -60,6 +60,22 @@ describe('entities/message : journal d’un groupe en cache (GRP-12, TRN-15)', (
     expect(source.groupOps.mock.calls).toHaveLength(1)
   })
 
+  it('A10, ADR 0053 décision 8 : 200 pages au plus, même quand le curseur avance', async () => {
+    const client = new QueryClient()
+    const calls: number[] = []
+    const endless = {
+      groupOps: (_id: string, after: number) => {
+        calls.push(after)
+        return Promise.resolve({ items: [], next: after + 1 })
+      },
+    } as unknown as IMessagesApi
+
+    await expect(
+      readGroupOps(client, endless, GROUP, new AbortController().signal),
+    ).rejects.toThrow()
+    expect(calls).toHaveLength(200)
+  })
+
   it('GRP-10 : group.op à la suite s’ajoute ; un doublon est ignoré ; un trou rend le journal à relire', () => {
     const client = new QueryClient()
     client.setQueryData(groupOpsKey(GROUP), [op(1)])

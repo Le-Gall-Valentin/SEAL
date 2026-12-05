@@ -158,6 +158,7 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
       state: 'verified',
       members: [],
       seq: 6,
+      opHash: document.chain[5]?.opHash,
     })
     await expect(signedAction(verified, CAROL, GROUP, 5, [], 'Nom', send)).resolves.toBe('envoyé')
   })
@@ -165,7 +166,12 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
   it('ADR 0053 décision 5 : une tête relue au-delà de la tête vérifiée attend son verdict, ou rien n’est signé', async () => {
     const send = vi.fn(() => Promise.resolve('envoyé'))
     const behind = { ...deps(), verifiedWait: 50 }
-    behind.client.setQueryData(['group-verdict', GROUP], { state: 'verified', members: [], seq: 5 })
+    behind.client.setQueryData(['group-verdict', GROUP], {
+      state: 'verified',
+      members: [],
+      seq: 5,
+      opHash: document.chain[4]?.opHash,
+    })
 
     await expect(signedAction(behind, CAROL, GROUP, 5, [], 'Nom', send)).rejects.toBeInstanceOf(
       GroupActionUnavailable,
@@ -183,8 +189,44 @@ describe('entities/message : opérations de groupe signées par le client (GRP-1
         state: 'verified',
         members: [],
         seq: 6,
+        opHash: document.chain[5]?.opHash,
       })
     }, 20)
     await expect(signedAction(caughtUp, CAROL, GROUP, 5, [], 'Nom', send)).resolves.toBe('envoyé')
+  })
+
+  it('ADR 0053 décision 5 : une tête vérifiée de même seq mais d’une autre empreinte n’autorise aucune signature', async () => {
+    const send = vi.fn(() => Promise.resolve('envoyé'))
+    const other = { ...deps(), verifiedWait: 50 }
+    other.client.setQueryData(['group-verdict', GROUP], {
+      state: 'verified',
+      members: [],
+      seq: 6,
+      opHash: 'B'.repeat(43),
+    })
+
+    await expect(signedAction(other, CAROL, GROUP, 5, [], 'Nom', send)).rejects.toBeInstanceOf(
+      GroupActionUnavailable,
+    )
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('ADR 0053 décision 5, A10 : la lecture du signataire ne raccourcit jamais le journal en cache', async () => {
+    const d = deps()
+    d.client.setQueryData(['group-ops', GROUP], CHAIN.slice(0, 5))
+    // Pendant la lecture, group.op complète le cache ; la page du signataire revient vide.
+    const racing = {
+      ...d,
+      api: {
+        groupOps: () => {
+          d.client.setQueryData(['group-ops', GROUP], CHAIN)
+          return Promise.resolve({ items: [], next: null })
+        },
+      } as unknown as IMessagesApi,
+    }
+
+    await signNext(racing, CAROL, GROUP, 4, [], '')
+
+    expect(d.client.getQueryData<readonly ServedGroupOp[]>(['group-ops', GROUP])).toHaveLength(6)
   })
 })

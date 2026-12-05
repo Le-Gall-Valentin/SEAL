@@ -123,6 +123,11 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
         db.createObjectStore('groupHeads', { keyPath: ['ownerId', 'conversationId'] })
       }
     },
+    // A10 : un autre onglet monte la base de version ; cette connexion cède au lieu de le bloquer sans fin. Les
+    // opérations suivantes de cet onglet échouent alors (A10), et un rechargement le remet à niveau.
+    blocking() {
+      database.close()
+    },
   })
   const store: KeyStore = {
     async loadKeyring(userId) {

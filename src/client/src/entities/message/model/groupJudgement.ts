@@ -23,22 +23,15 @@ export interface JudgementDeps {
 
 /**
  * GRP-12, GRP-13, ADR 0051 (décision 9), ADR 0053 (décision 1) : le journal d'un groupe jugé depuis CREATE, sans
- * React ni réseau. Chaque opération doit être crue, la chaîne se rejouer avec les règles de 8.2, et contenir la
- * dernière tête vérifiée : un journal qui l'a perdue, ou plus court qu'elle, est cassé.
+ * React ni réseau. La chaîne doit se rejouer avec les règles de 8.2 et contenir la dernière tête vérifiée (un journal
+ * qui l'a perdue, ou plus court qu'elle, est cassé), puis chaque opération être crue.
  */
 export async function judgeJournal(
   deps: JudgementDeps,
   chain: readonly ServedGroupOp[],
 ): Promise<JournalJudgement> {
-  for (const op of chain) {
-    const trust = await deps.trust(op)
-    if (trust === 'untrusted') {
-      return { kind: 'compromised', reason: 'signature' }
-    }
-    if (trust === 'key_changed') {
-      return { kind: 'key_changed', userId: op.actorId.toLowerCase() }
-    }
-  }
+  // ADR 0053 (décision 1) : forme, chaînage, droits et tête retenue d'abord : un journal cassé ne fait juger, ni
+  // inscrire au registre, aucune de ses clés.
   let history: readonly GroupState[]
   try {
     history = await replayGroup(chain, deps.conversationId)
@@ -51,6 +44,15 @@ export async function judgeJournal(
   const head = deps.head
   if (head !== undefined && history[head.seq - 1]?.opHash !== head.opHash) {
     return { kind: 'compromised', reason: 'chain' }
+  }
+  for (const op of chain) {
+    const trust = await deps.trust(op)
+    if (trust === 'untrusted') {
+      return { kind: 'compromised', reason: 'signature' }
+    }
+    if (trust === 'key_changed') {
+      return { kind: 'key_changed', userId: op.actorId.toLowerCase() }
+    }
   }
   return { kind: 'trusted', history }
 }

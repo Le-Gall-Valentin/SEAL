@@ -365,3 +365,24 @@ describe('GRP-13, ADR 0053 décision 1 : dernière tête vérifiée du journal d
     await expect(reopened.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(4))
   })
 })
+
+describe('A10, ADR 0053 : montée de version de la base', () => {
+  it('A10 : un trousseau ouvert cède sa connexion à une version plus récente, au lieu de la bloquer', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    await freshStore(name)
+
+    const newer = await Promise.race([
+      openDB(name, 99).then((database) => {
+        database.close()
+        return 'ouverte'
+      }),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('bloquée')
+        }, 2_000)
+      }),
+    ])
+
+    expect(newer).toBe('ouverte')
+  })
+})

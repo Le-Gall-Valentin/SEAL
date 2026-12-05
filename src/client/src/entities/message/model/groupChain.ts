@@ -1,5 +1,6 @@
 import {
   GROUP_MAX_MEMBERS,
+  GROUP_OP,
   GroupOpFormatError,
   type ServedGroupOp,
   servedGroupOpHash,
@@ -37,10 +38,8 @@ export interface GroupState {
 }
 
 /** 32 octets nuls en base64url : le `prevHash` de CREATE. */
-const ZERO_HASH = ZERO_OP_HASH
 
 /** GRP-01 : 50 membres, créateur compris. */
-const MAX_MEMBERS = GROUP_MAX_MEMBERS
 
 /** ADR 0051, décision 6 : l'arrivée au plus petit `seq`, puis le plus petit identifiant (ordre des octets). */
 function successor(arrivals: ReadonlyMap<string, number>): string | null {
@@ -74,7 +73,7 @@ export async function applyGroupOp(
   const conversationId = op.conversationId.toLowerCase()
   const chained =
     state === null
-      ? op.seq === 1 && op.prevHash === ZERO_HASH
+      ? op.seq === 1 && op.prevHash === ZERO_OP_HASH
       : op.seq === state.seq + 1 &&
         op.prevHash === state.opHash &&
         conversationId === state.conversationId
@@ -90,7 +89,7 @@ export async function applyGroupOp(
     throw new GroupChainError('rights', message)
   }
   switch (op.type) {
-    case 1:
+    case GROUP_OP.CREATE:
       if (state !== null || !targets.includes(actor)) {
         refuse('CREATE : le créateur fait partie des membres initiaux')
       }
@@ -98,16 +97,16 @@ export async function applyGroupOp(
       admin = actor
       name = op.name.normalize('NFC')
       break
-    case 2:
+    case GROUP_OP.ADD:
       if (!arrivals.has(actor) || targets.some((target) => arrivals.has(target))) {
         refuse('ADD : par un membre, d’arrivants qui ne le sont pas')
       }
-      if (arrivals.size + targets.length > MAX_MEMBERS) {
+      if (arrivals.size + targets.length > GROUP_MAX_MEMBERS) {
         refuse('ADD : 50 membres au plus')
       }
       targets.forEach((target) => arrivals.set(target, op.seq))
       break
-    case 3: {
+    case GROUP_OP.REMOVE: {
       const target = targets[0] ?? ''
       if (actor !== admin || target === actor || !arrivals.has(target)) {
         refuse('REMOVE : l’administrateur retire un autre membre actif')
@@ -115,7 +114,7 @@ export async function applyGroupOp(
       arrivals.delete(target)
       break
     }
-    case 4:
+    case GROUP_OP.LEAVE:
       if (!arrivals.delete(actor)) {
         refuse('LEAVE : par un membre')
       }
@@ -123,7 +122,7 @@ export async function applyGroupOp(
         admin = successor(arrivals)
       }
       break
-    case 5:
+    case GROUP_OP.RENAME:
       if (actor !== admin) {
         refuse('RENAME : par l’administrateur')
       }

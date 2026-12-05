@@ -66,6 +66,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
       state: 'verified',
       members: expect.arrayContaining([CAROL, BOB]) as unknown,
       seq: 6,
+      opHash: document.chain[5]?.opHash,
     })
     expect(result.current.state === 'verified' && result.current.history).toHaveLength(6)
   })
@@ -83,7 +84,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
   })
 
-  it('GRP-13 : une opération crue puis resservie modifiée sous la même signature est revérifiée et refusée', async () => {
+  it('GRP-13 : une opération crue puis resservie modifiée sous la même signature est refusée', async () => {
     const { wrapper, client } = setup([], {
       keyring: KEYRING,
       groupOps: new Map([[GROUP, CHAIN]]),
@@ -97,7 +98,8 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     const tampered = CHAIN.map((op) => (op.seq === 2 ? { ...op, targets: [PHANTOM] } : op))
     client.setQueryData(['group-ops', GROUP], tampered)
 
-    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'signature' })
+    // ADR 0053 (décision 1) : la tête retenue, que l'opération modifiée ne redonne plus, refuse avant la signature.
+    await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'chain' })
   })
 
   it('GRP-13 : un chaînage cassé marque le groupe compromis', async () => {
@@ -303,5 +305,46 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     expect(serials).toEqual([])
     window.dispatchEvent(new PointerEvent('pointerdown'))
     await expect.poll(() => result.current.state).toBe('verified')
+  })
+
+  it('ADR 0053 décision 2 : pendant la relecture d’un écart avec la vue, le verdict en attente garde le journal cru', async () => {
+    const { wrapper } = setup([], { keyring: KEYRING, groupOps: new Map([[GROUP, CHAIN]]) })
+    const lagging: GroupView = { ...VIEW, name: 'Ancien nom' }
+    const { result } = await renderHook(
+      () => useGroupJournal(lagging, ME, () => new Promise<void>(() => undefined)),
+      { wrapper },
+    )
+
+    await expect.poll(() => result.current.state).toBe('pending')
+    await expect
+      .poll(() => (result.current.state === 'pending' ? result.current.history?.length : -1))
+      .toBe(6)
+  })
+
+  it('ADR 0053 décision 2, AUTH-52 : un rejugement qui attend un certificat garde le dernier journal cru', async () => {
+    const carol = CHAIN[4]?.actorCertSerial ?? ''
+    const { wrapper, client } = setup([], {
+      keyring: KEYRING,
+      groupOps: new Map([[GROUP, CHAIN.slice(0, 4)]]),
+      failingSerial: carol,
+    })
+    const afterFour: GroupView = {
+      id: GROUP,
+      name: VIEW.name,
+      members: [member(CHAIN[0]?.actorId ?? '', 'ADMIN'), member(CAROL, 'MEMBER')],
+    }
+    const { result } = await renderHook(
+      () => useGroupJournal(afterFour, ME, () => Promise.resolve()),
+      {
+        wrapper,
+      },
+    )
+    await expect.poll(() => result.current.state).toBe('verified')
+
+    client.setQueryData(['group-ops', GROUP], CHAIN.slice(0, 5))
+
+    await expect
+      .poll(() => (result.current.state === 'pending' ? result.current.history?.length : -1))
+      .toBe(4)
   })
 })

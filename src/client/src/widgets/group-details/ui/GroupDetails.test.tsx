@@ -376,7 +376,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
   })
 
-  it('ADR 0053 (F12) : sans ajout offert, le tiroir ne montre pas l’aide d’ajout', async () => {
+  it('GRP-03, ADR 0053 décision 8 : sans ajout offert, le tiroir ne montre pas l’aide d’ajout', async () => {
     const { screen } = await show(group('ADMIN'), 'drawer', {
       standing: { state: 'compromised', members: [ME, 'u1', 'u3'] },
     })

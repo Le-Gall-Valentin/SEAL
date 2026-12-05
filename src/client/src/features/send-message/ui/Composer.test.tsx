@@ -53,7 +53,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('ADR 0053 (F16) : la raison d’un blocage s’annonce comme description du champ', async () => {
+  it('GRP-13, ADR 0053 décision 8 : la raison d’un blocage s’annonce comme description du champ', async () => {
     const screen = await render(
       <Composer
         placeholder="Écrire dans Ski…"

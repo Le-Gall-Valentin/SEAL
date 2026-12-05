@@ -84,4 +84,17 @@ describe('entities/message : jugement d’un journal de groupe (GRP-12, GRP-13, 
       judgeJournal({ trust: trusting(), conversationId: GROUP, head: head(9, retained) }, CHAIN),
     ).resolves.toEqual({ kind: 'compromised', reason: 'chain' })
   })
+
+  it('ADR 0053 décision 1 : un journal qui a perdu la tête retenue est cassé avant toute confiance, sans rien juger de ses clés', async () => {
+    const judged: number[] = []
+    const trust = (op: ServedGroupOp) => {
+      judged.push(op.seq)
+      return Promise.resolve<GroupOpTrust>(op.seq === 2 ? 'key_changed' : 'trusted')
+    }
+
+    await expect(
+      judgeJournal({ trust, conversationId: GROUP, head: head(6, 'B'.repeat(43)) }, CHAIN),
+    ).resolves.toEqual({ kind: 'compromised', reason: 'chain' })
+    expect(judged).toEqual([])
+  })
 })

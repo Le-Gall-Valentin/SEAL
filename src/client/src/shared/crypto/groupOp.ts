@@ -41,17 +41,16 @@ export const ZERO_OP_HASH = 'A'.repeat(43)
 
 /** GRP-01 : 50 membres, créateur compris ; un nom de 1 à 64 points de code. */
 export const GROUP_MAX_MEMBERS = 50
-const MAX_MEMBERS = GROUP_MAX_MEMBERS
 const MAX_NAME_CODE_POINTS = 64
 const HASH_BYTES = 32
 
 /** ADR 0051, décision 3 : nombre de cibles admis par type. */
 const TARGET_BOUNDS: Readonly<Record<GroupOpType, readonly [number, number]>> = {
-  1: [2, MAX_MEMBERS],
-  2: [1, MAX_MEMBERS - 1],
-  3: [1, 1],
-  4: [0, 0],
-  5: [0, 0],
+  [GROUP_OP.CREATE]: [2, GROUP_MAX_MEMBERS],
+  [GROUP_OP.ADD]: [1, GROUP_MAX_MEMBERS - 1],
+  [GROUP_OP.REMOVE]: [1, 1],
+  [GROUP_OP.LEAVE]: [0, 0],
+  [GROUP_OP.RENAME]: [0, 0],
 }
 
 function checkShape(fields: GroupOpFields): void {

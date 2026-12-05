@@ -281,7 +281,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     })
   })
 
-  it('ADR 0053 (F10) : en groupe, un journal relu inchangé ne refait pas le même envoi après RECIPIENTS_MISMATCH', async () => {
+  it('7.5, GRP-12, ADR 0053 décision 8 : en groupe, un journal relu inchangé ne refait pas le même envoi après RECIPIENTS_MISMATCH', async () => {
     const group = { ...TARGET, type: 'GROUP' as const, groupSeq: 3 }
     const { deps, transmitted } = setup({
       transmit: (_envelope, senderSeq) => {

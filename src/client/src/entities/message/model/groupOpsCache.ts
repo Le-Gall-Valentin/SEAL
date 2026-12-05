@@ -18,6 +18,8 @@ export interface GroupStanding {
   readonly members: readonly string[] | null
   /** ADR 0053 (décision 5) : le `seq` de la tête vérifiée, ou `null` hors du verdict « vérifié ». */
   readonly seq: number | null
+  /** ADR 0053 (décision 5) : l'`opHash` de cette tête, ou `null`. */
+  readonly opHash: string | null
 }
 
 /** A10 : 200 pages de 50 opérations, bien au-delà d'un journal réel (comme `allPages`). */

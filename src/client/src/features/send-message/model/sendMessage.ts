@@ -218,7 +218,7 @@ async function sendWithOneRetry(
         }
         throw failure
       }
-      // ADR 0053 (F10) : en groupe, les destinataires viennent du journal ; inchangé, il referait le même envoi.
+      // 7.5, GRP-12, ADR 0053 (décision 8) : en groupe, les destinataires viennent du journal ; inchangé, il referait le même envoi.
       if (error.code === 'RECIPIENTS_MISMATCH' && sameGroupTarget(current, reread)) {
         return { ok: false, reason: 'refused', code: error.code }
       }

@@ -75,16 +75,21 @@ interface Head {
   readonly opHash: string
 }
 
-/** ADR 0053 (décision 5) : la tête du journal relu est-elle vérifiée, au plus tard après `wait` millisecondes ? */
-function verifiedUpTo(
+/**
+ * ADR 0053 (décision 5) : la tête du journal relu est-elle celle du dernier verdict « vérifié », même `seq` et même
+ * `opHash`, au plus tard après `wait` millisecondes ?
+ */
+function verifiedHead(
   client: QueryClient,
   conversationId: string,
-  seq: number,
+  head: Head,
   wait: number,
 ): Promise<boolean> {
   const reached = () => {
     const standing = client.getQueryData<GroupStanding>(groupVerdictKey(conversationId))
-    return standing?.state === 'verified' && standing.seq !== null && standing.seq >= seq
+    return (
+      standing?.state === 'verified' && standing.seq === head.seq && standing.opHash === head.opHash
+    )
   }
   if (reached()) {
     return Promise.resolve(true)
@@ -115,7 +120,7 @@ export async function signNext(
   deps: SignerDeps,
   me: string,
   conversationId: string,
-  type: Exclude<GroupOpType, 1>,
+  type: Exclude<GroupOpType, typeof GROUP_OP.CREATE>,
   targets: readonly string[],
   name: string,
   verified = false,
@@ -126,7 +131,14 @@ export async function signNext(
     conversationId,
     new AbortController().signal,
   )
-  deps.client.setQueryData(groupOpsKey(conversationId), ops)
+  // A10, ADR 0053 (décision 5) : la lecture ne fait que prolonger le cache ; une lecture plus courte (group.op arrivé
+  // pendant elle) ou d'autre contenu ne remplace jamais le journal que le hook a jugé.
+  deps.client.setQueryData<readonly ServedGroupOp[]>(groupOpsKey(conversationId), (current) =>
+    current === undefined ||
+    (ops.length > current.length && current.every((op, i) => op === ops[i]))
+      ? ops
+      : current,
+  )
   let head: Head | undefined
   try {
     const last = (await replayGroup(ops, conversationId)).at(-1)
@@ -142,7 +154,7 @@ export async function signNext(
     throw new GroupActionUnavailable('opération de groupe : journal vide')
   }
   const wait = deps.verifiedWait ?? VERIFIED_WAIT
-  if (verified && !(await verifiedUpTo(deps.client, conversationId, head.seq, wait))) {
+  if (verified && !(await verifiedHead(deps.client, conversationId, head, wait))) {
     throw new GroupActionUnavailable('opération de groupe : journal relu pas encore vérifié')
   }
   return bodyOf(
@@ -167,7 +179,7 @@ export function signedAction<T>(
   deps: SignerDeps,
   me: string,
   conversationId: string,
-  type: Exclude<GroupOpType, 1>,
+  type: Exclude<GroupOpType, typeof GROUP_OP.CREATE>,
   targets: readonly string[],
   name: string,
   send: (op: GroupOpBody) => Promise<T>,
@@ -216,7 +228,7 @@ export function signCreate<T>(
       conversationId,
       seq: 1,
       prevHash: ZERO_OP_HASH,
-      type: 1,
+      type: GROUP_OP.CREATE,
       targets: sorted([...memberIds, me]),
       name: name.normalize('NFC'),
       at: deps.now(),
@@ -231,7 +243,7 @@ export interface IGroupOpSigner {
   act<T>(
     me: string,
     conversationId: string,
-    type: Exclude<GroupOpType, 1>,
+    type: Exclude<GroupOpType, typeof GROUP_OP.CREATE>,
     targets: readonly string[],
     name: string,
     send: (op: GroupOpBody) => Promise<T>,

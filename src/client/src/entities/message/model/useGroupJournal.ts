@@ -108,6 +108,22 @@ function sameVerdict(left: GroupVerdict, right: GroupVerdict): boolean {
 }
 
 /**
+ * GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5), ADR 0053 (décision 5) : le verdict publié pour l'aperçu de la
+ * liste, le panneau du groupe et le signataire (sans relire le journal, AUTH-52). Des membres seulement d'un journal
+ * cru et jugé (vérifié, ou contredit par la liste du serveur) ; la tête, seulement d'un journal vérifié.
+ */
+function standingOf(next: GroupVerdict, trusted: readonly GroupState[] | null): GroupStanding {
+  const settled =
+    next.state === 'verified' || (next.state === 'compromised' && next.reason === 'server_list')
+  return {
+    state: next.state,
+    members: settled && trusted !== null ? [...(trusted.at(-1)?.arrivals.keys() ?? [])] : null,
+    seq: next.state === 'verified' ? next.group.seq : null,
+    opHash: next.state === 'verified' ? next.group.opHash : null,
+  }
+}
+
+/**
  * GRP-12, GRP-13 (ADR 0051, décision 9) : le journal d'un groupe, lu en entier depuis CREATE après une action
  * (AUTH-52), complété par `group.op`, puis vérifié opération par opération (certificat, signature, registre des
  * contacts) et rejoué. La vue du serveur doit redonner l'état obtenu ; un écart fait relire la vue et le journal, et
@@ -262,16 +278,7 @@ export function useGroupJournal(
           .catch(() => undefined)
       }
       setVerdict((current) => (sameVerdict(current, next) ? current : next))
-      // GRP-13, ADR 0051 (décision 11), ADR 0052 (décision 5) : le verdict et les membres du journal, pour l'aperçu de
-      // la liste et le panneau du groupe (sans relire le journal, AUTH-52). Des membres seulement d'un journal cru
-      // et jugé : vérifié, ou contredit par la liste du serveur. `seq`, la tête vérifiée, pour le signataire.
-      const settled =
-        next.state === 'verified' || (next.state === 'compromised' && next.reason === 'server_list')
-      const standing: GroupStanding = {
-        state: next.state,
-        members: settled && trusted !== null ? [...(trusted.at(-1)?.arrivals.keys() ?? [])] : null,
-        seq: next.state === 'verified' ? next.group.seq : null,
-      }
+      const standing = standingOf(next, trusted)
       client.setQueryData(groupVerdictKey(id), standing)
       if (!waiting) {
         retries.current = 0
