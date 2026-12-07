@@ -6,7 +6,7 @@
 import { fromBase64Url } from './base64url'
 import { isWeakOrNonCanonical } from './ed25519'
 import { type KeyStore, pinAuthority } from './keystore'
-import { equalBytes } from './bytes'
+import { equalBytes, upperHex } from './bytes'
 import { ED25519_PUBLIC_KEY_BYTES, KEY_ID_BYTES } from './protocol'
 
 /** Réponse de GET /api/v1/pki/ca, telle que servie : octets en base64url, empreinte en hexadécimal majuscule. */
@@ -49,14 +49,11 @@ async function coherentKey(served: ServedAuthority): Promise<Uint8Array<ArrayBuf
     return undefined
   }
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey))
-  if (!equalBytes(digest.subarray(0, KEY_ID_BYTES), keyId) || hex(digest) !== served.fingerprint) {
+  if (
+    !equalBytes(digest.subarray(0, KEY_ID_BYTES), keyId) ||
+    upperHex(digest) !== served.fingerprint
+  ) {
     return undefined
   }
   return publicKey
-}
-
-function hex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase()
 }

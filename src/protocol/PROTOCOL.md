@@ -285,6 +285,21 @@ ses empreintes :
 python3 -m pip install --require-hashes -r tools/requirements.txt
 ```
 
+### 4.6 Empreinte de la clé d'identité (KEY-52, ADR 0054)
+
+```
+fp = SHA-256(struct("SEAL-fpr-v1", bytes(ikPublic)))   // ikPublic : 32 octets, Ed25519
+```
+
+L'empreinte s'affiche en 64 caractères hexadécimaux majuscules, en 16 blocs de 4, police monospace ; le motif 4×4
+en dérive comme le décrit le CDC (KEY-52, étape 3) et n'aide qu'à repérer un changement : seule l'empreinte complète
+fait foi. Une clé d'une autre longueur n'a pas d'empreinte. Le client (`identityFingerprint`), le serveur
+(`Fingerprints.of`) et le générateur la calculent par l'encodeur canonique. L'empreinte de l'Autorité (4.1) est
+autre : SHA-256 de la clé brute, sans structure.
+
+`vectors/fingerprint.json` donne, pour trois clés (l'IK et la CA de `identity.json`, puis l'autre clé), les octets
+canoniques et l'empreinte attendue, et une clé de 31 octets que toute implémentation DOIT refuser.
+
 ## 5. Coffre de clés (KEY-30 à KEY-33, ADR 0027)
 
 Le trousseau est sauvegardé chiffré sur le serveur, qui ne peut pas le lire (CDC, section 6.4). La clé de coffre
