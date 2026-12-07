@@ -3,6 +3,7 @@ import { compareOwnKeys } from '@/shared/crypto'
 import { useState } from 'react'
 import { useClock, withLock } from '@/shared/lib'
 import { completeKeys, ForeignIdentityError, type KeyOwner, type KeysContext } from './completeKeys'
+import { rotateIfDue } from './rotateSubkey'
 import { useKeysApi } from './keysApiPort'
 import { useKeyStore } from './keyStorePort'
 
@@ -110,6 +111,20 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
       }
     },
     gcTime: 0,
+    retry: false,
+  })
+  // KEY-21, ADR 0054 (décision 10) : une fois les clés prêtes, la rotation part en arrière-plan, sous le verrou des
+  // clés ; elle ne retarde pas l'entrée. Un échec ne change pas le statut : l'ancienne sous-clé reste valable 15 jours,
+  // et la rotation reprend à la prochaine entrée.
+  useQuery({
+    queryKey: ['keyring', owner.userId, 'rotation'],
+    queryFn: () =>
+      withLock(KEYS_LOCK, () => rotateIfDue({ api, store, owner, clock }, clock.now())),
+    enabled: query.data === 'ready',
+    gcTime: 0,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
   })
   return {

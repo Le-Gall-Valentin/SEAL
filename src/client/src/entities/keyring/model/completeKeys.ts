@@ -107,8 +107,11 @@ async function servedKeys({ api, owner }: KeysContext, keyring: Keyring): Promis
   }
 }
 
-/** PROTOCOL.md 5.5 : une sous-clé publiée manque au trousseau ; le coffre servi, rouvert par la VDK, doit l'avoir. */
-async function refreshed(
+/**
+ * PROTOCOL.md 5.5 : une sous-clé publiée manque au trousseau ; le coffre servi, rouvert par la VDK, doit l'avoir.
+ * Interne à la tranche : la rotation (KEY-21) s'en sert aussi.
+ */
+export async function refreshed(
   { api, store }: KeysContext,
   keyring: Keyring,
   served: OwnKeysView,
@@ -124,9 +127,10 @@ async function refreshed(
 /**
  * KEY-05, KEY-32 : publie la sous-clé la plus récente si elle a moins de 4 minutes. Sinon, elle est d'abord écrite dans
  * une version suivante du coffre (ADR 0025, point 15) : redatée si elle n'a jamais été publiée, pour que des reprises
- * qui échouent ne fassent pas grossir le coffre, ou remplacée par une neuve, ajoutée (ADR 0029, point 11).
+ * qui échouent ne fassent pas grossir le coffre, ou remplacée par une neuve, ajoutée (ADR 0029, point 11). Interne à
+ * la tranche : la rotation (KEY-21) publie par le même chemin.
  */
-async function publishSubkey(
+export async function publishSubkey(
   { api, store, clock }: KeysContext,
   keyring: Keyring,
   served: OwnKeysView,

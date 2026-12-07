@@ -5,6 +5,7 @@ import { renderHook } from 'vitest-browser-react'
 import type { KeyStore } from '@/shared/crypto'
 import { ClockProvider, withLock } from '@/shared/lib'
 import { KeysApiProvider } from './keysApiPort'
+import { completeKeys } from './completeKeys'
 import { KEYS_LOCK, recheckKeys, useKeyStatus } from './keyStatus'
 import { KeyStoreProvider } from './keyStorePort'
 import { fakeKeysServer, type FakeKeysServer } from './testing/fakeKeysServer'
@@ -20,11 +21,15 @@ import {
 const NOW = VECTOR_SUBKEY_CREATED_AT + 60_000
 
 /** Un onglet : son propre cache de requêtes, le serveur et l'appareil partagés. */
-async function renderStatus(server: FakeKeysServer, store: KeyStore) {
+async function renderStatus(
+  server: FakeKeysServer,
+  store: KeyStore,
+  now: () => number = () => NOW,
+) {
   const client = new QueryClient()
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <ClockProvider clock={{ now: () => NOW }}>
+      <ClockProvider clock={{ now }}>
         <KeysApiProvider api={server}>
           <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
         </KeysApiProvider>
@@ -145,5 +150,47 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
       .getQueryCache()
       .find({ queryKey: ['keyring', VECTOR_OWNER.userId, 'recheck'] })
     expect(marker?.options.gcTime).toBe(Number.POSITIVE_INFINITY)
+  })
+})
+
+describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 0054, décision 10)', () => {
+  const DAY_MS = 86_400_000
+
+  /** Clés publiées à NOW, puis l'horloge commune du serveur et de l'appareil avancée à `later`. */
+  async function publishedThen(later: number) {
+    let now = NOW
+    const clock = () => now
+    const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
+    server.vault = VECTOR_VAULT
+    const store = await pinnedStore()
+    await store.saveKeyring(await vectorKeyring())
+    await completeKeys({ api: server, store, owner: VECTOR_OWNER, clock: { now: clock } })
+    now = later
+    server.calls.length = 0
+    return { server, store, clock }
+  }
+
+  it('KEY-21 : des clés prêtes depuis 30 jours publient une sous-clé neuve en arrière-plan', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS)
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect.poll(() => result.current.status).toBe('ready')
+    await expect.poll(() => server.subkeys.length).toBe(2)
+    expect(server.vault?.vaultVersion).toBe(2)
+    await unmount()
+  })
+
+  it('KEY-21, A10 : une rotation qui échoue laisse les clés prêtes ; elle reprendra à la prochaine entrée', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS)
+    server.fail('readOwnKeys', 'before')
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect.poll(() => server.calls).toEqual(['readOwnKeys'])
+    expect(result.current.status).toBe('ready')
+    expect(result.current.failed).toBe(false)
+    expect(server.subkeys).toHaveLength(1)
+    await unmount()
   })
 })
