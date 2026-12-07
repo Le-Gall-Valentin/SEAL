@@ -84,3 +84,13 @@ export function EraseKeyIcon({ size = 18, strokeWidth = 1.7, className }: IconPr
     </svg>
   )
 }
+
+/** Clé de l'alerte d'une clé modifiée (Conv-Ordinateur, Securite-Ordinateur ; KEY-51, KEY-52). */
+export function KeyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8.5-8.5M16.5 6.5L19 9M14 9l2 2" />
+    </StrokeIcon>
+  )
+}

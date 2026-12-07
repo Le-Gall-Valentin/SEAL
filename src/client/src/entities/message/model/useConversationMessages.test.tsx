@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import type { ContactEntry } from '@/shared/crypto'
+import { useContactRegistry } from '@/entities/contact/@x/message'
 import { messagesKey, receiveRealtime } from './messageCache'
 import type { HistoryPage } from '../api/IMessagesApi'
 import { BOB, BOB_IK, CAROL, CONV, ME, openings } from './testing/fakeOpen'
@@ -148,6 +149,32 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     await result.current.rejudgeSender(BOB)
 
     await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
+  })
+
+  it('KEY-52, ADR 0054 : une clé adoptée ailleurs (panneau « Sécurité de la conversation ») rejuge les messages', async () => {
+    const known: ContactEntry = {
+      ownerId: ME,
+      userId: BOB,
+      certSerial: new Uint8Array(16).fill(1),
+      ikPublic: new Uint8Array(32).fill(2),
+      notBefore: 0,
+      firstSeenAt: 0,
+      verifiedAt: null,
+      pending: null,
+      formerIkPublics: [],
+    }
+    const contacts = new Map([[BOB, known]])
+    const { wrapper } = setup([{ items: [item(1)], next: null }], { contacts })
+    const { result } = await renderHook(
+      () => ({ thread: useConversationMessages(VIEW, ME), registry: useContactRegistry(ME) }),
+      { wrapper },
+    )
+    await expect.poll(() => result.current.thread.messages[0]?.status).toBe('key_changed')
+
+    // « Marquer comme vérifiée » adopte la clé en attente, puis change la version du registre.
+    await expect(result.current.registry.markVerified(BOB, BOB_IK)).resolves.toBe(true)
+
+    await expect.poll(() => result.current.thread.messages[0]?.status).toBe('verified')
   })
 
   it('A10 : un message en erreur (certificat illisible) reste pending sans bloquer les suivants', async () => {

@@ -12,6 +12,7 @@ import { Phoque, PlusIcon } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
 import { OpenConversation } from './OpenConversation'
 import { BackIcon, InfoIcon } from './icons'
+import { KeyPill } from './KeyPill'
 
 interface ConversationPanelProps {
   readonly me: string
@@ -22,6 +23,12 @@ interface ConversationPanelProps {
   readonly onToggleInfo: () => void
   /** Bouton « Infos du groupe », qui reprend le focus quand l'aside se ferme (WCAG 2.4.3). */
   readonly infoRef?: Ref<HTMLButtonElement> | undefined
+  /** KEY-52 : le panneau « Sécurité de la conversation » est ouvert (ADR 0054, décision 6). */
+  readonly securityOpen: boolean
+  /** KEY-52 : ouvre la comparaison des empreintes d'un membre. */
+  readonly onCompare: (userId: string) => void
+  /** Pastille de clé, qui reprend le focus quand l'aside de sécurité se ferme (WCAG 2.4.3). */
+  readonly securityRef?: Ref<HTMLButtonElement> | undefined
   /** Téléphone : retour à la liste (Conv-Telephone-Fil). */
   readonly onBack: () => void
   readonly onNew: () => void
@@ -30,8 +37,8 @@ interface ConversationPanelProps {
 const NAMES = new Intl.ListFormat('fr', { style: 'long', type: 'conjunction' })
 
 /**
- * CNV-04, CNV-05 : en-tête d'une conversation (Conv-Ordinateur, Conv-Telephone-Fil), son fil chiffré et le composeur
- * (ADR 0048). Sans conversation choisie, l'état « Vos conversations sont scellées » d'Etats.
+ * CNV-04, CNV-05 : en-tête d'une conversation (Conv-Ordinateur, Conv-Telephone-Fil), avec sa pastille de clé (KEY-52),
+ * son fil chiffré et le composeur (ADR 0048). Sans conversation choisie, l'état « Vos conversations sont scellées » d'Etats.
  */
 export function ConversationPanel({
   me,
@@ -40,6 +47,9 @@ export function ConversationPanel({
   infoOpen,
   onToggleInfo,
   infoRef,
+  securityOpen,
+  onCompare,
+  securityRef,
   onBack,
   onNew,
 }: ConversationPanelProps) {
@@ -93,6 +103,14 @@ export function ConversationPanel({
             {subtitle}
           </span>
         </div>
+        <KeyPill
+          me={me}
+          conversation={conversation}
+          small={variant === 'small'}
+          open={securityOpen}
+          onCompare={onCompare}
+          buttonRef={securityRef}
+        />
         {group && (
           <button
             type="button"
@@ -113,6 +131,7 @@ export function ConversationPanel({
         conversation={conversation}
         title={title}
         variant={variant}
+        onCompare={onCompare}
       />
     </section>
   )

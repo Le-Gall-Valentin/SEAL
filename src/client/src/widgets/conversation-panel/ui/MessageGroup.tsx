@@ -33,6 +33,7 @@ export function MessageGroup({
   receipts,
   lastKeyChange,
   onAccept,
+  onCompare,
   variant,
 }: {
   readonly me: string
@@ -42,6 +43,8 @@ export function MessageGroup({
   readonly receipts: ReadonlyMap<string, ReceiptMark>
   readonly lastKeyChange: ReadonlyMap<string, string>
   readonly onAccept: (senderId: string, shownIkPublic: Uint8Array) => Promise<boolean>
+  /** KEY-52 : ouvre la comparaison des empreintes d'un membre. */
+  readonly onCompare: (userId: string) => void
   readonly variant: 'large' | 'medium' | 'small'
 }) {
   const group = conversation.type === 'GROUP'
@@ -102,6 +105,13 @@ export function MessageGroup({
               key={view.serverSeq}
               name={nameOf(senderId)}
               onAccept={() => onAccept(senderId, signerIkPublic)}
+              onCompare={
+                nameOf(senderId) === undefined
+                  ? undefined
+                  : () => {
+                      onCompare(senderId)
+                    }
+              }
             >
               {entry}
             </KeyChangeBanner>

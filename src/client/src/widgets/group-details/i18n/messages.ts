@@ -20,5 +20,9 @@ export const groupDetailsMessages = defineMessages({
     notFriend: 'Pas dans vos amis',
     remove: 'Retirer {name} du groupe',
     leave: 'Quitter le groupe',
+    // KEY-52, ADR 0054 (décision 7) : état de la clé d'un membre, en lecture seule.
+    keyVerified: 'Clé vérifiée',
+    keyUnverified: 'Clé non vérifiée',
+    keyChanged: 'Clé modifiée',
   },
 })

@@ -31,14 +31,39 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     )
   })
 
-  it('KEY-51, ADR 0048 (décision 1) : « Comparer les empreintes » attend KEY-52 (P1)', async () => {
+  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » avant « Accepter », qui ouvre la comparaison', async () => {
+    const onCompare = vi.fn()
+    const onAccept = vi.fn(() => Promise.resolve(true))
     const screen = await render(
-      <KeyChangeBanner name="Camille" onAccept={() => Promise.resolve(true)}>
+      <KeyChangeBanner name="Camille" onAccept={onAccept} onCompare={onCompare}>
+        <p>texte</p>
+      </KeyChangeBanner>,
+    )
+    const compare = screen.getByRole('button', { name: 'Comparer les empreintes' })
+    const accept = screen.getByRole('button', { name: 'Accepter' })
+    expect(compare.element().compareDocumentPosition(accept.element())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+
+    await compare.click()
+
+    expect(onCompare).toHaveBeenCalledOnce()
+    expect(onAccept).not.toHaveBeenCalled()
+  })
+
+  it('ADR 0048 (décision 12) : sans comparaison possible (ancien membre), seul « Accepter » reste', async () => {
+    const screen = await render(
+      <KeyChangeBanner
+        name={undefined}
+        onAccept={() => Promise.resolve(true)}
+        onCompare={undefined}
+      >
         <p>texte</p>
       </KeyChangeBanner>,
     )
 
-    await expect.element(screen.getByText('Comparer les empreintes')).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Accepter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Comparer les empreintes' }).query()).toBeNull()
   })
 
   it('KEY-51 : un second clic pendant l’acceptation ne l’envoie pas deux fois', async () => {

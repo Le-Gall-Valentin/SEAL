@@ -40,7 +40,9 @@ const MESSAGES: IMessagesApi = {
   userKeys: () => Promise.resolve(undefined),
 }
 // Le type vient du fournisseur : une interface de shared/crypto ne s'atteint pas depuis une page (ADR 0012).
-const STORE: Parameters<typeof KeyStoreProvider>[0]['api'] = {
+type Store = Parameters<typeof KeyStoreProvider>[0]['api']
+type Contact = NonNullable<Awaited<ReturnType<Store['loadContact']>>>
+const STORE: Store = {
   loadKeyring: () => Promise.resolve(undefined),
   saveKeyring: never,
   loadCertificate: never,
@@ -80,7 +82,38 @@ const RAQUETTE: Conversation = {
   name: 'Raquette au fjord',
 }
 
+/** KEY-52 : la clé d'un contact déjà vue par l'appareil, `changed` si une nouvelle attend (KEY-51). */
+function contact(userId: string, changed = false): Contact {
+  return {
+    ownerId: ME,
+    userId,
+    certSerial: new Uint8Array(16).fill(1),
+    ikPublic: new Uint8Array(32).fill(2),
+    notBefore: 0,
+    firstSeenAt: 0,
+    verifiedAt: null,
+    pending: changed
+      ? {
+          certSerial: new Uint8Array(16).fill(3),
+          ikPublic: new Uint8Array(32).fill(4),
+          notBefore: 0,
+          seenAt: 1,
+        }
+      : null,
+    formerIkPublics: [],
+  }
+}
+
+const MATHIS: Conversation = {
+  ...SKI,
+  id: '0193a1b2-0000-7000-8000-000000000003',
+  type: 'DIRECT',
+  name: null,
+  members: [member(ME, 'moi', 'Moi'), member('u2', 'mathis_b', 'Mathis Bouchard')],
+}
+
 interface Fakes {
+  readonly contacts?: readonly Contact[]
   readonly get?: IConversationsApi['get']
   readonly list?: IConversationsApi['list']
   readonly leave?: (conversationId: string) => Promise<void>
@@ -95,7 +128,13 @@ async function renderAt(
     get = () => Promise.resolve(SKI),
     list = () => Promise.resolve({ items: [SKI], next: null }),
     leave = never,
+    contacts = [],
   } = typeof fakes === 'function' ? { get: fakes } : fakes
+  const store: Store = {
+    ...STORE,
+    loadContact: (_owner, userId) =>
+      Promise.resolve(contacts.find((known) => known.userId === userId)),
+  }
   await page.viewport(width, 900)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const conversations: IConversationsApi = { list, get }
@@ -119,7 +158,7 @@ async function renderAt(
                   <RemoveMemberApiProvider api={{ exclude: never }}>
                     <LeaveGroupApiProvider api={{ leave }}>
                       <MessagesApiProvider api={MESSAGES}>
-                        <KeyStoreProvider api={STORE}>
+                        <KeyStoreProvider api={store}>
                           <AuthorityApiProvider
                             api={{ fetchAuthority: never, fetchRevocationList: never }}
                           >
@@ -381,6 +420,68 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await screen.getByRole('button', { name: 'Fermer le panneau' }).click()
 
     await expect.element(screen.getByRole('button', { name: 'Infos du groupe' })).toHaveFocus()
+  })
+
+  it('KEY-52, ADR 0054 (décision 6), Securite-Ordinateur : la pastille de clé ouvre l’aside, « Fermer le panneau » lui rend le focus', async () => {
+    const screen = await renderAt(`/?conversation=${MATHIS.id}`, 1440, {
+      get: () => Promise.resolve(MATHIS),
+      contacts: [contact('u2')],
+    })
+    const pill = screen.getByRole('button', { name: /non vérifiée — comparer les empreintes/ })
+
+    await pill.click()
+
+    const aside = screen.getByRole('complementary', { name: 'Sécurité de la conversation' })
+    await expect.element(aside).toBeVisible()
+    await expect
+      .element(aside.getByRole('group', { name: /Clé de .*Mathis Bouchard/ }))
+      .toBeVisible()
+    await expect.element(pill).toHaveAttribute('aria-expanded', 'true')
+    await screen.getByRole('button', { name: 'Fermer le panneau' }).click()
+    await expect.element(aside).not.toBeInTheDocument()
+    await expect.element(pill).toHaveFocus()
+  })
+
+  it('KEY-52, ADR 0054 (décision 6) : à 820 px, le panneau est un tiroir ; Échap le ferme et rend le focus', async () => {
+    const screen = await renderAt(`/?conversation=${MATHIS.id}`, 820, {
+      get: () => Promise.resolve(MATHIS),
+      contacts: [contact('u2')],
+    })
+    const pill = screen.getByRole('button', { name: /non vérifiée — comparer les empreintes/ })
+
+    await pill.click()
+    await expect
+      .element(screen.getByRole('dialog', { name: 'Sécurité de la conversation' }))
+      .toBeVisible()
+    await userEvent.keyboard('{Escape}')
+
+    await expect
+      .element(screen.getByRole('dialog', { name: 'Sécurité de la conversation' }))
+      .not.toBeInTheDocument()
+    await expect.element(pill).toHaveFocus()
+  })
+
+  it('KEY-52, ADR 0054 (décision 6) : en groupe, « Comparer les empreintes » remplace les infos par le panneau, qui les rend en se fermant', async () => {
+    const screen = await renderAt(`/?conversation=${SKI.id}`, 1440, {
+      contacts: [contact('u1', true)],
+    })
+    await expect
+      .element(screen.getByRole('complementary', { name: 'Infos du groupe' }))
+      .toBeVisible()
+
+    await screen.getByRole('button', { name: 'Comparer les empreintes' }).click()
+
+    await expect
+      .element(screen.getByRole('complementary', { name: 'Sécurité de la conversation' }))
+      .toBeVisible()
+    expect(screen.getByRole('complementary', { name: 'Infos du groupe' }).query()).toBeNull()
+    await screen.getByRole('button', { name: 'Fermer le panneau' }).click()
+    await expect
+      .element(screen.getByRole('complementary', { name: 'Infos du groupe' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: /modifiée — comparer les empreintes/ }))
+      .toHaveFocus()
   })
 
   it('CNV-04, maquette Etats : pendant la lecture d’une conversation, le squelette du fil', async () => {

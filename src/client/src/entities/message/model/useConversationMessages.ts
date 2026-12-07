@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GroupState } from './groupChain'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useContactRegistry } from '@/entities/contact/@x/message'
+import { useContactRegistry, useContactsVersion } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
@@ -193,15 +193,17 @@ export function useConversationMessages(
     void refetch()
   }, [refetch])
 
-  const rejudgeSender = useCallback(
-    async (senderId: string) => {
+  // `senderId` absent : tous les émetteurs.
+  const rejudge = useCallback(
+    async (senderId?: string) => {
       const rejudged = new Map<number, OpenedEntry>()
       for (const [seq, entry] of entries) {
-        if (entry.signed?.senderId === senderId) {
+        const signed = entry.signed
+        if (signed !== null && (senderId === undefined || signed.senderId === senderId)) {
           // Lecture seule : l'acceptation a déjà écrit le registre (même règle qu'openEntry).
           rejudged.set(seq, {
             ...entry,
-            key: await contacts.compare(senderId, entry.signed.senderKey, entry.signed.revoked),
+            key: await contacts.compare(signed.senderId, signed.senderKey, signed.revoked),
           })
         }
       }
@@ -211,6 +213,21 @@ export function useConversationMessages(
     },
     [contacts, entries, id],
   )
+  const rejudgeSender = useCallback((senderId: string) => rejudge(senderId), [rejudge])
+
+  // KEY-52, ADR 0054 : une clé adoptée hors de ce fil (panneau « Sécurité de la conversation ») change la version du
+  // registre ; les sceaux du fil sont rejugés, en lecture seule.
+  const contactsVersion = useContactsVersion(userId)
+  const seenVersion = useRef(contactsVersion)
+  const rejudgeAll = useEffectEvent(() => {
+    void rejudge()
+  })
+  useEffect(() => {
+    if (seenVersion.current !== contactsVersion) {
+      seenVersion.current = contactsVersion
+      rejudgeAll()
+    }
+  }, [contactsVersion])
 
   return {
     messages,

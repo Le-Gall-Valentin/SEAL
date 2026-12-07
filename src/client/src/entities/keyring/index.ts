@@ -24,6 +24,7 @@ export {
 } from './model/keyStatus'
 export { KeysApiProvider, useKeysApi } from './model/keysApiPort'
 export { KeyStoreProvider, useKeyStore } from './model/keyStorePort'
+export { type OwnIdentity, useOwnIdentity } from './model/useOwnIdentity'
 export { InvalidVaultError, restoreKeys, WrongRecoveryKeyError } from './model/restoreKeys'
 export { regenerateRecovery } from './model/regenerateRecovery'
 export { prepareReset, resetIdentity } from './model/resetIdentity'
