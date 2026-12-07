@@ -85,7 +85,8 @@ public class ResetIdentityHandler implements ResetIdentityUseCase {
             return new IdentityReset.SameKey();
         }
         // ADR 0036, point 2 : la version suit l'enregistrée ; de deux réinitialisations, la seconde ne change rien.
-        if (!vaults.save(user, vault)) {
+        // ADR 0054 (décision 3) : le nouveau coffre est protégé par une nouvelle clé de récupération, datée ici.
+        if (!vaults.saveWithNewRecoveryKey(user, vault)) {
             return new IdentityReset.VaultConflict();
         }
         // Une publication concurrente qui devance le nouveau certificat annule tout, coffre compris.

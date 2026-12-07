@@ -20,6 +20,7 @@ import fr.vlegall.seal.support.SealIntegrationTest;
 import jakarta.servlet.http.Cookie;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -150,6 +151,24 @@ class IdentityResetIT {
                                 .formatHex(Base64Url.decode(
                                         certificate.get("serial").asString())),
                         HexFormat.of().formatHex(oldSerial));
+    }
+
+    @Test
+    @DisplayName("KEY-34, ADR 0054 (décision 3) : la réinitialisation repose la date de la clé de récupération")
+    void key34ResetSetsTheRecoveryKeyDate() throws Exception {
+        KeysTestClient account = published("raz_date_rk");
+        Instant created =
+                Instant.parse(storedVault(account).get("recoveryKeyCreatedAt").asString());
+        clock.advance(Duration.ofMinutes(3));
+        // L'horloge du contexte suit l'heure réelle : la date écrite tombe entre deux lectures.
+        Instant before = clock.instant().truncatedTo(ChronoUnit.MICROS);
+
+        account.reset(account.resetBody(Ed25519.generate(), vault(2, 64, 2))).andExpect(status().isOk());
+
+        assertThat(Instant.parse(
+                        storedVault(account).get("recoveryKeyCreatedAt").asString()))
+                .isBetween(before, clock.instant())
+                .isAfter(created.plus(Duration.ofMinutes(3)));
     }
 
     @Test

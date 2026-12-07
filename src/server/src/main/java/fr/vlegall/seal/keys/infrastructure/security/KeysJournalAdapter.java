@@ -66,6 +66,12 @@ public class KeysJournalAdapter implements KeyEventPort {
     }
 
     @Override
+    public void recoveryKeyRegenerated(UserId user, long vaultVersion) {
+        journal.recordInTransaction(new SecurityEvent(
+                SecurityEventType.RECOVERY_KEY_REGENERATED, user, Map.of("vaultVersion", Long.toString(vaultVersion))));
+    }
+
+    @Override
     public void subkeyPublished(UserId user, byte[] ekId) {
         journal.recordInTransaction(new SecurityEvent(
                 SecurityEventType.SUBKEY_PUBLISHED,

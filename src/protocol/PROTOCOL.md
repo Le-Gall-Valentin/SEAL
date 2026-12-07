@@ -411,6 +411,19 @@ en relisant `GET /api/v1/users/{moi}/keys`, dont le certificat porte alors la no
 le coffre ; les messages chiffrés pour les anciennes sous-clés deviennent illisibles, et les correspondants voient une
 nouvelle IK (KEY-51). Les formats ne changent pas : aucun vecteur nouveau.
 
+### 5.7 Régénération de la clé de récupération (KEY-35, ADR 0054)
+
+En mode sudo, le client tire une nouvelle RK et une nouvelle VDK, rechiffre le trousseau de l'appareil avec la
+nouvelle VDK comme en 5.3, sous l'AAD de la version qui suit celle du coffre enregistré (`vaultVersion + 1`), puis
+protège la nouvelle VDK par la nouvelle RK (`salt`, `nonceK`, `wrappedVdk` et `nonceB` neufs). Il envoie ce coffre par
+`PUT /api/v1/keys/vault/recovery`, même corps que `PUT /keys/vault` : 204, 403 `REAUTH_REQUIRED` hors du mode sudo,
+404 `KEY_NOT_FOUND` sans coffre, 409 `VAULT_VERSION_CONFLICT` si la version ne suit pas. L'ancienne RK n'ouvre plus le
+coffre ; l'identité et les sous-clés ne changent pas.
+
+`GET /api/v1/keys/vault` rend aussi `recoveryKeyCreatedAt` (ISO 8601), date de la clé de récupération : le serveur la
+pose à la création du coffre, à la réinitialisation (5.6) et par cette route ; la version suivante de 5.5 la garde.
+Les formats ne changent pas : aucun vecteur nouveau.
+
 ## 6. Messages (CDC 7 ; KEY-20, QA-02 à QA-04, ADR 0030)
 
 Chaque message est signé par son auteur, chiffré avec une clé de contenu (CEK) à usage unique, et cette CEK est

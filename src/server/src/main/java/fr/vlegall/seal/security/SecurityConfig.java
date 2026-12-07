@@ -240,6 +240,10 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.PUT, "/api/v1/keys/vault")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // KEY-35, ADR 0054 (décision 2) : régénération de la clé de récupération, session complète ;
+                        // le mode sudo est vérifié par le handler (SEC-03).
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/keys/vault/recovery")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-33, API-02 : certificat et sous-clés valides d'un compte, lus par lui-même, un ami ou un
                         // membre d'un groupe commun (ADR 0029, point 4 ; ADR 0037 et 0039, point 7), session complète ;
                         // contrôle dans le handler.

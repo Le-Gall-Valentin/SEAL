@@ -1,6 +1,7 @@
 package fr.vlegall.seal.keys.infrastructure.persistence.adapter;
 
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.keys.domain.model.SavedVault;
 import fr.vlegall.seal.keys.domain.model.Vault;
 import fr.vlegall.seal.keys.domain.port.out.VaultRepository;
 import java.sql.Timestamp;
@@ -13,6 +14,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class VaultRepositoryAdapter implements VaultRepository {
 
+    private static final String UPDATE = "UPDATE key_vaults SET version = :version, kek_salt = :salt,"
+            + " vdk_nonce = :nonceK, wrapped_vdk = :wrappedVdk, blob_nonce = :nonceB, blob = :blob, updated_at = :now";
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -22,17 +26,19 @@ public class VaultRepositoryAdapter implements VaultRepository {
     }
 
     @Override
-    public Optional<Vault> find(UserId user) {
-        return jdbc.sql("SELECT version, kek_salt, vdk_nonce, wrapped_vdk, blob_nonce, blob FROM key_vaults"
-                        + " WHERE user_id = :user")
+    public Optional<SavedVault> find(UserId user) {
+        return jdbc.sql("SELECT version, kek_salt, vdk_nonce, wrapped_vdk, blob_nonce, blob, recovery_key_at"
+                        + " FROM key_vaults WHERE user_id = :user")
                 .param("user", user.value())
-                .query((row, number) -> new Vault(
-                        row.getLong("version"),
-                        row.getBytes("kek_salt"),
-                        row.getBytes("vdk_nonce"),
-                        row.getBytes("wrapped_vdk"),
-                        row.getBytes("blob_nonce"),
-                        row.getBytes("blob")))
+                .query((row, number) -> new SavedVault(
+                        new Vault(
+                                row.getLong("version"),
+                                row.getBytes("kek_salt"),
+                                row.getBytes("vdk_nonce"),
+                                row.getBytes("wrapped_vdk"),
+                                row.getBytes("blob_nonce"),
+                                row.getBytes("blob")),
+                        row.getTimestamp("recovery_key_at").toInstant()))
                 .optional();
     }
 
@@ -43,13 +49,24 @@ public class VaultRepositoryAdapter implements VaultRepository {
      */
     @Override
     public boolean save(UserId user, Vault vault) {
-        String sql = vault.version() == 1
-                ? "INSERT INTO key_vaults (user_id, version, kek_salt, vdk_nonce, wrapped_vdk, blob_nonce, blob, updated_at)"
-                        + " VALUES (:user, :version, :salt, :nonceK, :wrappedVdk, :nonceB, :blob, :now)"
-                        + " ON CONFLICT (user_id) DO NOTHING"
-                : "UPDATE key_vaults SET version = :version, kek_salt = :salt, vdk_nonce = :nonceK,"
-                        + " wrapped_vdk = :wrappedVdk, blob_nonce = :nonceB, blob = :blob, updated_at = :now"
-                        + " WHERE user_id = :user AND version = :previous";
+        return write(
+                user,
+                vault,
+                vault.version() == 1
+                        ? "INSERT INTO key_vaults (user_id, version, kek_salt, vdk_nonce, wrapped_vdk, blob_nonce, blob,"
+                                + " updated_at, recovery_key_at)"
+                                + " VALUES (:user, :version, :salt, :nonceK, :wrappedVdk, :nonceB, :blob, :now, :now)"
+                                + " ON CONFLICT (user_id) DO NOTHING"
+                        : UPDATE + " WHERE user_id = :user AND version = :previous");
+    }
+
+    /** ADR 0054 (décision 3) : comme la version suivante de {@link #save}, la date de la clé de récupération en plus. */
+    @Override
+    public boolean saveWithNewRecoveryKey(UserId user, Vault vault) {
+        return write(user, vault, UPDATE + ", recovery_key_at = :now WHERE user_id = :user AND version = :previous");
+    }
+
+    private boolean write(UserId user, Vault vault, String sql) {
         return jdbc.sql(sql)
                         .param("user", user.value())
                         .param("version", vault.version())

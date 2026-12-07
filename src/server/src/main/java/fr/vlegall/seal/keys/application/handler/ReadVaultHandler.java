@@ -3,7 +3,7 @@ package fr.vlegall.seal.keys.application.handler;
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.keys.application.port.in.VaultQuery;
-import fr.vlegall.seal.keys.domain.model.Vault;
+import fr.vlegall.seal.keys.domain.model.SavedVault;
 import fr.vlegall.seal.keys.domain.port.out.VaultRepository;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +19,7 @@ public class ReadVaultHandler implements VaultQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Vault> read(UserId user) {
+    public Optional<SavedVault> read(UserId user) {
         return vaults.find(user);
     }
 }
