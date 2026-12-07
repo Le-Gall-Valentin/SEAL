@@ -7,7 +7,7 @@ import {
   ForeignIdentityError,
   type KeyOwner,
   type KeysContext,
-  StaleVaultError,
+  OutdatedVdkError,
 } from './completeKeys'
 import { rotateIfDue } from './rotateSubkey'
 import { useKeysApi } from './keysApiPort'
@@ -57,15 +57,15 @@ function hasLiveSubkey(subkeys: readonly { readonly expiresAt: number }[], now: 
 }
 
 /**
- * KEY-21 : rotation sous le verrou déjà tenu ; un coffre que la VDK de l'appareil ne rouvre plus donne `stale` (ADR
- * 0054, décision 11), une autre IK `foreign`.
+ * KEY-21 : rotation sous le verrou déjà tenu ; un coffre que la VDK de l'appareil ne déchiffre plus donne `stale` (ADR
+ * 0054, décisions 11 et 16), une autre IK `foreign` ; un coffre rejoué est une panne comme une autre.
  */
 async function rotated(context: KeysContext): Promise<KeyStatus> {
   try {
     await rotateIfDue(context, context.clock.now())
     return 'ready'
   } catch (error) {
-    if (error instanceof StaleVaultError) {
+    if (error instanceof OutdatedVdkError) {
       return 'stale'
     }
     if (error instanceof ForeignIdentityError) {
@@ -106,6 +106,25 @@ function recheckKey(userId: string) {
   return ['keyring', userId, 'recheck'] as const
 }
 
+function staleKey(userId: string) {
+  return ['keyring', userId, 'stale'] as const
+}
+
+function rotationKey(userId: string) {
+  return ['keyring', userId, 'rotation'] as const
+}
+
+/**
+ * KEY-35, ADR 0054 (décision 17) : la VDK de l'appareil n'ouvre plus le coffre servi. Le statut passe à `stale` et le
+ * reste pour la session, retour du focus compris, jusqu'à la relecture qui suit la restauration (`reread`).
+ */
+export function markKeysStale(client: QueryClient, userId: string): void {
+  // Sans observateur, une donnée du cache serait ramassée : le marqueur vit jusqu'à la fin de session (endSession).
+  client.setQueryDefaults(staleKey(userId), { gcTime: Number.POSITIVE_INFINITY })
+  client.setQueryData(staleKey(userId), true)
+  client.setQueryData<KeyStatus>(['keyring', userId], 'stale')
+}
+
 /**
  * KEY-34, ADR 0036 point 6 : après un refus `CERTIFICATE_REVOKED`, chaque lecture du statut de la session compare le
  * certificat enregistré à celui que sert le serveur ; un autre mène à `foreign`, donc à IdentityChangedPage.
@@ -131,12 +150,14 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
       try {
         return await withLock(
           KEYS_LOCK,
-          // Le marqueur reste pour la session : une lecture annulée ne peut pas l'emporter avant la suivante.
+          // Les marqueurs restent pour la session : une lecture annulée ne peut pas l'emporter avant la suivante.
           () =>
-            keyStatus(
-              { api, store, owner, clock },
-              client.getQueryData<boolean>(recheckKey(owner.userId)) === true,
-            ),
+            client.getQueryData<boolean>(staleKey(owner.userId)) === true
+              ? Promise.resolve<KeyStatus>('stale')
+              : keyStatus(
+                  { api, store, owner, clock },
+                  client.getQueryData<boolean>(recheckKey(owner.userId)) === true,
+                ),
           () => {
             setWaiting(true)
           },
@@ -153,11 +174,13 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
   // croissant puis à la reconnexion ; un coffre que la VDK de l'appareil ne rouvre plus fait passer le statut à
   // `stale`, qui mène à la restauration par la nouvelle clé de récupération.
   useQuery({
-    queryKey: ['keyring', owner.userId, 'rotation'],
+    queryKey: rotationKey(owner.userId),
     queryFn: () =>
       withLock(KEYS_LOCK, async () => {
         const status = await rotated({ api, store, owner, clock })
-        if (status !== 'ready') {
+        if (status === 'stale') {
+          markKeysStale(client, owner.userId)
+        } else if (status !== 'ready') {
           client.setQueryData<KeyStatus>(queryKey, status)
         }
         return status
@@ -174,6 +197,9 @@ export function useKeyStatus(owner: KeyOwner): KeyStatusState {
     failed: query.isError && query.data === undefined,
     waiting,
     reread: () => {
+      // ADR 0054 (décision 17) : après la restauration, le statut se relit et la rotation repart.
+      client.removeQueries({ queryKey: staleKey(owner.userId), exact: true })
+      void client.resetQueries({ queryKey: rotationKey(owner.userId), exact: true })
       void client.resetQueries({ queryKey, exact: true })
     },
   }

@@ -9,7 +9,7 @@ import {
 } from '@/shared/crypto'
 import { ApiError } from '@/shared/lib'
 import type { StoredVaultView } from '../api/IKeysApi'
-import { type KeysContext, StaleVaultError } from './completeKeys'
+import { type KeysContext, StaleVaultError, vaultRefusal } from './completeKeys'
 import { InvalidVaultError } from './restoreKeys'
 import { VaultTakenError } from './saveVault'
 
@@ -83,11 +83,14 @@ async function adopted(
   return true
 }
 
-/** PROTOCOL.md 5.5, échec fermé : un coffre que la VDK de l'appareil ne relit pas n'est pas rechiffré. */
+/**
+ * PROTOCOL.md 5.5, échec fermé : un coffre que la VDK de l'appareil ne relit pas n'est pas rechiffré ; VDK périmée ou
+ * coffre rejoué (ADR 0054, décision 16).
+ */
 async function rewrapped(keyring: Keyring, wire: StoredVaultView, recoveryKey: RecoveryKey) {
   try {
     return await rewrapVault(keyring, vaultFromWire(wire), recoveryKey)
   } catch (error) {
-    throw error instanceof VaultOpenError ? new StaleVaultError({ cause: error }) : error
+    throw vaultRefusal(error)
   }
 }

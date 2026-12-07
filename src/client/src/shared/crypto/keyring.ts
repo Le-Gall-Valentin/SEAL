@@ -255,6 +255,17 @@ export async function reopenVault(keyring: Keyring, payload: VaultPayload): Prom
   return reopened
 }
 
+/**
+ * PROTOCOL.md 5.3, ADR 0054 (décision 16) : `next` peut remplacer `present` sur l'appareil s'il porte la même IK et
+ * toutes ses sous-clés ; un ancien coffre rejoué en perdrait.
+ */
+export function keepsKeyring(present: Keyring, next: Keyring): boolean {
+  return (
+    equalBytes(present.identityPublicKey, next.identityPublicKey) &&
+    keepsSubkeys(present, next.subkeys)
+  )
+}
+
 /** PROTOCOL.md 5.5 : chaque sous-clé du trousseau de l'appareil se retrouve parmi `kept`. */
 function keepsSubkeys(keyring: Keyring, kept: readonly { readonly ekId: Uint8Array }[]): boolean {
   return keyring.subkeys.every((local) =>

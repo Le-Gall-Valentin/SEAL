@@ -12,6 +12,7 @@ export {
 export {
   addSubkey,
   generateKeyring,
+  keepsKeyring,
   type Keyring,
   type NewKeyring,
   openVault,

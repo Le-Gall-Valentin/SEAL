@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addSubkey,
   generateKeyring,
+  keepsKeyring,
   keyringSecrets,
   openVault,
   reopenVault,
@@ -119,5 +120,18 @@ describe('KEY-35, PROTOCOL.md 5.7 : coffre protégé par une nouvelle clé de r�
     await expect(
       rewrapVault(grown.keyring, generated.vault, generateRecoveryKey()),
     ).rejects.toBeInstanceOf(VaultOpenError)
+  })
+})
+
+describe('PROTOCOL.md 5.3, ADR 0054 (décision 16) : trousseau qui peut remplacer celui de l’appareil', () => {
+  it('ADR 0054 (décision 16) : même IK et toutes les sous-clés ; une sous-clé perdue ou une autre IK le refusent', async () => {
+    const generated = await generateKeyring(USER_ID, generateRecoveryKey(), Date.now())
+    const grown = await addSubkey(generated.keyring, generated.vault, Date.now())
+    const other = await generateKeyring(USER_ID, generateRecoveryKey(), Date.now())
+
+    expect(keepsKeyring(generated.keyring, grown.keyring)).toBe(true)
+    expect(keepsKeyring(grown.keyring, grown.keyring)).toBe(true)
+    expect(keepsKeyring(grown.keyring, generated.keyring)).toBe(false)
+    expect(keepsKeyring(generated.keyring, other.keyring)).toBe(false)
   })
 })

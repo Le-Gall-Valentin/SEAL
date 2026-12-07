@@ -17,6 +17,7 @@ export { keysApi } from './api/keysApi'
 export { ForeignIdentityError, type KeyOwner, StaleVaultError } from './model/completeKeys'
 export {
   KEYS_LOCK,
+  markKeysStale,
   recheckKeys,
   type KeyStatus,
   type KeyStatusState,

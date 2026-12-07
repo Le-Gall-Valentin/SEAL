@@ -178,4 +178,20 @@ describe('KEY-33 : restauration du trousseau sur un nouvel appareil (Restauratio
       VaultOpenError,
     )
   })
+
+  it('PROTOCOL.md 5.3, ADR 0054 (décision 16) : un trousseau présent n’est pas remplacé par un ancien coffre qui perd ses sous-clés', async () => {
+    const { server, store, context } = await scenario()
+    server.vault = VECTOR_NEXT_VAULT
+    server.subkeys = [SECOND_SUBKEY]
+    await restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    // Serveur compromis : la version 1, sans la seconde sous-clé, et aucune sous-clé servie.
+    server.vault = VECTOR_VAULT
+    server.subkeys = []
+
+    expect(
+      await failed(restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))),
+    ).toBeInstanceOf(InvalidVaultError)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+  })
 })

@@ -46,11 +46,29 @@ export class ForeignIdentityError extends Error {
 
 /** PROTOCOL.md 5.5 : une sous-clé publiée manque au trousseau comme au coffre servi (coffre rejoué ou périmé). */
 export class StaleVaultError extends Error {
-  override readonly name = 'StaleVaultError'
+  override readonly name: string = 'StaleVaultError'
 
   constructor(options?: ErrorOptions) {
     super('coffre périmé', options)
   }
+}
+
+/**
+ * KEY-35, ADR 0054 (décision 16) : la VDK de l'appareil ne déchiffre plus le coffre servi ; la clé de récupération a
+ * changé ailleurs. Seul ce refus mène au statut `stale` ; un coffre qui se déchiffre mais perd une sous-clé est rejoué.
+ */
+export class OutdatedVdkError extends StaleVaultError {
+  override readonly name = 'OutdatedVdkError'
+}
+
+/** Refus d'un coffre servi : `blob` (VDK périmée) donne OutdatedVdkError, tout autre étage StaleVaultError (rejeu). */
+export function vaultRefusal(error: unknown): unknown {
+  if (!(error instanceof VaultOpenError)) {
+    return error
+  }
+  return error.reason === 'blob'
+    ? new OutdatedVdkError({ cause: error })
+    : new StaleVaultError({ cause: error })
 }
 
 /**
@@ -173,7 +191,7 @@ async function mapVaultErrors<T>(pending: Promise<T>): Promise<T> {
   try {
     return await pending
   } catch (error) {
-    throw error instanceof VaultOpenError ? new StaleVaultError({ cause: error }) : error
+    throw vaultRefusal(error)
   }
 }
 

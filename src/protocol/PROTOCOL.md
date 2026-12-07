@@ -423,7 +423,10 @@ coffre ; l'identité et les sous-clés ne changent pas.
 
 Les autres appareils du compte gardent l'ancienne VDK, qui n'ouvre plus le coffre servi : au premier besoin de le
 relire (rotation des sous-clés, 5.5), l'appareil le constate et redemande la clé de récupération ; la nouvelle RK
-rouvre le coffre et le trousseau de l'appareil est remplacé (ADR 0054, décision 11). L'appareil qui régénère n'adopte
+rouvre le coffre et le trousseau de l'appareil est remplacé (ADR 0054, décision 11). Seul un blob que la VDK de
+l'appareil ne déchiffre plus mène là ; un coffre qui se déchiffre mais perd une sous-clé est un rejeu (5.3), refusé
+comme tel. Le trousseau de l'appareil n'est remplacé que par un trousseau de même IK qui contient toutes ses sous-clés
+(décision 16) : un serveur qui resservirait un ancien coffre ne peut pas, par ce chemin, faire perdre de sous-clé. L'appareil qui régénère n'adopte
 la nouvelle VDK qu'une fois le coffre écrit ; interrompu entre les deux, il suit le même chemin.
 
 `GET /api/v1/keys/vault` rend aussi `recoveryKeyCreatedAt` (ISO 8601), date de la clé de récupération : le serveur la
