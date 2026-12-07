@@ -5,6 +5,7 @@ import {
   KEYS_LOCK,
   type KeyOwner,
   prepareReset,
+  regenerateRecovery,
   resetIdentity,
   setupKeys,
   StaleVaultError,
@@ -34,7 +35,10 @@ import { recoveryKeyFile } from './recoveryKeyFile'
 export type Slot = 0 | 1
 
 export interface KeySetup {
-  /** Le verrou des clés est tenu et aucun trousseau n'existe : la clé peut s'afficher (ADR 0029, point 3). */
+  /**
+   * Le verrou des clés est tenu et aucun trousseau n'existe : la clé peut s'afficher (ADR 0029, point 3). À la
+   * régénération, c'est l'inverse : le trousseau de l'appareil doit exister (KEY-35).
+   */
   readonly ready: boolean
   /** Un autre onglet tient le verrou des clés, et ce dialogue l'attend (ADR 0029, point 13). */
   readonly waiting: boolean
@@ -62,10 +66,12 @@ export interface KeySetup {
 const GROUP_LENGTH = 4
 
 /**
- * KEY-34, ADR 0036 : le dialogue sert à la réinitialisation de l'identité. Sur 403 REAUTH_REQUIRED, l'écran ouvre
- * « Confirmez votre identité », puis appelle retry, qui renvoie la même identité.
+ * Parcours en mode sudo (ADR 0034) : réinitialisation de l'identité (KEY-34, ADR 0036) ou régénération de la clé de
+ * récupération (KEY-35, ADR 0054 décision 2). Sur 403 REAUTH_REQUIRED, l'écran ouvre « Confirmez votre identité »,
+ * puis appelle retry, qui renvoie la même identité ou la même clé.
  */
-export interface KeyResetOptions {
+export interface KeySudoOptions {
+  readonly action: 'reset' | 'regenerate'
   readonly onReauthRequired: (retry: () => void) => void
 }
 
@@ -73,14 +79,11 @@ export interface KeyResetOptions {
  * KEY-02, KEY-30, ADR 0029 (points 2 et 3) : Dialogue-Cle-Recuperation. La clé de récupération est tirée à l'ouverture
  * et montrée une seule fois ; deux groupes tirés au hasard la confirment ; « Terminer » génère alors IK, EK et la VDK,
  * une fois, et lance setupKeys (coffre, trousseau, publication). Rien n'est envoyé avant. Le verrou des clés est tenu
- * tant que le dialogue est ouvert : un autre onglet attend au lieu d'en ouvrir un second. Avec `reset`, « Terminer »
- * prépare une nouvelle identité et la fait remplacer l'ancienne (KEY-34, ADR 0036).
+ * tant que le dialogue est ouvert : un autre onglet attend au lieu d'en ouvrir un second. Avec `sudo` « reset »,
+ * « Terminer » prépare une nouvelle identité et la fait remplacer l'ancienne (KEY-34, ADR 0036) ; avec « regenerate »,
+ * il protège le coffre du trousseau de l'appareil par la clé montrée (KEY-35, ADR 0054 décision 2).
  */
-export function useKeySetup(
-  owner: KeyOwner,
-  onDone: () => void,
-  reset?: KeyResetOptions,
-): KeySetup {
+export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoOptions): KeySetup {
   const t = useMessages(keySetupMessages)
   const api = useKeysApi()
   const store = useKeyStore()
@@ -118,13 +121,17 @@ export function useKeySetup(
     }
   }, [release, onDone])
 
-  // Trousseau créé ailleurs avant toute sauvegarde : le dialogue se ferme sans montrer de clé. Appareil illisible : la
-  // zone du compte reprend la main et affiche l'erreur, au lieu d'une page blanche qui garderait le verrou.
+  // KEY-35 : la régénération protège le trousseau de l'appareil ; les autres parcours en créent un.
+  const needsKeyring = sudo?.action === 'regenerate'
+  // Trousseau créé ailleurs avant toute sauvegarde, ou absent à la régénération : le dialogue se ferme sans montrer de
+  // clé. Appareil illisible : la zone du compte reprend la main et affiche l'erreur, au lieu d'une page blanche qui
+  // garderait le verrou.
   useEffect(() => {
-    if ((existing.data === true && !running.current) || existing.isError) {
+    const unexpected = existing.data !== undefined && existing.data !== needsKeyring
+    if ((unexpected && !running.current) || existing.isError) {
       leave()
     }
-  }, [existing.data, existing.isError, leave])
+  }, [existing.data, existing.isError, needsKeyring, leave])
 
   // « Terminer », ou la relance après la ré-authentification (KEY-34) ; le verrou running garde une seule sauvegarde.
   function start(): void {
@@ -137,9 +144,13 @@ export function useKeySetup(
   const setup = useMutation({
     mutationFn: async () => {
       const context = { api, store, owner, clock }
-      if (reset === undefined) {
+      if (sudo === undefined) {
         pending.current ??= await generateKeyring(owner.userId, recoveryKey, clock.now())
         return setupKeys(context, pending.current)
+      }
+      if (sudo.action === 'regenerate') {
+        await regenerateRecovery(context, recoveryKey)
+        return 'done'
       }
       // KEY-34 : préparée une fois, l'identité est gardée pour la relance qui suit la ré-authentification.
       pending.current ??= await prepareReset(context, recoveryKey)
@@ -147,11 +158,13 @@ export function useKeySetup(
     },
     onSuccess: leave,
     onError: (error) => {
-      // Certificat d'une autre IK, coffre rejoué : la zone du compte décide de l'écran (ADR 0029, point 5).
-      if (error instanceof ForeignIdentityError || error instanceof StaleVaultError) {
+      // Certificat d'une autre IK, coffre rejoué : la zone du compte décide de l'écran (ADR 0029, point 5). À la
+      // régénération, la zone du compte est déjà affichée : l'échec reste dans le dialogue (KEY-35, échec fermé).
+      const handover = error instanceof ForeignIdentityError || error instanceof StaleVaultError
+      if (handover && !needsKeyring) {
         leave()
-      } else if (reset !== undefined && isReauthRequired(error)) {
-        reset.onReauthRequired(start)
+      } else if (sudo !== undefined && isReauthRequired(error)) {
+        sudo.onReauthRequired(start)
       }
     },
     onSettled: () => {
@@ -164,7 +177,7 @@ export function useKeySetup(
   const confirmed = matches(0) && matches(1)
 
   return {
-    ready: lock.held && existing.data === false,
+    ready: lock.held && existing.data === needsKeyring,
     waiting: lock.waiting,
     step,
     groups,
@@ -195,17 +208,17 @@ export function useKeySetup(
       }
     },
     saving: setup.isPending,
-    failure: failureFrom(setup.error, reset !== undefined),
+    failure: failureFrom(setup.error, sudo !== undefined),
   }
 }
 
-/** AUTH-55 : le mode sudo est fermé ; à la réinitialisation, la ré-authentification s'ouvre au lieu d'un échec. */
+/** AUTH-55 : le mode sudo est fermé ; en parcours sudo, la ré-authentification s'ouvre au lieu d'un échec. */
 function isReauthRequired(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403 && error.code === 'REAUTH_REQUIRED'
 }
 
-function failureFrom(error: Error | null, resetting: boolean): KeySetup['failure'] {
-  if (error === null || (resetting && isReauthRequired(error))) {
+function failureFrom(error: Error | null, sudo: boolean): KeySetup['failure'] {
+  if (error === null || (sudo && isReauthRequired(error))) {
     return null
   }
   const failure = failureOf(error)

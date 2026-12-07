@@ -47,7 +47,7 @@ export interface OwnKeysView {
   readonly subkeys: readonly SubkeyView[]
 }
 
-/** Coffre de GET et PUT /api/v1/keys/vault (KEY-32, KEY-33). */
+/** Coffre de PUT /api/v1/keys/vault et /vault/recovery (KEY-32, KEY-35). */
 export interface VaultView {
   readonly vaultVersion: number
   readonly salt: string
@@ -55,6 +55,12 @@ export interface VaultView {
   readonly wrappedVdk: string
   readonly nonceB: string
   readonly blob: string
+}
+
+/** Coffre de GET /api/v1/keys/vault (KEY-33), avec la date de sa clé de récupération (KEY-35, ADR 0054). */
+export interface StoredVaultView extends VaultView {
+  /** Millisecondes Unix. */
+  readonly recoveryKeyCreatedAt: number
 }
 
 /** Corps de POST /api/v1/keys/identity/reset (KEY-34, ADR 0036) : preuve de la nouvelle IK et nouveau coffre. */
@@ -76,9 +82,14 @@ export interface IKeysApi {
   /** KEY-05 : publie une sous-clé liée au certificat courant. */
   publishSubkey(binding: SubkeyBody): Promise<void>
   /** KEY-33 : le coffre du compte, ou rien s'il n'en a pas. */
-  readVault(): Promise<VaultView | undefined>
+  readVault(): Promise<StoredVaultView | undefined>
   /** KEY-32 : « conflict » si la version ne suit pas l'enregistrée (409). */
   saveVault(vault: VaultView): Promise<'saved' | 'conflict'>
+  /**
+   * KEY-35, ADR 0054 (décision 2) : écrit la version suivante du coffre, protégée par une nouvelle clé de récupération,
+   * en mode sudo ; « conflict » si la version ne suit pas l'enregistrée (409). 403 REAUTH_REQUIRED remonte tel quel.
+   */
+  regenerateRecoveryKey(vault: VaultView): Promise<'saved' | 'conflict'>
   /** KEY-33 : certificat courant et sous-clés valides, ou rien sans certificat courant. */
   readOwnKeys(userId: string): Promise<OwnKeysView | undefined>
 }

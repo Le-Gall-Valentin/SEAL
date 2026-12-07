@@ -9,6 +9,7 @@ import {
   KeysApiProvider,
   KeyStoreProvider,
   prepareReset,
+  regenerateRecovery,
   resetIdentity,
   setupKeys,
   StaleVaultError,
@@ -21,13 +22,14 @@ import {
   openKeyStore,
 } from '@/shared/crypto'
 import { ApiError, NetworkError, withLock } from '@/shared/lib'
-import { type KeyResetOptions, useKeySetup } from './useKeySetup'
+import { type KeySudoOptions, useKeySetup } from './useKeySetup'
 
 vi.mock('@/entities/keyring', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/keyring')>()),
   setupKeys: vi.fn(),
   prepareReset: vi.fn(),
   resetIdentity: vi.fn(),
+  regenerateRecovery: vi.fn(),
 }))
 
 const OWNER = { userId: '0192f7a1-ffff-7000-8000-00000000a11c', username: 'valentin.dupont' }
@@ -48,7 +50,7 @@ async function freshStore(): Promise<KeyStore> {
   return openKeyStore(`seal-key-setup-test-${String(Date.now())}-${String(opened)}`)
 }
 
-async function renderSetup(store: KeyStore, onDone: () => void, reset?: KeyResetOptions) {
+async function renderSetup(store: KeyStore, onDone: () => void, sudo?: KeySudoOptions) {
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>
       <KeysApiProvider api={api}>
@@ -56,7 +58,7 @@ async function renderSetup(store: KeyStore, onDone: () => void, reset?: KeyReset
       </KeysApiProvider>
     </QueryClientProvider>
   )
-  return renderHook(() => useKeySetup(OWNER, onDone, reset), { wrapper })
+  return renderHook(() => useKeySetup(OWNER, onDone, sudo), { wrapper })
 }
 
 afterEach(() => {
@@ -64,6 +66,7 @@ afterEach(() => {
   vi.mocked(setupKeys).mockReset()
   vi.mocked(prepareReset).mockReset()
   vi.mocked(resetIdentity).mockReset()
+  vi.mocked(regenerateRecovery).mockReset()
 })
 
 /** Les deux groupes tirés, ressaisis justes : « Terminer » devient possible. */
@@ -255,7 +258,10 @@ describe('KEY-34, ADR 0036 : Dialogue-Cle-Recuperation à la réinitialisation d
     const onDone = vi.fn()
     vi.mocked(prepareReset).mockResolvedValue(PREPARED)
     vi.mocked(resetIdentity).mockResolvedValue('done')
-    const { result } = await renderSetup(await freshStore(), onDone, { onReauthRequired: vi.fn() })
+    const { result } = await renderSetup(await freshStore(), onDone, {
+      action: 'reset',
+      onReauthRequired: vi.fn(),
+    })
     await confirm(result)
     expect(prepareReset).not.toHaveBeenCalled()
 
@@ -274,7 +280,10 @@ describe('KEY-34, ADR 0036 : Dialogue-Cle-Recuperation à la réinitialisation d
     vi.mocked(resetIdentity)
       .mockRejectedValueOnce(new ApiError(403, 'REAUTH_REQUIRED'))
       .mockResolvedValueOnce('done')
-    const { result } = await renderSetup(await freshStore(), onDone, { onReauthRequired })
+    const { result } = await renderSetup(await freshStore(), onDone, {
+      action: 'reset',
+      onReauthRequired,
+    })
     await confirm(result)
 
     result.current.finish()
@@ -297,7 +306,10 @@ describe('KEY-34, ADR 0036 : Dialogue-Cle-Recuperation à la réinitialisation d
     vi.mocked(resetIdentity).mockRejectedValueOnce(
       new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 7_200 }),
     )
-    const { result } = await renderSetup(await freshStore(), onDone, { onReauthRequired: vi.fn() })
+    const { result } = await renderSetup(await freshStore(), onDone, {
+      action: 'reset',
+      onReauthRequired: vi.fn(),
+    })
     await confirm(result)
 
     result.current.finish()
@@ -312,7 +324,108 @@ describe('KEY-34, ADR 0036 : Dialogue-Cle-Recuperation à la réinitialisation d
     vi.mocked(resetIdentity)
       .mockRejectedValueOnce(new NetworkError())
       .mockResolvedValueOnce('taken')
-    const { result } = await renderSetup(await freshStore(), onDone, { onReauthRequired: vi.fn() })
+    const { result } = await renderSetup(await freshStore(), onDone, {
+      action: 'reset',
+      onReauthRequired: vi.fn(),
+    })
+    await confirm(result)
+
+    result.current.finish()
+    await expect.poll(() => result.current.failure).toEqual({ kind: 'network' })
+    result.current.finish()
+
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+  })
+})
+
+describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la régénération de la clé', () => {
+  /** L'appareil tient déjà un trousseau : c'est lui que la nouvelle clé protégera. */
+  async function storeWithKeyring(): Promise<KeyStore> {
+    const store = await freshStore()
+    const { keyring } = await generateKeyring(OWNER.userId, generateRecoveryKey(), Date.now())
+    await store.saveKeyring(keyring)
+    return store
+  }
+
+  function regenerate(onReauthRequired = vi.fn<(retry: () => void) => void>()): KeySudoOptions {
+    return { action: 'regenerate', onReauthRequired }
+  }
+
+  it('KEY-35 : le trousseau de l’appareil ne ferme pas le dialogue ; rien n’est envoyé avant « Terminer »', async () => {
+    const onDone = vi.fn()
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+
+    await confirm(result)
+
+    expect(onDone).not.toHaveBeenCalled()
+    expect(calls).toEqual([])
+    expect(regenerateRecovery).not.toHaveBeenCalled()
+  })
+
+  it('KEY-35 : sans trousseau sur l’appareil, rien à régénérer : le verrou et la main sont rendus sans montrer de clé', async () => {
+    const onDone = vi.fn()
+    const { result } = await renderSetup(await freshStore(), onDone, regenerate())
+
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+    expect(result.current.ready).toBe(false)
+    expect(await lockIsFree()).toBe(true)
+  })
+
+  it('KEY-35 : « Terminer » protège le coffre par la clé montrée, puis rend la main ; ni setupKeys ni resetIdentity', async () => {
+    const onDone = vi.fn()
+    vi.mocked(regenerateRecovery).mockResolvedValue()
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+    await confirm(result)
+
+    result.current.finish()
+
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+    expect(vi.mocked(regenerateRecovery).mock.calls[0]?.[1].groups()).toEqual(result.current.groups)
+    expect(setupKeys).not.toHaveBeenCalled()
+    expect(resetIdentity).not.toHaveBeenCalled()
+    expect(await lockIsFree()).toBe(true)
+  })
+
+  it('KEY-35, AUTH-55 : 403 REAUTH_REQUIRED passe la main sans erreur ; la relance envoie la même clé', async () => {
+    const onDone = vi.fn()
+    const onReauthRequired = vi.fn<(retry: () => void) => void>()
+    vi.mocked(regenerateRecovery)
+      .mockRejectedValueOnce(new ApiError(403, 'REAUTH_REQUIRED'))
+      .mockResolvedValueOnce()
+    const { result } = await renderSetup(
+      await storeWithKeyring(),
+      onDone,
+      regenerate(onReauthRequired),
+    )
+    await confirm(result)
+
+    result.current.finish()
+    await expect.poll(() => onReauthRequired.mock.calls.length).toBe(1)
+    expect(result.current.failure).toBeNull()
+    expect(onDone).not.toHaveBeenCalled()
+
+    onReauthRequired.mock.calls[0]?.[0]()
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+    const [first, second] = vi.mocked(regenerateRecovery).mock.calls.map(([, key]) => key)
+    expect(second).toBe(first)
+  })
+
+  it('KEY-35, échec fermé : un coffre que l’appareil ne relit plus est un échec affiché, la main n’est pas rendue', async () => {
+    const onDone = vi.fn()
+    vi.mocked(regenerateRecovery).mockRejectedValueOnce(new StaleVaultError())
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+    await confirm(result)
+
+    result.current.finish()
+
+    await expect.poll(() => result.current.failure).toEqual({ kind: 'unexpected' })
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('KEY-35 : une erreur réseau garde le texte de l’échec de la sauvegarde et « Terminer » reste possible', async () => {
+    const onDone = vi.fn()
+    vi.mocked(regenerateRecovery).mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce()
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
     await confirm(result)
 
     result.current.finish()

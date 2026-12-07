@@ -22,8 +22,11 @@ type KeySetupDialogProps = {
 } & (
   | { readonly variant?: 'setup' }
   | {
-      /** KEY-34, ADR 0036 : nouvelle identité qui remplace l'ancienne, en mode sudo. */
-      readonly variant: 'reset'
+      /**
+       * En mode sudo : nouvelle identité qui remplace l'ancienne (KEY-34, ADR 0036), ou nouvelle clé de récupération
+       * pour le trousseau de l'appareil (KEY-35, ADR 0054 décision 2).
+       */
+      readonly variant: 'reset' | 'regenerate'
       /** 403 REAUTH_REQUIRED : l'écran ouvre la ré-authentification, puis appelle retry (ADR 0035). */
       readonly onReauthRequired: (retry: () => void) => void
     }
@@ -42,14 +45,17 @@ const PRIMARY = `h-11 rounded-[10px] bg-accent px-4 font-sans text-[14.5px] font
 
 /**
  * KEY-02, KEY-30 : Dialogue-Cle-Recuperation, en deux étapes, sur le fond seul (ADR 0029) ; à la première connexion,
- * ou à la réinitialisation de l'identité (KEY-34, ADR 0036 point 3), avec les mêmes textes.
+ * à la réinitialisation de l'identité (KEY-34, ADR 0036 point 3) ou à la régénération de la clé (KEY-35, ADR 0054
+ * décision 2), avec les mêmes textes.
  */
 export function KeySetupDialog(props: KeySetupDialogProps) {
   const { owner, onDone } = props
   const setup = useKeySetup(
     owner,
     onDone,
-    props.variant === 'reset' ? { onReauthRequired: props.onReauthRequired } : undefined,
+    props.variant === 'reset' || props.variant === 'regenerate'
+      ? { action: props.variant, onReauthRequired: props.onReauthRequired }
+      : undefined,
   )
   const titleId = useId()
   const textId = useId()

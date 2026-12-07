@@ -130,12 +130,36 @@ describe('entities/keyring : adaptateur de l’API des clés (KEY-02, KEY-03, KE
   })
 
   it('KEY-33 : GET /keys/vault rend le coffre, et rien sur 404 KEY_NOT_FOUND', async () => {
-    response = VAULT
-    await expect(keysApi.readVault()).resolves.toEqual(VAULT)
+    response = { ...VAULT, recoveryKeyCreatedAt: '2026-12-01T10:00:00.123456Z' }
+    await expect(keysApi.readVault()).resolves.toEqual({
+      ...VAULT,
+      recoveryKeyCreatedAt: Date.parse('2026-12-01T10:00:00.123Z'),
+    })
     expect(calls[0]?.path).toBe('/api/v1/keys/vault')
 
     failure = new ApiError(404, 'KEY_NOT_FOUND')
     await expect(keysApi.readVault()).resolves.toBeUndefined()
+  })
+
+  it('KEY-35, SEC-01 : un coffre servi sans date de clé de récupération, ou avec une date invalide, est refusé', async () => {
+    response = VAULT
+    await expect(keysApi.readVault()).rejects.toThrow()
+    response = { ...VAULT, recoveryKeyCreatedAt: 'hier' }
+    await expect(keysApi.readVault()).rejects.toThrow()
+  })
+
+  it('KEY-35 : PUT /keys/vault/recovery envoie le coffre, rend saved, ou conflict sur 409 ; 403 remonte', async () => {
+    await expect(keysApi.regenerateRecoveryKey(VAULT)).resolves.toBe('saved')
+    expect(calls).toEqual([
+      { path: '/api/v1/keys/vault/recovery', options: { method: 'PUT', body: VAULT } },
+    ])
+
+    failure = new ApiError(409, 'VAULT_VERSION_CONFLICT')
+    await expect(keysApi.regenerateRecoveryKey(VAULT)).resolves.toBe('conflict')
+    failure = new ApiError(403, 'REAUTH_REQUIRED')
+    await expect(keysApi.regenerateRecoveryKey(VAULT)).rejects.toMatchObject({
+      code: 'REAUTH_REQUIRED',
+    })
   })
 
   it('KEY-32 : PUT /keys/vault rend saved, ou conflict sur 409 VAULT_VERSION_CONFLICT', async () => {

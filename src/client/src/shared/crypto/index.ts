@@ -17,6 +17,7 @@ export {
   openVault,
   redateSubkey,
   reopenVault,
+  rewrapVault,
   type SubkeyInfo,
 } from './keyring'
 export {

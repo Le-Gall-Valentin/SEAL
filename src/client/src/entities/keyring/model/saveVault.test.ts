@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { IKeysApi, VaultView } from '../api/IKeysApi'
+import type { IKeysApi, StoredVaultView, VaultView } from '../api/IKeysApi'
 import { saveVaultOnce, VaultTakenError } from './saveVault'
 
 const VAULT: VaultView = {
@@ -13,7 +13,7 @@ const VAULT: VaultView = {
 
 function api(
   save: 'saved' | 'conflict',
-  stored: VaultView | undefined,
+  stored: StoredVaultView | undefined,
 ): Pick<IKeysApi, 'saveVault' | 'readVault'> {
   return {
     saveVault: () => Promise.resolve(save),
@@ -27,13 +27,15 @@ describe('KEY-32 : écriture du coffre, une fois (PROTOCOL.md 5.5, ADR 0029 poin
   })
 
   it('KEY-32 : un 409 dont le coffre relu est le nôtre vaut écriture (réponse perdue, requête rejouée)', async () => {
-    await expect(saveVaultOnce(api('conflict', { ...VAULT }), VAULT)).resolves.toBeUndefined()
+    await expect(
+      saveVaultOnce(api('conflict', { ...VAULT, recoveryKeyCreatedAt: 0 }), VAULT),
+    ).resolves.toBeUndefined()
   })
 
   it('KEY-32 : un 409 dont le coffre relu diffère, ou manque, signale qu’un autre appareil l’a écrit', async () => {
     for (const stored of [
-      { ...VAULT, blob: 'Y'.repeat(22) },
-      { ...VAULT, vaultVersion: 2 },
+      { ...VAULT, recoveryKeyCreatedAt: 0, blob: 'Y'.repeat(22) },
+      { ...VAULT, recoveryKeyCreatedAt: 0, vaultVersion: 2 },
       undefined,
     ]) {
       await expect(saveVaultOnce(api('conflict', stored), VAULT)).rejects.toBeInstanceOf(

@@ -42,7 +42,7 @@ describe('KEY-02 : première connexion, une fois la clé de récupération confi
       'publishIdentity',
       'publishSubkey',
     ])
-    expect(server.vault).toEqual(VECTOR_VAULT)
+    expect(server.vault).toEqual({ ...VECTOR_VAULT, recoveryKeyCreatedAt: NOW })
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()
   })
 

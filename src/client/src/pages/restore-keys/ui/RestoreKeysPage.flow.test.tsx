@@ -9,7 +9,7 @@ import {
   KEYS_LOCK,
   KeysApiProvider,
   KeyStoreProvider,
-  type VaultView,
+  type StoredVaultView,
 } from '@/entities/keyring'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
@@ -30,13 +30,14 @@ vi.mock('@/shared/crypto', async (importOriginal) => ({
 const OWNER = { userId: '0192f7a1-ffff-7000-8000-00000000a11c', username: 'valentin.dupont' }
 
 /** Coffre de l'identité perdue, en version 1 : la réinitialisation l'ouvre pas, elle le remplace (version 2). */
-const LOST_VAULT: VaultView = {
+const LOST_VAULT: StoredVaultView = {
   vaultVersion: 1,
   salt: 'A'.repeat(43),
   nonceK: 'A'.repeat(16),
   wrappedVdk: 'A'.repeat(64),
   nonceB: 'A'.repeat(16),
   blob: 'A'.repeat(22),
+  recoveryKeyCreatedAt: 0,
 }
 
 /** Serveur des clés : le mode sudo fermé au premier envoi, puis la nouvelle identité certifiée telle qu'envoyée. */
@@ -77,6 +78,7 @@ function keysServer() {
     },
     readVault: () => Promise.resolve(LOST_VAULT),
     saveVault: () => Promise.reject(new Error('KEY-34 : le coffre part avec la réinitialisation')),
+    regenerateRecoveryKey: () => Promise.reject(new Error('KEY-34 : aucune régénération ici')),
     readOwnKeys: () =>
       Promise.resolve(served === undefined ? undefined : { certificate: served, subkeys: [] }),
   }

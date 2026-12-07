@@ -316,6 +316,53 @@ export async function redateSubkey(
 }
 
 /**
+ * KEY-35, PROTOCOL.md 5.7 : version suivante du coffre sous une nouvelle VDK, elle-même protégée par la nouvelle clé de
+ * récupération (sel, nonceK et nonceB neufs) ; le trousseau relu par l'ancienne VDK, qui DOIT contenir toutes les
+ * sous-clés de l'appareil, est rechiffré tel quel. Rend aussi le trousseau à la nouvelle VDK, que l'appareil enregistre
+ * une fois le coffre écrit. Rien n'est envoyé ni enregistré ici.
+ */
+export async function rewrapVault(
+  keyring: Keyring,
+  payload: VaultPayload,
+  recoveryKey: RecoveryKey,
+): Promise<NewKeyring> {
+  const { userId } = keyring
+  const vaultVersion = payload.vaultVersion + 1
+  const plaintext = await decryptBlob(userId, payload, keyringSecrets(keyring).vdk)
+  // KEY-40 : chaque tampon secret est remis à zéro à la sortie, même sur une exception.
+  const buffers: Uint8Array[] = [plaintext]
+  try {
+    if (!Number.isSafeInteger(vaultVersion)) {
+      throw new VaultOpenError('format')
+    }
+    const json = parsedKeyring(userId, plaintext)
+    if (
+      !keepsSubkeys(
+        keyring,
+        json.eks.map((subkey) => ({ ekId: fromBase64Url(subkey.ekId) })),
+      )
+    ) {
+      throw new VaultOpenError('keyring')
+    }
+    const vdk = crypto.getRandomValues(new Uint8Array(VDK_BYTES))
+    buffers.push(vdk)
+    const vault = await sealVault({ userId, vaultVersion, recoveryKey, vdk, plaintext })
+    const vdkKey = await crypto.subtle.importKey('raw', vdk, 'AES-GCM', false, [
+      'encrypt',
+      'decrypt',
+    ])
+    return {
+      keyring: await keyringFromPlaintext(userId, Uint8Array.from(plaintext), vdkKey),
+      vault,
+    }
+  } finally {
+    for (const buffer of buffers) {
+      buffer.fill(0)
+    }
+  }
+}
+
+/**
  * PROTOCOL.md 5.5 : version suivante du coffre, rechiffrée par la VDK, après `edit` des sous-clés du trousseau relu. Le
  * coffre relu DOIT contenir toutes les sous-clés de l'appareil.
  */

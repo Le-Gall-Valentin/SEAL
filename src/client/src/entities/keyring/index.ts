@@ -8,6 +8,7 @@ export type {
   IKeysApi,
   KemName,
   OwnKeysView,
+  StoredVaultView,
   SubkeyBody,
   SubkeyView,
   VaultView,
@@ -24,5 +25,6 @@ export {
 export { KeysApiProvider, useKeysApi } from './model/keysApiPort'
 export { KeyStoreProvider, useKeyStore } from './model/keyStorePort'
 export { InvalidVaultError, restoreKeys, WrongRecoveryKeyError } from './model/restoreKeys'
+export { regenerateRecovery } from './model/regenerateRecovery'
 export { prepareReset, resetIdentity } from './model/resetIdentity'
 export { setupKeys } from './model/setupKeys'

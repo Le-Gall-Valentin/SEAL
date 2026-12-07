@@ -14,6 +14,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
       publishSubkey: never,
       readVault: never,
       saveVault: never,
+      regenerateRecoveryKey: never,
       readOwnKeys: never,
     },
     passwordBlocklist: { load: never },
