@@ -25,7 +25,7 @@ import {
   useRealtime,
 } from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
-import { observeKeyChange } from './keyChange'
+import { observeKeyChange } from '@/features/verify-key'
 
 /**
  * FRD-04, CNV-04, TRN-15 : les trames du serveur et chaque (re)connexion rendent périmées les listes concernées ; elles

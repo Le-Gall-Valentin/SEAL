@@ -54,6 +54,7 @@ const fake = vi.hoisted(() => {
     receipts: new Map<string, 'delivered' | 'read'>(),
     journal,
     receiptSender: [] as unknown[][],
+    observed: [] as [string, string | undefined][],
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -106,6 +107,12 @@ vi.mock('@/features/accept-key-change', async (original) => ({
   useAcceptKeyChange: () => (senderId: string, ik: Uint8Array) => {
     fake.accepts.push([senderId, ik])
     return Promise.resolve(true)
+  },
+}))
+vi.mock('@/features/verify-key', async (original) => ({
+  ...(await original<typeof import('@/features/verify-key')>()),
+  useObservedContactKey: (owner: string, contactId: string | undefined) => {
+    fake.observed.push([owner, contactId])
   },
 }))
 vi.mock('@/entities/contact', async (original) => ({
@@ -281,6 +288,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.pendingKeys = new Map()
     fake.contactKeys = new Map()
     fake.compares.length = 0
+    fake.observed.length = 0
     fake.journal = VERIFIED
     clock.shift = 0
     await page.viewport(1280, 800)
@@ -365,6 +373,15 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect
       .element(screen.getByRole('textbox', { name: /Écrire dans .*Équipe 8INF138.*…/ }))
       .toBeVisible()
+  })
+
+  it('KEY-52, ADR 0054 (décision 13) : une directe fait lire la clé de son contact dès l’ouverture ; un groupe, non', async () => {
+    await show(DIRECT)
+    expect(fake.observed.at(-1)).toEqual([ME, 'u2'])
+
+    fake.observed.length = 0
+    await show(GROUP)
+    expect(fake.observed.at(-1)).toEqual([ME, undefined])
   })
 
   it('CNV-05, maquette Conv-Telephone-Fil : en directe, « Écrire à Mathis… »', async () => {

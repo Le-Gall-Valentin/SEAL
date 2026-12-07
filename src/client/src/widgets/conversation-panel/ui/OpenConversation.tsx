@@ -22,6 +22,7 @@ import {
 } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
+import { useObservedContactKey } from '@/features/verify-key'
 import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
@@ -131,6 +132,8 @@ export function OpenConversation({
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
+  // KEY-52, ADR 0054 (décision 13) : la clé du contact d'une directe, lue et vérifiée dès l'ouverture.
+  useObservedContactKey(me, conversation.type === 'DIRECT' ? counterpart?.userId : undefined)
   const placeholder =
     conversation.type === 'GROUP'
       ? t('composeGroup', { name: isolate(title) })

@@ -6,7 +6,7 @@ import {
   type ServedUserKeys,
   SubkeyUnavailableError,
 } from '@/shared/crypto'
-import { observeKeyChange } from './keyChange'
+import { observeKeyChange } from './observeServedKey'
 
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
 const SERVED = { certificate: {}, subkeys: [] } as unknown as ServedUserKeys
@@ -35,7 +35,7 @@ function registry() {
   }
 }
 
-describe('widgets/app-shell : clé changée d’un contact (KEY-51)', () => {
+describe('features/verify-key : clé servie d’un contact, inscrite au registre (KEY-51, ADR 0054 décision 13)', () => {
   it('KEY-51 : la clé relue et vérifiée est inscrite au registre, pour que l’alerte précède l’envoi', async () => {
     const { observe, contacts } = registry()
 

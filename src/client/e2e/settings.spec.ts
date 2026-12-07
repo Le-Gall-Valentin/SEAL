@@ -194,6 +194,12 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   await desktop.getByRole('button', { name: /^Envoyer un message — .Essai Téléphone.$/u }).click()
   await expect(desktop).toHaveURL(/\/\?conversation=[0-9a-f-]{36}$/u)
   await expect(desktop.getByRole('heading', { level: 2, name: 'Essai Téléphone' })).toBeVisible()
+  // KEY-52, ADR 0054 (décision 13) : sans aucun message, la clé du contact est déjà là, prête à comparer.
+  await expect(
+    desktop.getByRole('button', {
+      name: /^Clé de .Essai. non vérifiée — comparer les empreintes$/u,
+    }),
+  ).toBeVisible()
 
   // CNV-03, GRP-01 : un groupe à deux, depuis « Nouvelle conversation ».
   await desktop.getByRole('button', { name: 'Nouvelle conversation' }).first().click()

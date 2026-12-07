@@ -90,4 +90,23 @@ describe('KEY-52 : état de la clé de chaque contact, pour le panneau, l’en-t
       .poll(() => result.current.keys.get(BOB))
       .toEqual({ status: 'verified', ikPublic: NEW_IK })
   })
+
+  it('KEY-52, ADR 0054 (décision 13) : la première clé observée d’un contact se voit aussitôt, sans requête', async () => {
+    const wrapper = setup(new Map())
+    const { result } = await renderHook(
+      () => ({ keys: useContactKeys(ME, [BOB]), registry: useContactRegistry(ME) }),
+      { wrapper },
+    )
+    await expect.poll(() => result.current.keys.size).toBe(0)
+
+    await result.current.registry.observe(BOB, {
+      certSerial: new Uint8Array(16).fill(1),
+      ikPublic: OLD_IK,
+      notBefore: 0,
+    })
+
+    await expect
+      .poll(() => result.current.keys.get(BOB))
+      .toEqual({ status: 'unverified', ikPublic: OLD_IK })
+  })
 })

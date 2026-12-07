@@ -16,9 +16,10 @@ export interface KeyChangeDeps {
 }
 
 /**
- * KEY-51, KEY-34 : après `key.changed`, relit les clés du contact, les vérifie (certificat de l'Autorité et liaison de
- * la sous-clé, KEY-20) et inscrit l'IK au registre : l'alerte de clé modifiée précède le prochain envoi. Sans clé
- * vérifiable, rien ne change ; le prochain message du contact sera jugé.
+ * KEY-51, KEY-34 : après `key.changed`, et à l'ouverture d'une directe (ADR 0054, décision 13), relit les clés du
+ * contact, les vérifie (certificat de l'Autorité et liaison de la sous-clé, KEY-20) et inscrit l'IK au registre :
+ * l'alerte de clé modifiée précède le prochain envoi, et la pastille de la directe montre la clé avant le premier
+ * message. Sans clé vérifiable, rien ne change ; le prochain message du contact sera jugé.
  */
 export async function observeKeyChange(deps: KeyChangeDeps, userId: string): Promise<void> {
   const served = await deps.userKeys(userId)
