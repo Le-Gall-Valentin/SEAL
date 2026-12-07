@@ -4,6 +4,7 @@ import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
 import { deleteDB, openDB } from 'idb'
 import {
   type ContactEntry,
+  eraseKeyStore,
   type KeyStore,
   KeyStoreBlockedError,
   openKeyStore,
@@ -429,5 +430,59 @@ describe('A10, ADR 0053 : montée de version de la base', () => {
     await expect(openKeyStore(name)).rejects.toBeInstanceOf(KeyStoreBlockedError)
     old.close()
     await deleteDB(name)
+  })
+})
+
+describe('KEY-42, ADR 0054 (décision 1) : effacer les clés de cet appareil', () => {
+  async function exists(name: string): Promise<boolean> {
+    return (await indexedDB.databases()).some((database) => database.name === name)
+  }
+
+  it('KEY-42 : toute la base est supprimée : trousseau, Autorité épinglée, registre, têtes des journaux', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    const generated = await generateKeyring(USER_ID, generateRecoveryKey(), Date.now())
+    await store.saveKeyring(generated.keyring)
+    await pinAuthority(store, new Uint8Array(32).fill(7))
+    await store.updateContact(USER_ID, OTHER_ID, () => ({
+      ownerId: USER_ID,
+      userId: OTHER_ID,
+      certSerial: new Uint8Array(16).fill(3),
+      ikPublic: new Uint8Array(32).fill(4),
+      notBefore: 1_764_300_000_000,
+      firstSeenAt: 1_764_400_000_000,
+      verifiedAt: null,
+      formerIkPublics: [],
+      pending: null,
+    }))
+
+    await eraseKeyStore(store)
+
+    expect(await exists(name)).toBe(false)
+    const reopened = await freshStore(name)
+    await expect(reopened.loadKeyring(USER_ID)).resolves.toBeUndefined()
+    await expect(reopened.loadAuthority()).resolves.toBeUndefined()
+    await expect(reopened.loadContact(USER_ID, OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-42 : la connexion de cet onglet est fermée ; un second effacement est sans effet', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+
+    await eraseKeyStore(store)
+    await eraseKeyStore(store)
+
+    expect(await exists(name)).toBe(false)
+    await expect(store.loadKeyring(USER_ID)).rejects.toThrow()
+  })
+
+  it('A10 : retenue par un onglet qui ne cède pas sa connexion, la suppression échoue au lieu d’attendre', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    // Un onglet ancien : une connexion qui ne se ferme pas à la demande.
+    const old = await openDB(name)
+
+    await expect(eraseKeyStore(store)).rejects.toBeInstanceOf(KeyStoreBlockedError)
+    old.close()
   })
 })

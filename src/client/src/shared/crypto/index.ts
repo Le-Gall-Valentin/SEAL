@@ -40,6 +40,7 @@ export {
   type KeyStore,
   type ObservedKey,
   KeyStoreBlockedError,
+  eraseKeyStore,
   openKeyStore,
   ownCertificateSerial,
   type StoredCertificate,

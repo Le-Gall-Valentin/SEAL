@@ -60,3 +60,27 @@ export function CrossIcon({ size = 20, strokeWidth = 1.7, className }: IconProps
     </StrokeIcon>
   )
 }
+
+/**
+ * Clé barrée d'effacement : « Se déconnecter et effacer les clés de cet appareil » et Dialogue-Effacer-Cles (KEY-42,
+ * ADR 0054 décision 1).
+ */
+export function EraseKeyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8.5-8.5M16.5 6.5L19 9M14 9l2 2" />
+    </svg>
+  )
+}

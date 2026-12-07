@@ -7,7 +7,7 @@
  * L'épinglage et l'écriture d'un certificat restent internes : seuls leur contrôle (KEY-11) et leur vérification
  * (KEY-06) les appellent (ADR 0027, point 12).
  */
-import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
+import { type DBSchema, deleteDB, type IDBPDatabase, openDB } from 'idb'
 import { toBase64Url } from './base64url'
 import type { CertificateFields } from './identity'
 import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
@@ -321,6 +321,24 @@ function checkContact(entry: ContactEntry): void {
   if (entry.formerIkPublics.some((ik) => ik.length !== ED25519_PUBLIC_KEY_BYTES)) {
     throw new TypeError('KEY-50 : anciennes IK de 32 octets attendues')
   }
+}
+
+/**
+ * KEY-42, ADR 0054 (décision 1) : supprime toute la base du trousseau `store` (trousseaux, certificats, Autorité
+ * épinglée, registre des contacts, têtes des journaux). La connexion de cet onglet se ferme d'abord, celles des autres
+ * onglets cèdent (blocking) ; une connexion qui ne cède pas fait échouer la suppression au lieu d'attendre sans fin
+ * (A10, comme l'ouverture, ADR 0053 décision 11). Sans effet sur une base déjà supprimée.
+ */
+export async function eraseKeyStore(store: KeyStore): Promise<void> {
+  const database = databaseOf(store)
+  database.close()
+  await new Promise<void>((resolve, reject) => {
+    deleteDB(database.name, {
+      blocked() {
+        reject(new KeyStoreBlockedError('KEY-42 : la base est retenue par un autre onglet'))
+      },
+    }).then(resolve, reject)
+  })
 }
 
 function databaseOf(store: KeyStore): IDBPDatabase<SealDatabase> {

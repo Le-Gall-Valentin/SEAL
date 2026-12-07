@@ -7,6 +7,7 @@ import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
+import { KeyStoreProvider } from '@/entities/keyring'
 import { type Account, SessionApiProvider } from '@/entities/session'
 import { ProfileApiProvider } from '@/features/change-display-name'
 import { EmailChangeApiProvider } from '@/features/change-email'
@@ -25,6 +26,21 @@ const ACCOUNT: Account = {
   verification: null,
 }
 const never = () => Promise.reject(new Error('non attendu'))
+
+type KeyStore = Parameters<typeof KeyStoreProvider>[0]['api']
+
+/** Trousseau de l'appareil : seul « Se déconnecter et effacer les clés » s'en sert, et aucun test ne l'efface. */
+const store: KeyStore = {
+  loadKeyring: never,
+  saveKeyring: never,
+  loadCertificate: never,
+  loadAuthority: never,
+  loadContact: never,
+  updateContact: never,
+  loadGroupHead: never,
+  advanceGroupHead: never,
+  close: () => undefined,
+}
 
 interface Fakes {
   readonly methods?: LoginMethods
@@ -57,7 +73,7 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                       api={{ request: fakes.requestEmail ?? never, confirm: never }}
                     >
                       <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
-                        {children}
+                        <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
                       </LogoutApiProvider>
                     </EmailChangeApiProvider>
                   </PasswordChangeApiProvider>
@@ -108,6 +124,27 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       .element(screen.getByRole('heading', { level: 3, name: 'Mot de passe' }))
       .toBeVisible()
     expect(screen.getByRole('heading', { name: 'Comptes liés' }).elements()).toHaveLength(0)
+  })
+
+  it('KEY-42, ADR 0054 (décision 1) : sous « Se déconnecter », « Se déconnecter et effacer les clés de cet appareil », sur ordinateur et téléphone', async () => {
+    for (const [width, height] of [
+      [1440, 1100],
+      [390, 844],
+    ] as const) {
+      const { screen } = await renderAt('/parametres', width, height)
+      const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true })
+      const erase = screen.getByRole('button', {
+        name: 'Se déconnecter et effacer les clés de cet appareil',
+      })
+
+      await expect.element(logout).toBeVisible()
+      await expect.element(erase).toBeVisible()
+      expect(
+        logout.element().compareDocumentPosition(erase.element()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      await screen.unmount()
+    }
   })
 
   it('ACC-01, ADR 0035 (point 4) : un compte sans mot de passe ne voit pas la carte Mot de passe', async () => {

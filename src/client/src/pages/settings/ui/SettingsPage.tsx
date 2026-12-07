@@ -5,7 +5,7 @@ import { type Account, useCurrentAccount } from '@/entities/session'
 import { ProfileCard } from '@/features/change-display-name'
 import { EmailCard } from '@/features/change-email'
 import { PasswordCard } from '@/features/change-password'
-import { LogoutButton } from '@/features/logout'
+import { EraseKeysButton, LogoutButton } from '@/features/logout'
 import {
   ReauthDialog,
   type ReauthReturnError,
@@ -168,12 +168,17 @@ function SectionsNav() {
       </div>
       <div className="mt-auto lg:pt-4">
         <LogoutButton />
+        {/* KEY-42, ADR 0054 (décision 1). */}
+        <EraseKeysButton variant="nav" />
       </div>
     </nav>
   )
 }
 
-/** Téléphone : carte du profil (sans l'empreinte, KEY-52 en P1), liste des sections, « Se déconnecter ». */
+/**
+ * Téléphone : carte du profil (sans l'empreinte, KEY-52 en P1), liste des sections, « Se déconnecter » et « Se
+ * déconnecter et effacer les clés de cet appareil ».
+ */
 function PhoneList({
   account,
   returnError,
@@ -227,6 +232,8 @@ function PhoneList({
         </ul>
       </nav>
       <LogoutButton />
+      {/* KEY-42, ADR 0054 (décision 1). */}
+      <EraseKeysButton variant="list" />
     </main>
   )
 }
