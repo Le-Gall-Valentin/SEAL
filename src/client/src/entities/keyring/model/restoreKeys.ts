@@ -3,6 +3,7 @@ import {
   type Keyring,
   openVault,
   type RecoveryKey,
+  reopenVault,
   VaultOpenError,
   vaultFromWire,
 } from '@/shared/crypto'
@@ -30,17 +31,19 @@ export class InvalidVaultError extends Error {
  * KEY-33 : nouvel appareil. Le coffre du serveur s'ouvre par la clé de récupération, ici, sans qu'elle soit envoyée ;
  * son IK doit être celle du certificat publié, et il doit contenir toutes les sous-clés publiées (PROTOCOL.md 5.3 :
  * un ancien coffre rejoué est refusé). Le trousseau s'enregistre alors, clés non extractables ; la garde de la zone du
- * compte complète ensuite la publication (completeKeys). Un trousseau déjà présent, restauré par un autre onglet, est
- * gardé. L'appelant tient le verrou des clés.
+ * compte complète ensuite la publication (completeKeys). Un trousseau déjà présent dont la VDK ouvre le coffre servi,
+ * restauré par un autre onglet, est gardé ; celui dont la VDK ne l'ouvre plus (clé de récupération régénérée ailleurs,
+ * KEY-35, ADR 0054 décision 11) est remplacé. L'appelant tient le verrou des clés.
  */
 export async function restoreKeys(context: KeysContext, recoveryKey: RecoveryKey): Promise<void> {
   const { api, store, owner } = context
-  if ((await store.loadKeyring(owner.userId)) !== undefined) {
-    return
-  }
+  const present = await store.loadKeyring(owner.userId)
   const wire = await api.readVault()
   if (wire === undefined) {
     throw new InvalidVaultError()
+  }
+  if (present !== undefined && (await reopens(present, wire))) {
+    return
   }
   const keyring = await opened(owner.userId, wire, recoveryKey)
   const served = await api.readOwnKeys(owner.userId)
@@ -48,6 +51,22 @@ export async function restoreKeys(context: KeysContext, recoveryKey: RecoveryKey
     throw new InvalidVaultError()
   }
   await store.saveKeyring(keyring)
+}
+
+/** La VDK du trousseau présent ouvre-t-elle encore le coffre servi, sans perdre de sous-clé ? */
+async function reopens(
+  keyring: Keyring,
+  wire: Parameters<typeof vaultFromWire>[0],
+): Promise<boolean> {
+  try {
+    await reopenVault(keyring, vaultFromWire(wire))
+    return true
+  } catch (error) {
+    if (error instanceof VaultOpenError) {
+      return false
+    }
+    throw error
+  }
 }
 
 async function opened(

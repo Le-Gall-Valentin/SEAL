@@ -67,7 +67,12 @@ export function KeySetupDialog(props: KeySetupDialogProps) {
       {setup.step === 1 ? (
         <ShowStep setup={setup} titleId={titleId} textId={textId} />
       ) : (
-        <VerifyStep setup={setup} titleId={titleId} textId={textId} />
+        <VerifyStep
+          setup={setup}
+          titleId={titleId}
+          textId={textId}
+          regenerated={props.variant === 'regenerate'}
+        />
       )}
     </Dialog>
   )
@@ -164,7 +169,12 @@ function ShowStep({ setup, titleId, textId }: StepProps) {
   )
 }
 
-function VerifyStep({ setup, titleId, textId }: StepProps) {
+function VerifyStep({
+  setup,
+  titleId,
+  textId,
+  regenerated,
+}: StepProps & { readonly regenerated: boolean }) {
   const t = useMessages(keySetupMessages)
   const firstInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -227,7 +237,12 @@ function VerifyStep({ setup, titleId, textId }: StepProps) {
         </div>
         {setup.confirmed && setup.failure === null && (
           <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">
-            {`${t('savedText')} ${t('regenerateLater')}`}
+            {/* KEY-35, ADR 0054 (décision 11) : après une régénération, les autres appareils demanderont la clé. */}
+            {[
+              t('savedText'),
+              t('regenerateLater'),
+              ...(regenerated ? [t('otherDevices')] : []),
+            ].join(' ')}
           </p>
         )}
         {setup.failure?.kind === 'network' && <Alert variant="error">{t('saveFailed')}</Alert>}

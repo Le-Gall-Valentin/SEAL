@@ -420,6 +420,11 @@ protège la nouvelle VDK par la nouvelle RK (`salt`, `nonceK`, `wrappedVdk` et `
 404 `KEY_NOT_FOUND` sans coffre, 409 `VAULT_VERSION_CONFLICT` si la version ne suit pas. L'ancienne RK n'ouvre plus le
 coffre ; l'identité et les sous-clés ne changent pas.
 
+Les autres appareils du compte gardent l'ancienne VDK, qui n'ouvre plus le coffre servi : au premier besoin de le
+relire (rotation des sous-clés, 5.5), l'appareil le constate et redemande la clé de récupération ; la nouvelle RK
+rouvre le coffre et le trousseau de l'appareil est remplacé (ADR 0054, décision 11). L'appareil qui régénère n'adopte
+la nouvelle VDK qu'une fois le coffre écrit ; interrompu entre les deux, il suit le même chemin.
+
 `GET /api/v1/keys/vault` rend aussi `recoveryKeyCreatedAt` (ISO 8601), date de la clé de récupération : le serveur la
 pose à la création du coffre, à la réinitialisation (5.6) et par cette route ; la version suivante de 5.5 la garde.
 Les formats ne changent pas : aucun vecteur nouveau.

@@ -134,6 +134,29 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
     expect(setup.finish).toHaveBeenCalledOnce()
   })
 
+  it('KEY-35, ADR 0054 (décision 11) : en variante « regenerate », la clé confirmée annonce que les autres appareils la demanderont', async () => {
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true }),
+    )
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+
+    await expect
+      .element(
+        screen.getByText(
+          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire. Vous pourrez régénérer cette clé dans Paramètres › Sécurité ; l’ancienne cessera alors de fonctionner. Vos autres appareils vous demanderont la nouvelle clé.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible()
+  })
+
   it('ADR 0029, points 5 et 9 : un échec réseau s’annonce, sans le texte de sauvegarde, et « Terminer » reste disponible ; en cours, il est inactif', async () => {
     const failed = await renderWith(
       state({ step: 2, confirmed: true, failure: { kind: 'network' } }),

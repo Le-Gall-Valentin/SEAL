@@ -12,6 +12,8 @@ import { LostRecoveryKey } from './LostRecoveryKey'
 interface RestoreKeysPageProps {
   readonly owner: KeyOwner
   readonly onRestored: () => void
+  /** KEY-35, ADR 0054 (décision 11) : cet appareil a déjà servi, mais sa VDK n'ouvre plus le coffre. */
+  readonly stale?: boolean
 }
 
 /**
@@ -20,7 +22,7 @@ interface RestoreKeysPageProps {
  * place à Dialogue-Cle-Recuperation, seul sur le fond (ADR 0036). Un retour OAuth refusé y est annoncé : `/parametres`
  * mène ici tant que l'appareil n'a pas de clés (ADR 0036, point 4).
  */
-export function RestoreKeysPage({ owner, onRestored }: RestoreKeysPageProps) {
+export function RestoreKeysPage({ owner, onRestored, stale = false }: RestoreKeysPageProps) {
   const t = useMessages(restoreKeysPageMessages)
   const returnError = useOAuthReturnError()
   const [resetting, setResetting] = useState(false)
@@ -34,7 +36,7 @@ export function RestoreKeysPage({ owner, onRestored }: RestoreKeysPageProps) {
           <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
             {t('title')}
           </h1>
-          <p className="m-0 leading-[1.45] text-ink-3">{t('text')}</p>
+          <p className="m-0 leading-[1.45] text-ink-3">{t(stale ? 'staleText' : 'text')}</p>
         </header>
         {returnError !== null && <ReauthReturnAlert error={returnError} />}
         <KeyRestoreForm owner={owner} onRestored={onRestored} />
