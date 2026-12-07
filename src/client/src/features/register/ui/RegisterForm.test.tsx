@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ComponentProps } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { UsernameAvailabilityApiProvider } from '@/entities/account'
@@ -159,7 +159,16 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     const { screen, checked } = await renderForm(() => Promise.resolve())
 
     await field(screen, 'Identifiant').click()
-    await userEvent.keyboard('valentin.d')
+    // Minuteur simulé pendant la frappe : sous charge, l'écart réel entre deux touches dépassait le délai d'attente
+    // et rendait le test instable. Aucun délai ne s'écoule pendant la saisie ; puis le délai d'attente s'écoule.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await userEvent.keyboard('valentin.d')
+      expect(checked).toEqual([])
+      await vi.advanceTimersByTimeAsync(300)
+    } finally {
+      vi.useRealTimers()
+    }
 
     await expect.element(screen.getByText('Disponible', { exact: true })).toBeVisible()
     expect(checked).toEqual(['valentin.d'])
