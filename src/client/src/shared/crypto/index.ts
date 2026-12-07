@@ -45,7 +45,12 @@ export {
   ownCertificateSerial,
   type StoredCertificate,
 } from './keystore'
-export { type AuthorityCheck, checkAuthority, type ServedAuthority } from './authority'
+export {
+  type AuthorityCheck,
+  authorityFingerprint,
+  checkAuthority,
+  type ServedAuthority,
+} from './authority'
 export { FingerprintError, identityFingerprint } from './fingerprint'
 export {
   CertificateRejectedError,

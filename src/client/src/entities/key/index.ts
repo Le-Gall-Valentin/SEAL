@@ -2,3 +2,4 @@
 export { fingerprintBlocks } from './model/fingerprint'
 export { useFingerprint } from './model/useFingerprint'
 export { Empreinte } from './ui/Empreinte'
+export { FingerprintBlocks } from './ui/FingerprintBlocks'

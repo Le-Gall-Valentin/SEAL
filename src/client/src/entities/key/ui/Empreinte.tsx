@@ -1,11 +1,7 @@
 import { useMessages } from '@/shared/i18n'
 import { keyMessages } from '../i18n'
-import {
-  type FingerprintCell,
-  fingerprintBlocks,
-  fingerprintCells,
-  fingerprintLabel,
-} from '../model/fingerprint'
+import { type FingerprintCell, fingerprintCells, fingerprintLabel } from '../model/fingerprint'
+import { FingerprintBlocks } from './FingerprintBlocks'
 
 /**
  * Tailles du composant Empreinte de la maquette : marge max(2, 10 %), rayon 22 %, écart aux blocs max(12, 20 %), en
@@ -63,17 +59,9 @@ export function Empreinte({ fingerprint, size, blocks = false }: EmpreinteProps)
     return image
   }
   return (
-    <div className={`flex items-center font-mono text-ink-2 ${SIZES[size].gap}`}>
+    <div className={`flex items-center ${SIZES[size].gap}`}>
       {image}
-      <div
-        translate="no"
-        className="grid grid-cols-[repeat(4,auto)] justify-start gap-x-3 gap-y-0.5 text-[13px] leading-[1.6] tabular-nums"
-      >
-        {fingerprintBlocks(fingerprint).map((block, index) => (
-          // Les 16 blocs sont fixes et ordonnés : leur rang est leur identité.
-          <span key={index}>{block}</span>
-        ))}
-      </div>
+      <FingerprintBlocks fingerprint={fingerprint} />
     </div>
   )
 }

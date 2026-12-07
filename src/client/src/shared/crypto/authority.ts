@@ -36,6 +36,17 @@ export async function checkAuthority(
   return equalBytes(kept, publicKey) ? 'pinned' : 'changed'
 }
 
+/**
+ * KEY-10, ADR 0054 (décision 4) : l'empreinte de la clé de l'Autorité, SHA-256 de sa clé publique brute en 64 chiffres
+ * hexadécimaux majuscules (PROTOCOL.md 4.1), pour la ligne « Autorité SEAL » des Paramètres.
+ */
+export async function authorityFingerprint(publicKey: Uint8Array): Promise<string> {
+  if (publicKey.length !== ED25519_PUBLIC_KEY_BYTES) {
+    throw new TypeError('KEY-10 : clé de l’Autorité de taille invalide')
+  }
+  return upperHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(publicKey))))
+}
+
 async function coherentKey(served: ServedAuthority): Promise<Uint8Array<ArrayBuffer> | undefined> {
   let publicKey: Uint8Array<ArrayBuffer>
   let keyId: Uint8Array<ArrayBuffer>

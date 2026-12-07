@@ -9,6 +9,7 @@ export {
   ROUTES,
   SETTINGS_ACCOUNT,
   SETTINGS_SECTION_PARAM,
+  SETTINGS_SECURITY,
   settingsSectionOf,
 } from './routes'
 export type { FriendsTab, SettingsSection } from './routes'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
-import { checkAuthority, type ServedAuthority } from './authority'
+import { authorityFingerprint, checkAuthority, type ServedAuthority } from './authority'
 import { fromBase64Url, toBase64Url } from './base64url'
 import { type KeyStore, openKeyStore } from './keystore'
 import { base64url, record, string } from './testing/vectorReader'
@@ -143,5 +143,17 @@ describe('KEY-11 : épinglage sous concurrence et base corrompue, repris de la r
     })
 
     await expect(checkAuthority(store, SERVED)).rejects.toThrow()
+  })
+})
+
+describe('KEY-10, ADR 0054 (décision 4) : empreinte de l’Autorité épinglée', () => {
+  it('KEY-10 : SHA-256 de la clé publique brute, 64 chiffres hexadécimaux majuscules (vecteur de PROTOCOL.md 4.1)', async () => {
+    await expect(authorityFingerprint(fromBase64Url(SERVED.publicKey))).resolves.toBe(
+      SERVED.fingerprint,
+    )
+  })
+
+  it('KEY-10, échec fermé : une clé qui n’a pas 32 octets n’a pas d’empreinte', async () => {
+    await expect(authorityFingerprint(new Uint8Array(31))).rejects.toThrow(TypeError)
   })
 })

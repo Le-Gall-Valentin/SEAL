@@ -17,19 +17,24 @@ export const ROUTES = {
 
 /**
  * ADR 0035 : sous-page des paramètres ouverte sur téléphone (`/parametres?section=compte`), que le serveur ignore ; la
- * navigation principale s'y retire, comme dans Parametres-Telephone-Preferences. Seule « Compte » existe en P0.
+ * navigation principale s'y retire, comme dans Parametres-Telephone-Preferences. « Compte » (P0), puis « Sécurité »
+ * (ADR 0054, décision 5). Sur ordinateur et tablette, la même adresse choisit la section affichée.
  */
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSection = 'compte'
+export type SettingsSection = 'compte' | 'securite'
 
 /** La sous-page de l'adresse, une règle pour la coque et pour la page : toute autre valeur, ou aucune, n'en est pas. */
 export function settingsSectionOf(params: URLSearchParams): SettingsSection | null {
-  return params.get(SETTINGS_SECTION_PARAM) === 'compte' ? 'compte' : null
+  const section = params.get(SETTINGS_SECTION_PARAM)
+  return section === 'compte' || section === 'securite' ? section : null
 }
 
 /** L'adresse de la sous-page Compte. */
 export const SETTINGS_ACCOUNT = `/parametres?${SETTINGS_SECTION_PARAM}=compte`
+
+/** L'adresse de la section Sécurité (ADR 0054, décision 5). */
+export const SETTINGS_SECURITY = `/parametres?${SETTINGS_SECTION_PARAM}=securite`
 
 /** ADR 0038 (point 5) : onglet de l'écran Amis, `?onglet=invitations` ; absent, l'onglet Amis. */
 const FRIENDS_TAB_PARAM = 'onglet'

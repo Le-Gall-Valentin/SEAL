@@ -117,7 +117,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
       .not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('KEY-30, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur, et « Terminer » lance la sauvegarde', async () => {
+  it('KEY-30, KEY-35, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur avec la régénération, et « Terminer » lance la sauvegarde', async () => {
     const setup = state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true })
     const screen = await renderWith(setup)
 
@@ -125,12 +125,11 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
     await expect
       .element(
         screen.getByText(
-          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire.',
+          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire. Vous pourrez régénérer cette clé dans Paramètres › Sécurité ; l’ancienne cessera alors de fonctionner.',
           { exact: true },
         ),
       )
       .toBeVisible()
-    expect(screen.getByText(/Paramètres/).query()).toBeNull()
     await screen.getByRole('button', { name: 'Terminer' }).click()
     expect(setup.finish).toHaveBeenCalledOnce()
   })

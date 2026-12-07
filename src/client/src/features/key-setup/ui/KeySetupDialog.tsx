@@ -226,7 +226,9 @@ function VerifyStep({ setup, titleId, textId }: StepProps) {
           )}
         </div>
         {setup.confirmed && setup.failure === null && (
-          <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">{t('savedText')}</p>
+          <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">
+            {`${t('savedText')} ${t('regenerateLater')}`}
+          </p>
         )}
         {setup.failure?.kind === 'network' && <Alert variant="error">{t('saveFailed')}</Alert>}
         {setup.failure?.kind === 'rate-limited' && (
