@@ -8,7 +8,11 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
 }
 
 function copy(key: ObservedKey): ObservedKey {
-  return { certSerial: Uint8Array.from(key.certSerial), ikPublic: Uint8Array.from(key.ikPublic) }
+  return {
+    certSerial: Uint8Array.from(key.certSerial),
+    ikPublic: Uint8Array.from(key.ikPublic),
+    notBefore: key.notBefore,
+  }
 }
 
 /**
@@ -38,8 +42,10 @@ export function judgeHistoric(
 /**
  * KEY-50, KEY-51 : l'entrée du registre de `ownerId` après l'observation de `seen` pour `userId`, et son verdict.
  * - Premier contact : enregistré tel quel (confiance au premier usage).
- * - Même IK que l'acceptée : connue ; un nouveau numéro de série (réémission, KEY-33) la suit.
- * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée.
+ * - Même IK que l'acceptée : connue ; le numéro de série d'un certificat plus récent (réémission, KEY-33) la suit.
+ * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée, si son certificat est plus
+ *   récent que celui de l'IK acceptée et que celui de l'attente (ADR 0049, décision 3) ; sinon l'entrée ne change pas.
+ *   Remonter l'historique ne fait donc pas reculer l'attente vers une identité plus ancienne.
  */
 export function observe(
   ownerId: string,
@@ -65,9 +71,10 @@ export function observe(
   }
   if (sameBytes(entry.ikPublic, seen.ikPublic)) {
     return {
-      entry: sameBytes(entry.certSerial, seen.certSerial)
-        ? entry
-        : { ...entry, certSerial: Uint8Array.from(seen.certSerial) },
+      entry:
+        sameBytes(entry.certSerial, seen.certSerial) || seen.notBefore < entry.notBefore
+          ? entry
+          : { ...entry, certSerial: Uint8Array.from(seen.certSerial), notBefore: seen.notBefore },
       verdict: 'known',
     }
   }
@@ -76,11 +83,31 @@ export function observe(
   if (formerAllowed && entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic))) {
     return { entry, verdict: 'known' }
   }
-  const pending =
-    entry.pending !== null && sameBytes(entry.pending.ikPublic, seen.ikPublic)
-      ? { ...entry.pending, certSerial: Uint8Array.from(seen.certSerial) }
-      : { ...copy(seen), seenAt: now }
-  return { entry: { ...entry, pending }, verdict: 'changed' }
+  return { entry: withPending(entry, seen, now), verdict: 'changed' }
+}
+
+/** ADR 0049 (décision 3) : l'attente ne garde que la clé du certificat le plus récent. */
+function withPending(entry: ContactEntry, seen: ObservedKey, now: number): ContactEntry {
+  const current = entry.pending
+  if (current !== null && sameBytes(current.ikPublic, seen.ikPublic)) {
+    return seen.notBefore <= current.notBefore
+      ? entry
+      : {
+          ...entry,
+          pending: {
+            ...current,
+            certSerial: Uint8Array.from(seen.certSerial),
+            notBefore: seen.notBefore,
+          },
+        }
+  }
+  if (
+    seen.notBefore < entry.notBefore ||
+    (current !== null && seen.notBefore <= current.notBefore)
+  ) {
+    return entry
+  }
+  return { ...entry, pending: { ...copy(seen), seenAt: now } }
 }
 
 /**
@@ -98,6 +125,19 @@ export function accept(entry: ContactEntry, shown: Uint8Array): ContactEntry {
     pending: null,
     formerIkPublics: [...entry.formerIkPublics, Uint8Array.from(entry.ikPublic)],
   }
+}
+
+/**
+ * KEY-52, ADR 0054 (décision 9) : l'utilisateur a comparé l'empreinte de `shown` écran contre écran. La clé en attente
+ * montrée est d'abord adoptée (KEY-51) ; la clé courante est ensuite vérifiée. Toute autre clé, et l'ancienne pendant
+ * qu'une nouvelle attend, ne vérifient rien : l'entrée est rendue telle quelle.
+ */
+export function markVerified(entry: ContactEntry, shown: Uint8Array, now: number): ContactEntry {
+  const current = accept(entry, shown)
+  if (current.pending !== null || !sameBytes(current.ikPublic, shown)) {
+    return entry
+  }
+  return { ...current, verifiedAt: now }
 }
 
 /** KEY-51 : l'envoi est bloqué si le contact était vérifié et que sa clé a changé sans acceptation. */

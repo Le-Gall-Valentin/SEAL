@@ -25,6 +25,7 @@ vi.mock('@/shared/crypto', async (original) => ({
       recipientId,
       certSerial: new Uint8Array(16),
       ikPublic: new Uint8Array(32).fill(recipientId === ME ? 1 : 2),
+      notBefore: 0,
       ekId: new Uint8Array(16),
       ekPublic: new Uint8Array(32),
     }),

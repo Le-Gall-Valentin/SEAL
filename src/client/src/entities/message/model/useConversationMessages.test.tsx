@@ -130,6 +130,7 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
       userId: BOB,
       certSerial: new Uint8Array(16).fill(1),
       ikPublic: new Uint8Array(32).fill(2),
+      notBefore: 0,
       firstSeenAt: 0,
       verifiedAt: null,
       pending: null,

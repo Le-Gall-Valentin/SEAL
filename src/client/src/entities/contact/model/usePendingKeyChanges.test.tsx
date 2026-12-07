@@ -20,10 +20,11 @@ function entry(userId: string, pending: boolean): ContactEntry {
     userId,
     certSerial: new Uint8Array(16).fill(1),
     ikPublic: OLD_IK,
+    notBefore: 0,
     firstSeenAt: 0,
     verifiedAt: null,
     pending: pending
-      ? { certSerial: new Uint8Array(16).fill(3), ikPublic: NEW_IK, seenAt: 5 }
+      ? { certSerial: new Uint8Array(16).fill(3), ikPublic: NEW_IK, notBefore: 0, seenAt: 5 }
       : null,
     formerIkPublics: [],
   }
@@ -92,6 +93,7 @@ describe('entities/contact : nouvelles clés en attente (KEY-51, ADR 0048 décis
     await result.current.registry.observe(CAROL, {
       certSerial: new Uint8Array(16).fill(4),
       ikPublic: NEW_IK,
+      notBefore: 0,
     })
     await expect.poll(() => [...result.current.pending.keys()]).toEqual([CAROL])
   })
@@ -102,11 +104,24 @@ describe('entities/contact : nouvelles clés en attente (KEY-51, ADR 0048 décis
       () => ({ version: useContactsVersion(ME), registry: useContactRegistry(ME) }),
       { wrapper },
     )
-    const seen = { certSerial: new Uint8Array(16).fill(3), ikPublic: NEW_IK }
+    const seen = { certSerial: new Uint8Array(16).fill(3), ikPublic: NEW_IK, notBefore: 0 }
 
     await result.current.registry.observe(BOB, seen)
     await result.current.registry.observe(BOB, seen)
 
     expect(result.current.version).toBe(0)
+  })
+
+  it('KEY-52 : marquer une clé comme vérifiée change la version du registre ; une autre clé ne change rien', async () => {
+    const wrapper = setup(new Map([[BOB, entry(BOB, false)]]))
+    const { result } = await renderHook(
+      () => ({ version: useContactsVersion(ME), registry: useContactRegistry(ME) }),
+      { wrapper },
+    )
+
+    await expect(result.current.registry.markVerified(BOB, NEW_IK)).resolves.toBe(false)
+    expect(result.current.version).toBe(0)
+    await expect(result.current.registry.markVerified(BOB, OLD_IK)).resolves.toBe(true)
+    await expect.poll(() => result.current.version).toBe(1)
   })
 })

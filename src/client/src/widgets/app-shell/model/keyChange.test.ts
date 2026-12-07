@@ -14,6 +14,7 @@ const CHOSEN: ChosenSubkey = {
   recipientId: BOB,
   certSerial: new Uint8Array(16).fill(1),
   ikPublic: new Uint8Array(32).fill(2),
+  notBefore: 0,
   ekId: new Uint8Array(16),
   ekPublic: new Uint8Array(32),
 }
@@ -28,6 +29,7 @@ function registry() {
       compare: () => Promise.resolve('known'),
       compareHistoric: () => Promise.resolve('known'),
       accept: () => Promise.resolve(false),
+      markVerified: () => Promise.resolve(false),
       sendBlocked: () => Promise.resolve(false),
     } satisfies ContactRegistry,
   }
@@ -51,6 +53,7 @@ describe('widgets/app-shell : clé changée d’un contact (KEY-51)', () => {
     expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
       certSerial: CHOSEN.certSerial,
       ikPublic: CHOSEN.ikPublic,
+      notBefore: CHOSEN.notBefore,
     })
   })
 

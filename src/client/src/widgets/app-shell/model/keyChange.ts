@@ -34,5 +34,9 @@ export async function observeKeyChange(deps: KeyChangeDeps, userId: string): Pro
     }
     throw error
   }
-  await deps.contacts.observe(userId, { certSerial: chosen.certSerial, ikPublic: chosen.ikPublic })
+  await deps.contacts.observe(userId, {
+    certSerial: chosen.certSerial,
+    ikPublic: chosen.ikPublic,
+    notBefore: chosen.notBefore,
+  })
 }

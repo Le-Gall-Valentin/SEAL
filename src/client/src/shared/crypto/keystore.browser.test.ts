@@ -224,12 +224,14 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
     userId: OTHER_ID,
     certSerial: new Uint8Array(16).fill(3),
     ikPublic: new Uint8Array(32).fill(4),
+    notBefore: 1_764_300_000_000,
     firstSeenAt: 1_764_400_000_000,
     verifiedAt: null,
     formerIkPublics: [new Uint8Array(32).fill(8)],
     pending: {
       certSerial: new Uint8Array(16).fill(5),
       ikPublic: new Uint8Array(32).fill(6),
+      notBefore: 1_764_300_100_000,
       seenAt: 1_764_400_100_000,
     },
   }
@@ -283,9 +285,12 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
           seenAt: 1_764_400_100_000,
           certSerial: new Uint8Array(16).fill(5),
           ikPublic: new Uint8Array(33),
+          notBefore: 1_764_300_100_000,
         },
       },
     ],
+    ['une date de certificat négative', { ...entry, notBefore: -1 }],
+    ['une date de certificat non entière', { ...entry, notBefore: 1.5 }],
     ['un identifiant en majuscules', { ...entry, userId: OTHER_ID.toUpperCase() }],
     ['un compte en majuscules', { ...entry, ownerId: USER_ID.toUpperCase() }],
     ['une ancienne clé de 31 octets', { ...entry, formerIkPublics: [new Uint8Array(31)] }],
@@ -294,6 +299,35 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
 
     await expect(store.updateContact(bad.ownerId, bad.userId, () => bad)).rejects.toThrow(TypeError)
     await expect(store.loadContact(bad.ownerId, bad.userId)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0054 (décision 9) : une entrée enregistrée sans notBefore se relit avec 0, la sienne et celle de l’attente', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    // Une entrée d'avant la PR 3 du lot 5 : ni la clé acceptée ni l'attente n'ont de notBefore.
+    const legacyPending = {
+      certSerial: new Uint8Array(16).fill(5),
+      ikPublic: new Uint8Array(32).fill(6),
+      seenAt: 1_764_400_100_000,
+    }
+    const legacyEntry = {
+      ownerId: USER_ID,
+      userId: OTHER_ID,
+      certSerial: entry.certSerial,
+      ikPublic: entry.ikPublic,
+      firstSeenAt: entry.firstSeenAt,
+      verifiedAt: null,
+      formerIkPublics: entry.formerIkPublics,
+    }
+    const raw = await openDB(name)
+    await raw.put('contacts', { ...legacyEntry, pending: legacyPending })
+    raw.close()
+
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toEqual({
+      ...entry,
+      notBefore: 0,
+      pending: { ...legacyPending, notBefore: 0 },
+    })
   })
 
   it('ADR 0043 point 11 : une base de version 1 passe en version 3 sans perdre son autorité épinglée', async () => {

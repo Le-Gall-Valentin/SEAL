@@ -4,9 +4,10 @@ import { createContactRegistry } from './contactRegistry'
 
 const OWNER = '0192f7a1-ffff-7000-8000-00000000a11c'
 const USER = '0192f7a1-ffff-7000-8000-000000000b0b'
-const key = (ik: number) => ({
+const key = (ik: number, notBefore = 1_764_400_000_000) => ({
   certSerial: new Uint8Array(16).fill(1),
   ikPublic: new Uint8Array(32).fill(ik),
+  notBefore,
 })
 
 function memoryStore(): KeyStore & { readonly entries: Map<string, ContactEntry> } {
@@ -92,8 +93,8 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     const store = memoryStore()
     const registry = createContactRegistry(store, OWNER, () => 1000)
     await registry.observe(USER, key(1))
-    await registry.observe(USER, key(2))
-    await registry.observe(USER, key(3))
+    await registry.observe(USER, key(2, 1_764_400_000_100))
+    await registry.observe(USER, key(3, 1_764_400_000_200))
 
     await expect(registry.accept(USER, key(2).ikPublic)).resolves.toBe(false)
 
@@ -133,5 +134,28 @@ describe('entities/contact : registre sur le trousseau (KEY-50, KEY-51)', () => 
     await expect(registry.compareHistoric(USER, key(2), 500)).resolves.toBe('known')
     await expect(registry.compareHistoric(USER, key(2), 1000)).resolves.toBe('changed')
     expect(store.entries.get(USER)?.pending).toBeNull()
+  })
+
+  it('KEY-52, ADR 0054 (décision 9) : markVerified adopte la clé montrée en attente, puis pose verifiedAt', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, OWNER, () => 42)
+    await registry.observe(USER, key(1))
+    await registry.observe(USER, key(2, 1_764_400_000_100))
+
+    await expect(registry.markVerified(USER, key(1).ikPublic)).resolves.toBe(false)
+    await expect(registry.markVerified(USER, key(2).ikPublic)).resolves.toBe(true)
+    expect(store.entries.get(USER)).toMatchObject({
+      ikPublic: key(2).ikPublic,
+      verifiedAt: 42,
+      pending: null,
+    })
+  })
+
+  it('KEY-52 : markVerified sur un inconnu ne crée rien', async () => {
+    const store = memoryStore()
+    const registry = createContactRegistry(store, OWNER, () => 42)
+
+    await expect(registry.markVerified(USER, key(1).ikPublic)).resolves.toBe(false)
+    expect(store.entries.size).toBe(0)
   })
 })

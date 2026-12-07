@@ -39,6 +39,14 @@ export function useContactRegistry(ownerId: string): ContactRegistry {
         }
         return adopted
       },
+      // KEY-52 : une clé vérifiée change l'état affiché (sceau, panneau) et bloque désormais l'envoi sur changement.
+      async markVerified(userId, shown) {
+        const verified = await registry.markVerified(userId, shown)
+        if (verified) {
+          bumpContactsVersion(client, ownerId)
+        }
+        return verified
+      },
     }
   }, [store, ownerId, clock, client])
 }

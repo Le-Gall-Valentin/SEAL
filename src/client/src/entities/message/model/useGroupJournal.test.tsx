@@ -249,6 +249,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
             userId: alice,
             certSerial: new Uint8Array(16).fill(1),
             ikPublic: new Uint8Array(32).fill(0x0c),
+            notBefore: 0,
             firstSeenAt: 0,
             verifiedAt: null,
             pending: null,

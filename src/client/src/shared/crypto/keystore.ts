@@ -35,6 +35,11 @@ interface StoredKeyring {
 export interface ObservedKey {
   readonly certSerial: Uint8Array
   readonly ikPublic: Uint8Array
+  /**
+   * ADR 0049 (décision 3), ADR 0054 (décision 9) : `notBefore` du certificat, en millisecondes Unix ; la clé en attente
+   * est celle du certificat le plus récent. Une entrée enregistrée avant la PR 3 du lot 5 le relit à 0.
+   */
+  readonly notBefore: number
 }
 
 /**
@@ -197,7 +202,8 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
       return pinned === undefined ? undefined : Uint8Array.from(pinned.publicKey)
     },
     async loadContact(ownerId, userId) {
-      return database.get('contacts', [ownerId, userId])
+      const stored = await database.get('contacts', [ownerId, userId])
+      return stored === undefined ? undefined : withNotBefore(stored)
     },
     async loadGroupHead(ownerId, conversationId) {
       return database.get('groupHeads', [ownerId, conversationId.toLowerCase()])
@@ -214,7 +220,8 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
     async updateContact(ownerId, userId, change) {
       const transaction = database.transaction('contacts', 'readwrite')
       try {
-        const next = change(await transaction.store.get([ownerId, userId]))
+        const stored = await transaction.store.get([ownerId, userId])
+        const next = change(stored === undefined ? undefined : withNotBefore(stored))
         if (next.ownerId !== ownerId || next.userId !== userId) {
           throw new TypeError('KEY-50 : entrée rendue pour un autre compte ou un autre contact')
         }
@@ -285,6 +292,21 @@ const LOWERCASE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 function checkKey(key: ObservedKey): void {
   if (key.certSerial.length !== SERIAL_BYTES || key.ikPublic.length !== ED25519_PUBLIC_KEY_BYTES) {
     throw new TypeError('KEY-50 : numéro de série de 16 octets et IK de 32 octets attendus')
+  }
+  if (!Number.isSafeInteger(key.notBefore) || key.notBefore < 0) {
+    throw new TypeError('KEY-51 : date de certificat entière et positive attendue')
+  }
+}
+
+/** ADR 0054 (décision 9) : une entrée enregistrée sans `notBefore` (avant la PR 3 du lot 5) le relit à 0. */
+function withNotBefore(stored: ContactEntry): ContactEntry {
+  // La base peut tenir une entrée antérieure au champ : le type déclaré ne le garantit pas.
+  const notBefore = (key: { readonly notBefore?: number }) => key.notBefore ?? 0
+  return {
+    ...stored,
+    notBefore: notBefore(stored),
+    pending:
+      stored.pending === null ? null : { ...stored.pending, notBefore: notBefore(stored.pending) },
   }
 }
 

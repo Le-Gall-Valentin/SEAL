@@ -113,6 +113,7 @@ describe('NR-04, ADR 0049 (décision 13) : un accusé ne compte qu’avec le cer
     expect(await verifyReceiptFrom(store, served, recipient, payloadHash)).toEqual({
       certSerial: fromBase64Url(certificate.serial),
       ikPublic: fromBase64Url(certificate.ikPublic),
+      notBefore: certificate.notBefore,
     })
   })
 

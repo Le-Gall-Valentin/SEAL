@@ -1,5 +1,5 @@
 import type { ContactEntry, KeyStore, ObservedKey } from '@/shared/crypto'
-import { accept, judgeHistoric, observe, sendBlocked, type Verdict } from './registry'
+import { accept, judgeHistoric, markVerified, observe, sendBlocked, type Verdict } from './registry'
 
 /** KEY-50, KEY-51 : le registre des contacts de l'appareil, sur le trousseau (ADR 0043, point 11). */
 export interface ContactRegistry {
@@ -21,6 +21,11 @@ export interface ContactRegistry {
    * Un contact inconnu reste inconnu.
    */
   accept(userId: string, shown: Uint8Array): Promise<boolean>
+  /**
+   * KEY-52, ADR 0054 (décision 9) : « Marquer comme vérifiée » la clé montrée (`shown`), adoptée d'abord si c'est celle
+   * en attente ; vrai si elle est vérifiée. Un contact inconnu reste inconnu.
+   */
+  markVerified(userId: string, shown: Uint8Array): Promise<boolean>
   sendBlocked(userId: string): Promise<boolean>
 }
 
@@ -30,6 +35,25 @@ export function createContactRegistry(
   ownerId: string,
   now: () => number,
 ): ContactRegistry {
+  /** Applique `rule` à l'entrée connue de `userId`, en une transaction ; vrai si elle a changé. */
+  async function change(
+    userId: string,
+    rule: (current: ContactEntry) => ContactEntry,
+  ): Promise<boolean> {
+    if ((await store.loadContact(ownerId, userId)) === undefined) {
+      return false
+    }
+    let changed = false
+    await store.updateContact(ownerId, userId, (current) => {
+      if (current === undefined) {
+        throw new TypeError('KEY-51 : contact inconnu')
+      }
+      const next = rule(current)
+      changed = next !== current
+      return next
+    })
+    return changed
+  }
   return {
     load: (userId) => store.loadContact(ownerId, userId),
     async observe(userId, seen) {
@@ -53,21 +77,9 @@ export function createContactRegistry(
     async compareHistoric(userId, seen, at) {
       return judgeHistoric(await store.loadContact(ownerId, userId), seen, at)
     },
-    async accept(userId, shown) {
-      if ((await store.loadContact(ownerId, userId)) === undefined) {
-        return false
-      }
-      let adopted = false
-      await store.updateContact(ownerId, userId, (current) => {
-        if (current === undefined) {
-          throw new TypeError('KEY-51 : contact inconnu')
-        }
-        const next = accept(current, shown)
-        adopted = next !== current
-        return next
-      })
-      return adopted
-    },
+    accept: (userId, shown) => change(userId, (current) => accept(current, shown)),
+    markVerified: (userId, shown) =>
+      change(userId, (current) => markVerified(current, shown, now())),
     async sendBlocked(userId) {
       return sendBlocked(await store.loadContact(ownerId, userId))
     },

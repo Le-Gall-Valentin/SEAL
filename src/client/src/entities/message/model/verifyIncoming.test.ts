@@ -17,7 +17,7 @@ const CERT: RecordedCertificate = {
   subjectId: BOB,
   username: 'bob',
   ikPublic: 'A'.repeat(43),
-  notBefore: 0,
+  notBefore: 1_764_300_000_000,
   notAfter: RECEIVED * 2,
   usage: 1,
   signature: 'A'.repeat(86),
@@ -87,6 +87,7 @@ function deps(
     compare,
     compareHistoric: () => Promise.resolve('known'),
     accept: () => Promise.resolve(false),
+    markVerified: () => Promise.resolve(false),
     sendBlocked: () => Promise.resolve(false),
   }
   return {
@@ -268,6 +269,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
     expect(given.observe).toHaveBeenCalledWith(BOB, {
       certSerial: new Uint8Array(16).fill(1),
       ikPublic: new Uint8Array(32).fill(7),
+      notBefore: CERT.notBefore,
     })
     expect(view).toMatchObject({ status: 'key_changed', body: 'bonjour 1' })
     // ADR 0047 décision 12 : l'IK à montrer, à repasser telle quelle à l'acceptation.

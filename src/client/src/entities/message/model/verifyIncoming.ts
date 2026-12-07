@@ -191,7 +191,12 @@ export async function openEntry(
   if (message.conversationId !== conversationId.toLowerCase()) {
     return refused(item, messageId, 'integrity_failed')
   }
-  const seen = { certSerial: message.senderCertSerial, ikPublic: message.senderIkPublic }
+  // ADR 0049 (décision 3) : le certificat que openMessage vient de vérifier date la clé vue.
+  const seen = {
+    certSerial: message.senderCertSerial,
+    ikPublic: message.senderIkPublic,
+    notBefore: senderCertificate.notBefore,
+  }
   const own = message.senderId === deps.keyring.userId.toLowerCase()
   // ADR 0047 décision 7 : un message « de soi » n'est signé que par l'IK du trousseau ; toute autre est une
   // substitution (serveur compromis, Autorité comprise).

@@ -36,6 +36,8 @@ export interface ChosenSubkey {
   readonly recipientId: string
   readonly certSerial: Uint8Array<ArrayBuffer>
   readonly ikPublic: Uint8Array<ArrayBuffer>
+  /** ADR 0049 (décision 3) : `notBefore` du certificat, pour le registre des contacts. */
+  readonly notBefore: number
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
 }
@@ -126,6 +128,7 @@ export async function chooseSubkey(
     recipientId: recipient,
     certSerial: Uint8Array.from(certificate.serial),
     ikPublic: Uint8Array.from(certificate.ikPublic),
+    notBefore: certificate.notBefore,
     ekId: Uint8Array.from(newest.ekId),
     ekPublic: Uint8Array.from(newest.ekPublic),
   })
