@@ -140,11 +140,12 @@ describe('ADR 0049 (décision 3), ADR 0054 (décision 9) : attente du certificat
     expect(result.entry.pending).toEqual({ ...key(4, 7, NOW + 200), seenAt: NOW + 9 })
   })
 
-  it('KEY-51 : une clé d’un certificat plus ancien que celui de l’IK acceptée n’attend pas', () => {
-    const result = observe(OWNER, USER, known(), key(4, 7, NOW - 1), NOW + 9)
+  it('KEY-51, A08 : une clé d’un certificat antidaté, plus ancien que celui de l’IK acceptée, attend quand même et bloque l’envoi', () => {
+    const result = observe(OWNER, USER, known(NOW), key(4, 7, NOW - 1), NOW + 9)
 
     expect(result.verdict).toBe('changed')
-    expect(result.entry).toEqual(known())
+    expect(result.entry.pending).toEqual({ ...key(4, 7, NOW - 1), seenAt: NOW + 9 })
+    expect(sendBlocked(result.entry)).toBe(true)
   })
 
   it('KEY-33 : un ancien certificat de l’IK acceptée ne fait pas reculer son numéro de série', () => {

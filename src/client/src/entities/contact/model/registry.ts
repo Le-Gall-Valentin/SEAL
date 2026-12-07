@@ -43,9 +43,9 @@ export function judgeHistoric(
  * KEY-50, KEY-51 : l'entrée du registre de `ownerId` après l'observation de `seen` pour `userId`, et son verdict.
  * - Premier contact : enregistré tel quel (confiance au premier usage).
  * - Même IK que l'acceptée : connue ; le numéro de série d'un certificat plus récent (réémission, KEY-33) la suit.
- * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée, si son certificat est plus
- *   récent que celui de l'IK acceptée et que celui de l'attente (ADR 0049, décision 3) ; sinon l'entrée ne change pas.
- *   Remonter l'historique ne fait donc pas reculer l'attente vers une identité plus ancienne.
+ * - Autre IK : elle attend l'acceptation dans `pending`, sans toucher à l'IK acceptée, sauf si une clé d'un
+ *   certificat au moins aussi récent attend déjà (ADR 0049, décision 3) : remonter l'historique ne fait donc pas
+ *   reculer l'attente vers une identité plus ancienne.
  */
 export function observe(
   ownerId: string,
@@ -101,10 +101,9 @@ function withPending(entry: ContactEntry, seen: ObservedKey, now: number): Conta
           },
         }
   }
-  if (
-    seen.notBefore < entry.notBefore ||
-    (current !== null && seen.notBefore <= current.notBefore)
-  ) {
+  // Seul l'ordre entre clés en attente compte : une clé plus ancienne que l'acceptée attend quand même, sinon un
+  // certificat antidaté par une Autorité compromise lèverait le blocage de l'envoi (KEY-51).
+  if (current !== null && seen.notBefore <= current.notBefore) {
     return entry
   }
   return { ...entry, pending: { ...copy(seen), seenAt: now } }
