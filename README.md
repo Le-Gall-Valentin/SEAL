@@ -70,7 +70,8 @@ Pour arrêter SEAL : `docker compose down`. Pour effacer aussi la base et les do
 `docker compose down -v`.
 
 Au premier démarrage, SEAL génère la clé de son Autorité de certification dans le volume `app-data`
-(`/data/ca`) et écrit son empreinte dans le journal : `docker compose logs app | grep Autorité`. Ce volume
+(`/data/ca`) et écrit son empreinte dans le journal : `docker compose logs app | grep Autorité`. Chaque
+utilisateur peut la comparer à la ligne « Autorité SEAL » de Paramètres › Sécurité (KEY-10). Ce volume
 est à sauvegarder : `docker compose down -v` l'efface aussi, et une nouvelle Autorité rend invalides tous les
 certificats déjà émis.
 

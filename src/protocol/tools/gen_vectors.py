@@ -2509,13 +2509,16 @@ def build_group_ops() -> str:
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
 
 
+def fingerprint_encoded(ik_public: bytes) -> bytes:
+    """KEY-52 : struct("SEAL-fpr-v1", bytes(ikPublic)) par l'encodeur canonique."""
+    return encode(STRUCT("SEAL-fpr-v1", BYTES(ik_public)))
+
+
 def identity_fingerprint(ik_public: bytes) -> str:
     """KEY-52 : SHA-256(struct("SEAL-fpr-v1", bytes(ikPublic))), en 64 caractères hexadécimaux majuscules."""
     if len(ik_public) != 32:
         raise Rejected("ikPublic de 32 octets attendue")
-    encoded = encode({"type": "struct", "label": "SEAL-fpr-v1",
-                      "fields": [{"type": "bytes", "value": b64url(ik_public)}]})
-    return sha256(encoded).hex().upper()
+    return sha256(fingerprint_encoded(ik_public)).hex().upper()
 
 
 def build_fingerprint() -> str:
@@ -2523,9 +2526,7 @@ def build_fingerprint() -> str:
     for label, seed in (("IK d'identity.json", IK_SEED), ("IK de l'Autorité de test", CA_SEED),
                         ("une autre IK", OTHER_SEED)):
         ik = public_key(seed)
-        encoded = encode({"type": "struct", "label": "SEAL-fpr-v1",
-                          "fields": [{"type": "bytes", "value": b64url(ik)}]})
-        cases.append({"name": label, "ikPublic": b64url(ik), "encoded": b64url(encoded),
+        cases.append({"name": label, "ikPublic": b64url(ik), "encoded": b64url(fingerprint_encoded(ik)),
                       "fingerprint": identity_fingerprint(ik)})
     short = public_key(IK_SEED)[:31]
     try:

@@ -45,7 +45,9 @@ public class VaultRepositoryAdapter implements VaultRepository {
     /**
      * ADR 0025, point 6 : la version 1 ne s'écrit que s'il n'y a pas de coffre ({@code ON CONFLICT DO NOTHING}), les
      * suivantes que sur la version précédente ({@code WHERE version = :previous}). De deux écritures concurrentes de la
-     * même version, une seule passe.
+     * même version, une seule passe. KEY-35, ADR 0054 (décision 15) : une version suivante garde l'enveloppe de la clé
+     * de récupération ({@code kek_salt}, {@code vdk_nonce}, {@code wrapped_vdk}) ; seule
+     * {@link #saveWithNewRecoveryKey}, sous sudo, la renouvelle.
      */
     @Override
     public boolean save(UserId user, Vault vault) {
@@ -57,7 +59,9 @@ public class VaultRepositoryAdapter implements VaultRepository {
                                 + " updated_at, recovery_key_at)"
                                 + " VALUES (:user, :version, :salt, :nonceK, :wrappedVdk, :nonceB, :blob, :now, :now)"
                                 + " ON CONFLICT (user_id) DO NOTHING"
-                        : UPDATE + " WHERE user_id = :user AND version = :previous");
+                        : UPDATE
+                                + " WHERE user_id = :user AND version = :previous AND kek_salt = :salt"
+                                + " AND vdk_nonce = :nonceK AND wrapped_vdk = :wrappedVdk");
     }
 
     /** ADR 0054 (décision 3) : comme la version suivante de {@link #save}, la date de la clé de récupération en plus. */

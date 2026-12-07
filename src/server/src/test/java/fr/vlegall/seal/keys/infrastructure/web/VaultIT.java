@@ -65,7 +65,7 @@ class VaultIT {
         return mvc.perform(account.client.unsafe(put(RECOVERY), session, body));
     }
 
-    /** AUTH-55 : la session renouvelée par {@code /auth/reauth}, en mode sudo pour 5 minutes (ADR 0034). */
+    /** AUTH-55 : la session renouvelée par {@code /auth/reauth}, en mode sudo pour 10 minutes (ADR 0034). */
     private Cookie reauthenticated(KeysTestClient account) throws Exception {
         return AuthClient.sessionOf(mvc.perform(account.client.unsafe(
                         post("/api/v1/auth/reauth"), account.session, Map.of("password", AuthClient.PASSWORD)))
@@ -126,8 +126,12 @@ class VaultIT {
 
     /** Les champs du coffre relus, sans la date de la clé de récupération, que le serveur pose (ADR 0054). */
     private Map<String, Object> readBack(KeysTestClient account) throws Exception {
-        Map<String, Object> body =
-                asBody(AuthClient.body(read(account).andExpect(status().isOk()).andReturn()));
+        return readBack(account, account.session);
+    }
+
+    private Map<String, Object> readBack(KeysTestClient account, Cookie session) throws Exception {
+        Map<String, Object> body = asBody(AuthClient.body(
+                read(account, session).andExpect(status().isOk()).andReturn()));
         assertThat(body).containsKey(RECOVERY_DATE);
         body.remove(RECOVERY_DATE);
         return body;
@@ -147,17 +151,89 @@ class VaultIT {
     }
 
     @Test
-    @DisplayName("KEY-32 : une version suivante remplace chacun des champs du coffre, relus à l'identique")
-    void key32NextVersionReplacesEveryField() throws Exception {
+    @DisplayName("KEY-35 : la régénération remplace chacun des champs du coffre, relus à l'identique")
+    void key35RegenerationReplacesEveryField() throws Exception {
         // Champs distincts et non nuls (vault.json) : une colonne permutée à l'UPDATE, nonceK pour nonceB, se verrait.
         Map<String, Object> next = asBody(ProtocolVectors.vault().section("payload"));
         next.put("vaultVersion", 2);
         KeysTestClient account = KeysTestClient.account(mvc, mail, "coffre_suivant");
         save(account, vault(1, 64, 1)).andExpect(status().isNoContent());
+        Cookie sudo = reauthenticated(account);
 
-        save(account, next).andExpect(status().isNoContent());
+        regenerate(account, sudo, next).andExpect(status().isNoContent());
 
-        assertThat(readBack(account)).isEqualTo(next);
+        assertThat(readBack(account, sudo)).isEqualTo(next);
+    }
+
+    @Test
+    @DisplayName("KEY-32, KEY-35, ADR 0054 (décision 15) : la rotation garde l'enveloppe ; un sel, un nonceK ou une VDK"
+            + " enveloppée neufs donnent 409 VAULT_VERSION_CONFLICT, sans rien écrire ni journaliser")
+    void key32RotationKeepsTheEnvelope() throws Exception {
+        KeysTestClient account = KeysTestClient.account(mvc, mail, "coffre_enveloppe");
+        Map<String, Object> first = asBody(ProtocolVectors.vault().section("payload"));
+        save(account, first).andExpect(status().isNoContent());
+        Instant created = recoveryDate(account, account.session);
+        clock.advance(Duration.ofHours(1));
+
+        for (String field : List.of("salt", "nonceK", "wrappedVdk")) {
+            Map<String, Object> next =
+                    asBody(ProtocolVectors.vault().section("nextVersion").get("payload"));
+            next.put(field, vault(2, 64, 2).get(field));
+            save(account, next)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("VAULT_VERSION_CONFLICT"));
+        }
+
+        assertThat(readBack(account)).isEqualTo(first);
+        assertThat(recoveryDate(account, account.session)).isEqualTo(created);
+        assertThat(regenerations(account)).isZero();
+    }
+
+    @Test
+    @DisplayName("KEY-32, KEY-35, A06 : six régénérations et six rotations simultanées de la version 2, une seule"
+            + " écrit ; la date et le journal suivent la gagnante")
+    void key35RegenerationAndRotationRaceLetsOneThrough() throws Exception {
+        KeysTestClient account = KeysTestClient.account(mvc, mail, "coffre_course_rk");
+        save(account, asBody(ProtocolVectors.vault().section("payload"))).andExpect(status().isNoContent());
+        Instant created = recoveryDate(account, account.session);
+        clock.advance(Duration.ofHours(1));
+        Cookie sudo = reauthenticated(account);
+        Map<String, Object> rotation =
+                asBody(ProtocolVectors.vault().section("nextVersion").get("payload"));
+        List<MockHttpServletRequestBuilder> requests = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            requests.add(account.client.unsafe(put(RECOVERY), sudo, vault(2, 64, i)));
+            requests.add(account.client.unsafe(put(VAULT), sudo, rotation));
+        }
+
+        List<Integer> statuses = Race.run(
+                requests.size(),
+                index -> mvc.perform(requests.get(index))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+
+        assertThat(statuses)
+                .containsOnly(204, 409)
+                .filteredOn(code -> code == 204)
+                .hasSize(1);
+        boolean regenerated = statuses.indexOf(204) % 2 == 0;
+        assertThat(regenerations(account)).isEqualTo(regenerated ? 1 : 0);
+        Instant date = recoveryDate(account, sudo);
+        if (regenerated) {
+            assertThat(date).isAfter(created);
+        } else {
+            assertThat(date).isEqualTo(created);
+        }
+    }
+
+    /** SEC-20 : nombre d'événements RECOVERY_KEY_REGENERATED du compte. */
+    private long regenerations(KeysTestClient account) {
+        return jdbc.sql("SELECT count(*) FROM security_events WHERE user_id = :user"
+                        + " AND type = 'RECOVERY_KEY_REGENERATED'")
+                .param("user", account.id)
+                .query(Long.class)
+                .single();
     }
 
     @Test

@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Clés du compte de la session (KEY-03 à KEY-05, KEY-32, KEY-34), réservées à la session complète dans
+ * Clés du compte de la session (KEY-03 à KEY-05, KEY-32, KEY-34, KEY-35), réservées à la session complète dans
  * {@code SecurityConfig}.
  * Aucun identifiant de compte dans l'URL ni dans le corps : chaque route ne touche que les clés de l'appelant (A01).
  */

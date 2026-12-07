@@ -371,8 +371,9 @@ sans la clé de récupération : le client déchiffre le blob avec la VDK de son
 et le rechiffre avec la même VDK, sous l'AAD de la version suivante (`vaultVersion + 1`) et avec un `nonceB` neuf.
 `salt`, `nonceK` et `wrappedVdk` ne changent pas ; seules la régénération de RK (KEY-35) et la réinitialisation (5.6)
 les renouvellent. Le trousseau relu DOIT contenir toutes les sous-clés du trousseau de l'appareil : une version plus
-ancienne, resservie, en perdrait. Le serveur n'accepte que la version qui suit l'enregistrée (409
-`VAULT_VERSION_CONFLICT` sinon).
+ancienne, resservie, en perdrait. Le serveur n'accepte que la version qui suit l'enregistrée, et à partir de la
+version 2 que si `salt`, `nonceK` et `wrappedVdk` sont ceux du coffre enregistré (409 `VAULT_VERSION_CONFLICT` sinon,
+ADR 0054 décision 15) : changer la clé de récupération passe par la route de 5.7, sous sudo.
 
 **Sous-clé jamais publiée (ADR 0029, point 11).** Quand la sous-clé la plus récente a plus de 4 minutes, la reprise
 la redate au lieu d'en ajouter une, si elle est tenue pour jamais publiée : `GET /api/v1/users/{moi}/keys` ne la sert

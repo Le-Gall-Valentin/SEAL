@@ -11,9 +11,10 @@ public interface VaultRepository {
     Optional<SavedVault> find(UserId user);
 
     /**
-     * Écrit le coffre s'il suit la version enregistrée : version 1 sans coffre, sinon version enregistrée plus 1.
-     * Faux sinon, même sous concurrence. Le premier coffre date sa clé de récupération ; la rotation (KEY-32) garde la
-     * date enregistrée (ADR 0054, décision 3).
+     * Écrit le coffre s'il suit la version enregistrée : version 1 sans coffre, sinon version enregistrée plus 1 avec
+     * la même enveloppe de la clé de récupération (sel, nonceK, VDK enveloppée ; ADR 0054, décision 15). Faux sinon,
+     * même sous concurrence. Le premier coffre date sa clé de récupération ; la rotation (KEY-32) garde la date
+     * enregistrée (ADR 0054, décision 3).
      */
     boolean save(UserId user, Vault vault);
 
