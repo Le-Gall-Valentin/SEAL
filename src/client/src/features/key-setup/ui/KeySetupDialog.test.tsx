@@ -26,6 +26,8 @@ function state(overrides: Partial<KeySetup> = {}): KeySetup {
     finish: vi.fn(),
     saving: false,
     failure: null,
+    cancelable: false,
+    cancel: vi.fn(),
     ...overrides,
   }
 }
@@ -299,5 +301,70 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(
       screen.getByText('Vos clés n’ont pas pu être sauvegardées.', { exact: false }).query(),
     ).toBeNull()
+  })
+
+  it('KEY-35, ADR 0054 (décision 18) : en variante « regenerate », vraie fenêtre modale ; « Annuler » aux deux étapes, et Échap', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: true, cancel }))
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element()).toBeInstanceOf(HTMLDialogElement)
+    expect(dialog.element().matches(':modal')).toBe(true)
+
+    await dialog.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    expect(cancel).toHaveBeenCalledTimes(2)
+
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true, cancelable: true, cancel }),
+    )
+    await screen.rerender(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(3)
+  })
+
+  it('ADR 0054 (décision 18) : sans issue sûre (« Annuler » non offert), ni bouton ni Échap ne ferment', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: false, cancel }))
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    await expect.element(screen.getByRole('dialog')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(cancel).not.toHaveBeenCalled()
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('dialog')).toBeVisible()
+  })
+
+  it('ADR 0029 : à la première connexion, la fenêtre reste seule sur le fond, sans « Annuler »', async () => {
+    const screen = await renderWith(state())
+
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element()).not.toBeInstanceOf(HTMLDialogElement)
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
   })
 })

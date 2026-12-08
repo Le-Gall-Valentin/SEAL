@@ -1,9 +1,12 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ForeignIdentityError,
+  InvalidVaultError,
   KEYS_LOCK,
   type KeyOwner,
+  markKeysStale,
+  OutdatedVdkError,
   prepareReset,
   regenerateRecovery,
   resetIdentity,
@@ -11,6 +14,7 @@ import {
   StaleVaultError,
   useKeysApi,
   useKeyStore,
+  VaultTakenError,
 } from '@/entities/keyring'
 import { useMessages } from '@/shared/i18n'
 import {
@@ -61,6 +65,13 @@ export interface KeySetup {
    * ADR 0036 point 7) ; null sinon.
    */
   readonly failure: FormFailure | null
+  /**
+   * KEY-35, ADR 0054 (décision 18) : à la régénération seulement, « Annuler » et Échap ferment le dialogue tant que rien
+   * n'a pu être écrit : jamais pendant l'enregistrement, ni après un échec dont l'issue est incertaine (réseau).
+   */
+  readonly cancelable: boolean
+  /** Rend le verrou et la main, sans rien envoyer ; sans effet si `cancelable` est faux. */
+  readonly cancel: () => void
 }
 
 const GROUP_LENGTH = 4
@@ -88,6 +99,7 @@ export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoO
   const api = useKeysApi()
   const store = useKeyStore()
   const clock = useClock()
+  const client = useQueryClient()
   const lock = useHeldLock(KEYS_LOCK)
   const [recoveryKey] = useState(generateRecoveryKey)
   const [picked] = useState(pickRecoveryGroups)
@@ -109,6 +121,8 @@ export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoO
   })
   // Une sauvegarde à la fois, même pour deux « Terminer » avant le rendu suivant.
   const running = useRef(false)
+  // ADR 0054 (décision 18) : un échec qui ne prouve pas que rien n'a été écrit retire « Annuler » pour de bon.
+  const [uncertain, setUncertain] = useState(false)
 
   // Le dialogue ne se quitte qu'une fois, quel que soit le nombre de rendus qui suivent.
   const left = useRef(false)
@@ -159,12 +173,19 @@ export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoO
     onSuccess: leave,
     onError: (error) => {
       // Certificat d'une autre IK, coffre rejoué : la zone du compte décide de l'écran (ADR 0029, point 5). À la
-      // régénération, la zone du compte est déjà affichée : l'échec reste dans le dialogue (KEY-35, échec fermé).
+      // régénération, la zone du compte est déjà affichée : l'échec reste dans le dialogue (KEY-35, échec fermé), sauf
+      // une VDK périmée, qui mène à la restauration (ADR 0054, décisions 17 et 18).
       const handover = error instanceof ForeignIdentityError || error instanceof StaleVaultError
-      if (handover && !needsKeyring) {
+      if (needsKeyring && error instanceof OutdatedVdkError) {
+        markKeysStale(client, owner.userId)
+        leave()
+      } else if (handover && !needsKeyring) {
         leave()
       } else if (sudo !== undefined && isReauthRequired(error)) {
         sudo.onReauthRequired(start)
+      }
+      if (!nothingWritten(error)) {
+        setUncertain(true)
       }
     },
     onSettled: () => {
@@ -175,6 +196,7 @@ export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoO
   const groups = recoveryKey.groups()
   const matches = (slot: Slot): boolean => recoveryKey.matchesGroup(picked[slot], typed[slot])
   const confirmed = matches(0) && matches(1)
+  const cancelable = needsKeyring && !setup.isPending && !uncertain
 
   return {
     ready: lock.held && existing.data === needsKeyring,
@@ -209,7 +231,26 @@ export function useKeySetup(owner: KeyOwner, onDone: () => void, sudo?: KeySudoO
     },
     saving: setup.isPending,
     failure: failureFrom(setup.error, sudo !== undefined),
+    cancelable,
+    cancel: () => {
+      if (cancelable) {
+        leave()
+      }
+    },
   }
+}
+
+/**
+ * ADR 0054 (décision 18) : refus qui prouvent que la régénération n'a rien écrit : un 4xx du serveur, un coffre rejoué,
+ * absent ou pris par d'autres écritures (relu avant tout envoi). Tout autre échec (réseau, stockage) laisse un doute.
+ */
+function nothingWritten(error: unknown): boolean {
+  return (
+    (error instanceof ApiError && error.status >= 400 && error.status < 500) ||
+    error instanceof StaleVaultError ||
+    error instanceof InvalidVaultError ||
+    error instanceof VaultTakenError
+  )
 }
 
 /** AUTH-55 : le mode sudo est fermé ; en parcours sudo, la ré-authentification s'ouvre au lieu d'un échec. */

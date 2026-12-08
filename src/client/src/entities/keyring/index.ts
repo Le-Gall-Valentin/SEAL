@@ -14,7 +14,12 @@ export type {
   VaultView,
 } from './api/IKeysApi'
 export { keysApi } from './api/keysApi'
-export { ForeignIdentityError, type KeyOwner, StaleVaultError } from './model/completeKeys'
+export {
+  ForeignIdentityError,
+  type KeyOwner,
+  OutdatedVdkError,
+  StaleVaultError,
+} from './model/completeKeys'
 export {
   KEYS_LOCK,
   markKeysStale,
@@ -29,5 +34,6 @@ export { type OwnIdentity, useOwnIdentity } from './model/useOwnIdentity'
 export { useRecoveryKeyCreatedAt } from './model/useRecoveryKeyCreatedAt'
 export { InvalidVaultError, restoreKeys, WrongRecoveryKeyError } from './model/restoreKeys'
 export { regenerateRecovery } from './model/regenerateRecovery'
+export { VaultTakenError } from './model/saveVault'
 export { prepareReset, resetIdentity } from './model/resetIdentity'
 export { setupKeys } from './model/setupKeys'

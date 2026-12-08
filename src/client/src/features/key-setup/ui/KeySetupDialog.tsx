@@ -46,7 +46,8 @@ const PRIMARY = `h-11 rounded-[10px] bg-accent px-4 font-sans text-[14.5px] font
 /**
  * KEY-02, KEY-30 : Dialogue-Cle-Recuperation, en deux étapes, sur le fond seul (ADR 0029) ; à la première connexion,
  * à la réinitialisation de l'identité (KEY-34, ADR 0036 point 3) ou à la régénération de la clé (KEY-35, ADR 0054
- * décision 2), avec les mêmes textes.
+ * décision 2), avec les mêmes textes. La régénération s'ouvre en fenêtre modale au-dessus de Paramètres, avec
+ * « Annuler » (décision 18).
  */
 export function KeySetupDialog(props: KeySetupDialogProps) {
   const { owner, onDone } = props
@@ -62,19 +63,50 @@ export function KeySetupDialog(props: KeySetupDialogProps) {
   if (!setup.ready) {
     return setup.waiting ? (props.waiting ?? null) : null
   }
+  // KEY-35, ADR 0054 (décision 18) : la régénération s'ouvre au-dessus de Paramètres, en vraie fenêtre modale, et
+  // s'annule tant que rien n'a pu être écrit.
+  const regenerated = props.variant === 'regenerate'
+  const cancelable = regenerated && setup.cancelable
+  const cancel = cancelable ? <CancelButton onClick={setup.cancel} /> : null
   return (
-    <Dialog labelledBy={titleId} describedBy={textId} stepKey={setup.step}>
+    <Dialog
+      labelledBy={titleId}
+      describedBy={textId}
+      stepKey={setup.step}
+      modal={
+        regenerated
+          ? {
+              onCancel: () => {
+                if (cancelable) {
+                  setup.cancel()
+                }
+              },
+            }
+          : undefined
+      }
+    >
       {setup.step === 1 ? (
-        <ShowStep setup={setup} titleId={titleId} textId={textId} />
+        <ShowStep setup={setup} titleId={titleId} textId={textId} cancel={cancel} />
       ) : (
         <VerifyStep
           setup={setup}
           titleId={titleId}
           textId={textId}
-          regenerated={props.variant === 'regenerate'}
+          regenerated={regenerated}
+          cancel={cancel}
         />
       )}
     </Dialog>
+  )
+}
+
+/** « Annuler », à gauche du pied (ADR 0054, décision 18). */
+function CancelButton({ onClick }: { readonly onClick: () => void }) {
+  const t = useMessages(keySetupMessages)
+  return (
+    <div className="mr-auto">
+      <SecondaryButton onClick={onClick}>{t('cancel')}</SecondaryButton>
+    </div>
   )
 }
 
@@ -82,9 +114,11 @@ interface StepProps {
   readonly setup: KeySetup
   readonly titleId: string
   readonly textId: string
+  /** « Annuler » de la régénération, ou null. */
+  readonly cancel: ReactNode
 }
 
-function ShowStep({ setup, titleId, textId }: StepProps) {
+function ShowStep({ setup, titleId, textId, cancel }: StepProps) {
   const t = useMessages(keySetupMessages)
   return (
     <>
@@ -161,6 +195,7 @@ function ShowStep({ setup, titleId, textId }: StepProps) {
         </div>
       </div>
       <footer className={FOOTER}>
+        {cancel}
         <button type="button" onClick={setup.verify} className={PRIMARY}>
           {t('noted')}
         </button>
@@ -174,6 +209,7 @@ function VerifyStep({
   titleId,
   textId,
   regenerated,
+  cancel,
 }: StepProps & { readonly regenerated: boolean }) {
   const t = useMessages(keySetupMessages)
   const firstInput = useRef<HTMLInputElement>(null)
@@ -252,6 +288,7 @@ function VerifyStep({
         {setup.failure?.kind === 'unexpected' && <FailureAlert failure={{ kind: 'unexpected' }} />}
       </div>
       <footer className={FOOTER}>
+        {cancel}
         <SecondaryButton onClick={setup.showKey}>{t('review')}</SecondaryButton>
         <button
           type="submit"

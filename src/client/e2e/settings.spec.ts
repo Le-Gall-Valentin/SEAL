@@ -525,6 +525,13 @@ test('KEY-35, ADR 0054 (décision 2) : Essai régénère sa clé de récupérati
 }, testInfo) => {
   // La connexion de l'inscription a ouvert le mode sudo pour 10 minutes (ADR 0034).
   await phone.goto('/parametres?section=securite')
+  // ADR 0054 (décision 18) : fenêtre modale au-dessus de Paramètres ; « Annuler » la ferme sans rien changer.
+  await phone.getByRole('button', { name: 'Régénérer…' }).click()
+  const modal = phone.getByRole('dialog', { name: 'Votre clé de récupération' })
+  await expect(modal).toBeVisible()
+  expect(await modal.evaluate((element) => element.matches(':modal'))).toBe(true)
+  await modal.getByRole('button', { name: 'Annuler' }).click()
+  await expect(modal).toBeHidden()
   await phone.getByRole('button', { name: 'Régénérer…' }).click()
   const regenerated = await confirmRecoveryKey(phone)
   await expect(phone.getByRole('dialog')).toBeHidden()

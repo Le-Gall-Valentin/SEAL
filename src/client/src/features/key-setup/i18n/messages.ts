@@ -27,6 +27,8 @@ export const keySetupMessages = defineMessages({
     // KEY-35, ADR 0054 (décision 11) : variante de régénération.
     otherDevices: 'Vos autres appareils vous demanderont la nouvelle clé.',
     review: 'Revoir la clé',
+    // KEY-35, ADR 0054 (décision 18) : variante de régénération, texte validé par Valentin, absent de la maquette.
+    cancel: 'Annuler',
     finish: 'Terminer',
     saveFailed: 'Vos clés n’ont pas pu être sauvegardées. Vérifiez votre réseau puis réessayez.',
     fileTitle: 'SEAL — clé de récupération',

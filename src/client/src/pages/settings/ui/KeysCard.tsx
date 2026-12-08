@@ -129,7 +129,10 @@ export function KeysCard({
           setPendingRetry(null)
         }}
         onCancel={() => {
+          // ADR 0054 (décision 18) : 403 REAUTH_REQUIRED prouve que rien n'a été écrit ; Dialogue-Cle-Recuperation se
+          // ferme aussi, et son démontage rend le verrou des clés.
           setPendingRetry(null)
+          setRegenerating(false)
         }}
       />
     </section>

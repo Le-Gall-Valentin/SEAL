@@ -5,12 +5,14 @@ import { renderHook } from 'vitest-browser-react'
 import {
   ForeignIdentityError,
   type IKeysApi,
+  InvalidVaultError,
   KEYS_LOCK,
   KeysApiProvider,
   KeyStoreProvider,
   prepareReset,
   regenerateRecovery,
   resetIdentity,
+  OutdatedVdkError,
   setupKeys,
   StaleVaultError,
 } from '@/entities/keyring'
@@ -50,9 +52,14 @@ async function freshStore(): Promise<KeyStore> {
   return openKeyStore(`seal-key-setup-test-${String(Date.now())}-${String(opened)}`)
 }
 
-async function renderSetup(store: KeyStore, onDone: () => void, sudo?: KeySudoOptions) {
+async function renderSetup(
+  store: KeyStore,
+  onDone: () => void,
+  sudo?: KeySudoOptions,
+  client = new QueryClient(),
+) {
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <KeysApiProvider api={api}>
         <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
       </KeysApiProvider>
@@ -433,5 +440,73 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     result.current.finish()
 
     await expect.poll(() => onDone.mock.calls.length).toBe(1)
+  })
+
+  it('ADR 0054 (décision 18) : « Annuler » avant « Terminer » rend le verrou et la main, sans rien envoyer', async () => {
+    const onDone = vi.fn()
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+    await confirm(result)
+    expect(result.current.cancelable).toBe(true)
+
+    result.current.cancel()
+
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+    expect(regenerateRecovery).not.toHaveBeenCalled()
+    expect(calls).toEqual([])
+    expect(await lockIsFree()).toBe(true)
+  })
+
+  it('ADR 0054 (décision 18) : après un refus qui n’a rien écrit (4xx, coffre rejoué, absent ou pris), « Annuler » reste offert', async () => {
+    for (const refusal of [
+      new ApiError(409, 'VAULT_VERSION_CONFLICT'),
+      new StaleVaultError(),
+      new InvalidVaultError(),
+    ]) {
+      const onDone = vi.fn()
+      vi.mocked(regenerateRecovery).mockRejectedValueOnce(refusal)
+      const { result, unmount } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+      await confirm(result)
+
+      result.current.finish()
+
+      await expect.poll(() => result.current.failure).not.toBeNull()
+      expect(result.current.cancelable).toBe(true)
+      await unmount()
+    }
+  })
+
+  it('ADR 0054 (décision 18), échec fermé : après une panne réseau, le coffre a pu être écrit : « Annuler » n’est plus offert', async () => {
+    const onDone = vi.fn()
+    vi.mocked(regenerateRecovery).mockRejectedValueOnce(new NetworkError())
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+    await confirm(result)
+
+    result.current.finish()
+    await expect.poll(() => result.current.failure).toEqual({ kind: 'network' })
+
+    expect(result.current.cancelable).toBe(false)
+    result.current.cancel()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('KEY-35, ADR 0054 (décisions 17 et 18) : une VDK périmée ferme le dialogue et fait passer le statut à « stale »', async () => {
+    const onDone = vi.fn()
+    const client = new QueryClient()
+    vi.mocked(regenerateRecovery).mockRejectedValueOnce(new OutdatedVdkError())
+    const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate(), client)
+    await confirm(result)
+
+    result.current.finish()
+
+    await expect.poll(() => onDone.mock.calls.length).toBe(1)
+    expect(client.getQueryData(['keyring', OWNER.userId])).toBe('stale')
+    expect(await lockIsFree()).toBe(true)
+  })
+
+  it('ADR 0054 (décision 18) : à la première connexion, rien ne s’annule', async () => {
+    const { result } = await renderSetup(await freshStore(), vi.fn())
+    await expect.poll(() => result.current.ready).toBe(true)
+
+    expect(result.current.cancelable).toBe(false)
   })
 })

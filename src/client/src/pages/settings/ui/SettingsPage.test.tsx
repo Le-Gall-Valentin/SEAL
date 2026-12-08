@@ -499,6 +499,20 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect.poll(() => dialog.retries).toBe(1)
   })
 
+  it('KEY-35, ADR 0054 (décision 18) : annuler « Confirmez votre identité » ferme aussi Dialogue-Cle-Recuperation', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100)
+    await screen.getByRole('button', { name: 'Régénérer…' }).click()
+    const opened = screen.getByRole('dialog', { name: 'Clé de récupération (regenerate)' })
+    await opened.getByRole('button', { name: 'Mode sudo requis' }).click()
+    const reauth = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(reauth).toBeVisible()
+
+    await reauth.getByRole('button', { name: 'Annuler' }).click()
+
+    await expect.element(reauth).not.toBeInTheDocument()
+    await expect.element(opened).not.toBeInTheDocument()
+  })
+
   it('KEY-35, échec fermé : sans date de clé de récupération lue, la ligne ne l’invente pas', async () => {
     const { screen } = await renderAt('/parametres?section=securite', 1440, 1100, {
       readVault: () => Promise.reject(new Error('réseau')),
