@@ -62,35 +62,24 @@ export function CrossIcon({ size = 20, strokeWidth = 1.7, className }: IconProps
 }
 
 /**
- * Clé barrée d'effacement : « Se déconnecter et effacer les clés de cet appareil » et Dialogue-Effacer-Cles (KEY-42,
- * ADR 0054 décision 1).
+ * Clé de l'alerte d'une clé modifiée (Conv-Ordinateur, Securite-Ordinateur ; KEY-51, KEY-52), et de « Se déconnecter
+ * et effacer les clés de cet appareil » avec Dialogue-Effacer-Cles (KEY-42, ADR 0054 décision 1).
  */
-export function EraseKeyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <circle cx="8" cy="15" r="4" />
-      <path d="M11 12l8.5-8.5M16.5 6.5L19 9M14 9l2 2" />
-    </svg>
-  )
-}
-
-/** Clé de l'alerte d'une clé modifiée (Conv-Ordinateur, Securite-Ordinateur ; KEY-51, KEY-52). */
 export function KeyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
   return (
     <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
       <circle cx="8" cy="15" r="4" />
       <path d="M11 12l8.5-8.5M16.5 6.5L19 9M14 9l2 2" />
+    </StrokeIcon>
+  )
+}
+
+/** Copie d'une empreinte (Parametres-Tablette, Securite-Ordinateur ; KEY-10, KEY-52). */
+export function CopyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
     </StrokeIcon>
   )
 }

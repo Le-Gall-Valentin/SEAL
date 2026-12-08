@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { usePinnedAuthorityFingerprint } from '@/entities/authority'
-import { Empreinte, FingerprintBlocks, fingerprintBlocks, useFingerprint } from '@/entities/key'
+import { CopyFingerprintButton, Empreinte, FingerprintBlocks, useFingerprint } from '@/entities/key'
 import { useOwnIdentity, useRecoveryKeyCreatedAt } from '@/entities/keyring'
 import type { Account } from '@/entities/session'
 import { KeySetupDialog } from '@/features/key-setup'
@@ -8,7 +8,7 @@ import { ReauthDialog } from '@/features/reauthenticate'
 import { useMessages } from '@/shared/i18n'
 import { KeyIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
-import { CopyIcon, ShieldIcon } from './icons'
+import { ShieldIcon } from './icons'
 
 const DATE = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -48,19 +48,12 @@ export function KeysCard({
           <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('keysText')}</p>
         </div>
         {fingerprint !== undefined && (
-          <button
-            type="button"
-            aria-label={t('copyFingerprint')}
-            onClick={() => {
-              // A10 : un refus du presse-papiers ne change rien à l'écran.
-              void navigator.clipboard
-                .writeText(fingerprintBlocks(fingerprint).join(' '))
-                .catch(() => undefined)
-            }}
+          <CopyFingerprintButton
+            fingerprint={fingerprint}
+            label={t('copyFingerprint')}
+            iconSize={19}
             className="-mt-1.5 -mr-1.5 grid size-11 flex-none place-items-center rounded-[10px] text-ink-2"
-          >
-            <CopyIcon />
-          </button>
+          />
         )}
       </div>
       {own !== undefined && fingerprint !== undefined && (

@@ -1,13 +1,6 @@
 import { useId, useState } from 'react'
 import { useMessages } from '@/shared/i18n'
-import {
-  Alert,
-  DialogBody,
-  DialogFooter,
-  EraseKeyIcon,
-  FailureAlert,
-  ModalDialog,
-} from '@/shared/ui'
+import { Alert, DialogBody, DialogFooter, FailureAlert, KeyIcon, ModalDialog } from '@/shared/ui'
 import { logoutMessages } from '../i18n'
 import { useEraseKeys } from '../model/useEraseKeys'
 
@@ -48,7 +41,7 @@ export function EraseKeysButton({ variant }: EraseKeysButtonProps) {
           setOpen(true)
         }}
       >
-        <EraseKeyIcon className="flex-none" />
+        <KeyIcon className="flex-none" />
         {t('eraseKeys')}
       </button>
       <ModalDialog
@@ -57,7 +50,7 @@ export function EraseKeysButton({ variant }: EraseKeysButtonProps) {
         closable={!erasing.pending}
         title={t('eraseTitle')}
         danger
-        icon={<EraseKeyIcon size={22} strokeWidth={1.8} />}
+        icon={<KeyIcon size={22} strokeWidth={1.8} />}
         closeButton={false}
         describedBy={textId}
       >

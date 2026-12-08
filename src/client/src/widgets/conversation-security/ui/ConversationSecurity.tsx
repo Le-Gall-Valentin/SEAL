@@ -3,7 +3,7 @@ import { initialsOf } from '@/entities/account'
 import { useContactKeys } from '@/entities/contact'
 import { firstNameOf, type Member } from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
-import { Empreinte, fingerprintBlocks, useFingerprint } from '@/entities/key'
+import { CopyFingerprintButton, Empreinte, useFingerprint } from '@/entities/key'
 import { useOwnIdentity } from '@/entities/keyring'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { useVerifyKey } from '@/features/verify-key'
@@ -11,7 +11,7 @@ import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Avatar, CrossIcon, Drawer, KeyIcon } from '@/shared/ui'
 import { conversationSecurityMessages } from '../i18n'
-import { CheckIcon, CopyIcon } from './icons'
+import { CheckIcon } from './icons'
 
 interface ConversationSecurityProps {
   /** L'utilisateur de la session, tel que la conversation le connaît (« Votre clé »). */
@@ -118,19 +118,11 @@ export function ConversationSecurity({
           title={t('theirKey', { name: isolate(contact.displayName) })}
           action={
             theirs !== undefined && (
-              <button
-                type="button"
-                aria-label={t('copy')}
-                onClick={() => {
-                  // A10 : un refus du presse-papiers ne change rien à l'écran.
-                  void navigator.clipboard
-                    .writeText(fingerprintBlocks(theirs).join(' '))
-                    .catch(() => undefined)
-                }}
+              <CopyFingerprintButton
+                fingerprint={theirs}
+                label={t('copy')}
                 className="grid size-9 flex-none place-items-center rounded-[8px] text-ink-2 hover:bg-surface"
-              >
-                <CopyIcon />
-              </button>
+              />
             )
           }
         >
