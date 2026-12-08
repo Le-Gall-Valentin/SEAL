@@ -476,13 +476,22 @@ describe('KEY-42, ADR 0054 (décision 1) : effacer les clés de cet appareil', (
     await expect(store.loadKeyring(USER_ID)).rejects.toThrow()
   })
 
-  it('A10 : retenue par un onglet qui ne cède pas sa connexion, la suppression échoue au lieu d’attendre', async () => {
+  it('ADR 0054 (décision 19) : retenue par un onglet qui ne cède pas, la suppression le signale, attend, puis se fait à sa fermeture', async () => {
     const name = `seal-test-${crypto.randomUUID()}`
     const store = await freshStore(name)
     // Un onglet ancien : une connexion qui ne se ferme pas à la demande.
     const old = await openDB(name)
+    const blocked = vi.fn()
+    let done = false
 
-    await expect(eraseKeyStore(store)).rejects.toBeInstanceOf(KeyStoreBlockedError)
+    const erasing = eraseKeyStore(store, blocked).then(() => {
+      done = true
+    })
+    await expect.poll(() => blocked.mock.calls.length).toBe(1)
+    expect(done).toBe(false)
     old.close()
+    await erasing
+
+    expect(await exists(name)).toBe(false)
   })
 })

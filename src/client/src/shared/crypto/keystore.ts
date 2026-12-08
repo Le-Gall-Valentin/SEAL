@@ -326,19 +326,17 @@ function checkContact(entry: ContactEntry): void {
 /**
  * KEY-42, ADR 0054 (décision 1) : supprime toute la base du trousseau `store` (trousseaux, certificats, Autorité
  * épinglée, registre des contacts, têtes des journaux). La connexion de cet onglet se ferme d'abord, celles des autres
- * onglets cèdent (blocking) ; une connexion qui ne cède pas fait échouer la suppression au lieu d'attendre sans fin
- * (A10, comme l'ouverture, ADR 0053 décision 11). Sans effet sur une base déjà supprimée.
+ * onglets cèdent (blocking). Une connexion qui ne cède pas est signalée par `onBlocked`, et la suppression se fait à
+ * sa fermeture (ADR 0054, décision 19) : l'appelant dit à l'utilisateur de fermer ses autres onglets. Sans effet sur
+ * une base déjà supprimée.
  */
-export async function eraseKeyStore(store: KeyStore): Promise<void> {
+export async function eraseKeyStore(
+  store: KeyStore,
+  onBlocked: () => void = () => undefined,
+): Promise<void> {
   const database = databaseOf(store)
   database.close()
-  await new Promise<void>((resolve, reject) => {
-    deleteDB(database.name, {
-      blocked() {
-        reject(new KeyStoreBlockedError('KEY-42 : la base est retenue par un autre onglet'))
-      },
-    }).then(resolve, reject)
-  })
+  await deleteDB(database.name, { blocked: onBlocked })
 }
 
 function databaseOf(store: KeyStore): IDBPDatabase<SealDatabase> {

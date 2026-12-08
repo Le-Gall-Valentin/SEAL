@@ -8,7 +8,14 @@ vi.mock('../model/useEraseKeys', () => ({ useEraseKeys: vi.fn() }))
 function state(
   overrides: Partial<ReturnType<typeof useEraseKeys>> = {},
 ): ReturnType<typeof useEraseKeys> {
-  return { pending: false, failure: null, erase: vi.fn(), reset: vi.fn(), ...overrides }
+  return {
+    pending: false,
+    waiting: false,
+    failure: null,
+    erase: vi.fn(),
+    reset: vi.fn(),
+    ...overrides,
+  }
 }
 
 function token(name: string): string {
@@ -87,5 +94,19 @@ describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les cl�
     await expect
       .element(screen.getByRole('button', { name: 'Effacer et se déconnecter' }))
       .toBeDisabled()
+  })
+
+  it('KEY-42, ADR 0054 (décision 19) : retenue par un autre onglet, le dialogue le dit et attend, sans se fermer', async () => {
+    const model = state()
+    vi.mocked(useEraseKeys).mockReturnValue(model)
+    const screen = await render(<EraseKeysButton variant="nav" />)
+    await screen.getByRole('button', { name: BUTTON }).click()
+    vi.mocked(useEraseKeys).mockReturnValue(state({ pending: true, waiting: true }))
+    await screen.rerender(<EraseKeysButton variant="nav" />)
+
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Fermez vos autres onglets SEAL pour terminer l’effacement.')
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled()
   })
 })

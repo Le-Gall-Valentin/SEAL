@@ -71,6 +71,11 @@ export function EraseKeysButton({ variant }: EraseKeysButtonProps) {
             <p id={textId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
               {t('eraseText')}
             </p>
+            {erasing.waiting && (
+              <p role="status" className="m-0 text-[13.5px] leading-[1.45] text-ink-2">
+                {t('eraseWaiting')}
+              </p>
+            )}
             {erasing.failure?.kind === 'erase' && <Alert variant="error">{t('eraseFailed')}</Alert>}
             {(erasing.failure?.kind === 'network' || erasing.failure?.kind === 'unexpected') && (
               <FailureAlert failure={{ kind: erasing.failure.kind }} />

@@ -8,7 +8,6 @@ import {
   generateKeyring,
   generateRecoveryKey,
   type KeyStore,
-  KeyStoreBlockedError,
   openKeyStore,
 } from '@/shared/crypto'
 import { NetworkError } from '@/shared/lib'
@@ -17,7 +16,7 @@ import { LogoutApiProvider } from './logoutApiPort'
 import { useEraseKeys } from './useEraseKeys'
 import { useLogout } from './useLogout'
 
-// La vraie suppression, observée : ses refus (onglet qui ne cède pas) sont testés dans shared/crypto.
+// La vraie suppression, observée : l'attente d'un onglet qui ne cède pas est testée sur IndexedDB dans shared/crypto.
 vi.mock('@/shared/crypto', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/shared/crypto')>()
   return { ...original, eraseKeyStore: vi.fn(original.eraseKeyStore) }
@@ -89,14 +88,14 @@ describe('KEY-42, ADR 0054 (décision 1) : se déconnecter et effacer les clés 
 
     await expect.poll(() => reload.mock.calls.length).toBe(1)
     expect(order).toEqual(['erase', 'logout', 'reload'])
-    expect(vi.mocked(eraseKeyStore)).toHaveBeenCalledWith(store)
+    expect(vi.mocked(eraseKeyStore)).toHaveBeenCalledWith(store, expect.any(Function))
     expect(client.getQueryData(['conversations'])).toBeUndefined()
     expect(await keyringAfter(name)).toBeUndefined()
   })
 
   it('KEY-42, A10 : une suppression qui échoue laisse la session ouverte et le dit', async () => {
     const { store, name } = await deviceWithKeys()
-    vi.mocked(eraseKeyStore).mockRejectedValueOnce(new KeyStoreBlockedError('retenue'))
+    vi.mocked(eraseKeyStore).mockRejectedValueOnce(new DOMException('suppression refusée'))
     const logout = vi.fn(() => Promise.resolve())
     const reload = vi.fn()
     const { result } = await renderErase(store, { logout }, reload)
@@ -132,15 +131,58 @@ describe('KEY-42, ADR 0054 (décision 1) : se déconnecter et effacer les clés 
 
   it('KEY-42 : « Annuler » efface l’échec affiché', async () => {
     const { store } = await deviceWithKeys()
-    vi.mocked(eraseKeyStore).mockRejectedValueOnce(new KeyStoreBlockedError('retenue'))
-    const { result } = await renderErase(store, { logout: () => Promise.resolve() }, vi.fn())
+    vi.mocked(eraseKeyStore).mockRejectedValueOnce(new DOMException('suppression refusée'))
+    const reload = vi.fn()
+    const { result } = await renderErase(store, { logout: () => Promise.resolve() }, reload)
     result.current.erase()
     await expect.poll(() => result.current.failure).toEqual({ kind: 'erase' })
 
     result.current.reset()
 
     await expect.poll(() => result.current.failure).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
     store.close()
+  })
+
+  it('KEY-42, ADR 0054 (décision 19) : clés effacées mais déconnexion ratée, fermer le dialogue recharge la page', async () => {
+    const { store, name } = await deviceWithKeys()
+    const logout = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new NetworkError())
+    const reload = vi.fn()
+    const { result } = await renderErase(store, { logout }, reload)
+    result.current.erase()
+    await expect.poll(() => result.current.failure).toEqual({ kind: 'network' })
+
+    result.current.reset()
+
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(await keyringAfter(name)).toBeUndefined()
+  })
+
+  it('KEY-42, ADR 0054 (décision 19) : retenue par un autre onglet, l’effacement attend, puis déconnecte et recharge', async () => {
+    const { store, name } = await deviceWithKeys()
+    // Un onglet qui ne cède pas : eraseKeyStore le signale, puis supprime la base à sa fermeture.
+    const { promise: tabClosed, resolve: closeTab } = Promise.withResolvers<undefined>()
+    vi.mocked(eraseKeyStore).mockImplementationOnce(async (held, onBlocked) => {
+      onBlocked?.()
+      await tabClosed
+      const { eraseKeyStore: erase } =
+        await vi.importActual<typeof import('@/shared/crypto')>('@/shared/crypto')
+      await erase(held)
+    })
+    const logout = vi.fn(() => Promise.resolve())
+    const reload = vi.fn()
+    const { result } = await renderErase(store, { logout }, reload)
+
+    result.current.erase()
+
+    await expect.poll(() => result.current.waiting).toBe(true)
+    expect(result.current.pending).toBe(true)
+    expect(logout).not.toHaveBeenCalled()
+    closeTab(undefined)
+    await expect.poll(() => reload.mock.calls.length).toBe(1)
+    expect(logout).toHaveBeenCalledTimes(1)
+    expect(result.current.failure).toBeNull()
+    expect(await keyringAfter(name)).toBeUndefined()
   })
 
   it('KEY-42 : « Se déconnecter » seul garde les clés de l’appareil', async () => {
