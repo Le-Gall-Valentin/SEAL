@@ -75,23 +75,30 @@ const CERTIFICATE: Certificate = {
 
 async function show(
   state: 'changed' | 'unverified' | 'verified' | 'unknown',
-  options: { direct?: boolean; variant?: 'aside' | 'drawer' } = {},
+  options: {
+    direct?: boolean
+    variant?: 'aside' | 'drawer'
+    /** Avant chaque écriture du registre : un rejet simule une panne du stockage, une attente une écriture lente. */
+    beforeUpdate?: () => Promise<void>
+  } = {},
 ) {
   const entries = new Map<string, Entry>(
     state === 'unknown' ? [] : [[CAMILLE.userId, entry(state)]],
   )
   const never = () => Promise.reject(new Error('non attendu'))
+  const updateContact = vi.fn<FakeStore['updateContact']>(async (_ownerId, userId, change) => {
+    await options.beforeUpdate?.()
+    const next = change(entries.get(userId))
+    entries.set(userId, next)
+    return next
+  })
   const store: FakeStore = {
     loadKeyring: never,
     saveKeyring: never,
     loadCertificate: (userId) => Promise.resolve(userId === ME.userId ? CERTIFICATE : undefined),
     loadAuthority: never,
     loadContact: (_ownerId, userId) => Promise.resolve(entries.get(userId)),
-    updateContact: (_ownerId, userId, change) => {
-      const next = change(entries.get(userId))
-      entries.set(userId, next)
-      return Promise.resolve(next)
-    },
+    updateContact,
     loadGroupHead: () => Promise.resolve(undefined),
     advanceGroupHead: () => Promise.resolve(),
     close: () => undefined,
@@ -113,7 +120,7 @@ async function show(
     />,
     { wrapper },
   )
-  return { screen, entries, onClose }
+  return { screen, entries, onClose, updates: updateContact }
 }
 
 afterEach(() => {
@@ -239,6 +246,59 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
 
     await expect.element(screen.getByRole('alert')).toBeVisible()
     expect(screen.getByText(/Chaque message est chiffré pour/).query()).toBeNull()
+  })
+
+  it('KEY-52, A10 : une panne du stockage laisse la clé non vérifiée, et « Marquer comme vérifiée » réessayable', async () => {
+    const { screen, entries, updates } = await show('unverified', {
+      beforeUpdate: () => Promise.reject(new DOMException('stockage indisponible')),
+    })
+    const button = screen.getByRole('button', { name: 'Marquer comme vérifiée' })
+    await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(OLD_FPR)
+
+    await button.click()
+
+    await expect.poll(() => updates.mock.calls.length).toBe(1)
+    await expect.element(button).toBeEnabled()
+    expect(entries.get(CAMILLE.userId)?.verifiedAt).toBeNull()
+    expect(document.activeElement).not.toBe(
+      screen.getByRole('heading', { name: 'Sécurité de la conversation' }).element(),
+    )
+  })
+
+  it('KEY-52 : un second clic pendant l’écriture ne vérifie pas deux fois', async () => {
+    const { promise: written, resolve: write } = Promise.withResolvers<undefined>()
+    const { screen, entries, updates } = await show('unverified', { beforeUpdate: () => written })
+    const button = screen.getByRole('button', { name: 'Marquer comme vérifiée' })
+    await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(OLD_FPR)
+
+    await button.click()
+    await expect.element(button).toBeDisabled()
+    ;(button.element() as HTMLButtonElement).click()
+    write(undefined)
+
+    await expect.poll(() => entries.get(CAMILLE.userId)?.verifiedAt).not.toBeNull()
+    expect(updates).toHaveBeenCalledTimes(1)
+  })
+
+  it('KEY-51, KEY-52 : une clé arrivée entre l’affichage et le clic n’est pas vérifiée à la place de celle montrée', async () => {
+    const { screen, entries } = await show('unverified')
+    await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(OLD_FPR)
+    // Une nouvelle clé de Camille entre au registre sans que l'écran ait encore été relu.
+    entries.set(CAMILLE.userId, {
+      ...entry('unverified'),
+      pending: {
+        certSerial: new Uint8Array(16).fill(3),
+        ikPublic: NEW_IK,
+        notBefore: 0,
+        seenAt: 5,
+      },
+    })
+
+    await screen.getByRole('button', { name: 'Marquer comme vérifiée' }).click()
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(entries.get(CAMILLE.userId)).toMatchObject({ verifiedAt: null, ikPublic: OLD_IK })
+    expect(entries.get(CAMILLE.userId)?.pending?.ikPublic).toEqual(NEW_IK)
   })
 
   it('ADR 0054 (décision 6) : l’aside se ferme par « Fermer le panneau », le tiroir par « Fermer »', async () => {
