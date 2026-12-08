@@ -5,6 +5,7 @@ import { Empreinte, useFingerprint } from '@/entities/key'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { conversationPanelMessages } from '../i18n'
+import { pillContact } from '../model/pillContact'
 import { WarningIcon } from './icons'
 
 interface KeyPillProps {
@@ -33,22 +34,21 @@ const TEXT = {
 /**
  * KEY-52, ADR 0054 (décision 6), maquettes Conv-Telephone-Fil, Securite-Ordinateur et Conv-Ordinateur : la pastille de
  * clé de l'en-tête, qui ouvre la comparaison des empreintes. En directe : le motif de 16 px et « Clé vérifiée » ou
- * « Clé non vérifiée », ou « Clé modifiée » en ambre. En groupe, seulement « Clé modifiée », pour le premier membre
- * dont une nouvelle clé attend. Échec fermé : sans clé connue, pas de pastille.
+ * « Clé non vérifiée », ou « Clé modifiée » en ambre. En groupe, seulement « Clé modifiée » (pillContact).
  */
 export function KeyPill({ me, conversation, small, open, onCompare, buttonRef }: KeyPillProps) {
   const t = useMessages(conversationPanelMessages)
   const others = conversation.members
     .map((member) => member.userId)
     .filter((userId) => userId !== me)
-  const keys = useContactKeys(me, others)
-  const direct = conversation.type === 'DIRECT'
-  const userId = direct ? others[0] : others.find((other) => keys.get(other)?.status === 'changed')
-  const key = userId === undefined ? undefined : keys.get(userId)
-  const fingerprint = useFingerprint(key?.status === 'changed' ? undefined : key?.ikPublic)
-  if (userId === undefined || key === undefined) {
+  const shown = pillContact(conversation.type === 'DIRECT', others, useContactKeys(me, others))
+  const fingerprint = useFingerprint(
+    shown === undefined || shown.key.status === 'changed' ? undefined : shown.key.ikPublic,
+  )
+  if (shown === undefined) {
     return null
   }
+  const { userId, key } = shown
   const changed = key.status === 'changed'
   const name = isolate(memberFirstName(conversation, userId) ?? '')
   return (

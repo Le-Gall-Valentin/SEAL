@@ -19,7 +19,8 @@ const KEY_STATE = {
 /**
  * GRP-04 : un membre d'un groupe (Conv-Ordinateur, Conv-Tablette) : « Vous », « Admin », « Pas dans vos amis », et
  * « Retirer » pour l'administrateur. KEY-52, ADR 0054 (décision 7) : le motif de 30 px de sa clé et son état, en
- * lecture seule ; la vérification se fait dans la conversation directe. Sans clé vue, ni motif ni état.
+ * lecture seule ; la vérification se fait dans le panneau de sécurité, ouvert depuis la directe ou depuis la pastille
+ * « Clé modifiée » du groupe (décision 14). Sans clé vue, ni motif ni état.
  */
 export function MemberRow({
   member,
