@@ -1,11 +1,8 @@
 import type { ContactEntry, ObservedKey } from '@/shared/crypto'
+import { equalBytes } from '@/shared/lib'
 
 /** KEY-50, KEY-51 : premier contact, clé connue, ou nouvelle clé qui attend l'acceptation. */
 export type Verdict = 'first' | 'known' | 'changed'
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((byte, index) => byte === right[index])
-}
 
 function copy(key: ObservedKey): ObservedKey {
   return {
@@ -30,8 +27,8 @@ export function judgeHistoric(
     return 'first'
   }
   if (
-    sameBytes(entry.ikPublic, seen.ikPublic) ||
-    entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic)) ||
+    equalBytes(entry.ikPublic, seen.ikPublic) ||
+    entry.formerIkPublics.some((ik) => equalBytes(ik, seen.ikPublic)) ||
     entry.firstSeenAt > at
   ) {
     return 'known'
@@ -69,10 +66,10 @@ export function observe(
       verdict: 'first',
     }
   }
-  if (sameBytes(entry.ikPublic, seen.ikPublic)) {
+  if (equalBytes(entry.ikPublic, seen.ikPublic)) {
     return {
       entry:
-        sameBytes(entry.certSerial, seen.certSerial) || seen.notBefore < entry.notBefore
+        equalBytes(entry.certSerial, seen.certSerial) || seen.notBefore < entry.notBefore
           ? entry
           : { ...entry, certSerial: Uint8Array.from(seen.certSerial), notBefore: seen.notBefore },
       verdict: 'known',
@@ -80,7 +77,7 @@ export function observe(
   }
   // KEY-34 : une IK acceptée auparavant a signé l'historique d'avant une réinitialisation ; connue sous un certificat
   // révoqué depuis seulement (`formerAllowed`), rien ne change. Sous un certificat valide, c'est un retour en arrière.
-  if (formerAllowed && entry.formerIkPublics.some((ik) => sameBytes(ik, seen.ikPublic))) {
+  if (formerAllowed && entry.formerIkPublics.some((ik) => equalBytes(ik, seen.ikPublic))) {
     return { entry, verdict: 'known' }
   }
   return { entry: withPending(entry, seen, now), verdict: 'changed' }
@@ -89,7 +86,7 @@ export function observe(
 /** ADR 0049 (décision 3) : l'attente ne garde que la clé du certificat le plus récent. */
 function withPending(entry: ContactEntry, seen: ObservedKey, now: number): ContactEntry {
   const current = entry.pending
-  if (current !== null && sameBytes(current.ikPublic, seen.ikPublic)) {
+  if (current !== null && equalBytes(current.ikPublic, seen.ikPublic)) {
     return seen.notBefore <= current.notBefore
       ? entry
       : {
@@ -114,7 +111,7 @@ function withPending(entry: ContactEntry, seen: ObservedKey, now: number): Conta
  * vérification est à refaire. Une autre clé arrivée depuis reste en attente : l'entrée est rendue telle quelle.
  */
 export function accept(entry: ContactEntry, shown: Uint8Array): ContactEntry {
-  if (entry.pending === null || !sameBytes(entry.pending.ikPublic, shown)) {
+  if (entry.pending === null || !equalBytes(entry.pending.ikPublic, shown)) {
     return entry
   }
   return {
@@ -133,7 +130,7 @@ export function accept(entry: ContactEntry, shown: Uint8Array): ContactEntry {
  */
 export function markVerified(entry: ContactEntry, shown: Uint8Array, now: number): ContactEntry {
   const current = accept(entry, shown)
-  if (current.pending !== null || !sameBytes(current.ikPublic, shown)) {
+  if (current.pending !== null || !equalBytes(current.ikPublic, shown)) {
     return entry
   }
   return { ...current, verifiedAt: now }

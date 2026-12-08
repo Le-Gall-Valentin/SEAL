@@ -8,6 +8,7 @@ import {
   type OpenedMessage,
   openMessage,
 } from '@/shared/crypto'
+import { equalBytes } from '@/shared/lib'
 import type { RecordedCertificate, StoredEnvelope } from '../api/IMessagesApi'
 import type { GroupState } from './groupChain'
 import {
@@ -105,10 +106,6 @@ const SHOWN: ReadonlySet<MessageStatus> = new Set([
 const SERIAL_FORM = /^[A-Za-z0-9_-]{22}$/
 const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((byte, index) => byte === right[index])
-}
-
 function field(envelope: Readonly<Record<string, unknown>>, name: string): string | null {
   const value = envelope[name]
   return typeof value === 'string' ? value : null
@@ -200,7 +197,7 @@ export async function openEntry(
   const own = message.senderId === deps.keyring.userId.toLowerCase()
   // ADR 0047 décision 7 : un message « de soi » n'est signé que par l'IK du trousseau ; toute autre est une
   // substitution (serveur compromis, Autorité comprise).
-  if (own && !sameBytes(message.senderIkPublic, deps.keyring.identityPublicKey)) {
+  if (own && !equalBytes(message.senderIkPublic, deps.keyring.identityPublicKey)) {
     return refused(item, messageId, 'signature_invalid')
   }
   // KEY-50, KEY-51 (ADR 0047) : seule la clé courante d'un contact, dans un message qui lui est destiné, écrit le
