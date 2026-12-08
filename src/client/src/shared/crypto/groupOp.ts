@@ -171,7 +171,7 @@ export async function verifyGroupOpFrom(
       actorCertSerial: fromBase64Url(op.actorCertSerial),
     })
     return (await verifyEd25519(verified.ikPublic, encoded, fromBase64Url(op.signature)))
-      ? { certSerial: verified.serial, ikPublic: verified.ikPublic }
+      ? { certSerial: verified.serial, ikPublic: verified.ikPublic, notBefore: verified.notBefore }
       : null
   } catch {
     return null

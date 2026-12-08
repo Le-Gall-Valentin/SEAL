@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { mailMatch, registerAccount } from './support/account'
+import { confirmRecoveryKey, mailMatch, registerAccount } from './support/account'
 
 // Écran Paramètres contre SEAL lancé par docker compose (ACC-01 à ACC-03, ADR 0035). La ré-authentification exige
 // qu'un facteur ait plus de 10 minutes : elle est éprouvée par les tests du client et du serveur, pas ici.
@@ -21,6 +21,8 @@ test.describe.configure({ mode: 'serial' })
 
 let desktop: Page
 let phone: Page
+/** KEY-30 : la clé de récupération du téléphone, notée à l'inscription puis régénérée (KEY-35). */
+let phoneRecoveryKey = ''
 
 async function newPage(browser: Browser, baseURL: string | undefined): Promise<Page> {
   const context = await browser.newContext(baseURL === undefined ? {} : { baseURL })
@@ -97,7 +99,7 @@ test('ACC-03, ACC-02, ACC-01, AUTH-53 : nom affiché, courriel par code, mot de 
   // AUTH-53, puis connexion par la nouvelle adresse et le nouveau mot de passe, sur le même appareil.
   await page
     .getByRole('navigation', { name: 'Sections des paramètres' })
-    .getByRole('button', { name: 'Se déconnecter' })
+    .getByRole('button', { name: 'Se déconnecter', exact: true })
     .click()
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
   await page.getByLabel('Identifiant ou courriel').fill(NEW_EMAIL)
@@ -111,7 +113,7 @@ test('ACC-03, ADR 0035 : sur téléphone, la liste des sections puis la sous-pag
 }) => {
   const page = phone
   await page.setViewportSize({ width: 390, height: 844 })
-  await registerAccount(page, request, {
+  phoneRecoveryKey = await registerAccount(page, request, {
     email: `${PHONE_USERNAME}@exemple.ca`,
     displayName: 'Essai Téléphone',
     password: PASSWORD,
@@ -192,6 +194,12 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   await desktop.getByRole('button', { name: /^Envoyer un message — .Essai Téléphone.$/u }).click()
   await expect(desktop).toHaveURL(/\/\?conversation=[0-9a-f-]{36}$/u)
   await expect(desktop.getByRole('heading', { level: 2, name: 'Essai Téléphone' })).toBeVisible()
+  // KEY-52, ADR 0054 (décision 13) : sans aucun message, la clé du contact est déjà là, prête à comparer.
+  await expect(
+    desktop.getByRole('button', {
+      name: /^Clé de .Essai. non vérifiée — comparer les empreintes$/u,
+    }),
+  ).toBeVisible()
 
   // CNV-03, GRP-01 : un groupe à deux, depuis « Nouvelle conversation ».
   await desktop.getByRole('button', { name: 'Nouvelle conversation' }).first().click()
@@ -425,5 +433,204 @@ test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte u
   } finally {
     await download.delete()
     await rm(folder, { recursive: true, force: true })
+  }
+})
+
+/** Un appareil neuf du téléphone : contexte vide, donc IndexedDB vide (KEY-33). */
+async function phoneOnNewDevice(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const page = await newPage(browser, baseURL)
+  await login(page)
+  return page
+}
+
+async function login(page: Page) {
+  await page.goto('/connexion')
+  await page.getByLabel('Identifiant ou courriel').fill(`${PHONE_USERNAME}@exemple.ca`)
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await expect(page.getByRole('heading', { name: 'Restaurer vos clés' })).toBeVisible()
+}
+
+async function restore(page: Page, key: string) {
+  await page.getByLabel('Groupe 1 sur 8').fill(key)
+  await page.getByRole('button', { name: 'Restaurer mes clés' }).click()
+}
+
+/** Les 16 blocs d'une grille d'empreinte (FingerprintBlocks), séparés par des espaces. */
+async function blocksOf(grid: ReturnType<Page['locator']>): Promise<string> {
+  return grid.evaluate((element) =>
+    Array.from(element.children, (cell) => cell.textContent).join(' '),
+  )
+}
+
+/** Paramètres › Sécurité du téléphone : les blocs de « Mes clés », tels qu'Essai les montre à Léa. */
+async function ownBlocks(page: Page): Promise<string> {
+  await page.goto('/parametres?section=securite')
+  const card = page.getByRole('region', { name: 'Mes clés' })
+  const grid = card.getByRole('group', {
+    name: 'Empreinte de la clé, en blocs de quatre caractères',
+  })
+  await expect(grid).toBeVisible()
+  return blocksOf(grid)
+}
+
+/** Ouvre la directe avec Essai sur l'ordinateur, rechargée : la clé du contact se relit sur le serveur. */
+async function openDirect(page: Page) {
+  await page.goto('/')
+  await page.getByRole('link', { name: /Essai Téléphone/u }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Essai Téléphone' })).toBeVisible()
+}
+
+function securityPanel(page: Page) {
+  const name = 'Sécurité de la conversation'
+  return page.getByRole('complementary', { name }).or(page.getByRole('dialog', { name }))
+}
+
+/** La clé d'Essai telle que l'ordinateur la voit, dans le panneau « Sécurité de la conversation ». */
+async function theirBlocks(page: Page): Promise<string> {
+  const card = securityPanel(page).getByRole('group', { name: /^Clé de .Essai Téléphone.$/u })
+  const grid = card.locator('[translate="no"]')
+  await expect(grid).toBeVisible()
+  return blocksOf(grid)
+}
+
+test('KEY-52, ADR 0054 (décision 6) : Léa compare l’empreinte d’Essai, écran contre écran, puis marque sa clé vérifiée', async () => {
+  const shown = await ownBlocks(phone)
+  expect(shown).toMatch(/^([0-9A-F]{4} ){15}[0-9A-F]{4}$/u)
+
+  await openDirect(desktop)
+  // ADR 0017 : le prénom est isolé (U+2068, U+2069) dans le libellé de la pastille.
+  await desktop
+    .getByRole('button', { name: /^Clé de .Essai. non vérifiée — comparer les empreintes$/u })
+    .click()
+  await expect(securityPanel(desktop)).toBeVisible()
+  expect(await theirBlocks(desktop)).toBe(shown)
+
+  await securityPanel(desktop).getByRole('button', { name: 'Marquer comme vérifiée' }).click()
+  await expect(
+    securityPanel(desktop).getByRole('button', { name: 'Marquer comme vérifiée' }),
+  ).toBeHidden()
+  await expect(
+    desktop.getByRole('button', { name: /^Clé de .Essai. vérifiée — comparer les empreintes$/u }),
+  ).toBeVisible()
+  // KEY-52 : la vérification est propre à l'appareil, et survit au rechargement.
+  await openDirect(desktop)
+  await expect(
+    desktop.getByRole('button', { name: /^Clé de .Essai. vérifiée — comparer les empreintes$/u }),
+  ).toBeVisible()
+})
+
+test('KEY-35, ADR 0054 (décision 2) : Essai régénère sa clé de récupération ; l’ancienne ne restaure plus rien, la nouvelle si', async ({
+  browser,
+}, testInfo) => {
+  // La connexion de l'inscription a ouvert le mode sudo pour 10 minutes (ADR 0034).
+  await phone.goto('/parametres?section=securite')
+  // ADR 0054 (décision 18) : fenêtre modale au-dessus de Paramètres ; « Annuler » la ferme sans rien changer.
+  await phone.getByRole('button', { name: 'Régénérer…' }).click()
+  const modal = phone.getByRole('dialog', { name: 'Votre clé de récupération' })
+  await expect(modal).toBeVisible()
+  expect(await modal.evaluate((element) => element.matches(':modal'))).toBe(true)
+  await modal.getByRole('button', { name: 'Annuler' }).click()
+  await expect(modal).toBeHidden()
+  await phone.getByRole('button', { name: 'Régénérer…' }).click()
+  const regenerated = await confirmRecoveryKey(phone)
+  await expect(phone.getByRole('dialog')).toBeHidden()
+  expect(regenerated).not.toBe(phoneRecoveryKey)
+  const oldKey = phoneRecoveryKey
+  phoneRecoveryKey = regenerated
+
+  const device = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
+  try {
+    await restore(device, oldKey)
+    await expect(device.getByRole('alert')).toHaveText(
+      'Cette clé de récupération ne correspond pas à votre coffre.',
+    )
+    await restore(device, regenerated)
+    await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+    // KEY-33 : l'identité restaurée est la même ; l'empreinte ne change pas.
+    expect(await ownBlocks(device)).toBe(await ownBlocks(phone))
+  } finally {
+    await device.context().close()
+  }
+})
+
+test('KEY-42, ADR 0054 (décision 1) : effacer les clés de cet appareil déconnecte, puis la clé de récupération les restaure', async ({
+  browser,
+}, testInfo) => {
+  const device = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
+  try {
+    await restore(device, phoneRecoveryKey)
+    await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+
+    await device.goto('/parametres')
+    await device
+      .getByRole('button', { name: 'Se déconnecter et effacer les clés de cet appareil' })
+      .click()
+    const confirm = device.getByRole('alertdialog', { name: 'Effacer les clés de cet appareil ?' })
+    await expect(
+      confirm.getByText(
+        'Vos clés seront supprimées de cet appareil. Pour relire vos messages ici, il vous faudra votre clé de récupération.',
+      ),
+    ).toBeVisible()
+    await confirm.getByRole('button', { name: 'Effacer et se déconnecter' }).click()
+    await expect(device.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+
+    // Le même appareil, sans clés : la connexion redemande la clé de récupération.
+    await login(device)
+    await restore(device, phoneRecoveryKey)
+    await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+  } finally {
+    await device.context().close()
+  }
+})
+
+test('KEY-34, KEY-51, KEY-52 : Essai réinitialise son identité ; chez Léa, l’envoi est refusé jusqu’à la clé vérifiée', async ({
+  browser,
+}, testInfo) => {
+  const device = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
+  try {
+    await expect(
+      device.getByRole('heading', { name: 'Clé de récupération perdue ?' }),
+    ).toBeVisible()
+    await device.getByRole('button', { name: 'Réinitialiser mon identité…' }).click()
+    await device
+      .getByRole('alertdialog', { name: 'Réinitialiser votre identité ?' })
+      .getByRole('button', { name: 'Réinitialiser', exact: true })
+      .click()
+    await confirmRecoveryKey(device)
+    await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+    const shown = await ownBlocks(device)
+
+    // KEY-51, ADR 0048 (décision 2) : la clé vérifiée a changé ; dans une directe, l'envoi est refusé au départ du
+    // message, le texte gardé, tant que Léa n'a ni vérifié ni accepté la nouvelle clé.
+    await openDirect(desktop)
+    const field = desktop.getByRole('textbox', { name: /^Écrire à .Essai.…$/u })
+    const text = 'Est-ce bien toi, Essai ?'
+    await field.fill(text)
+    await field.press('Enter')
+    await expect(
+      desktop.getByText(/^La clé de .Essai. a changé : acceptez-la avant d’écrire\.$/u),
+    ).toBeVisible()
+    await expect(field).toHaveValue(text)
+    await desktop
+      .getByRole('button', { name: /^Clé de .Essai. modifiée — comparer les empreintes$/u })
+      .click()
+    await expect(
+      securityPanel(desktop)
+        .getByRole('alert')
+        .getByText(/^La clé de .Essai. a changé$/u),
+    ).toBeVisible()
+    expect(await theirBlocks(desktop)).toBe(shown)
+
+    await securityPanel(desktop).getByRole('button', { name: 'Marquer comme vérifiée' }).click()
+    await expect(
+      desktop.getByRole('button', { name: /^Clé de .Essai. vérifiée — comparer les empreintes$/u }),
+    ).toBeVisible()
+    // La clé vérifiée, le message part, chiffré pour la nouvelle clé.
+    await field.press('Enter')
+    await expect(field).toHaveValue('')
+    await expect(desktop.getByRole('log').getByText(text, { exact: true })).toBeVisible()
+  } finally {
+    await device.context().close()
   }
 })

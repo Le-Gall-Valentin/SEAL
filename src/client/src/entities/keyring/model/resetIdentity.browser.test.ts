@@ -52,7 +52,7 @@ describe('KEY-34 : réinitialisation de l’identité (ADR 0036)', () => {
       'readOwnKeys',
       'publishSubkey',
     ])
-    expect(server.vault).toEqual(VECTOR_NEXT_VAULT)
+    expect(server.vault).toEqual({ ...VECTOR_NEXT_VAULT, recoveryKeyCreatedAt: NOW })
     expect(server.certificate).toEqual(VECTOR_CERTIFICATE)
     await expect(store.loadKeyring(VECTOR_OWNER.userId)).resolves.toBeDefined()
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()

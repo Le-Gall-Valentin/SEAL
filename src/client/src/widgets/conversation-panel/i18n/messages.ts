@@ -23,6 +23,14 @@ export const conversationPanelMessages = defineMessages({
       'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
     groupCompromisedComposer: 'Envoi bloqué : intégrité du groupe compromise',
     // Maquette Conv-Ordinateur, KEY-51 (ADR 0048, décision 11).
+    // Maquettes Conv-Ordinateur, Etats-Securite et Conv-Telephone-Fil (KEY-52, ADR 0054 décision 6).
+    compare: 'Comparer les empreintes',
+    keyVerified: 'Clé vérifiée',
+    keyUnverified: 'Clé non vérifiée',
+    keyChanged: 'Clé modifiée',
+    keyVerifiedLabel: 'Clé de {name} vérifiée — comparer les empreintes',
+    keyUnverifiedLabel: 'Clé de {name} non vérifiée — comparer les empreintes',
+    keyChangedLabel: 'Clé de {name} modifiée — comparer les empreintes',
     keyReset:
       '{name} a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',
   },

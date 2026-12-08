@@ -11,6 +11,7 @@ import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.IdentityReset;
 import fr.vlegall.seal.keys.domain.model.ProofOfPossession;
 import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
+import fr.vlegall.seal.keys.domain.model.SavedVault;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.Vault;
 import fr.vlegall.seal.keys.domain.port.out.CertificateReplacementPort;
@@ -84,6 +85,9 @@ class ResetIdentityHandlerTest {
             public void subkeyPublished(UserId user, byte[] ekId) {}
 
             @Override
+            public void recoveryKeyRegenerated(UserId user, long vaultVersion) {}
+
+            @Override
             public void signatureRejected(UserId user, SignedStructure structure) {
                 events.add("rejected/" + structure);
             }
@@ -134,6 +138,8 @@ class ResetIdentityHandlerTest {
         assertThat(certificate.username()).isEqualTo("valentin");
         assertThat(vaults.stored.get(USER).version()).isEqualTo(5);
         assertThat(vaults.stored.get(USER).blob()[0]).isEqualTo((byte) 2);
+        // ADR 0054 (décision 3) : le nouveau coffre date sa clé de récupération.
+        assertThat(vaults.recoveryKeysSaved).containsExactly(USER);
         // SEC-20 : la rotation note le nouveau certificat et l'ancien, révoqué.
         assertThat(events).containsExactly("reset/9/3");
         // KEY-34, ADR 0046 : key.changed aux contacts, le titulaire exclu.
@@ -270,9 +276,11 @@ class ResetIdentityHandlerTest {
     private static final class InMemoryVaults implements VaultRepository {
         final Map<UserId, Vault> stored = new HashMap<>();
 
+        final List<UserId> recoveryKeysSaved = new ArrayList<>();
+
         @Override
-        public Optional<Vault> find(UserId user) {
-            return Optional.ofNullable(stored.get(user));
+        public Optional<SavedVault> find(UserId user) {
+            return Optional.ofNullable(stored.get(user)).map(vault -> new SavedVault(vault, NOW));
         }
 
         @Override
@@ -282,6 +290,15 @@ class ResetIdentityHandlerTest {
                 return false;
             }
             stored.put(user, vault);
+            return true;
+        }
+
+        @Override
+        public boolean saveWithNewRecoveryKey(UserId user, Vault vault) {
+            if (!stored.containsKey(user) || !save(user, vault)) {
+                return false;
+            }
+            recoveryKeysSaved.add(user);
             return true;
         }
     }

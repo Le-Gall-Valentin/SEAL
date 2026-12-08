@@ -37,6 +37,11 @@ export function fingerprintCells(raw: string): FingerprintCell[] {
   })
 }
 
+/** KEY-52 : les 16 blocs de 4 chiffres de l'empreinte, comme la maquette les montre et comme on les copie. */
+export function fingerprintBlocks(raw: string): string[] {
+  return normalizeFingerprint(raw).match(/.{4}/g) ?? []
+}
+
 /** Début et fin de l'empreinte, pour son libellé. */
 export function fingerprintLabel(raw: string): string {
   const hex = normalizeFingerprint(raw)

@@ -137,7 +137,7 @@ export async function verifyReceiptFrom(
       0,
     )
     return (await verifyReceipt(receipt, verified.ikPublic, expectedPayloadHash))
-      ? { certSerial: verified.serial, ikPublic: verified.ikPublic }
+      ? { certSerial: verified.serial, ikPublic: verified.ikPublic, notBefore: verified.notBefore }
       : null
   } catch {
     return null

@@ -12,10 +12,11 @@ import { AddMembersDialog } from '@/features/add-group-members'
 import { LeaveGroupDialog } from '@/features/leave-group'
 import { RemoveMemberDialog } from '@/features/remove-group-member'
 import { RenameGroupDialog } from '@/features/rename-group'
+import { useContactKeys } from '@/entities/contact'
+import { useOwnIdentity } from '@/entities/keyring'
 import { useMessages } from '@/shared/i18n'
-import { CrossIcon, LoadErrorState } from '@/shared/ui'
+import { CrossIcon, Drawer, LoadErrorState } from '@/shared/ui'
 import { groupDetailsMessages } from '../i18n'
-import { Drawer } from './Drawer'
 import { GroupSummary } from './GroupSummary'
 import { LeaveIcon, PersonPlusIcon, ShieldIcon } from './icons'
 import { MemberRow } from './MemberRow'
@@ -38,7 +39,7 @@ type Dialog = 'add' | 'rename' | 'leave'
 /**
  * GRP-03, GRP-04 : infos d'un groupe (Conv-Ordinateur, Conv-Tablette). Tout membre ajoute ses amis et part ; seul
  * l'administrateur renomme et retire, jamais lui-même. Un membre qui n'est pas un ami le dit (« Pas dans vos amis »).
- * Empreintes et état des clés attendent leur lot (ADR 0041, point 7). ADR 0052 (décision 5) : ajout, retrait et
+ * Empreintes et état des clés : ADR 0054 (décision 7). ADR 0052 (décision 5) : ajout, retrait et
  * renommage ne s'offrent que sur un groupe dont le journal signé est vérifié ; « Quitter » reste offert. La liste est
  * celle du serveur restreinte aux membres du journal quand il se rejoue : un membre fantôme n'y paraît pas.
  */
@@ -74,6 +75,12 @@ export function GroupDetails({
     }
   }, [dialog, removing])
   const count = conversation.members.length
+  // KEY-52, ADR 0054 (décision 7) : la clé de chaque membre vue par l'appareil, et la vôtre.
+  const keys = useContactKeys(
+    me,
+    conversation.members.map((member) => member.userId).filter((userId) => userId !== me),
+  )
+  const own = useOwnIdentity(me)
   // A10, GRP-04 : tant que la liste d'amis n'est pas lue, aucun membre n'est montré, pour qu'aucun n'ait l'air d'un ami.
   const friendIds =
     friends.data === undefined ? null : new Set(friends.data.map((friend) => friend.userId))
@@ -146,6 +153,11 @@ export function GroupDetails({
                   member={member}
                   isMe={member.userId === me}
                   friend={friendIds.has(member.userId)}
+                  identity={
+                    member.userId === me
+                      ? own && { ikPublic: own.ikPublic }
+                      : keys.get(member.userId)
+                  }
                   onRemove={
                     verified && canRemove(conversation, me, member.userId)
                       ? () => {

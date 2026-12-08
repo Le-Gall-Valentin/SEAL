@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GroupState } from './groupChain'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useContactRegistry } from '@/entities/contact/@x/message'
+import { useContactRegistry, useContactsVersion } from '@/entities/contact/@x/message'
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
@@ -193,24 +193,54 @@ export function useConversationMessages(
     void refetch()
   }, [refetch])
 
-  const rejudgeSender = useCallback(
-    async (senderId: string) => {
+  // KEY-51 : pour chaque message, le dernier rejugement lancé ; un rejugement plus ancien, fini après lui, a lu un
+  // registre périmé et n'écrit pas son verdict.
+  const generation = useRef({ last: 0, bySeq: new Map<number, number>() })
+  // `senderId` absent : tous les émetteurs.
+  const rejudge = useCallback(
+    async (senderId?: string) => {
+      generation.current.last += 1
+      const mine = generation.current.last
+      const judged = [...entries].filter(
+        ([, entry]) =>
+          entry.signed !== null && (senderId === undefined || entry.signed.senderId === senderId),
+      )
+      for (const [seq] of judged) {
+        generation.current.bySeq.set(seq, mine)
+      }
       const rejudged = new Map<number, OpenedEntry>()
-      for (const [seq, entry] of entries) {
-        if (entry.signed?.senderId === senderId) {
+      for (const [seq, entry] of judged) {
+        const signed = entry.signed
+        if (signed !== null) {
           // Lecture seule : l'acceptation a déjà écrit le registre (même règle qu'openEntry).
           rejudged.set(seq, {
             ...entry,
-            key: await contacts.compare(senderId, entry.signed.senderKey, entry.signed.revoked),
+            key: await contacts.compare(signed.senderId, signed.senderKey, signed.revoked),
           })
         }
       }
-      setOpened((current) =>
-        current.id === id ? { id, entries: new Map([...current.entries, ...rejudged]) } : current,
+      const current = [...rejudged].filter(([seq]) => generation.current.bySeq.get(seq) === mine)
+      setOpened((opened) =>
+        opened.id === id ? { id, entries: new Map([...opened.entries, ...current]) } : opened,
       )
     },
     [contacts, entries, id],
   )
+  const rejudgeSender = useCallback((senderId: string) => rejudge(senderId), [rejudge])
+
+  // KEY-52, ADR 0054 : une clé adoptée hors de ce fil (panneau « Sécurité de la conversation ») change la version du
+  // registre ; les sceaux du fil sont rejugés, en lecture seule.
+  const contactsVersion = useContactsVersion(userId)
+  const seenVersion = useRef(contactsVersion)
+  const rejudgeAll = useEffectEvent(() => {
+    void rejudge()
+  })
+  useEffect(() => {
+    if (seenVersion.current !== contactsVersion) {
+      seenVersion.current = contactsVersion
+      rejudgeAll()
+    }
+  }, [contactsVersion])
 
   return {
     messages,

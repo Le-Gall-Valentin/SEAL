@@ -6,7 +6,7 @@
 import { fromBase64Url } from './base64url'
 import { isWeakOrNonCanonical } from './ed25519'
 import { type KeyStore, pinAuthority } from './keystore'
-import { equalBytes } from './bytes'
+import { equalBytes, upperHex } from './bytes'
 import { ED25519_PUBLIC_KEY_BYTES, KEY_ID_BYTES } from './protocol'
 
 /** Réponse de GET /api/v1/pki/ca, telle que servie : octets en base64url, empreinte en hexadécimal majuscule. */
@@ -36,6 +36,17 @@ export async function checkAuthority(
   return equalBytes(kept, publicKey) ? 'pinned' : 'changed'
 }
 
+/**
+ * KEY-10, ADR 0054 (décision 4) : l'empreinte de la clé de l'Autorité, SHA-256 de sa clé publique brute en 64 chiffres
+ * hexadécimaux majuscules (PROTOCOL.md 4.1), pour la ligne « Autorité SEAL » des Paramètres.
+ */
+export async function authorityFingerprint(publicKey: Uint8Array): Promise<string> {
+  if (publicKey.length !== ED25519_PUBLIC_KEY_BYTES) {
+    throw new TypeError('KEY-10 : clé de l’Autorité de taille invalide')
+  }
+  return upperHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(publicKey))))
+}
+
 async function coherentKey(served: ServedAuthority): Promise<Uint8Array<ArrayBuffer> | undefined> {
   let publicKey: Uint8Array<ArrayBuffer>
   let keyId: Uint8Array<ArrayBuffer>
@@ -49,14 +60,11 @@ async function coherentKey(served: ServedAuthority): Promise<Uint8Array<ArrayBuf
     return undefined
   }
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey))
-  if (!equalBytes(digest.subarray(0, KEY_ID_BYTES), keyId) || hex(digest) !== served.fingerprint) {
+  if (
+    !equalBytes(digest.subarray(0, KEY_ID_BYTES), keyId) ||
+    upperHex(digest) !== served.fingerprint
+  ) {
     return undefined
   }
   return publicKey
-}
-
-function hex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase()
 }

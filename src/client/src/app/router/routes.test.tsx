@@ -49,6 +49,7 @@ function fakeApis(account: Account | null): Apis {
       publishSubkey: never,
       readVault: never,
       saveVault: never,
+      regenerateRecoveryKey: never,
       readOwnKeys: never,
     },
     passwordBlocklist: { load: () => Promise.resolve([]) },

@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation, Member } from '@/entities/conversation'
 import { type Friend, FriendsApiProvider } from '@/entities/friend'
+import { KeyStoreProvider } from '@/entities/keyring'
 import { AddMembersApiProvider } from '@/features/add-group-members'
 import { LeaveGroupApiProvider } from '@/features/leave-group'
 import { RemoveMemberApiProvider } from '@/features/remove-group-member'
@@ -27,6 +28,63 @@ const member = (
 })
 const CAMILLE = member('u1', 'camille.t', 'Camille Tremblay')
 const MATHIS = member('u2', 'mathis_b', 'Mathis Bouchard')
+type Store = Parameters<typeof KeyStoreProvider>[0]['api']
+type Contact = NonNullable<Awaited<ReturnType<Store['loadContact']>>>
+
+/** KEY-52 : la clé d'un membre vue par l'appareil ; `changed` : une nouvelle attend (KEY-51). */
+function contact(userId: string, state: 'verified' | 'unverified' | 'changed'): Contact {
+  return {
+    ownerId: ME,
+    userId,
+    certSerial: new Uint8Array(16).fill(1),
+    ikPublic: new Uint8Array(32).fill(2),
+    notBefore: 0,
+    firstSeenAt: 0,
+    verifiedAt: state === 'verified' ? 1 : null,
+    pending:
+      state === 'changed'
+        ? {
+            certSerial: new Uint8Array(16).fill(3),
+            ikPublic: new Uint8Array(32).fill(4),
+            notBefore: 0,
+            seenAt: 1,
+          }
+        : null,
+    formerIkPublics: [],
+  }
+}
+
+function storeWith(contacts: readonly Contact[], ownIk: Uint8Array | undefined): Store {
+  const never = () => Promise.reject(new Error('non attendu'))
+  return {
+    loadKeyring: never,
+    saveKeyring: never,
+    loadCertificate: (userId) =>
+      Promise.resolve(
+        userId === ME && ownIk !== undefined
+          ? {
+              serial: new Uint8Array(16).fill(1),
+              issuerKeyId: new Uint8Array(8).fill(2),
+              subjectId: ME,
+              username: 'moi',
+              ikPublic: ownIk,
+              notBefore: 0,
+              notAfter: 1,
+              usage: 3,
+              signature: new Uint8Array(64).fill(3),
+            }
+          : undefined,
+      ),
+    loadAuthority: never,
+    loadContact: (_owner, userId) =>
+      Promise.resolve(contacts.find((known) => known.userId === userId)),
+    updateContact: never,
+    loadGroupHead: () => Promise.resolve(undefined),
+    advanceGroupHead: () => Promise.resolve(),
+    close: () => undefined,
+  }
+}
+
 const asFriend = (m: Member): Friend => ({
   userId: m.userId,
   username: m.username,
@@ -66,6 +124,9 @@ async function show(
     friends?: () => Promise<{ items: Friend[]; next: string | null }>
     /** ADR 0052 (décision 5) : le verdict du journal ; vérifié, avec tous les membres, par défaut. */
     standing?: { state: string; members: readonly string[] | null }
+    /** KEY-52 : les clés vues par l'appareil, et celle de l'utilisateur. */
+    contacts?: readonly Contact[]
+    ownIk?: Uint8Array
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -95,7 +156,11 @@ async function show(
           >
             <RemoveMemberApiProvider api={{ exclude }}>
               <LeaveGroupApiProvider api={{ leave: apis.leave ?? (() => Promise.resolve()) }}>
-                <GroupOpSignerProvider api={SIGNER}>{children}</GroupOpSignerProvider>
+                <GroupOpSignerProvider api={SIGNER}>
+                  <KeyStoreProvider api={storeWith(apis.contacts ?? [], apis.ownIk)}>
+                    {children}
+                  </KeyStoreProvider>
+                </GroupOpSignerProvider>
               </LeaveGroupApiProvider>
             </RemoveMemberApiProvider>
           </RenameGroupApiProvider>
@@ -385,5 +450,39 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     await expect
       .element(screen.getByText('Vous pouvez ajouter uniquement vos amis', { exact: false }))
       .not.toBeInTheDocument()
+  })
+})
+
+describe('KEY-52, ADR 0054 (décision 7) : empreinte et état de la clé des membres (Conv-Ordinateur, Conv-Tablette)', () => {
+  it('KEY-52 : « Clé vérifiée », « Clé non vérifiée », « Clé modifiée » et le motif de 30 px, en lecture seule', async () => {
+    const { screen } = await show(group('MEMBER'), 'aside', {
+      contacts: [contact('u1', 'verified'), contact('u2', 'changed'), contact('u3', 'unverified')],
+      ownIk: new Uint8Array(32).fill(7),
+    })
+    const row = (name: string) => screen.getByRole('listitem').filter({ hasText: name })
+
+    await expect.poll(() => row('Camille Tremblay').element().textContent).toContain('Clé vérifiée')
+    await expect.poll(() => row('Mathis Bouchard').element().textContent).toContain('Clé modifiée')
+    await expect.poll(() => row('Inès Côté').element().textContent).toContain('Clé non vérifiée')
+    await expect
+      .element(row('Camille Tremblay').getByRole('img', { name: /^Motif de la clé / }))
+      .toBeVisible()
+    // « Vous » : votre motif, sans état.
+    await expect.element(row('Vous').getByRole('img', { name: /^Motif de la clé / })).toBeVisible()
+    expect(row('Vous').element().textContent).not.toMatch(/Clé/)
+    expect(
+      screen.getByRole('button', { name: /Marquer comme vérifiée|Comparer/ }).query(),
+    ).toBeNull()
+  })
+
+  it('KEY-52, échec fermé : un membre dont aucune clé n’a été vue n’a ni motif ni état', async () => {
+    const { screen } = await show(group('MEMBER'), 'aside', {
+      contacts: [contact('u1', 'verified')],
+    })
+    const row = (name: string) => screen.getByRole('listitem').filter({ hasText: name })
+
+    await expect.poll(() => row('Camille Tremblay').element().textContent).toContain('Clé vérifiée')
+    expect(row('Mathis Bouchard').element().textContent).not.toMatch(/Clé/)
+    expect(row('Mathis Bouchard').element().querySelector('[role="img"]')).toBeNull()
   })
 })

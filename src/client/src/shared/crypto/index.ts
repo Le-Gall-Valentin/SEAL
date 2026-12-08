@@ -12,11 +12,13 @@ export {
 export {
   addSubkey,
   generateKeyring,
+  keepsKeyring,
   type Keyring,
   type NewKeyring,
   openVault,
   redateSubkey,
   reopenVault,
+  rewrapVault,
   type SubkeyInfo,
 } from './keyring'
 export {
@@ -39,11 +41,18 @@ export {
   type KeyStore,
   type ObservedKey,
   KeyStoreBlockedError,
+  eraseKeyStore,
   openKeyStore,
   ownCertificateSerial,
   type StoredCertificate,
 } from './keystore'
-export { type AuthorityCheck, checkAuthority, type ServedAuthority } from './authority'
+export {
+  type AuthorityCheck,
+  authorityFingerprint,
+  checkAuthority,
+  type ServedAuthority,
+} from './authority'
+export { FingerprintError, identityFingerprint } from './fingerprint'
 export {
   CertificateRejectedError,
   type CertificateRejection,

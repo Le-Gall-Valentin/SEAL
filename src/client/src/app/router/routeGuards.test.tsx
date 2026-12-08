@@ -65,7 +65,13 @@ vi.mock('@/features/key-setup', () => ({
 vi.mock('@/pages/restore-keys', async () => {
   const { useState } = await import('react')
   return {
-    RestoreKeysPage: ({ onRestored }: { readonly onRestored: () => void }) => {
+    RestoreKeysPage: ({
+      onRestored,
+      stale,
+    }: {
+      readonly onRestored: () => void
+      readonly stale?: boolean
+    }) => {
       const [typed, setTyped] = useState('')
       return (
         <>
@@ -77,7 +83,7 @@ vi.mock('@/pages/restore-keys', async () => {
             }}
           />
           <button type="button" onClick={onRestored}>
-            Restauration
+            {stale === true ? 'Restauration, clé changée' : 'Restauration'}
           </button>
         </>
       )
@@ -420,6 +426,20 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
     status = 'ready'
     await screen.getByRole('button', { name: 'Restauration' }).click()
+    await expect.element(screen.getByText('Accueil')).toBeVisible()
+  })
+
+  it('KEY-35, ADR 0054 (décision 11) : une VDK périmée mène à la restauration par la nouvelle clé, puis à l’accueil', async () => {
+    let status: KeyStatus = 'stale'
+    keys.status = () => Promise.resolve(status)
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+
+    await expect
+      .element(screen.getByRole('button', { name: 'Restauration, clé changée' }))
+      .toBeVisible()
+    await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
+    status = 'ready'
+    await screen.getByRole('button', { name: 'Restauration, clé changée' }).click()
     await expect.element(screen.getByText('Accueil')).toBeVisible()
   })
 

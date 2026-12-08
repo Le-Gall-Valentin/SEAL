@@ -8,15 +8,17 @@ interface KeyChangeBannerProps {
   readonly name: string | undefined
   /** KEY-51 : accepte la clé montrée par ce message ; rend vrai si elle est adoptée. */
   readonly onAccept: () => Promise<boolean>
+  /** KEY-52 : ouvre la comparaison des empreintes ; absent quand le contact n'est plus membre (ADR 0048, décision 12). */
+  readonly onCompare?: (() => void) | undefined
   /** Le message `key_changed`, sous son sceau ambre. */
   readonly children: ReactNode
 }
 
 /**
  * KEY-51, maquette Etats-Securite : « La clé de Camille a changé » au-dessus du dernier message à la nouvelle clé,
- * « Accepter » au-dessous (ADR 0048, décision 11). « Comparer les empreintes » attend KEY-52 (P1, décision 1).
+ * « Comparer les empreintes » (KEY-52, ADR 0054 décision 6) et « Accepter » au-dessous (ADR 0048, décision 11).
  */
-export function KeyChangeBanner({ name, onAccept, children }: KeyChangeBannerProps) {
+export function KeyChangeBanner({ name, onAccept, onCompare, children }: KeyChangeBannerProps) {
   const t = useMessages(acceptKeyChangeMessages)
   const [accepting, setAccepting] = useState(false)
   const [stale, setStale] = useState(false)
@@ -27,6 +29,11 @@ export function KeyChangeBanner({ name, onAccept, children }: KeyChangeBannerPro
       </span>
       {children}
       <div className="flex gap-3.5 text-[12.5px] font-semibold">
+        {onCompare !== undefined && (
+          <button type="button" onClick={onCompare} className="min-h-7 text-warning underline">
+            {t('compare')}
+          </button>
+        )}
         <button
           type="button"
           disabled={accepting}

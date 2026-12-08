@@ -53,6 +53,7 @@ NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
 PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
 GROUP_OPS_OUTPUT = PROTOCOL_DIR / "vectors" / "group-ops.json"
+FINGERPRINT_OUTPUT = PROTOCOL_DIR / "vectors" / "fingerprint.json"
 BLOCKLIST = PROTOCOL_DIR / "password-blocklist.txt"
 
 U32_MAX = 2**32 - 1
@@ -2508,6 +2509,42 @@ def build_group_ops() -> str:
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
 
 
+def fingerprint_encoded(ik_public: bytes) -> bytes:
+    """KEY-52 : struct("SEAL-fpr-v1", bytes(ikPublic)) par l'encodeur canonique."""
+    return encode(STRUCT("SEAL-fpr-v1", BYTES(ik_public)))
+
+
+def identity_fingerprint(ik_public: bytes) -> str:
+    """KEY-52 : SHA-256(struct("SEAL-fpr-v1", bytes(ikPublic))), en 64 caractères hexadécimaux majuscules."""
+    if len(ik_public) != 32:
+        raise Rejected("ikPublic de 32 octets attendue")
+    return sha256(fingerprint_encoded(ik_public)).hex().upper()
+
+
+def build_fingerprint() -> str:
+    cases = []
+    for label, seed in (("IK d'identity.json", IK_SEED), ("IK de l'Autorité de test", CA_SEED),
+                        ("une autre IK", OTHER_SEED)):
+        ik = public_key(seed)
+        cases.append({"name": label, "ikPublic": b64url(ik), "encoded": b64url(fingerprint_encoded(ik)),
+                      "fingerprint": identity_fingerprint(ik)})
+    short = public_key(IK_SEED)[:31]
+    try:
+        identity_fingerprint(short)
+    except Rejected:
+        pass
+    else:
+        raise AssertionError("une IK de 31 octets doit être refusée")
+    document = {
+        "format": "seal-fingerprint-v1",
+        "subject": "Empreinte de la clé d'identité : PROTOCOL.md, section 4.6 (CDC KEY-52, section 6)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "valid": cases,
+        "invalid": [{"name": "IK de 31 octets", "ikPublic": b64url(short)}],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
 # U+FDD0 est un non-caractère : non attribué dans toutes les versions d'Unicode, c'est une sonde stable.
 UNASSIGNED_PROBE = "seal\ufdd0"
 
@@ -2544,6 +2581,7 @@ def main() -> int:
         (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),
         (PROOF_FORGERIES_OUTPUT, build_proof_forgeries(), "preuves falsifiées, une par étape du vérificateur"),
         (GROUP_OPS_OUTPUT, build_group_ops(), "chaîne de six opérations de groupe et falsifications"),
+        (FINGERPRINT_OUTPUT, build_fingerprint(), "empreintes de trois clés d'identité, une clé refusée"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

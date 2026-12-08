@@ -44,7 +44,7 @@ test.describe.serial('AUTH-10 à AUTH-70 : parcours d’authentification du lot 
     })
     // ADR 0041 : l'écran Conversations remplace l'accueil provisoire ; la déconnexion est dans Paramètres.
     await page.goto('/parametres')
-    await page.getByRole('button', { name: 'Se déconnecter' }).click()
+    await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
   })
 

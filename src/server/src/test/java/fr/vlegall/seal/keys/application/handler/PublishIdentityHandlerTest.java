@@ -77,6 +77,9 @@ class PublishIdentityHandlerTest {
             public void subkeyPublished(UserId user, byte[] ekId) {}
 
             @Override
+            public void recoveryKeyRegenerated(UserId user, long vaultVersion) {}
+
+            @Override
             public void signatureRejected(UserId user, SignedStructure structure) {
                 rejectedSignatures.add(user.value() + "/" + structure);
             }

@@ -6,7 +6,10 @@ import fr.vlegall.seal.keys.domain.model.Vault;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/** Corps de {@code PUT /api/v1/keys/vault} (KEY-32, CDC section 6.4, ADR 0025 point 6), opaque pour le serveur. */
+/**
+ * Corps de {@code PUT /api/v1/keys/vault} (KEY-32, CDC section 6.4, ADR 0025 point 6) et de
+ * {@code PUT /api/v1/keys/vault/recovery} (KEY-35, ADR 0054 décision 2), opaque pour le serveur.
+ */
 public record VaultRequest(
         @NotNull @Min(1) Long vaultVersion,
 

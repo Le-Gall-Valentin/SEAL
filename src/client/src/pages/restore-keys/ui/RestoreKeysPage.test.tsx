@@ -55,7 +55,11 @@ function Location() {
   return <p>adresse : {useLocation().search}</p>
 }
 
-async function renderPage(onRestored: () => void = () => undefined, entry = '/parametres') {
+async function renderPage(
+  onRestored: () => void = () => undefined,
+  entry = '/parametres',
+  stale = false,
+) {
   const sessionApi: ISessionApi = {
     me: () => Promise.resolve(null),
     reloadCsrf: () => Promise.resolve(),
@@ -65,7 +69,7 @@ async function renderPage(onRestored: () => void = () => undefined, entry = '/pa
       <SessionApiProvider api={sessionApi}>
         <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
           <MemoryRouter initialEntries={[entry]}>
-            <RestoreKeysPage owner={OWNER} onRestored={onRestored} />
+            <RestoreKeysPage owner={OWNER} onRestored={onRestored} stale={stale} />
             <Location />
           </MemoryRouter>
         </LogoutApiProvider>
@@ -101,6 +105,24 @@ describe('KEY-33, KEY-34 : page Restauration-Appareil', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Réinitialiser mon identité…' }))
       .toBeVisible()
+  })
+
+  it('KEY-35, ADR 0054 (décision 11) : VDK périmée, le texte dit que la clé a changé ; le reste de la page ne change pas', async () => {
+    const screen = await renderPage(undefined, '/parametres', true)
+
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Restaurer vos clés' }))
+      .toBeVisible()
+    await expect
+      .element(
+        screen.getByText(
+          'Votre clé de récupération a changé depuis votre dernière visite sur cet appareil : saisissez la nouvelle. Votre identité reste la même, vos contacts ne verront aucune alerte.',
+        ),
+      )
+      .toBeVisible()
+    await expect.element(screen.getByText(/^Premier passage/u)).not.toBeInTheDocument()
+    await expect.element(screen.getByText('formulaire de valentin.dupont')).toBeVisible()
+    await expect.element(screen.getByText('Clé de récupération perdue ?')).toBeVisible()
   })
 
   it('KEY-34, ADR 0036 (point 3) : la confirmation annonce l’historique illisible ; « Annuler » ne lance rien', async () => {

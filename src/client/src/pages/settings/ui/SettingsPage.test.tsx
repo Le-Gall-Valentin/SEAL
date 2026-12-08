@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
+import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
 import { type Account, SessionApiProvider } from '@/entities/session'
 import { ProfileApiProvider } from '@/features/change-display-name'
 import { EmailChangeApiProvider } from '@/features/change-email'
@@ -15,6 +16,35 @@ import { LogoutApiProvider } from '@/features/logout'
 import { ReauthApiProvider } from '@/features/reauthenticate'
 import { ApiError } from '@/shared/lib'
 import { SettingsPage } from './SettingsPage'
+
+// Dialogue-Cle-Recuperation est éprouvé dans features/key-setup ; ici, la page l'ouvre en variante « regenerate » et
+// réagit à sa fin et à sa demande de ré-authentification (KEY-35, ADR 0054 décision 2).
+const dialog = vi.hoisted(() => ({ onDone: () => undefined, retries: 0 }))
+vi.mock('@/features/key-setup', () => ({
+  KeySetupDialog: (props: {
+    readonly variant?: string
+    readonly owner: { readonly userId: string; readonly username: string }
+    readonly onDone: () => void
+    readonly onReauthRequired?: (retry: () => void) => void
+  }) => (
+    <div role="dialog" aria-label={`Clé de récupération (${props.variant ?? 'setup'})`}>
+      <span>{props.owner.username}</span>
+      <button type="button" onClick={props.onDone}>
+        Fin du dialogue
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          props.onReauthRequired?.(() => {
+            dialog.retries += 1
+          })
+        }}
+      >
+        Mode sudo requis
+      </button>
+    </div>
+  ),
+}))
 
 const ACCOUNT: Account = {
   id: '0192f0c4-7b1a-7cc0-9a51-3f6f8e2d4b10',
@@ -26,7 +56,64 @@ const ACCOUNT: Account = {
 }
 const never = () => Promise.reject(new Error('non attendu'))
 
+type KeyStore = Parameters<typeof KeyStoreProvider>[0]['api']
+type KeysApi = Parameters<typeof KeysApiProvider>[0]['api']
+type Certificate = NonNullable<Awaited<ReturnType<KeyStore['loadCertificate']>>>
+
+const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0))
+// Vecteurs de PROTOCOL.md 4.1 et 4.6 (vectors/identity.json, vectors/fingerprint.json).
+const MY_IK = fromBase64Url('PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw')
+const MY_FPR = '94DFD5FEA26895E744FAE00344AE405BF7AB0BCFBAED1196E6E25C4F655B43DE'
+const CA_KEY = fromBase64Url('11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo')
+const CA_FPR = '21FE31DFA154A261626BF854046FD2271B7BED4B6ABE45AA58877EF47F9721B9'
+/** Les 16 blocs, séparés par des espaces, tels qu'on les lit et qu'on les copie. */
+const blocks = (fingerprint: string) => fingerprint.match(/.{4}/g)?.join(' ') ?? ''
+/** Les blocs rendus, cellule par cellule (la grille les concatène sans espace dans textContent). */
+const cellsOf = (group: Locator) =>
+  Array.from(group.element().children, (cell) => cell.textContent).join(' ')
+/** Midi UTC : la date reste la même dans tous les fuseaux. */
+const IDENTITY_AT = Date.UTC(2026, 8, 2, 12)
+const RECOVERY_AT = Date.UTC(2026, 10, 14, 12)
+const REGENERATED_AT = Date.UTC(2026, 11, 7, 12)
+
+const CERTIFICATE: Certificate = {
+  serial: new Uint8Array(16).fill(1),
+  issuerKeyId: new Uint8Array(8).fill(2),
+  subjectId: '0192f0c4-7b1a-7cc0-9a51-3f6f8e2d4b10',
+  username: 'valentin.dupont',
+  ikPublic: MY_IK,
+  notBefore: IDENTITY_AT,
+  notAfter: IDENTITY_AT + 397 * 86_400_000,
+  usage: 3,
+  signature: new Uint8Array(64).fill(3),
+}
+
+/** Trousseau de l'appareil : certificat et Autorité épinglée pour « Mes clés » ; aucun test n'efface les clés. */
+const store: KeyStore = {
+  loadKeyring: never,
+  saveKeyring: never,
+  loadCertificate: () => Promise.resolve(CERTIFICATE),
+  loadAuthority: () => Promise.resolve(CA_KEY),
+  loadContact: never,
+  updateContact: never,
+  loadGroupHead: never,
+  advanceGroupHead: never,
+  close: () => undefined,
+}
+
+const vaultAt = (recoveryKeyCreatedAt: number) => ({
+  vaultVersion: 2,
+  salt: 'A'.repeat(22),
+  nonceK: 'A'.repeat(16),
+  wrappedVdk: 'A'.repeat(64),
+  nonceB: 'A'.repeat(16),
+  blob: 'A'.repeat(64),
+  recoveryKeyCreatedAt,
+})
+
 interface Fakes {
+  readonly readVault?: KeysApi['readVault']
   readonly methods?: LoginMethods
   readonly requestEmail?: (email: string) => Promise<void>
   readonly reauthenticate?: (password: string) => Promise<void>
@@ -57,7 +144,21 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                       api={{ request: fakes.requestEmail ?? never, confirm: never }}
                     >
                       <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
-                        {children}
+                        <KeysApiProvider
+                          api={{
+                            createChallenge: never,
+                            publishIdentity: never,
+                            resetIdentity: never,
+                            publishSubkey: never,
+                            readVault:
+                              fakes.readVault ?? (() => Promise.resolve(vaultAt(RECOVERY_AT))),
+                            saveVault: never,
+                            regenerateRecoveryKey: never,
+                            readOwnKeys: never,
+                          }}
+                        >
+                          <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+                        </KeysApiProvider>
                       </LogoutApiProvider>
                     </EmailChangeApiProvider>
                   </PasswordChangeApiProvider>
@@ -89,7 +190,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-03, Parametres-Ordinateur : navigation des sections (Compte seule), puis Profil, Courriel et Mot de passe', async () => {
+  it('ACC-03, ADR 0054 (décision 5), Parametres-Ordinateur : navigation des sections (Compte et Sécurité), puis Profil, Courriel et Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100)
 
     const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
@@ -99,7 +200,10 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(sections.getByRole('link', { name: 'Compte' }))
       .toHaveAttribute('aria-current', 'page')
-    expect(sections.getByRole('link').elements()).toHaveLength(1)
+    expect(sections.getByRole('link').elements()).toHaveLength(2)
+    await expect
+      .element(sections.getByRole('link', { name: 'Sécurité' }))
+      .not.toHaveAttribute('aria-current')
     await expect.element(sections.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
     await expect.element(screen.getByRole('heading', { level: 2, name: 'Compte' })).toBeVisible()
     await expect.element(screen.getByRole('heading', { level: 3, name: 'Profil' })).toBeVisible()
@@ -108,6 +212,27 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       .element(screen.getByRole('heading', { level: 3, name: 'Mot de passe' }))
       .toBeVisible()
     expect(screen.getByRole('heading', { name: 'Comptes liés' }).elements()).toHaveLength(0)
+  })
+
+  it('KEY-42, ADR 0054 (décision 1) : sous « Se déconnecter », « Se déconnecter et effacer les clés de cet appareil », sur ordinateur et téléphone', async () => {
+    for (const [width, height] of [
+      [1440, 1100],
+      [390, 844],
+    ] as const) {
+      const { screen } = await renderAt('/parametres', width, height)
+      const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true })
+      const erase = screen.getByRole('button', {
+        name: 'Se déconnecter et effacer les clés de cet appareil',
+      })
+
+      await expect.element(logout).toBeVisible()
+      await expect.element(erase).toBeVisible()
+      expect(
+        logout.element().compareDocumentPosition(erase.element()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      await screen.unmount()
+    }
   })
 
   it('ACC-01, ADR 0035 (point 4) : un compte sans mot de passe ne voit pas la carte Mot de passe', async () => {
@@ -276,5 +401,143 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
 
     await expect.poll(() => router.state.location.search).toBe('?section=compte')
     await expect.element(screen.getByLabelText('Nouveau courriel')).toHaveValue('neuve@exemple.ca')
+  })
+
+  it('KEY-10, KEY-35, KEY-52, ADR 0054 (décisions 4 et 5), Parametres-Tablette : la section Sécurité et la carte « Mes clés »', async () => {
+    const { router, screen } = await renderAt('/parametres', 820, 1180)
+    const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+
+    await sections.getByRole('link', { name: 'Sécurité' }).click()
+
+    expect(router.state.location.search).toBe('?section=securite')
+    await expect
+      .element(sections.getByRole('link', { name: 'Sécurité' }))
+      .toHaveAttribute('aria-current', 'page')
+    await expect.element(screen.getByRole('heading', { level: 2, name: 'Sécurité' })).toBeVisible()
+    const card = screen.getByRole('region', { name: 'Mes clés' })
+    await expect.element(card.getByRole('heading', { level: 3, name: 'Mes clés' })).toBeVisible()
+    await expect
+      .element(
+        card.getByText(
+          'Votre clé d’identité publique. Un contact la compare, écran contre écran, avec l’empreinte qu’il voit pour vous.',
+        ),
+      )
+      .toBeVisible()
+    const image = card.getByRole('img', { name: /^Motif de la clé 94DF…43DE$/ })
+    await expect.element(image).toBeVisible()
+    expect(image.element().getBoundingClientRect().width).toBe(96)
+    await expect.element(card.getByText('Clé d’identité · créée le 2 septembre 2026')).toBeVisible()
+    const my_fprGroup = card.getByRole('group', {
+      name: 'Empreinte de la clé, en blocs de quatre caractères',
+    })
+    await expect.element(my_fprGroup).toBeVisible()
+    expect(cellsOf(my_fprGroup)).toBe(blocks(MY_FPR))
+    await expect.element(card.getByText('@valentin.dupont')).toBeVisible()
+    await expect.element(card.getByText('Clé de récupération', { exact: true })).toBeVisible()
+    await expect
+      .element(
+        card.getByText('Restaure vos clés sur un nouvel appareil · créée le 14 novembre 2026'),
+      )
+      .toBeVisible()
+    await expect.element(card.getByRole('button', { name: 'Régénérer…' })).toBeVisible()
+    await expect.element(card.getByText('Autorité SEAL')).toBeVisible()
+    await expect
+      .element(card.getByText('Empreinte de la clé qui certifie les comptes de ce serveur'))
+      .toBeVisible()
+    const ca_fprGroup = card.getByRole('group', {
+      name: 'Empreinte de l’Autorité, en blocs de quatre caractères',
+    })
+    await expect.element(ca_fprGroup).toBeVisible()
+    expect(cellsOf(ca_fprGroup)).toBe(blocks(CA_FPR))
+    // ADR 0054 (décision 4) : l'Autorité n'a que ses blocs, sans motif.
+    expect(card.getByRole('img', { name: /^Motif de la clé / }).elements()).toHaveLength(1)
+  })
+
+  it('KEY-52 : « Copier l’empreinte » de « Mes clés » copie les 16 blocs de votre clé', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100)
+    const card = screen.getByRole('region', { name: 'Mes clés' })
+    await expect.element(card.getByRole('img', { name: /^Motif de la clé / })).toBeVisible()
+
+    await card.getByRole('button', { name: 'Copier l’empreinte' }).click()
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(blocks(MY_FPR))
+    writeText.mockRestore()
+  })
+
+  it('KEY-35, ADR 0054 (décision 2) : « Régénérer… » ouvre Dialogue-Cle-Recuperation en variante regenerate, puis relit la date', async () => {
+    let served = RECOVERY_AT
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100, {
+      readVault: () => Promise.resolve(vaultAt(served)),
+    })
+    const card = screen.getByRole('region', { name: 'Mes clés' })
+    await expect.element(card.getByText(/créée le 14 novembre 2026/)).toBeVisible()
+
+    await card.getByRole('button', { name: 'Régénérer…' }).click()
+    const opened = screen.getByRole('dialog', { name: 'Clé de récupération (regenerate)' })
+    await expect.element(opened.getByText('valentin.dupont', { exact: true })).toBeVisible()
+    served = REGENERATED_AT
+    await opened.getByRole('button', { name: 'Fin du dialogue' }).click()
+
+    await expect.element(opened).not.toBeInTheDocument()
+    await expect.element(card.getByText(/créée le 7 décembre 2026/)).toBeVisible()
+  })
+
+  it('KEY-35, AUTH-55 : sans mode sudo, « Confirmez votre identité » s’ouvre ; le mot de passe accepté relance la régénération', async () => {
+    dialog.retries = 0
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100, {
+      reauthenticate: () => Promise.resolve(),
+    })
+    await screen.getByRole('button', { name: 'Régénérer…' }).click()
+
+    await screen.getByRole('button', { name: 'Mode sudo requis' }).click()
+    const reauth = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(reauth).toBeVisible()
+    await reauth.getByLabelText('Mot de passe', { exact: true }).fill('phrase secrète')
+    await reauth.getByRole('button', { name: 'Confirmer' }).click()
+
+    await expect.poll(() => dialog.retries).toBe(1)
+  })
+
+  it('KEY-35, ADR 0054 (décision 18) : annuler « Confirmez votre identité » ferme aussi Dialogue-Cle-Recuperation', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100)
+    await screen.getByRole('button', { name: 'Régénérer…' }).click()
+    const opened = screen.getByRole('dialog', { name: 'Clé de récupération (regenerate)' })
+    await opened.getByRole('button', { name: 'Mode sudo requis' }).click()
+    const reauth = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(reauth).toBeVisible()
+
+    await reauth.getByRole('button', { name: 'Annuler' }).click()
+
+    await expect.element(reauth).not.toBeInTheDocument()
+    await expect.element(opened).not.toBeInTheDocument()
+  })
+
+  it('KEY-35, échec fermé : sans date de clé de récupération lue, la ligne ne l’invente pas', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100, {
+      readVault: () => Promise.reject(new Error('réseau')),
+    })
+    const card = screen.getByRole('region', { name: 'Mes clés' })
+
+    await expect
+      .element(card.getByText('Restaure vos clés sur un nouvel appareil', { exact: true }))
+      .toBeVisible()
+  })
+
+  it('ACC-03, ADR 0054 (décision 5), Parametres-Telephone : motif de 40 px dans la carte du profil, Sécurité dans la liste, puis sa sous-page', async () => {
+    const { router, screen } = await renderAt('/parametres', 390, 844)
+
+    const profile = screen.getByRole('img', { name: /^Motif de la clé 94DF…43DE$/ })
+    await expect.element(profile).toBeVisible()
+    expect(profile.element().getBoundingClientRect().width).toBe(40)
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect.element(list.getByText('Clés', { exact: true })).toBeVisible()
+    await list.getByRole('link', { name: /Sécurité/ }).click()
+
+    expect(router.state.location.search).toBe('?section=securite')
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Sécurité' })).toBeVisible()
+    await expect.element(screen.getByRole('heading', { level: 2, name: 'Mes clés' })).toBeVisible()
+    await screen.getByRole('link', { name: 'Paramètres' }).click()
+    await expect.element(list.getByRole('link', { name: /Sécurité/ })).toBeVisible()
   })
 })

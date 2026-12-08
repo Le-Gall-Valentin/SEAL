@@ -29,6 +29,8 @@ public enum SecurityEventType {
     IDENTITY_KEY_RESET,
     /** SEC-20 : sous-clé de chiffrement publiée (KEY-05), avec son ekId. */
     SUBKEY_PUBLISHED,
+    /** SEC-20 : clé de récupération régénérée (KEY-35, rotation de clé), avec la version du coffre écrit. */
+    RECOVERY_KEY_REGENERATED,
     /** SEC-20 : compte lié à un fournisseur OAuth (AUTH-31), avec le fournisseur. */
     OAUTH_LINKED,
     /** FRD-02, ADR 0037 (point 5) : invitation créée, avec l'identifiant interne du destinataire et de l'invitation. */

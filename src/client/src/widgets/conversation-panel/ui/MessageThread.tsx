@@ -19,6 +19,7 @@ interface MessageThreadProps {
   readonly pendingKeys: ReadonlyMap<string, Uint8Array>
   /** KEY-51 : accepte la clé montrée par un message `key_changed`. */
   readonly onAccept: (senderId: string, shownIkPublic: Uint8Array) => Promise<boolean>
+  readonly onCompare: (userId: string) => void
   readonly variant: 'large' | 'medium' | 'small'
 }
 
@@ -42,6 +43,7 @@ export function MessageThread({
   receipts,
   pendingKeys,
   onAccept,
+  onCompare,
   variant,
 }: MessageThreadProps) {
   const t = useMessages(conversationPanelMessages)
@@ -123,6 +125,7 @@ export function MessageThread({
               receipts={receipts}
               lastKeyChange={lastKeyChange}
               onAccept={onAccept}
+              onCompare={onCompare}
               variant={variant}
             />
           ),

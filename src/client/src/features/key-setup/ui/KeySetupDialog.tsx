@@ -22,8 +22,11 @@ type KeySetupDialogProps = {
 } & (
   | { readonly variant?: 'setup' }
   | {
-      /** KEY-34, ADR 0036 : nouvelle identité qui remplace l'ancienne, en mode sudo. */
-      readonly variant: 'reset'
+      /**
+       * En mode sudo : nouvelle identité qui remplace l'ancienne (KEY-34, ADR 0036), ou nouvelle clé de récupération
+       * pour le trousseau de l'appareil (KEY-35, ADR 0054 décision 2).
+       */
+      readonly variant: 'reset' | 'regenerate'
       /** 403 REAUTH_REQUIRED : l'écran ouvre la ré-authentification, puis appelle retry (ADR 0035). */
       readonly onReauthRequired: (retry: () => void) => void
     }
@@ -42,28 +45,92 @@ const PRIMARY = `h-11 rounded-[10px] bg-accent px-4 font-sans text-[14.5px] font
 
 /**
  * KEY-02, KEY-30 : Dialogue-Cle-Recuperation, en deux étapes, sur le fond seul (ADR 0029) ; à la première connexion,
- * ou à la réinitialisation de l'identité (KEY-34, ADR 0036 point 3), avec les mêmes textes.
+ * à la réinitialisation de l'identité (KEY-34, ADR 0036 point 3) ou à la régénération de la clé (KEY-35, ADR 0054
+ * décision 2), avec les mêmes textes. La régénération s'ouvre en fenêtre modale au-dessus de Paramètres, avec
+ * « Annuler » (décision 18).
  */
 export function KeySetupDialog(props: KeySetupDialogProps) {
   const { owner, onDone } = props
   const setup = useKeySetup(
     owner,
     onDone,
-    props.variant === 'reset' ? { onReauthRequired: props.onReauthRequired } : undefined,
+    props.variant === 'reset' || props.variant === 'regenerate'
+      ? { action: props.variant, onReauthRequired: props.onReauthRequired }
+      : undefined,
   )
   const titleId = useId()
   const textId = useId()
-  if (!setup.ready) {
+  // KEY-35, ADR 0054 (décision 18) : la régénération s'ouvre au-dessus de Paramètres, en vraie fenêtre modale, et
+  // s'annule tant que rien n'a pu être écrit.
+  const regenerated = props.variant === 'regenerate'
+  // ADR 0054 (décision 21) : la régénération attend un autre onglet dans sa propre fenêtre ; les autres parcours
+  // reçoivent leur écran d'attente.
+  if (!setup.ready && !(regenerated && setup.waiting)) {
     return setup.waiting ? (props.waiting ?? null) : null
   }
+  const cancelable = regenerated && setup.cancelable
+  const cancel = cancelable ? <CancelButton onClick={setup.cancel} /> : null
   return (
-    <Dialog labelledBy={titleId} describedBy={textId} stepKey={setup.step}>
-      {setup.step === 1 ? (
-        <ShowStep setup={setup} titleId={titleId} textId={textId} />
+    <Dialog
+      labelledBy={titleId}
+      describedBy={textId}
+      stepKey={setup.ready ? setup.step : 0}
+      modal={
+        regenerated
+          ? {
+              onCancel: () => {
+                if (cancelable) {
+                  setup.cancel()
+                }
+              },
+            }
+          : undefined
+      }
+    >
+      {!setup.ready ? (
+        <WaitingStep titleId={titleId} textId={textId} cancel={cancel} />
+      ) : setup.step === 1 ? (
+        <ShowStep setup={setup} titleId={titleId} textId={textId} cancel={cancel} />
       ) : (
-        <VerifyStep setup={setup} titleId={titleId} textId={textId} />
+        <VerifyStep
+          setup={setup}
+          titleId={titleId}
+          textId={textId}
+          regenerated={regenerated}
+          cancel={cancel}
+        />
       )}
     </Dialog>
+  )
+}
+
+/** « Annuler », à gauche du pied (ADR 0054, décision 18). */
+function CancelButton({ onClick }: { readonly onClick: () => void }) {
+  const t = useMessages(keySetupMessages)
+  return (
+    <div className="mr-auto">
+      <SecondaryButton onClick={onClick}>{t('cancel')}</SecondaryButton>
+    </div>
+  )
+}
+
+/** ADR 0054 (décision 21) : un autre onglet tient le verrou des clés ; rien n'est encore généré. */
+function WaitingStep({ titleId, textId, cancel }: Omit<StepProps, 'setup'>) {
+  const t = useMessages(keySetupMessages)
+  return (
+    <>
+      <header className={HEADER}>
+        <h2 id={titleId} className={TITLE}>
+          {t('showTitle')}
+        </h2>
+      </header>
+      <div className={BODY}>
+        <p id={textId} role="status" className={TEXT}>
+          {t('waitingOther')}
+        </p>
+      </div>
+      <footer className={FOOTER}>{cancel}</footer>
+    </>
   )
 }
 
@@ -71,9 +138,11 @@ interface StepProps {
   readonly setup: KeySetup
   readonly titleId: string
   readonly textId: string
+  /** « Annuler » de la régénération, ou null. */
+  readonly cancel: ReactNode
 }
 
-function ShowStep({ setup, titleId, textId }: StepProps) {
+function ShowStep({ setup, titleId, textId, cancel }: StepProps) {
   const t = useMessages(keySetupMessages)
   return (
     <>
@@ -150,6 +219,7 @@ function ShowStep({ setup, titleId, textId }: StepProps) {
         </div>
       </div>
       <footer className={FOOTER}>
+        {cancel}
         <button type="button" onClick={setup.verify} className={PRIMARY}>
           {t('noted')}
         </button>
@@ -158,7 +228,13 @@ function ShowStep({ setup, titleId, textId }: StepProps) {
   )
 }
 
-function VerifyStep({ setup, titleId, textId }: StepProps) {
+function VerifyStep({
+  setup,
+  titleId,
+  textId,
+  regenerated,
+  cancel,
+}: StepProps & { readonly regenerated: boolean }) {
   const t = useMessages(keySetupMessages)
   const firstInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -220,7 +296,14 @@ function VerifyStep({ setup, titleId, textId }: StepProps) {
           )}
         </div>
         {setup.confirmed && setup.failure === null && (
-          <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">{t('savedText')}</p>
+          <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">
+            {/* KEY-35, ADR 0054 (décision 11) : après une régénération, les autres appareils demanderont la clé. */}
+            {[
+              t('savedText'),
+              t('regenerateLater'),
+              ...(regenerated ? [t('otherDevices')] : []),
+            ].join(' ')}
+          </p>
         )}
         {setup.failure?.kind === 'network' && <Alert variant="error">{t('saveFailed')}</Alert>}
         {setup.failure?.kind === 'rate-limited' && (
@@ -229,6 +312,7 @@ function VerifyStep({ setup, titleId, textId }: StepProps) {
         {setup.failure?.kind === 'unexpected' && <FailureAlert failure={{ kind: 'unexpected' }} />}
       </div>
       <footer className={FOOTER}>
+        {cancel}
         <SecondaryButton onClick={setup.showKey}>{t('review')}</SecondaryButton>
         <button
           type="submit"

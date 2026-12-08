@@ -1,5 +1,6 @@
 import type { ContactRegistry } from '@/entities/contact/@x/message'
 import { type KeyStore, type ServedGroupOp, verifyGroupOpFrom } from '@/shared/crypto'
+import { equalBytes } from '@/shared/lib'
 import type { RecordedCertificate } from '../api/IMessagesApi'
 import { splitRevocation } from './openerSupport'
 import { earliestRevocation } from './receptionRules'
@@ -19,10 +20,6 @@ export interface GroupTrustDeps {
 
 /** `trusted` ; `key_changed` : clé de l'acteur autre que celle du registre (KEY-51) ; `untrusted` : refusée. */
 export type GroupOpTrust = 'trusted' | 'key_changed' | 'untrusted'
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((byte, index) => byte === right[index])
-}
 
 /**
  * GRP-12, ADR 0051 (décision 8), ADR 0052 (décision 2) : une opération est crue si son certificat est signé par
@@ -63,7 +60,9 @@ export async function trustedGroupOp(
     // ADR 0052 (décision 2) : une ancienne identité de soi n'a signé qu'avant l'identité actuelle (`createdAt`, tiré
     // sur l'appareil) ; la chaîne ne laisse pas `at` reculer, le serveur ne la date donc pas librement.
     const former = revokedAt !== null && op.at < keyring.createdAt
-    return sameBytes(signer.ikPublic, keyring.identityPublicKey) || former ? 'trusted' : 'untrusted'
+    return equalBytes(signer.ikPublic, keyring.identityPublicKey) || former
+      ? 'trusted'
+      : 'untrusted'
   }
   if (revokedAt === null) {
     return (await deps.contacts.observe(actor, signer)) === 'changed' ? 'key_changed' : 'trusted'

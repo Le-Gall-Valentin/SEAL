@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
@@ -8,10 +8,14 @@ function Harness({
   closable = true,
   tall = false,
   danger = false,
+  icon,
+  closeButton,
 }: {
   readonly closable?: boolean
   readonly tall?: boolean
   readonly danger?: boolean
+  readonly icon?: ReactNode
+  readonly closeButton?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [closed, setClosed] = useState(0)
@@ -39,6 +43,8 @@ function Harness({
         eyebrow="Étape 1 sur 2"
         subtitle="Cette action est protégée."
         danger={danger}
+        icon={icon}
+        closeButton={closeButton}
       >
         <form
           onSubmit={(event) => {
@@ -148,6 +154,26 @@ describe('ACC-01, ACC-02, ADR 0035 (point 1) : fenêtre modale des paramètres',
     const plain = dialog.element().querySelector<HTMLElement>(':scope > div')
     expect(plain?.querySelector(':scope > span[aria-hidden="true"]')).toBeNull()
     expect(getComputedStyle(plain ?? document.body).paddingTop).toBe('20px')
+  })
+
+  it('KEY-42, ADR 0054 (décision 1) : Dialogue-Effacer-Cles : son pictogramme à la place du triangle, sans « Fermer »', async () => {
+    const screen = await render(
+      <Harness danger icon={<svg data-testid="cle" />} closeButton={false} />,
+    )
+    await screen.getByRole('button', { name: 'Ouvrir' }).click()
+
+    const alert = screen.getByRole('alertdialog', { name: 'Changer de courriel' })
+    await expect.element(alert).toBeVisible()
+    const icon = alert.element().querySelector(':scope > div > span[aria-hidden="true"]')
+    expect(icon?.querySelector('[data-testid="cle"]')).not.toBeNull()
+    expect(icon?.querySelectorAll('svg')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Fermer' }).query()).toBeNull()
+    // Sans « Fermer », le titre se centre sur le pictogramme de 44 px : 10 px au-dessus, au lieu de 2.
+    const heading = alert.element().querySelector<HTMLElement>('h2')?.parentElement
+    expect(getComputedStyle(heading ?? document.body).paddingTop).toBe('10px')
+    // Échap et « Annuler » ferment toujours.
+    await userEvent.keyboard('{Escape}')
+    await expect.element(screen.getByText('Fermetures : 1')).toBeVisible()
   })
 
   it('ADR 0024 (point 11), ADR 0036 : sous 360 px, le triangle décoratif s’efface pour que le titre tienne', async () => {

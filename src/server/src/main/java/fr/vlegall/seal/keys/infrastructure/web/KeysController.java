@@ -7,11 +7,13 @@ import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.keys.application.port.in.CreateChallengeUseCase;
 import fr.vlegall.seal.keys.application.port.in.PublishIdentityUseCase;
 import fr.vlegall.seal.keys.application.port.in.PublishSubkeyUseCase;
+import fr.vlegall.seal.keys.application.port.in.RegenerateRecoveryKeyUseCase;
 import fr.vlegall.seal.keys.application.port.in.ResetIdentityUseCase;
 import fr.vlegall.seal.keys.application.port.in.SaveVaultUseCase;
 import fr.vlegall.seal.keys.application.port.in.VaultQuery;
 import fr.vlegall.seal.keys.domain.model.IdentityPublication;
 import fr.vlegall.seal.keys.domain.model.IdentityReset;
+import fr.vlegall.seal.keys.domain.model.RecoveryKeyRegeneration;
 import fr.vlegall.seal.keys.domain.model.SubkeyPublication;
 import fr.vlegall.seal.keys.infrastructure.web.dto.CertificateView;
 import fr.vlegall.seal.keys.infrastructure.web.dto.ChallengeView;
@@ -34,7 +36,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Clés du compte de la session (KEY-03 à KEY-05, KEY-32, KEY-34), réservées à la session complète dans
+ * Clés du compte de la session (KEY-03 à KEY-05, KEY-32, KEY-34, KEY-35), réservées à la session complète dans
  * {@code SecurityConfig}.
  * Aucun identifiant de compte dans l'URL ni dans le corps : chaque route ne touche que les clés de l'appelant (A01).
  */
@@ -48,6 +50,7 @@ public class KeysController {
     private final VaultQuery vaults;
     private final SaveVaultUseCase vaultSaver;
     private final ResetIdentityUseCase resets;
+    private final RegenerateRecoveryKeyUseCase recoveryKeys;
     private final RateLimiter limiter;
 
     public KeysController(
@@ -57,6 +60,7 @@ public class KeysController {
             VaultQuery vaults,
             SaveVaultUseCase vaultSaver,
             ResetIdentityUseCase resets,
+            RegenerateRecoveryKeyUseCase recoveryKeys,
             RateLimiter limiter) {
         this.challenges = challenges;
         this.identities = identities;
@@ -64,6 +68,7 @@ public class KeysController {
         this.vaults = vaults;
         this.vaultSaver = vaultSaver;
         this.resets = resets;
+        this.recoveryKeys = recoveryKeys;
         this.limiter = limiter;
     }
 
@@ -158,6 +163,22 @@ public class KeysController {
     public void saveVault(@CurrentUser UserId user, @Valid @RequestBody VaultRequest body) {
         if (!vaultSaver.save(user, body.toVault())) {
             throw new SealException(ErrorCode.VAULT_VERSION_CONFLICT);
+        }
+    }
+
+    /**
+     * KEY-35, ADR 0054 (décision 2) : 204 ; le mode sudo est vérifié par le handler (SEC-03), 403
+     * {@code REAUTH_REQUIRED} ; 404 {@code KEY_NOT_FOUND} sans coffre, 409 {@code VAULT_VERSION_CONFLICT} si la version
+     * ne suit pas l'enregistrée.
+     */
+    @PutMapping("/vault/recovery")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void regenerateRecoveryKey(@CurrentUser UserId user, @Valid @RequestBody VaultRequest body) {
+        switch (recoveryKeys.regenerate(user, body.toVault())) {
+            case RecoveryKeyRegeneration.Regenerated regenerated -> {}
+            case RecoveryKeyRegeneration.NoVault none -> throw new SealException(ErrorCode.KEY_NOT_FOUND);
+            case RecoveryKeyRegeneration.VaultConflict conflict ->
+                throw new SealException(ErrorCode.VAULT_VERSION_CONFLICT);
         }
     }
 }

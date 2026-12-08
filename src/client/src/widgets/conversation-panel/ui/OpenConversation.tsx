@@ -22,6 +22,7 @@ import {
 } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
+import { useObservedContactKey } from '@/features/verify-key'
 import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useMountedActivityGate } from '@/shared/lib'
@@ -35,6 +36,8 @@ interface OpenConversationProps {
   readonly conversation: Conversation
   readonly title: string
   readonly variant: 'large' | 'medium' | 'small'
+  /** KEY-52 : ouvre la comparaison des empreintes d'un membre (ADR 0054, décision 6). */
+  readonly onCompare: (userId: string) => void
 }
 
 /**
@@ -62,7 +65,13 @@ function targetOf(conversation: Conversation, journal: GroupVerdict): SendTarget
  * jugé (CNV-08). Des périodes d'appartenance à relire font relire la vue, sous la garde d'activité (ADR 0046,
  * décision 10). Remonté à chaque conversation : rien ne passe de l'une à l'autre (KEY-41).
  */
-export function OpenConversation({ me, conversation, title, variant }: OpenConversationProps) {
+export function OpenConversation({
+  me,
+  conversation,
+  title,
+  variant,
+  onCompare,
+}: OpenConversationProps) {
   const t = useMessages(conversationPanelMessages)
   const client = useQueryClient()
   const gate = useMountedActivityGate()
@@ -123,6 +132,8 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
+  // KEY-52, ADR 0054 (décisions 13 et 20) : la clé du contact d'une directe, relue et vérifiée dès l'ouverture.
+  useObservedContactKey(me, conversation.type === 'DIRECT' ? counterpart?.userId : undefined)
   const placeholder =
     conversation.type === 'GROUP'
       ? t('composeGroup', { name: isolate(title) })
@@ -130,9 +141,23 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
   return (
     <>
       {journal.state === 'compromised' && <GroupIntegrityAlert />}
-      {[...changedKeys.keys()].map((userId) => (
-        <KeyChangeAlert key={userId} name={memberFirstName(conversation, userId) ?? ''} />
-      ))}
+      {[...changedKeys.keys()].map((userId) => {
+        const name = memberFirstName(conversation, userId)
+        return (
+          <KeyChangeAlert
+            key={userId}
+            name={name ?? ''}
+            // ADR 0052 décision 3 : un acteur du journal parti n'a plus de fiche à comparer ici.
+            onCompare={
+              name === undefined
+                ? undefined
+                : () => {
+                    onCompare(userId)
+                  }
+            }
+          />
+        )
+      })}
       <MessageThread
         me={me}
         conversation={conversation}
@@ -141,6 +166,7 @@ export function OpenConversation({ me, conversation, title, variant }: OpenConve
         receipts={receipts}
         pendingKeys={changedKeys}
         onAccept={accept}
+        onCompare={onCompare}
         variant={variant}
       />
       <Composer

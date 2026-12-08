@@ -1,7 +1,7 @@
 import { defineMessages } from '@/shared/i18n'
 
 // Dialogue-Cle-Recuperation, mot pour mot ; états absents de la maquette : ADR 0029, points 5 et 7. Pas de « Copier »
-// (ADR 0029, point 1). Texte sous la clé confirmée au futur, sans Paramètres jusqu'à KEY-35 (ADR 0029, point 9).
+// (ADR 0029, point 1). Texte sous la clé confirmée au futur, avec Paramètres depuis KEY-35 (ADR 0029, point 9).
 export const keySetupMessages = defineMessages({
   fr: {
     step: 'Étape {current} sur 2',
@@ -21,7 +21,16 @@ export const keySetupMessages = defineMessages({
     wrongGroup: 'Ce groupe ne correspond pas à votre clé.',
     confirmed: 'Clé confirmée.',
     savedText: 'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire.',
+    // KEY-35, ADR 0029 (point 9) : la phrase sur Paramètres revient avec la régénération (ADR 0054).
+    regenerateLater:
+      'Vous pourrez régénérer cette clé dans Paramètres › Sécurité ; l’ancienne cessera alors de fonctionner.',
+    // KEY-35, ADR 0054 (décision 11) : variante de régénération.
+    otherDevices: 'Vos autres appareils vous demanderont la nouvelle clé.',
     review: 'Revoir la clé',
+    // KEY-35, ADR 0054 (décision 18) : variante de régénération, texte validé par Valentin, absent de la maquette.
+    cancel: 'Annuler',
+    // KEY-35, ADR 0054 (décision 21) : attente d'un autre onglet, texte validé par Valentin, absent de la maquette.
+    waitingOther: 'Vos clés sont en cours de modification dans un autre onglet.',
     finish: 'Terminer',
     saveFailed: 'Vos clés n’ont pas pu être sauvegardées. Vérifiez votre réseau puis réessayez.',
     fileTitle: 'SEAL — clé de récupération',

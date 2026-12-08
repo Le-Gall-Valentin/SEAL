@@ -26,6 +26,8 @@ function state(overrides: Partial<KeySetup> = {}): KeySetup {
     finish: vi.fn(),
     saving: false,
     failure: null,
+    cancelable: false,
+    cancel: vi.fn(),
     ...overrides,
   }
 }
@@ -117,7 +119,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
       .not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('KEY-30, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur, et « Terminer » lance la sauvegarde', async () => {
+  it('KEY-30, KEY-35, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur avec la régénération, et « Terminer » lance la sauvegarde', async () => {
     const setup = state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true })
     const screen = await renderWith(setup)
 
@@ -125,14 +127,36 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
     await expect
       .element(
         screen.getByText(
-          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire.',
+          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire. Vous pourrez régénérer cette clé dans Paramètres › Sécurité ; l’ancienne cessera alors de fonctionner.',
           { exact: true },
         ),
       )
       .toBeVisible()
-    expect(screen.getByText(/Paramètres/).query()).toBeNull()
     await screen.getByRole('button', { name: 'Terminer' }).click()
     expect(setup.finish).toHaveBeenCalledOnce()
+  })
+
+  it('KEY-35, ADR 0054 (décision 11) : en variante « regenerate », la clé confirmée annonce que les autres appareils la demanderont', async () => {
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true }),
+    )
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+
+    await expect
+      .element(
+        screen.getByText(
+          'Votre trousseau sera sauvegardé chiffré sur le serveur, qui ne pourra pas le lire. Vous pourrez régénérer cette clé dans Paramètres › Sécurité ; l’ancienne cessera alors de fonctionner. Vos autres appareils vous demanderont la nouvelle clé.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible()
   })
 
   it('ADR 0029, points 5 et 9 : un échec réseau s’annonce, sans le texte de sauvegarde, et « Terminer » reste disponible ; en cours, il est inactif', async () => {
@@ -210,8 +234,38 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     )
     await render(<KeySetupDialog owner={OWNER} onDone={onDone} />)
 
-    expect(vi.mocked(useKeySetup).mock.calls.at(0)).toEqual([OWNER, onDone, { onReauthRequired }])
+    expect(vi.mocked(useKeySetup).mock.calls.at(0)).toEqual([
+      OWNER,
+      onDone,
+      { action: 'reset', onReauthRequired },
+    ])
     expect(vi.mocked(useKeySetup).mock.calls.at(-1)).toEqual([OWNER, onDone, undefined])
+  })
+
+  it('KEY-35, ADR 0054 : en variante « regenerate », le modèle régénère la clé et reçoit le même relais', async () => {
+    const onDone = vi.fn()
+    const onReauthRequired = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(state())
+
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={onDone}
+        variant="regenerate"
+        onReauthRequired={onReauthRequired}
+      />,
+    )
+
+    expect(vi.mocked(useKeySetup).mock.calls.at(-1)).toEqual([
+      OWNER,
+      onDone,
+      { action: 'regenerate', onReauthRequired },
+    ])
+    // Dialogue-Cle-Recuperation, mot pour mot : les mêmes deux étapes qu'à la première connexion.
+    await expect
+      .element(screen.getByRole('heading', { name: 'Votre clé de récupération' }))
+      .toBeVisible()
+    await expect.element(screen.getByText('Étape 1 sur 2')).toBeVisible()
   })
 
   it('ADR 0029 (point 13), ADR 0036 : tant qu’un autre onglet tient le verrou, l’écran d’attente fourni ; sinon rien', async () => {
@@ -247,5 +301,96 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(
       screen.getByText('Vos clés n’ont pas pu être sauvegardées.', { exact: false }).query(),
     ).toBeNull()
+  })
+
+  it('KEY-35, ADR 0054 (décision 21) : en variante « regenerate », l’attente d’un autre onglet s’affiche en fenêtre modale, avec « Annuler » et Échap', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ ready: false, waiting: true, cancelable: true, cancel }),
+    )
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+
+    await expect
+      .element(dialog)
+      .toHaveAccessibleDescription('Vos clés sont en cours de modification dans un autre onglet.')
+    expect(dialog.element().matches(':modal')).toBe(true)
+    expect(screen.getByRole('list').query()).toBeNull()
+    await dialog.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('KEY-35, ADR 0054 (décision 18) : en variante « regenerate », vraie fenêtre modale ; « Annuler » aux deux étapes, et Échap', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: true, cancel }))
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element()).toBeInstanceOf(HTMLDialogElement)
+    expect(dialog.element().matches(':modal')).toBe(true)
+
+    await dialog.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    expect(cancel).toHaveBeenCalledTimes(2)
+
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true, cancelable: true, cancel }),
+    )
+    await screen.rerender(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(3)
+  })
+
+  it('ADR 0054 (décision 18) : sans issue sûre (« Annuler » non offert), ni bouton ni Échap ne ferment', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: false, cancel }))
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    await expect.element(screen.getByRole('dialog')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(cancel).not.toHaveBeenCalled()
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('dialog')).toBeVisible()
+  })
+
+  it('ADR 0029 : à la première connexion, la fenêtre reste seule sur le fond, sans « Annuler »', async () => {
+    const screen = await renderWith(state())
+
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element()).not.toBeInstanceOf(HTMLDialogElement)
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
   })
 })

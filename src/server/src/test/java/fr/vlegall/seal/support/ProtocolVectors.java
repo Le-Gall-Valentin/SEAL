@@ -65,6 +65,11 @@ public final class ProtocolVectors {
         return read("group-ops.json");
     }
 
+    /** vectors/fingerprint.json : empreinte de la clé d'identité (PROTOCOL.md, section 4.6 ; KEY-52). */
+    public static ProtocolVectors fingerprint() {
+        return read("fingerprint.json");
+    }
+
     private static ProtocolVectors read(String file) {
         try {
             return new ProtocolVectors(

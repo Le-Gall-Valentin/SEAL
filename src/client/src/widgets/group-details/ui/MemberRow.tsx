@@ -1,6 +1,8 @@
 import { initialsOf } from '@/entities/account'
+import type { ContactKey } from '@/entities/contact'
 import type { Member } from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
+import { Empreinte, useFingerprint } from '@/entities/key'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Avatar } from '@/shared/ui'
@@ -8,15 +10,24 @@ import { groupDetailsMessages } from '../i18n'
 import { PersonMinusIcon } from './icons'
 import { Tag } from './parts'
 
+const KEY_STATE = {
+  verified: { text: 'keyVerified', color: 'text-accent-text' },
+  unverified: { text: 'keyUnverified', color: 'text-ink-3' },
+  changed: { text: 'keyChanged', color: 'text-warning' },
+} as const
+
 /**
  * GRP-04 : un membre d'un groupe (Conv-Ordinateur, Conv-Tablette) : « Vous », « Admin », « Pas dans vos amis », et
- * « Retirer » pour l'administrateur. Empreinte et état de la clé attendent le lot 5 (ADR 0041, point 7).
+ * « Retirer » pour l'administrateur. KEY-52, ADR 0054 (décision 7) : le motif de 30 px de sa clé et son état, en
+ * lecture seule ; la vérification se fait dans le panneau de sécurité, ouvert depuis la directe ou depuis la pastille
+ * « Clé modifiée » du groupe (décision 14). Sans clé vue, ni motif ni état.
  */
 export function MemberRow({
   member,
   isMe,
   friend,
   onRemove,
+  identity,
 }: {
   readonly member: Member
   readonly isMe: boolean
@@ -24,8 +35,13 @@ export function MemberRow({
   readonly friend: boolean
   /** Absent : l'appelant ne peut pas le retirer (GRP-03). */
   readonly onRemove: (() => void) | undefined
+  /** La clé du membre vue par l'appareil ; la vôtre, sans état. */
+  readonly identity:
+    (Pick<ContactKey, 'ikPublic'> & { readonly status?: ContactKey['status'] }) | undefined
 }) {
   const t = useMessages(groupDetailsMessages)
+  const fingerprint = useFingerprint(identity?.ikPublic)
+  const state = identity?.status === undefined ? undefined : KEY_STATE[identity.status]
   return (
     <li className="flex items-center gap-3 border-b border-line py-2.25">
       <Avatar initials={initialsOf(member.displayName)} tint={tintOf(member.userId)} size={36} />
@@ -38,7 +54,11 @@ export function MemberRow({
           {!isMe && !friend && <Tag>{t('notFriend')}</Tag>}
         </span>
         <span className="truncate font-mono text-[12px] text-ink-3">@{member.username}</span>
+        {state !== undefined && (
+          <span className={`text-[12px] ${state.color}`}>{t(state.text)}</span>
+        )}
       </div>
+      {fingerprint !== undefined && <Empreinte fingerprint={fingerprint} size={30} />}
       {onRemove && (
         <button
           type="button"

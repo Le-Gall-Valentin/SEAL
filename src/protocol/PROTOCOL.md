@@ -285,6 +285,21 @@ ses empreintes :
 python3 -m pip install --require-hashes -r tools/requirements.txt
 ```
 
+### 4.6 Empreinte de la clé d'identité (KEY-52, ADR 0054)
+
+```
+fp = SHA-256(struct("SEAL-fpr-v1", bytes(ikPublic)))   // ikPublic : 32 octets, Ed25519
+```
+
+L'empreinte s'affiche en 64 caractères hexadécimaux majuscules, en 16 blocs de 4, police monospace ; le motif 4×4
+en dérive comme le décrit le CDC (KEY-52, étape 3) et n'aide qu'à repérer un changement : seule l'empreinte complète
+fait foi. Une clé d'une autre longueur n'a pas d'empreinte. Le client (`identityFingerprint`), le serveur
+(`Fingerprints.of`) et le générateur la calculent par l'encodeur canonique. L'empreinte de l'Autorité (4.1) est
+autre : SHA-256 de la clé brute, sans structure.
+
+`vectors/fingerprint.json` donne, pour trois clés (l'IK et la CA de `identity.json`, puis l'autre clé), les octets
+canoniques et l'empreinte attendue, et une clé de 31 octets que toute implémentation DOIT refuser.
+
 ## 5. Coffre de clés (KEY-30 à KEY-33, ADR 0027)
 
 Le trousseau est sauvegardé chiffré sur le serveur, qui ne peut pas le lire (CDC, section 6.4). La clé de coffre
@@ -356,8 +371,9 @@ sans la clé de récupération : le client déchiffre le blob avec la VDK de son
 et le rechiffre avec la même VDK, sous l'AAD de la version suivante (`vaultVersion + 1`) et avec un `nonceB` neuf.
 `salt`, `nonceK` et `wrappedVdk` ne changent pas ; seules la régénération de RK (KEY-35) et la réinitialisation (5.6)
 les renouvellent. Le trousseau relu DOIT contenir toutes les sous-clés du trousseau de l'appareil : une version plus
-ancienne, resservie, en perdrait. Le serveur n'accepte que la version qui suit l'enregistrée (409
-`VAULT_VERSION_CONFLICT` sinon).
+ancienne, resservie, en perdrait. Le serveur n'accepte que la version qui suit l'enregistrée, et à partir de la
+version 2 que si `salt`, `nonceK` et `wrappedVdk` sont ceux du coffre enregistré (409 `VAULT_VERSION_CONFLICT` sinon,
+ADR 0054 décision 15) : changer la clé de récupération passe par la route de 5.7, sous sudo.
 
 **Sous-clé jamais publiée (ADR 0029, point 11).** Quand la sous-clé la plus récente a plus de 4 minutes, la reprise
 la redate au lieu d'en ajouter une, si elle est tenue pour jamais publiée : `GET /api/v1/users/{moi}/keys` ne la sert
@@ -395,6 +411,27 @@ Le trousseau n'est enregistré sur l'appareil qu'une fois la réinitialisation a
 en relisant `GET /api/v1/users/{moi}/keys`, dont le certificat porte alors la nouvelle IK. L'ancienne RK n'ouvre plus
 le coffre ; les messages chiffrés pour les anciennes sous-clés deviennent illisibles, et les correspondants voient une
 nouvelle IK (KEY-51). Les formats ne changent pas : aucun vecteur nouveau.
+
+### 5.7 Régénération de la clé de récupération (KEY-35, ADR 0054)
+
+En mode sudo, le client tire une nouvelle RK et une nouvelle VDK, rechiffre le trousseau de l'appareil avec la
+nouvelle VDK comme en 5.3, sous l'AAD de la version qui suit celle du coffre enregistré (`vaultVersion + 1`), puis
+protège la nouvelle VDK par la nouvelle RK (`salt`, `nonceK`, `wrappedVdk` et `nonceB` neufs). Il envoie ce coffre par
+`PUT /api/v1/keys/vault/recovery`, même corps que `PUT /keys/vault` : 204, 403 `REAUTH_REQUIRED` hors du mode sudo,
+404 `KEY_NOT_FOUND` sans coffre, 409 `VAULT_VERSION_CONFLICT` si la version ne suit pas. L'ancienne RK n'ouvre plus le
+coffre ; l'identité et les sous-clés ne changent pas.
+
+Les autres appareils du compte gardent l'ancienne VDK, qui n'ouvre plus le coffre servi : au premier besoin de le
+relire (rotation des sous-clés, 5.5), l'appareil le constate et redemande la clé de récupération ; la nouvelle RK
+rouvre le coffre et le trousseau de l'appareil est remplacé (ADR 0054, décision 11). Seul un blob que la VDK de
+l'appareil ne déchiffre plus mène là ; un coffre qui se déchiffre mais perd une sous-clé est un rejeu (5.3), refusé
+comme tel. Le trousseau de l'appareil n'est remplacé que par un trousseau de même IK qui contient toutes ses sous-clés
+(décision 16) : un serveur qui resservirait un ancien coffre ne peut pas, par ce chemin, faire perdre de sous-clé. L'appareil qui régénère n'adopte
+la nouvelle VDK qu'une fois le coffre écrit ; interrompu entre les deux, il suit le même chemin.
+
+`GET /api/v1/keys/vault` rend aussi `recoveryKeyCreatedAt` (ISO 8601), date de la clé de récupération : le serveur la
+pose à la création du coffre, à la réinitialisation (5.6) et par cette route ; la version suivante de 5.5 la garde.
+Les formats ne changent pas : aucun vecteur nouveau.
 
 ## 6. Messages (CDC 7 ; KEY-20, QA-02 à QA-04, ADR 0030)
 

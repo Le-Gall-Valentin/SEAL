@@ -6,7 +6,7 @@ import {
   type ServedUserKeys,
   SubkeyUnavailableError,
 } from '@/shared/crypto'
-import { observeKeyChange } from './keyChange'
+import { observeKeyChange } from './observeServedKey'
 
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
 const SERVED = { certificate: {}, subkeys: [] } as unknown as ServedUserKeys
@@ -14,6 +14,7 @@ const CHOSEN: ChosenSubkey = {
   recipientId: BOB,
   certSerial: new Uint8Array(16).fill(1),
   ikPublic: new Uint8Array(32).fill(2),
+  notBefore: 0,
   ekId: new Uint8Array(16),
   ekPublic: new Uint8Array(32),
 }
@@ -28,12 +29,13 @@ function registry() {
       compare: () => Promise.resolve('known'),
       compareHistoric: () => Promise.resolve('known'),
       accept: () => Promise.resolve(false),
+      markVerified: () => Promise.resolve(false),
       sendBlocked: () => Promise.resolve(false),
     } satisfies ContactRegistry,
   }
 }
 
-describe('widgets/app-shell : clé changée d’un contact (KEY-51)', () => {
+describe('features/verify-key : clé servie d’un contact, inscrite au registre (KEY-51, ADR 0054 décision 13)', () => {
   it('KEY-51 : la clé relue et vérifiée est inscrite au registre, pour que l’alerte précède l’envoi', async () => {
     const { observe, contacts } = registry()
 
@@ -51,6 +53,7 @@ describe('widgets/app-shell : clé changée d’un contact (KEY-51)', () => {
     expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
       certSerial: CHOSEN.certSerial,
       ikPublic: CHOSEN.ikPublic,
+      notBefore: CHOSEN.notBefore,
     })
   })
 

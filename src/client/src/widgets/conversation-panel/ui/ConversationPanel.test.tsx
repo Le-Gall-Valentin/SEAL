@@ -45,10 +45,16 @@ const fake = vi.hoisted(() => {
     accepts: [] as [string, Uint8Array][],
     pointer: [] as [unknown, number | null][],
     pendingKeys: new Map<string, Uint8Array>(),
+    contactKeys: new Map<
+      string,
+      { status: 'verified' | 'unverified' | 'changed'; ikPublic: Uint8Array }
+    >(),
+    compares: [] as string[],
     pendingAsked: [] as string[][],
     receipts: new Map<string, 'delivered' | 'read'>(),
     journal,
     receiptSender: [] as unknown[][],
+    observed: [] as [string, string | undefined][],
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -103,12 +109,20 @@ vi.mock('@/features/accept-key-change', async (original) => ({
     return Promise.resolve(true)
   },
 }))
+vi.mock('@/features/verify-key', async (original) => ({
+  ...(await original<typeof import('@/features/verify-key')>()),
+  useObservedContactKey: (owner: string, contactId: string | undefined) => {
+    fake.observed.push([owner, contactId])
+  },
+}))
 vi.mock('@/entities/contact', async (original) => ({
   ...(await original<typeof import('@/entities/contact')>()),
   usePendingKeyChanges: (_owner: string, userIds: readonly string[]) => {
     fake.pendingAsked.push([...userIds])
     return fake.pendingKeys
   },
+  useContactKeys: (_owner: string, userIds: readonly string[]) =>
+    new Map([...fake.contactKeys].filter(([userId]) => userIds.includes(userId))),
 }))
 vi.mock('@/entities/conversation', async (original) => ({
   ...(await original<typeof import('@/entities/conversation')>()),
@@ -207,9 +221,11 @@ function providers({ children }: { children: ReactNode }) {
 function Panel({
   conversation,
   variant = 'large',
+  securityOpen = false,
 }: {
   readonly conversation: Conversation | null
   readonly variant?: 'large' | 'medium' | 'small'
+  readonly securityOpen?: boolean
 }) {
   return (
     <ConversationPanel
@@ -218,6 +234,10 @@ function Panel({
       variant={variant}
       infoOpen={false}
       onToggleInfo={noop}
+      securityOpen={securityOpen}
+      onCompare={(userId) => {
+        fake.compares.push(userId)
+      }}
       onBack={noop}
       onNew={noop}
     />
@@ -266,6 +286,9 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.accepts.length = 0
     fake.pointer.length = 0
     fake.pendingKeys = new Map()
+    fake.contactKeys = new Map()
+    fake.compares.length = 0
+    fake.observed.length = 0
     fake.journal = VERIFIED
     clock.shift = 0
     await page.viewport(1280, 800)
@@ -287,6 +310,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         variant="large"
         infoOpen={false}
         onToggleInfo={noop}
+        securityOpen={false}
+        onCompare={noop}
         onBack={noop}
         onNew={noop}
       />,
@@ -308,6 +333,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         variant="large"
         infoOpen
         onToggleInfo={onToggleInfo}
+        securityOpen={false}
+        onCompare={noop}
         onBack={noop}
         onNew={noop}
       />,
@@ -346,6 +373,15 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect
       .element(screen.getByRole('textbox', { name: /Écrire dans .*Équipe 8INF138.*…/ }))
       .toBeVisible()
+  })
+
+  it('KEY-52, ADR 0054 (décision 13) : une directe fait lire la clé de son contact dès l’ouverture ; un groupe, non', async () => {
+    await show(DIRECT)
+    expect(fake.observed.at(-1)).toEqual([ME, 'u2'])
+
+    fake.observed.length = 0
+    await show(GROUP)
+    expect(fake.observed.at(-1)).toEqual([ME, undefined])
   })
 
   it('CNV-05, maquette Conv-Telephone-Fil : en directe, « Écrire à Mathis… »', async () => {
@@ -530,9 +566,101 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     const alert = screen.getByRole('alert')
     await expect.element(alert).toBeVisible()
     expect(alert.element().textContent.replace(/[\u2068\u2069]/g, '')).toBe(
-      'Camille a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',
+      'Camille a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.Comparer les empreintes',
     )
-    await expect.element(screen.getByText('Comparer les empreintes')).not.toBeInTheDocument()
+    await alert.getByRole('button', { name: 'Comparer les empreintes' }).click()
+    expect(fake.compares).toEqual(['u1'])
+  })
+
+  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » du message à la clé modifiée ouvre la comparaison', async () => {
+    const shown = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({ messages: [view(1, 'u2', 'Bonjour', 'key_changed', { signerIkPublic: shown })] }),
+    )
+    fake.pendingKeys = new Map([['u2', shown]])
+    const { screen } = await show(DIRECT)
+
+    await expect.element(screen.getByText('Bonjour')).toBeVisible()
+    await screen.getByRole('log').getByRole('button', { name: 'Comparer les empreintes' }).click()
+
+    expect(fake.compares).toEqual(['u2'])
+    expect(fake.accepts).toEqual([])
+  })
+
+  it.each([
+    ['unverified', 'Clé non vérifiée', 'Clé de ⁨Mathis⁩ non vérifiée — comparer les empreintes'],
+    ['verified', 'Clé vérifiée', 'Clé de ⁨Mathis⁩ vérifiée — comparer les empreintes'],
+    ['changed', 'Clé modifiée', 'Clé de ⁨Mathis⁩ modifiée — comparer les empreintes'],
+  ] as const)(
+    'KEY-52, maquettes Conv-Telephone-Fil et Securite-Ordinateur : la pastille de clé d’une directe (%s)',
+    async (status, text, label) => {
+      fake.contactKeys = new Map([['u2', { status, ikPublic: new Uint8Array(32).fill(4) }]])
+      const { screen } = await show(DIRECT)
+
+      const pill = screen.getByRole('button', { name: label })
+      await expect.element(pill).toHaveTextContent(text)
+      await expect.element(pill).toHaveAttribute('aria-expanded', 'false')
+      await pill.click()
+
+      expect(fake.compares).toEqual(['u2'])
+    },
+  )
+
+  it('KEY-52 : la pastille d’une directe montre le motif de 16 px de la clé, sauf modifiée', async () => {
+    fake.contactKeys = new Map([
+      ['u2', { status: 'unverified', ikPublic: new Uint8Array(32).fill(4) }],
+    ])
+    const { screen } = await show(DIRECT)
+
+    const pill = screen.getByRole('button', { name: /non vérifiée/ })
+    await expect.element(pill.getByRole('img', { name: /^Motif de la clé / })).toBeVisible()
+  })
+
+  it('KEY-52 : panneau ouvert, la pastille l’annonce (aria-expanded)', async () => {
+    fake.contactKeys = new Map([
+      ['u2', { status: 'verified', ikPublic: new Uint8Array(32).fill(4) }],
+    ])
+    const screen = await render(<Panel conversation={DIRECT} securityOpen />, {
+      wrapper: providers,
+    })
+
+    await expect
+      .element(screen.getByRole('button', { name: /comparer les empreintes/ }))
+      .toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('KEY-52, échec fermé : sans clé connue du contact, aucune pastille', async () => {
+    const { screen } = await show(DIRECT)
+
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Mathis Bouchard' }))
+      .toBeVisible()
+    expect(screen.getByRole('button', { name: /comparer les empreintes/ }).query()).toBeNull()
+  })
+
+  it('KEY-52, maquette Conv-Ordinateur : en groupe, « Clé modifiée » pour un membre dont la clé attend, sinon rien', async () => {
+    fake.contactKeys = new Map([
+      ['u2', { status: 'verified', ikPublic: new Uint8Array(32).fill(4) }],
+      ['u3', { status: 'changed', ikPublic: new Uint8Array(32).fill(5) }],
+    ])
+    const { screen } = await show(GROUP)
+
+    const pill = screen.getByRole('button', {
+      name: 'Clé de ⁨Inès⁩ modifiée — comparer les empreintes',
+    })
+    await expect.element(pill).toHaveTextContent('Clé modifiée')
+    await pill.click()
+    expect(fake.compares).toEqual(['u3'])
+  })
+
+  it('KEY-52 : un groupe sans clé modifiée n’a pas de pastille', async () => {
+    fake.contactKeys = new Map([
+      ['u2', { status: 'unverified', ikPublic: new Uint8Array(32).fill(4) }],
+    ])
+    const { screen } = await show(GROUP)
+
+    await expect.element(screen.getByRole('button', { name: 'Infos du groupe' })).toBeVisible()
+    expect(screen.getByRole('button', { name: /comparer les empreintes/ }).query()).toBeNull()
   })
 
   it('CNV-08 : le pointeur avance jusqu’au dernier message jugé, pas au-delà d’un message en attente', async () => {
@@ -794,6 +922,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         variant="small"
         infoOpen={false}
         onToggleInfo={noop}
+        securityOpen={false}
+        onCompare={noop}
         onBack={onBack}
         onNew={noop}
       />,
@@ -827,6 +957,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
         variant="large"
         infoOpen={false}
         onToggleInfo={noop}
+        securityOpen={false}
+        onCompare={noop}
         onBack={noop}
         onNew={onNew}
       />,

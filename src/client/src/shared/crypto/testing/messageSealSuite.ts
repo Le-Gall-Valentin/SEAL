@@ -212,6 +212,7 @@ export function describeMessageSeal(envelope: Json, parties: MessageParties, eng
         recipientId: bob.recipientId,
         certSerial: Uint8Array.from(bob.certSerial),
         ikPublic: Uint8Array.from(bob.ikPublic),
+        notBefore: 0,
         ekId: Uint8Array.from(bob.ekId),
         ekPublic: Uint8Array.from(bob.ekPublic),
       }

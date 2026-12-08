@@ -1,11 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
-import type { KeyStore } from '@/shared/crypto'
+import { generateRecoveryKey, type KeyStore, type RecoveryKey } from '@/shared/crypto'
 import { ClockProvider, withLock } from '@/shared/lib'
 import { KeysApiProvider } from './keysApiPort'
+import { completeKeys } from './completeKeys'
 import { KEYS_LOCK, recheckKeys, useKeyStatus } from './keyStatus'
+import { regenerateRecovery } from './regenerateRecovery'
+import { restoreKeys } from './restoreKeys'
 import { KeyStoreProvider } from './keyStorePort'
 import { fakeKeysServer, type FakeKeysServer } from './testing/fakeKeysServer'
 import {
@@ -20,11 +23,15 @@ import {
 const NOW = VECTOR_SUBKEY_CREATED_AT + 60_000
 
 /** Un onglet : son propre cache de requêtes, le serveur et l'appareil partagés. */
-async function renderStatus(server: FakeKeysServer, store: KeyStore) {
+async function renderStatus(
+  server: FakeKeysServer,
+  store: KeyStore,
+  now: () => number = () => NOW,
+) {
   const client = new QueryClient()
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <ClockProvider clock={{ now: () => NOW }}>
+      <ClockProvider clock={{ now }}>
         <KeysApiProvider api={server}>
           <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
         </KeysApiProvider>
@@ -145,5 +152,194 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
       .getQueryCache()
       .find({ queryKey: ['keyring', VECTOR_OWNER.userId, 'recheck'] })
     expect(marker?.options.gcTime).toBe(Number.POSITIVE_INFINITY)
+  })
+})
+
+describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 0054, décision 10)', () => {
+  const DAY_MS = 86_400_000
+
+  /** Clés publiées à NOW, puis l'horloge commune du serveur et de l'appareil avancée à `later`. */
+  async function publishedThen(later: number) {
+    let now = NOW
+    const clock = () => now
+    const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
+    server.vault = VECTOR_VAULT
+    const store = await pinnedStore()
+    await store.saveKeyring(await vectorKeyring())
+    await completeKeys({ api: server, store, owner: VECTOR_OWNER, clock: { now: clock } })
+    now = later
+    server.calls.length = 0
+    return { server, store, clock }
+  }
+
+  it('KEY-21 : des clés prêtes depuis 30 jours publient une sous-clé neuve en arrière-plan', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS)
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect.poll(() => result.current.status).toBe('ready')
+    await expect.poll(() => server.subkeys.length).toBe(2)
+    expect(server.vault?.vaultVersion).toBe(2)
+    await unmount()
+  })
+
+  it('KEY-21, A10, ADR 0054 (décision 12) : une rotation en arrière-plan qui échoue laisse les clés prêtes, puis se réessaie', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS)
+    server.fail('readOwnKeys', 'before')
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect.poll(() => server.calls[0]).toBe('readOwnKeys')
+    expect(result.current.status).toBe('ready')
+    expect(result.current.failed).toBe(false)
+    await expect.poll(() => server.subkeys.length, { timeout: 5_000 }).toBe(2)
+    expect(result.current.status).toBe('ready')
+    await unmount()
+  })
+
+  it('KEY-21, ADR 0054 (décision 12) : sans sous-clé encore valide (46 jours), la rotation se fait avant « ready »', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS)
+    const published: number[] = []
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect
+      .poll(() => {
+        if (result.current.status === 'ready') {
+          published.push(server.subkeys.length)
+        }
+        return result.current.status
+      })
+      .toBe('ready')
+    expect(published[0]).toBe(2)
+    await unmount()
+  })
+
+  it('KEY-21, A10, ADR 0054 (décision 12) : sans sous-clé encore valide, une rotation qui échoue ne rend pas « ready » : « failed »', async () => {
+    const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS)
+    server.fail('readOwnKeys', 'before')
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect.poll(() => result.current.failed).toBe(true)
+    expect(result.current.status).toBeUndefined()
+    expect(server.subkeys).toHaveLength(1)
+    await unmount()
+  })
+})
+
+describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () => {
+  const DAY_MS = 86_400_000
+
+  /** Deux appareils prêts sur le même compte ; l'autre régénère la clé de récupération (nouvelle VDK). */
+  async function regeneratedElsewhere(
+    later: number,
+    recoveryKey: RecoveryKey = generateRecoveryKey(),
+  ) {
+    let now = NOW
+    const clock = () => now
+    const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
+    server.vault = VECTOR_VAULT
+    const here = await pinnedStore()
+    await here.saveKeyring(await vectorKeyring())
+    await completeKeys({ api: server, store: here, owner: VECTOR_OWNER, clock: { now: clock } })
+    const elsewhere = await pinnedStore()
+    await elsewhere.saveKeyring(await vectorKeyring())
+    const context = { api: server, store: elsewhere, owner: VECTOR_OWNER, clock: { now: clock } }
+    await completeKeys(context)
+    await regenerateRecovery(context, recoveryKey)
+    now = later
+    server.calls.length = 0
+    return { server, here, clock }
+  }
+
+  it('KEY-35, ADR 0054 (décision 11) : la rotation ne relit plus le coffre par la VDK de cet appareil → « stale »', async () => {
+    const { server, here, clock } = await regeneratedElsewhere(
+      VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS,
+    )
+
+    const { result, unmount } = await renderStatus(server, here, clock)
+
+    await expect.poll(() => result.current.status).toBe('stale')
+    expect(server.subkeys).toHaveLength(1)
+    await unmount()
+  })
+
+  it('KEY-35, ADR 0054 (décisions 11 et 12) : sans sous-clé valide et avec une VDK périmée, le statut est « stale » d’emblée', async () => {
+    const { server, here, clock } = await regeneratedElsewhere(
+      VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS,
+    )
+
+    const { result, unmount } = await renderStatus(server, here, clock)
+
+    await expect.poll(() => result.current.status).toBe('stale')
+    await unmount()
+  })
+})
+
+describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisions 16 et 17)', () => {
+  const DAY_MS = 86_400_000
+
+  it('KEY-35, ADR 0054 (décision 17) : un retour du focus garde « stale » ; la restauration le lève et relance la rotation', async () => {
+    let now = NOW
+    const clock = () => now
+    const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
+    server.vault = VECTOR_VAULT
+    const here = await pinnedStore()
+    await here.saveKeyring(await vectorKeyring())
+    await completeKeys({ api: server, store: here, owner: VECTOR_OWNER, clock: { now: clock } })
+    const elsewhere = await pinnedStore()
+    await elsewhere.saveKeyring(await vectorKeyring())
+    const context = { api: server, store: elsewhere, owner: VECTOR_OWNER, clock: { now: clock } }
+    await completeKeys(context)
+    const recoveryKey = generateRecoveryKey()
+    await regenerateRecovery(context, recoveryKey)
+    now = VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS
+    const { result, unmount } = await renderStatus(server, here, clock)
+    await expect.poll(() => result.current.status).toBe('stale')
+
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(result.current.status).toBe('stale')
+    focusManager.setFocused(undefined)
+
+    await restoreKeys(
+      { api: server, store: here, owner: VECTOR_OWNER, clock: { now: clock } },
+      recoveryKey,
+    )
+    result.current.reread()
+    await expect.poll(() => result.current.status).toBe('ready')
+    await expect.poll(() => server.subkeys.length).toBe(2)
+    await unmount()
+  })
+
+  it('PROTOCOL.md 5.3, ADR 0054 (décision 16) : un ancien coffre rejoué, qui perd une sous-clé, ne donne pas « stale »', async () => {
+    let now = NOW
+    const clock = () => now
+    const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
+    server.vault = VECTOR_VAULT
+    const store = await pinnedStore()
+    await store.saveKeyring(await vectorKeyring())
+    await completeKeys({ api: server, store, owner: VECTOR_OWNER, clock: { now: clock } })
+    now = VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS
+    const first = await renderStatus(server, store, clock)
+    await expect.poll(() => server.subkeys.length).toBe(2)
+    await first.unmount()
+    // Le serveur resert la version 1 du coffre et tait les sous-clés : la rotation, due, perdrait la plus récente.
+    server.vault = VECTOR_VAULT
+    server.subkeys = []
+    now = VECTOR_SUBKEY_CREATED_AT + 60 * DAY_MS
+    server.calls.length = 0
+
+    const { result, unmount } = await renderStatus(server, store, clock)
+
+    await expect
+      .poll(() => server.calls.filter((call) => call === 'readVault').length)
+      .toBeGreaterThan(0)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(result.current.status).toBe('ready')
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    await unmount()
   })
 })

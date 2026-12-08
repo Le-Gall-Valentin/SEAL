@@ -4,6 +4,7 @@ import { createKeyring, generateKeyring, keyringSecrets } from './keyring'
 import { deleteDB, openDB } from 'idb'
 import {
   type ContactEntry,
+  eraseKeyStore,
   type KeyStore,
   KeyStoreBlockedError,
   openKeyStore,
@@ -224,12 +225,14 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
     userId: OTHER_ID,
     certSerial: new Uint8Array(16).fill(3),
     ikPublic: new Uint8Array(32).fill(4),
+    notBefore: 1_764_300_000_000,
     firstSeenAt: 1_764_400_000_000,
     verifiedAt: null,
     formerIkPublics: [new Uint8Array(32).fill(8)],
     pending: {
       certSerial: new Uint8Array(16).fill(5),
       ikPublic: new Uint8Array(32).fill(6),
+      notBefore: 1_764_300_100_000,
       seenAt: 1_764_400_100_000,
     },
   }
@@ -283,9 +286,12 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
           seenAt: 1_764_400_100_000,
           certSerial: new Uint8Array(16).fill(5),
           ikPublic: new Uint8Array(33),
+          notBefore: 1_764_300_100_000,
         },
       },
     ],
+    ['une date de certificat négative', { ...entry, notBefore: -1 }],
+    ['une date de certificat non entière', { ...entry, notBefore: 1.5 }],
     ['un identifiant en majuscules', { ...entry, userId: OTHER_ID.toUpperCase() }],
     ['un compte en majuscules', { ...entry, ownerId: USER_ID.toUpperCase() }],
     ['une ancienne clé de 31 octets', { ...entry, formerIkPublics: [new Uint8Array(31)] }],
@@ -294,6 +300,35 @@ describe('KEY-50, ADR 0043 point 11, ADR 0047 décision 9 : registre des contact
 
     await expect(store.updateContact(bad.ownerId, bad.userId, () => bad)).rejects.toThrow(TypeError)
     await expect(store.loadContact(bad.ownerId, bad.userId)).resolves.toBeUndefined()
+  })
+
+  it('ADR 0054 (décision 9) : une entrée enregistrée sans notBefore se relit avec 0, la sienne et celle de l’attente', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    // Une entrée d'avant la PR 3 du lot 5 : ni la clé acceptée ni l'attente n'ont de notBefore.
+    const legacyPending = {
+      certSerial: new Uint8Array(16).fill(5),
+      ikPublic: new Uint8Array(32).fill(6),
+      seenAt: 1_764_400_100_000,
+    }
+    const legacyEntry = {
+      ownerId: USER_ID,
+      userId: OTHER_ID,
+      certSerial: entry.certSerial,
+      ikPublic: entry.ikPublic,
+      firstSeenAt: entry.firstSeenAt,
+      verifiedAt: null,
+      formerIkPublics: entry.formerIkPublics,
+    }
+    const raw = await openDB(name)
+    await raw.put('contacts', { ...legacyEntry, pending: legacyPending })
+    raw.close()
+
+    await expect(store.loadContact(USER_ID, OTHER_ID)).resolves.toEqual({
+      ...entry,
+      notBefore: 0,
+      pending: { ...legacyPending, notBefore: 0 },
+    })
   })
 
   it('ADR 0043 point 11 : une base de version 1 passe en version 3 sans perdre son autorité épinglée', async () => {
@@ -395,5 +430,68 @@ describe('A10, ADR 0053 : montée de version de la base', () => {
     await expect(openKeyStore(name)).rejects.toBeInstanceOf(KeyStoreBlockedError)
     old.close()
     await deleteDB(name)
+  })
+})
+
+describe('KEY-42, ADR 0054 (décision 1) : effacer les clés de cet appareil', () => {
+  async function exists(name: string): Promise<boolean> {
+    return (await indexedDB.databases()).some((database) => database.name === name)
+  }
+
+  it('KEY-42 : toute la base est supprimée : trousseau, Autorité épinglée, registre, têtes des journaux', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    const generated = await generateKeyring(USER_ID, generateRecoveryKey(), Date.now())
+    await store.saveKeyring(generated.keyring)
+    await pinAuthority(store, new Uint8Array(32).fill(7))
+    await store.updateContact(USER_ID, OTHER_ID, () => ({
+      ownerId: USER_ID,
+      userId: OTHER_ID,
+      certSerial: new Uint8Array(16).fill(3),
+      ikPublic: new Uint8Array(32).fill(4),
+      notBefore: 1_764_300_000_000,
+      firstSeenAt: 1_764_400_000_000,
+      verifiedAt: null,
+      formerIkPublics: [],
+      pending: null,
+    }))
+
+    await eraseKeyStore(store)
+
+    expect(await exists(name)).toBe(false)
+    const reopened = await freshStore(name)
+    await expect(reopened.loadKeyring(USER_ID)).resolves.toBeUndefined()
+    await expect(reopened.loadAuthority()).resolves.toBeUndefined()
+    await expect(reopened.loadContact(USER_ID, OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-42 : la connexion de cet onglet est fermée ; un second effacement est sans effet', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+
+    await eraseKeyStore(store)
+    await eraseKeyStore(store)
+
+    expect(await exists(name)).toBe(false)
+    await expect(store.loadKeyring(USER_ID)).rejects.toThrow()
+  })
+
+  it('ADR 0054 (décision 19) : retenue par un onglet qui ne cède pas, la suppression le signale, attend, puis se fait à sa fermeture', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    // Un onglet ancien : une connexion qui ne se ferme pas à la demande.
+    const old = await openDB(name)
+    const blocked = vi.fn()
+    let done = false
+
+    const erasing = eraseKeyStore(store, blocked).then(() => {
+      done = true
+    })
+    await expect.poll(() => blocked.mock.calls.length).toBe(1)
+    expect(done).toBe(false)
+    old.close()
+    await erasing
+
+    expect(await exists(name)).toBe(false)
   })
 })

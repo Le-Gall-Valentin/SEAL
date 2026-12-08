@@ -91,6 +91,9 @@ function KeyGateFor({ owner }: { readonly owner: KeyOwner }) {
       return <KeySetupDialog owner={owner} onDone={keys.reread} waiting={<KeysWaitingPage />} />
     case 'restore':
       return <RestoreKeysPage owner={owner} onRestored={keys.reread} />
+    case 'stale':
+      // KEY-35, ADR 0054 (décision 11) : la clé de récupération a changé ailleurs ; la nouvelle rouvre le coffre.
+      return <RestoreKeysPage owner={owner} onRestored={keys.reread} stale />
     case 'foreign':
       return <IdentityChangedPage />
   }

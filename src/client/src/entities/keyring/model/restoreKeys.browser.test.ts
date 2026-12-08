@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { generateRecoveryKey, parseRecoveryKey } from '@/shared/crypto'
+import {
+  generateRecoveryKey,
+  parseRecoveryKey,
+  reopenVault,
+  VaultOpenError,
+  vaultFromWire,
+} from '@/shared/crypto'
+import { regenerateRecovery } from './regenerateRecovery'
 import { InvalidVaultError, restoreKeys, WrongRecoveryKeyError } from './restoreKeys'
 import { fakeKeysServer } from './testing/fakeKeysServer'
 import {
@@ -9,6 +16,7 @@ import {
   VECTOR_OWNER,
   VECTOR_SUBKEY_CREATED_AT,
   VECTOR_VAULT,
+  vectorKeyring,
   vectorRecoveryKeyText,
 } from './testing/keyVectors'
 
@@ -115,13 +123,75 @@ describe('KEY-33 : restauration du trousseau sur un nouvel appareil (Restauratio
     ).toBeInstanceOf(InvalidVaultError)
   })
 
-  it('ADR 0029 : un trousseau déjà restauré par un autre onglet est gardé, sans relire le coffre', async () => {
+  it('ADR 0029, ADR 0054 (décision 11) : un trousseau restauré par un autre onglet, dont la VDK ouvre le coffre, est gardé', async () => {
     const { server, context } = await scenario()
     await restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))
     server.calls.length = 0
 
+    // Une autre clé serait refusée si le coffre se rouvrait par elle : le trousseau présent est gardé tel quel.
     await restoreKeys(context, generateRecoveryKey())
 
-    expect(server.calls).toEqual([])
+    expect(server.calls).toEqual(['readVault'])
+  })
+
+  it('KEY-35, ADR 0054 (décision 11) : un trousseau dont la VDK n’ouvre plus le coffre est remplacé par celui que rouvre la nouvelle clé', async () => {
+    const { server, store, context } = await scenario()
+    await restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))
+    const elsewhere = await pinnedStore()
+    await elsewhere.saveKeyring(await vectorKeyring())
+    const recoveryKey = generateRecoveryKey()
+    await regenerateRecovery({ ...context, store: elsewhere }, recoveryKey)
+    const stale = await store.loadKeyring(VECTOR_OWNER.userId)
+    if (stale === undefined || server.vault === undefined) {
+      throw new Error('scénario incomplet')
+    }
+    await expect(reopenVault(stale, vaultFromWire(server.vault))).rejects.toBeInstanceOf(
+      VaultOpenError,
+    )
+
+    await restoreKeys(context, recoveryKey)
+
+    const restored = await store.loadKeyring(VECTOR_OWNER.userId)
+    if (restored === undefined) {
+      throw new Error('trousseau perdu')
+    }
+    expect(restored.identityPublicKey).toEqual(stale.identityPublicKey)
+    await expect(reopenVault(restored, vaultFromWire(server.vault))).resolves.toBeDefined()
+  })
+
+  it('KEY-33, ADR 0054 (décision 11) : sur un trousseau périmé, une autre clé est refusée et le trousseau reste', async () => {
+    const { server, store, context } = await scenario()
+    await restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))
+    const elsewhere = await pinnedStore()
+    await elsewhere.saveKeyring(await vectorKeyring())
+    await regenerateRecovery({ ...context, store: elsewhere }, generateRecoveryKey())
+    server.calls.length = 0
+
+    expect(await failed(restoreKeys(context, generateRecoveryKey()))).toBeInstanceOf(
+      WrongRecoveryKeyError,
+    )
+    const kept = await store.loadKeyring(VECTOR_OWNER.userId)
+    if (kept === undefined || server.vault === undefined) {
+      throw new Error('trousseau perdu')
+    }
+    await expect(reopenVault(kept, vaultFromWire(server.vault))).rejects.toBeInstanceOf(
+      VaultOpenError,
+    )
+  })
+
+  it('PROTOCOL.md 5.3, ADR 0054 (décision 16) : un trousseau présent n’est pas remplacé par un ancien coffre qui perd ses sous-clés', async () => {
+    const { server, store, context } = await scenario()
+    server.vault = VECTOR_NEXT_VAULT
+    server.subkeys = [SECOND_SUBKEY]
+    await restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    // Serveur compromis : la version 1, sans la seconde sous-clé, et aucune sous-clé servie.
+    server.vault = VECTOR_VAULT
+    server.subkeys = []
+
+    expect(
+      await failed(restoreKeys(context, parseRecoveryKey(vectorRecoveryKeyText()))),
+    ).toBeInstanceOf(InvalidVaultError)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
   })
 })

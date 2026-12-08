@@ -35,7 +35,11 @@ const recorded: RecordedCertificate = {
   revokedAt: null,
 }
 
-const signer: ObservedKey = { certSerial: new Uint8Array(16), ikPublic: new Uint8Array(32).fill(7) }
+const signer: ObservedKey = {
+  certSerial: new Uint8Array(16),
+  ikPublic: new Uint8Array(32).fill(7),
+  notBefore: 0,
+}
 
 function deps(changes: {
   readonly verdict?: 'first' | 'known' | 'changed'

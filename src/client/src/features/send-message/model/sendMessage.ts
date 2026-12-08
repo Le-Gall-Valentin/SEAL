@@ -114,6 +114,7 @@ async function prepare(deps: SendDeps, target: SendTarget, fresh: boolean): Prom
       await deps.contacts.observe(memberId, {
         certSerial: chosen.certSerial,
         ikPublic: chosen.ikPublic,
+        notBefore: chosen.notBefore,
       })
       if (await deps.contacts.sendBlocked(memberId)) {
         return { ok: false, reason: 'key_change_unaccepted', userId: memberId }

@@ -19,6 +19,10 @@ interface ModalDialogProps {
    * bouton d'envoi en --danger) ; cadre de Dialogue-2FA sinon, sous-titre en --ink-3 (ADR 0035, ADR 0036 point 3).
    */
   readonly danger?: boolean
+  /** Pictogramme de la variante danger, à la place du triangle : la clé de Dialogue-Effacer-Cles (KEY-42). */
+  readonly icon?: ReactNode
+  /** Faux : pas de « Fermer » dans l'en-tête (Dialogue-Effacer-Cles) ; « Annuler » et Échap ferment toujours. */
+  readonly closeButton?: boolean
   /** Identifiant du texte qui décrit la fenêtre. */
   readonly describedBy?: string | undefined
   /** 528 px au lieu de 500 : Nouvelle-Conversation, qui loge le sélecteur d'amis. */
@@ -45,6 +49,8 @@ export function ModalDialog({
   eyebrow,
   subtitle,
   danger = false,
+  icon,
+  closeButton = true,
   describedBy,
   wide = false,
   sheet = false,
@@ -88,8 +94,11 @@ export function ModalDialog({
           <div
             className={`flex items-start pr-5 pl-6 ${danger ? 'gap-3.5 pt-5.5 pb-3.5' : 'gap-3 pt-5 pb-3'}`}
           >
-            {danger && <DangerIcon />}
-            <div className={`flex min-w-0 flex-1 flex-col gap-1 ${danger ? 'pt-0.5' : 'pt-1'}`}>
+            {danger && <DangerIcon icon={icon} />}
+            {/* Sans « Fermer », le titre se centre sur le pictogramme de 44 px (Dialogue-Effacer-Cles). */}
+            <div
+              className={`flex min-w-0 flex-1 flex-col gap-1 ${!closeButton ? 'pt-2.5' : danger ? 'pt-0.5' : 'pt-1'}`}
+            >
               {eyebrow !== undefined && (
                 <span className="text-[12px] font-semibold tracking-[0.08em] text-ink-3 uppercase">
                   {eyebrow}
@@ -111,15 +120,17 @@ export function ModalDialog({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              aria-label={t('close')}
-              disabled={!closable}
-              className="grid size-11 flex-none place-items-center rounded-[10px] bg-transparent text-ink-2 disabled:opacity-55"
-              onClick={onClose}
-            >
-              <CrossIcon />
-            </button>
+            {closeButton && (
+              <button
+                type="button"
+                aria-label={t('close')}
+                disabled={!closable}
+                className="grid size-11 flex-none place-items-center rounded-[10px] bg-transparent text-ink-2 disabled:opacity-55"
+                onClick={onClose}
+              >
+                <CrossIcon />
+              </button>
+            )}
           </div>
           {children}
         </DangerContext>
@@ -130,27 +141,30 @@ export function ModalDialog({
 
 /**
  * Triangle d'alerte de Dialogue-Suppression : 44 px, --danger-soft, anneau --danger-line, pictogramme --danger. Décoratif,
- * il s'efface sous 360 px, où le titre n'aurait plus la place de tenir à côté de lui (ADR 0024, point 11).
+ * il s'efface sous 360 px, où le titre n'aurait plus la place de tenir à côté de lui (ADR 0024, point 11). `icon`
+ * remplace le triangle dans le même cadre.
  */
-function DangerIcon() {
+function DangerIcon({ icon }: { readonly icon: ReactNode }) {
   return (
     <span
       aria-hidden="true"
       className="hidden size-11 flex-none place-items-center rounded-xl bg-danger-soft text-danger inset-ring inset-ring-danger-line min-[360px]:grid"
     >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M10.3 4.6a2 2 0 0 1 3.4 0l7.3 12.6a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3z" />
-        <path d="M12 9.5v4.2M12 16.8h.01" />
-      </svg>
+      {icon ?? (
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10.3 4.6a2 2 0 0 1 3.4 0l7.3 12.6a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3z" />
+          <path d="M12 9.5v4.2M12 16.8h.01" />
+        </svg>
+      )}
     </span>
   )
 }

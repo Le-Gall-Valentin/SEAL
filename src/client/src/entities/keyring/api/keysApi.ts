@@ -4,7 +4,10 @@ import { ApiError } from '@/shared/lib'
 import type { IKeysApi, SubkeyBody } from './IKeysApi'
 import { CERTIFICATE, CHALLENGE, OWN_KEYS } from './keySchemas'
 
-/** ADR 0025, point 6 : blob de 16 octets à 32 Kio. */
+/**
+ * ADR 0025, point 6 : blob de 16 octets à 32 Kio. ADR 0054 (décision 3) : date de la clé de récupération, que le serveur
+ * sert à la microseconde ; seules les millisecondes en sont gardées.
+ */
 const VAULT = z.strictObject({
   vaultVersion: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   salt: base64url(32),
@@ -16,6 +19,10 @@ const VAULT = z.strictObject({
     .min(22)
     .max(43_691)
     .regex(/^[A-Za-z0-9_-]+$/),
+  recoveryKeyCreatedAt: z.iso
+    .datetime()
+    .transform((text) => Date.parse(text))
+    .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)),
 })
 
 /** Rend `undefined` pour l'erreur attendue (404 KEY_NOT_FOUND) ; toute autre erreur remonte telle quelle. */
@@ -72,6 +79,17 @@ export const keysApi: IKeysApi = {
   async saveVault(vault) {
     try {
       await requestNoContent('/api/v1/keys/vault', { method: 'PUT', body: vault })
+      return 'saved'
+    } catch (error) {
+      if (isVaultConflict(error)) {
+        return 'conflict'
+      }
+      throw error
+    }
+  },
+  async regenerateRecoveryKey(vault) {
+    try {
+      await requestNoContent('/api/v1/keys/vault/recovery', { method: 'PUT', body: vault })
       return 'saved'
     } catch (error) {
       if (isVaultConflict(error)) {

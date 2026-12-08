@@ -43,11 +43,14 @@ function served(ik: number): ServedUserKeys {
   }
 }
 
+const CERT_NOT_BEFORE = 1_764_300_000_000
+
 function chosen(recipientId: string): ChosenSubkey {
   return {
     recipientId,
     certSerial: new Uint8Array(16),
     ikPublic: new Uint8Array(32).fill(recipientId === ME ? 1 : 2),
+    notBefore: CERT_NOT_BEFORE,
     ekId: new Uint8Array(16),
     ekPublic: new Uint8Array(32),
   }
@@ -66,6 +69,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     compare: () => Promise.resolve('known'),
     compareHistoric: () => Promise.resolve('known'),
     accept: () => Promise.resolve(false),
+    markVerified: () => Promise.resolve(false),
     sendBlocked,
   }
   const deps: SendDeps = {
@@ -230,6 +234,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(observe).toHaveBeenCalledExactlyOnceWith(BOB, {
       certSerial: new Uint8Array(16),
       ikPublic: new Uint8Array(32).fill(2),
+      notBefore: CERT_NOT_BEFORE,
     })
     expect(transmitted).toEqual([])
   })

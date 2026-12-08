@@ -20,6 +20,9 @@ public interface KeyEventPort {
 
     void subkeyPublished(UserId user, byte[] ekId);
 
+    /** KEY-35 : clé de récupération régénérée (rotation de clé), avec la version du coffre écrit. */
+    void recoveryKeyRegenerated(UserId user, long vaultVersion);
+
     /**
      * Preuve de possession ou liaison de sous-clé refusée ({@code INVALID_SIGNATURE}) : signalée avec le compte et la
      * structure, sans aucune valeur reçue.

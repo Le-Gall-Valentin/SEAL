@@ -13,9 +13,11 @@ import { LARGE_SCREEN, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { LoadErrorState } from '@/shared/ui'
 import { ConversationList } from '@/widgets/conversation-list'
 import { ConversationPanel, ConversationPanelSkeleton } from '@/widgets/conversation-panel'
+import { ConversationSecurity } from '@/widgets/conversation-security'
 import { GroupDetails } from '@/widgets/group-details'
 import { NewConversationDialog } from '@/widgets/new-conversation'
 import { conversationsPageMessages } from '../i18n'
+import { useSecurityPanel } from '../model/useSecurityPanel'
 
 /**
  * CNV-04 : écran Conversations (Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Liste, Conv-Telephone-Fil). La
@@ -55,8 +57,15 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
       (opened?.type === 'DIRECT' && counterpartOf(opened, me) === undefined))
   const conversation = selectedId === null || gone ? null : (opened ?? null)
   const loading = selectedId !== null && !gone && conversation === null && failure === null
+  // KEY-52, ADR 0054 (décision 6) : sur ordinateur, le panneau de sécurité prend la place des infos du groupe.
+  const security = useSecurityPanel(conversation?.id)
+  const securityOpen = security.open
   const infoOpen =
-    variant === 'large' ? asideOpen : drawerId !== null && drawerId === conversation?.id
+    variant === 'large'
+      ? asideOpen && !securityOpen
+      : drawerId !== null && drawerId === conversation?.id
+  const compared = conversation?.members.find((shown) => shown.userId === security.userId)
+  const you = conversation?.members.find((shown) => shown.userId === me)
   const showList = variant !== 'small' || selectedId === null || gone
   const showPanel = variant !== 'small' || (selectedId !== null && !gone)
   // Etats : « Vos conversations sont scellées » invite à choisir ; sans conversation, la liste invite déjà à en créer.
@@ -163,7 +172,22 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
                 variant={variant}
                 infoOpen={infoOpen}
                 infoRef={infoButton}
+                securityOpen={securityOpen}
+                securityRef={security.buttonRef}
+                onCompare={(userId) => {
+                  if (security.compare(userId)) {
+                    setDrawerId(null)
+                  }
+                }}
                 onToggleInfo={() => {
+                  // Sur ordinateur, les infos remplacent le panneau de sécurité ouvert à leur place.
+                  if (securityOpen) {
+                    security.dismiss()
+                    if (variant === 'large') {
+                      setAsideOpen(true)
+                      return
+                    }
+                  }
                   if (variant === 'large') {
                     setAsideOpen((open) => !open)
                   } else {
@@ -179,7 +203,17 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
           )}
         </div>
       )}
-      {conversation?.type === 'GROUP' && (variant !== 'large' || asideOpen) && (
+      {conversation !== null && compared !== undefined && you !== undefined && (
+        <ConversationSecurity
+          you={you}
+          contact={compared}
+          direct={conversation.type === 'DIRECT'}
+          variant={variant === 'large' ? 'aside' : 'drawer'}
+          open={securityOpen}
+          onClose={security.close}
+        />
+      )}
+      {conversation?.type === 'GROUP' && (variant !== 'large' || (asideOpen && !securityOpen)) && (
         <GroupDetails
           me={me}
           conversation={conversation}

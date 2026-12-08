@@ -1,0 +1,31 @@
+{
+  "format": "seal-fingerprint-v1",
+  "subject": "Empreinte de la cl\u00e9 d'identit\u00e9 : PROTOCOL.md, section 4.6 (CDC KEY-52, section 6)",
+  "generator": "src/protocol/tools/gen_vectors.py",
+  "valid": [
+    {
+      "name": "IK d'identity.json",
+      "ikPublic": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw",
+      "encoded": "AAAAC1NFQUwtZnByLXYxAAAAID1AF8PoQ4lakrcKp00bfrycmCzPLsSWjMDNVfEq9GYM",
+      "fingerprint": "94DFD5FEA26895E744FAE00344AE405BF7AB0BCFBAED1196E6E25C4F655B43DE"
+    },
+    {
+      "name": "IK de l'Autorit\u00e9 de test",
+      "ikPublic": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+      "encoded": "AAAAC1NFQUwtZnByLXYxAAAAINdamAGCsQq31Uv-08lkBzoO4XLz2qYjJa8CGmj3B1Ea",
+      "fingerprint": "CAB3478DE35E12CADC6CADF809C666077CE9FA91E9AA2436E35CF19C8B5C7684"
+    },
+    {
+      "name": "une autre IK",
+      "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+      "encoded": "AAAAC1NFQUwtZnByLXYxAAAAIPxRzY5iGKGjjaR-0AIw8FgIFu0TujMDrF3rkRVIkIAl",
+      "fingerprint": "101AD499142B13B316E6B7E2885CD9DB6B00A540CB80EDBD1776B35519ADC7AC"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "IK de 31 octets",
+      "ikPublic": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zg"
+    }
+  ]
+}

@@ -120,6 +120,7 @@ describe('GRP-12, ADR 0051 (décision 8) : une opération ne compte qu’avec le
     expect(await verifyGroupOpFrom(store, served, actor)).toEqual({
       certSerial: fromBase64Url(certificate.serial),
       ikPublic: fromBase64Url(certificate.ikPublic),
+      notBefore: certificate.notBefore,
     })
   })
 
