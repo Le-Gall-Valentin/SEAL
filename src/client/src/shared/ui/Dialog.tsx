@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 
 interface DialogProps {
   /** Identifiant du titre de la fenêtre. */
@@ -78,7 +78,9 @@ interface ModalFrameProps {
  */
 function ModalFrame({ labelledBy, describedBy, onCancel, frameRef, children }: ModalFrameProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // WCAG 2.4.3 : fermée avant son retrait du document (nettoyage d'un effet de mise en page), la fenêtre rend le focus
+  // à l'élément qui l'a ouverte ; fermée après, elle le laisserait sur body.
+  useLayoutEffect(() => {
     const element = dialog.current
     if (element !== null && !element.open) {
       element.showModal()
