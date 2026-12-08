@@ -31,6 +31,11 @@ export const PERIODS = [
 
 export interface SetupOptions {
   readonly contacts?: Map<string, ContactEntry>
+  /** Lecture du registre, remplaçable pour la retarder ; par défaut, l'entrée courante de `contacts`. */
+  readonly loadContact?: (
+    userId: string,
+    current: ContactEntry | undefined,
+  ) => Promise<ContactEntry | undefined>
   readonly failingSerial?: string
   readonly missingSerial?: string
   readonly keyring?: Keyring | undefined
@@ -107,7 +112,8 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
     saveKeyring: never,
     loadCertificate: never,
     loadAuthority: () => Promise.resolve(new Uint8Array(32)),
-    loadContact: (_ownerId, userId) => Promise.resolve(contacts.get(userId)),
+    loadContact: (_ownerId, userId) =>
+      options.loadContact?.(userId, contacts.get(userId)) ?? Promise.resolve(contacts.get(userId)),
     updateContact: (_ownerId, userId, change) => {
       const next = change(contacts.get(userId))
       contacts.set(userId, next)

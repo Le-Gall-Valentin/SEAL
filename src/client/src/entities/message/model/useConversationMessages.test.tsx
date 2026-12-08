@@ -177,6 +177,49 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     await expect.poll(() => result.current.thread.messages[0]?.status).toBe('verified')
   })
 
+  it('KEY-51, KEY-52 : un rejugement lancé sur l’ancien registre et fini en dernier n’écrase pas le verdict plus récent', async () => {
+    const known: ContactEntry = {
+      ownerId: ME,
+      userId: BOB,
+      certSerial: new Uint8Array(16).fill(1),
+      ikPublic: new Uint8Array(32).fill(2),
+      notBefore: 0,
+      firstSeenAt: 0,
+      verifiedAt: null,
+      pending: null,
+      formerIkPublics: [],
+    }
+    const contacts = new Map([[BOB, known]])
+    const { promise: released, resolve: release } = Promise.withResolvers<undefined>()
+    const held = { next: false }
+    const { wrapper } = setup([{ items: [item(1)], next: null }], {
+      contacts,
+      // La lecture retenue rend l'état du registre au moment où elle a été faite.
+      loadContact: (_userId, current) => {
+        if (!held.next) {
+          return Promise.resolve(current)
+        }
+        held.next = false
+        return released.then(() => current)
+      },
+    })
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => result.current.messages[0]?.status).toBe('key_changed')
+
+    // Un premier rejugement lit l'ancien registre, mais sa lecture tarde.
+    held.next = true
+    const first = result.current.rejudgeSender(BOB)
+    // L'acceptation écrit le registre ; un second rejugement le lit et finit le premier.
+    contacts.set(BOB, { ...known, ikPublic: BOB_IK, formerIkPublics: [known.ikPublic] })
+    await result.current.rejudgeSender(BOB)
+    await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
+    release(undefined)
+    await first
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(result.current.messages[0]?.status).toBe('verified')
+  })
+
   it('A10 : un message en erreur (certificat illisible) reste pending sans bloquer les suivants', async () => {
     const broken = {
       ...item(1),

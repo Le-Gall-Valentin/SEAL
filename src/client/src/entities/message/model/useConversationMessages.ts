@@ -193,13 +193,25 @@ export function useConversationMessages(
     void refetch()
   }, [refetch])
 
+  // KEY-51 : pour chaque message, le dernier rejugement lancé ; un rejugement plus ancien, fini après lui, a lu un
+  // registre périmé et n'écrit pas son verdict.
+  const generation = useRef({ last: 0, bySeq: new Map<number, number>() })
   // `senderId` absent : tous les émetteurs.
   const rejudge = useCallback(
     async (senderId?: string) => {
+      generation.current.last += 1
+      const mine = generation.current.last
+      const judged = [...entries].filter(
+        ([, entry]) =>
+          entry.signed !== null && (senderId === undefined || entry.signed.senderId === senderId),
+      )
+      for (const [seq] of judged) {
+        generation.current.bySeq.set(seq, mine)
+      }
       const rejudged = new Map<number, OpenedEntry>()
-      for (const [seq, entry] of entries) {
+      for (const [seq, entry] of judged) {
         const signed = entry.signed
-        if (signed !== null && (senderId === undefined || signed.senderId === senderId)) {
+        if (signed !== null) {
           // Lecture seule : l'acceptation a déjà écrit le registre (même règle qu'openEntry).
           rejudged.set(seq, {
             ...entry,
@@ -207,8 +219,9 @@ export function useConversationMessages(
           })
         }
       }
-      setOpened((current) =>
-        current.id === id ? { id, entries: new Map([...current.entries, ...rejudged]) } : current,
+      const current = [...rejudged].filter(([seq]) => generation.current.bySeq.get(seq) === mine)
+      setOpened((opened) =>
+        opened.id === id ? { id, entries: new Map([...opened.entries, ...current]) } : opened,
       )
     },
     [contacts, entries, id],
