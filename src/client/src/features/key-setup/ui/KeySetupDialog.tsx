@@ -60,19 +60,21 @@ export function KeySetupDialog(props: KeySetupDialogProps) {
   )
   const titleId = useId()
   const textId = useId()
-  if (!setup.ready) {
-    return setup.waiting ? (props.waiting ?? null) : null
-  }
   // KEY-35, ADR 0054 (décision 18) : la régénération s'ouvre au-dessus de Paramètres, en vraie fenêtre modale, et
   // s'annule tant que rien n'a pu être écrit.
   const regenerated = props.variant === 'regenerate'
+  // ADR 0054 (décision 21) : la régénération attend un autre onglet dans sa propre fenêtre ; les autres parcours
+  // reçoivent leur écran d'attente.
+  if (!setup.ready && !(regenerated && setup.waiting)) {
+    return setup.waiting ? (props.waiting ?? null) : null
+  }
   const cancelable = regenerated && setup.cancelable
   const cancel = cancelable ? <CancelButton onClick={setup.cancel} /> : null
   return (
     <Dialog
       labelledBy={titleId}
       describedBy={textId}
-      stepKey={setup.step}
+      stepKey={setup.ready ? setup.step : 0}
       modal={
         regenerated
           ? {
@@ -85,7 +87,9 @@ export function KeySetupDialog(props: KeySetupDialogProps) {
           : undefined
       }
     >
-      {setup.step === 1 ? (
+      {!setup.ready ? (
+        <WaitingStep titleId={titleId} textId={textId} cancel={cancel} />
+      ) : setup.step === 1 ? (
         <ShowStep setup={setup} titleId={titleId} textId={textId} cancel={cancel} />
       ) : (
         <VerifyStep
@@ -107,6 +111,26 @@ function CancelButton({ onClick }: { readonly onClick: () => void }) {
     <div className="mr-auto">
       <SecondaryButton onClick={onClick}>{t('cancel')}</SecondaryButton>
     </div>
+  )
+}
+
+/** ADR 0054 (décision 21) : un autre onglet tient le verrou des clés ; rien n'est encore généré. */
+function WaitingStep({ titleId, textId, cancel }: Omit<StepProps, 'setup'>) {
+  const t = useMessages(keySetupMessages)
+  return (
+    <>
+      <header className={HEADER}>
+        <h2 id={titleId} className={TITLE}>
+          {t('showTitle')}
+        </h2>
+      </header>
+      <div className={BODY}>
+        <p id={textId} role="status" className={TEXT}>
+          {t('waitingOther')}
+        </p>
+      </div>
+      <footer className={FOOTER}>{cancel}</footer>
+    </>
   )
 }
 

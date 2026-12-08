@@ -303,6 +303,32 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     ).toBeNull()
   })
 
+  it('KEY-35, ADR 0054 (décision 21) : en variante « regenerate », l’attente d’un autre onglet s’affiche en fenêtre modale, avec « Annuler » et Échap', async () => {
+    const cancel = vi.fn()
+    vi.mocked(useKeySetup).mockReturnValue(
+      state({ ready: false, waiting: true, cancelable: true, cancel }),
+    )
+    const screen = await render(
+      <KeySetupDialog
+        owner={OWNER}
+        onDone={() => undefined}
+        variant="regenerate"
+        onReauthRequired={() => undefined}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
+
+    await expect
+      .element(dialog)
+      .toHaveAccessibleDescription('Vos clés sont en cours de modification dans un autre onglet.')
+    expect(dialog.element().matches(':modal')).toBe(true)
+    expect(screen.getByRole('list').query()).toBeNull()
+    await dialog.getByRole('button', { name: 'Annuler' }).click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
   it('KEY-35, ADR 0054 (décision 18) : en variante « regenerate », vraie fenêtre modale ; « Annuler » aux deux étapes, et Échap', async () => {
     const cancel = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: true, cancel }))

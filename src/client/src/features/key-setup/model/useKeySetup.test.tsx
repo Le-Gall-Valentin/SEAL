@@ -456,6 +456,24 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(await lockIsFree()).toBe(true)
   })
 
+  it('ADR 0054 (décision 21) : en attente d’un autre onglet, « Annuler » rend la main et abandonne la demande du verrou', async () => {
+    const onDone = vi.fn()
+    const { promise: otherTabDone, resolve: finishOtherTab } = Promise.withResolvers<undefined>()
+    const otherTab = withLock(KEYS_LOCK, () => otherTabDone)
+    const { result, unmount } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
+    await expect.poll(() => result.current.waiting).toBe(true)
+    expect(result.current.cancelable).toBe(true)
+
+    result.current.cancel()
+    await unmount()
+
+    expect(onDone).toHaveBeenCalledTimes(1)
+    finishOtherTab(undefined)
+    await otherTab
+    expect(await lockIsFree()).toBe(true)
+    expect(regenerateRecovery).not.toHaveBeenCalled()
+  })
+
   it('ADR 0054 (décision 18) : après un refus qui n’a rien écrit (4xx, coffre rejoué, absent ou pris), « Annuler » reste offert', async () => {
     for (const refusal of [
       new ApiError(409, 'VAULT_VERSION_CONFLICT'),
