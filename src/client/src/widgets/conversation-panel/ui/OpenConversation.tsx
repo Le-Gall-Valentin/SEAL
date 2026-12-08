@@ -132,7 +132,7 @@ export function OpenConversation({
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
-  // KEY-52, ADR 0054 (décision 13) : la clé du contact d'une directe, lue et vérifiée dès l'ouverture.
+  // KEY-52, ADR 0054 (décisions 13 et 20) : la clé du contact d'une directe, relue et vérifiée dès l'ouverture.
   useObservedContactKey(me, conversation.type === 'DIRECT' ? counterpart?.userId : undefined)
   const placeholder =
     conversation.type === 'GROUP'

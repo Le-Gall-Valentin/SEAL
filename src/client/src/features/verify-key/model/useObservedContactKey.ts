@@ -7,9 +7,11 @@ import { useClock } from '@/shared/lib'
 import { observeKeyChange } from './observeServedKey'
 
 /**
- * KEY-52, ADR 0054 (décision 13) : à l'ouverture d'une directe, les clés servies du contact sont lues (cache des clés
- * de la session), vérifiées puis inscrites au registre ; la pastille et le panneau montrent sa clé avant le premier
- * message. Une fois par contact et par session. Échec fermé : une clé refusée n'entre pas au registre, rien ne s'affiche.
+ * KEY-52, ADR 0054 (décisions 13 et 20) : à l'ouverture d'une directe, les clés servies du contact sont relues au
+ * serveur, sans le cache de la session, vérifiées puis observées par le chemin de `key.changed` ; la pastille et le
+ * panneau montrent sa clé avant le premier message, et une réinitialisation se voit dès l'ouverture. Une clé ancienne
+ * restée en cache ne lève pas de fausse « Clé modifiée ». Une fois par contact et par session. Échec fermé : une clé
+ * refusée n'entre pas au registre, rien ne s'affiche.
  */
 export function useObservedContactKey(
   ownerId: string,
@@ -29,7 +31,7 @@ export function useObservedContactKey(
           {
             store,
             contacts,
-            userKeys: (userId) => readUserKeys(client, messages, userId, false),
+            userKeys: (userId) => readUserKeys(client, messages, userId, true),
             now: () => clock.now(),
             choose,
           },
