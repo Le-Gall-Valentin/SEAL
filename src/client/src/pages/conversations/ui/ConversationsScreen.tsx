@@ -17,6 +17,7 @@ import { ConversationSecurity } from '@/widgets/conversation-security'
 import { GroupDetails } from '@/widgets/group-details'
 import { NewConversationDialog } from '@/widgets/new-conversation'
 import { conversationsPageMessages } from '../i18n'
+import { useSecurityPanel } from '../model/useSecurityPanel'
 
 /**
  * CNV-04 : écran Conversations (Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Liste, Conv-Telephone-Fil). La
@@ -38,10 +39,6 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const [asideOpen, setAsideOpen] = useState(true)
   const [drawerId, setDrawerId] = useState<string | null>(null)
   const infoButton = useRef<HTMLButtonElement>(null)
-  // KEY-52, ADR 0054 (décision 6) : le membre dont les empreintes se comparent, dans la conversation où le panneau a été
-  // ouvert : en changer le referme. Sur ordinateur, il prend la place des infos du groupe tant qu'il est ouvert.
-  const [security, setSecurity] = useState<{ conversationId: string; userId: string } | null>(null)
-  const securityButton = useRef<HTMLButtonElement>(null)
   // GRP-03 : le groupe que l'utilisateur vient de quitter n'est pas « disparu » : son 404 est attendu, et l'adresse
   // revient à la liste par une transition que la relecture peut devancer.
   const [leftId, setLeftId] = useState<string | null>(null)
@@ -60,14 +57,14 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
       (opened?.type === 'DIRECT' && counterpartOf(opened, me) === undefined))
   const conversation = selectedId === null || gone ? null : (opened ?? null)
   const loading = selectedId !== null && !gone && conversation === null && failure === null
-  const securityOpen = security !== null && security.conversationId === conversation?.id
+  // KEY-52, ADR 0054 (décision 6) : sur ordinateur, le panneau de sécurité prend la place des infos du groupe.
+  const security = useSecurityPanel(conversation?.id)
+  const securityOpen = security.open
   const infoOpen =
     variant === 'large'
       ? asideOpen && !securityOpen
       : drawerId !== null && drawerId === conversation?.id
-  const compared = securityOpen
-    ? conversation.members.find((shown) => shown.userId === security.userId)
-    : undefined
+  const compared = conversation?.members.find((shown) => shown.userId === security.userId)
   const you = conversation?.members.find((shown) => shown.userId === me)
   const showList = variant !== 'small' || selectedId === null || gone
   const showPanel = variant !== 'small' || (selectedId !== null && !gone)
@@ -113,20 +110,6 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
       // Le tiroir modal rend lui-même le focus à son déclencheur en se fermant.
       setDrawerId(null)
     }
-  }
-
-  // WCAG 2.4.3 : le panneau fermé disparaît (aside ou tiroir démonté) ; le focus revient à la pastille de clé, une fois
-  // le reste de l'écran redevenu actif.
-  const focusSecurityOnClose = useRef(false)
-  useEffect(() => {
-    if (!securityOpen && focusSecurityOnClose.current) {
-      focusSecurityOnClose.current = false
-      securityButton.current?.focus()
-    }
-  }, [securityOpen])
-  const closeSecurity = () => {
-    focusSecurityOnClose.current = true
-    setSecurity(null)
   }
 
   return (
@@ -190,22 +173,16 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
                 infoOpen={infoOpen}
                 infoRef={infoButton}
                 securityOpen={securityOpen}
-                securityRef={securityButton}
+                securityRef={security.buttonRef}
                 onCompare={(userId) => {
-                  if (conversation === null) {
-                    return
+                  if (security.compare(userId)) {
+                    setDrawerId(null)
                   }
-                  if (securityOpen && security.userId === userId) {
-                    closeSecurity()
-                    return
-                  }
-                  setDrawerId(null)
-                  setSecurity({ conversationId: conversation.id, userId })
                 }}
                 onToggleInfo={() => {
                   // Sur ordinateur, les infos remplacent le panneau de sécurité ouvert à leur place.
                   if (securityOpen) {
-                    setSecurity(null)
+                    security.dismiss()
                     if (variant === 'large') {
                       setAsideOpen(true)
                       return
@@ -233,7 +210,7 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
           direct={conversation.type === 'DIRECT'}
           variant={variant === 'large' ? 'aside' : 'drawer'}
           open={securityOpen}
-          onClose={closeSecurity}
+          onClose={security.close}
         />
       )}
       {conversation?.type === 'GROUP' && (variant !== 'large' || (asideOpen && !securityOpen)) && (
