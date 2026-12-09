@@ -25,7 +25,7 @@ final class ExternalIdentities {
             return switch (provider) {
                 case GOOGLE -> google(attributes);
                 case GITHUB -> github(attributes);
-                case MICROSOFT -> throw invalid();
+                case MICROSOFT -> microsoft(attributes);
             };
         } catch (IllegalArgumentException e) {
             throw invalid();
@@ -39,6 +39,26 @@ final class ExternalIdentities {
                 text(claims, "sub"),
                 text(claims, "email"),
                 Boolean.TRUE.equals(claims.get("email_verified")),
+                optionalText(claims, "name"));
+    }
+
+    /**
+     * AUTH-34, AUTH-31 : Microsoft, sujet {@code tid:oid} (le {@code sub} est propre à l'application) ; le courriel est
+     * {@code email}, ou {@code preferred_username} à défaut, et n'est jamais tenu pour vérifié (section 5.4) : un code
+     * SEAL est envoyé.
+     */
+    private static ExternalIdentity microsoft(Map<String, Object> claims) {
+        String tenant = text(claims, "tid");
+        String object = text(claims, "oid");
+        if (!MicrosoftIssuerValidator.isCanonicalUuid(tenant) || !MicrosoftIssuerValidator.isCanonicalUuid(object)) {
+            throw invalid();
+        }
+        String email = optionalText(claims, "email");
+        return ExternalIdentity.of(
+                OAuthProvider.MICROSOFT,
+                tenant + ":" + object,
+                email != null ? email : text(claims, "preferred_username"),
+                false,
                 optionalText(claims, "name"));
     }
 

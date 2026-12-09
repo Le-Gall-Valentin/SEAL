@@ -88,7 +88,7 @@ devrait passer par « mot de passe oublié ». Il porte aussi la clé serveur `S
 les secrets TOTP : sans elle, aucun code TOTP ne se vérifie plus, et la double authentification ne s'ouvre plus que
 par un code de secours.
 
-### Connexion avec Google et GitHub
+### Connexion avec Google, GitHub et Microsoft
 
 La connexion par un fournisseur est facultative. Sans application OAuth, SEAL démarre normalement et masque le bouton
 du fournisseur (OPS-03). Pour l'activer, créez l'application chez le fournisseur, renseignez son identifiant et son
@@ -103,14 +103,21 @@ secret dans `.env`, puis relancez `docker compose up --build`.
   - Homepage URL : `https://localhost:8443` ;
   - Authorization callback URL : `https://localhost:8443/login/oauth2/code/github` ;
   - variables : `SEAL_OAUTH_GITHUB_CLIENT_ID` et `SEAL_OAUTH_GITHUB_CLIENT_SECRET`.
+- **Microsoft** : portail Azure, « Microsoft Entra ID », « Inscriptions d'applications », « Nouvelle inscription » :
+  - types de comptes : « Comptes dans un annuaire organisationnel et comptes Microsoft personnels » (multi-locataire,
+    AUTH-34) ; le locataire de l'UQAC peut bloquer le consentement, prévoyez un compte Microsoft personnel ;
+  - URI de redirection, plateforme « Web » : `https://localhost:8443/login/oauth2/code/microsoft` ;
+  - « Certificats et secrets », « Nouveau secret client » ;
+  - variables : `SEAL_OAUTH_MICROSOFT_CLIENT_ID` (ID d'application) et `SEAL_OAUTH_MICROSOFT_CLIENT_SECRET` (valeur
+    du secret). Le courriel que donne Microsoft n'est jamais tenu pour vérifié : SEAL envoie son propre code.
 
 Renseignez les deux valeurs d'un fournisseur, ou aucune. Une seule arrête le démarrage, avec un message qui nomme la
 variable manquante.
 
 Le compte SEAL est lié au compte du fournisseur, jamais à son courriel. À la première connexion, SEAL fait choisir
 l'identifiant, puis crée le compte. Si le courriel vérifié du fournisseur appartient déjà à un compte SEAL, aucune
-liaison n'est faite : connectez-vous par votre méthode habituelle (AUTH-33). La liaison d'un fournisseur depuis les
-paramètres viendra plus tard (ACC-04).
+liaison n'est faite : connectez-vous par votre méthode habituelle (AUTH-33), puis liez le fournisseur depuis les
+paramètres (ACC-04).
 
 ## Développement
 
@@ -126,7 +133,7 @@ Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `
 | Tests de bout en bout, SEAL lancé par docker compose ; l'un d'eux lance le vérificateur de preuve, qui demande Python 3.12 et `cryptography` (`python3 -m pip install --require-hashes --no-deps -r src/protocol/tools/requirements.txt`, dans un environnement virtuel au besoin, désigné alors par `SEAL_PYTHON`) | `src/client` | `npx playwright test` |
 | Archive de remise `projet.zip` | `src` | `./scripts/package.sh` (Windows, non testé : `scripts\package.ps1`) |
 
-Le parcours OAuth (Google, GitHub) se teste avec SEAL lancé par docker compose : le fournisseur revient sur
+Le parcours OAuth (Google, GitHub, Microsoft) se teste avec SEAL lancé par docker compose : le fournisseur revient sur
 `https://localhost:8443`, l'adresse de `seal.origin`, où le serveur de développement (`./mvnw spring-boot:test-run`)
 ne sert pas le client.
 

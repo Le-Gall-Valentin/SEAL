@@ -56,7 +56,7 @@ class OAuthLoginConfiguration {
                         .authorizationRequestRepository(requests))
                 .tokenEndpoint(token -> token.accessTokenResponseClient(ProviderHttp.tokenClient()))
                 .userInfoEndpoint(userInfo ->
-                        userInfo.userService(new GitHubUserService()).oidcUserService(new GoogleUserService()))
+                        userInfo.userService(new GitHubUserService()).oidcUserService(new OidcProviderUserService()))
                 .successHandler(new OAuthLoginSuccessHandler(login, reauthentication, sessions, pending, totp, linker))
                 .failureHandler(new OAuthLoginFailureHandler(login));
     }
