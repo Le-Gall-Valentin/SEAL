@@ -1,0 +1,45 @@
+{
+  "format": "seal-totp-rfc6238-v1",
+  "subject": "Vecteurs officiels du TOTP HMAC-SHA1 : RFC 6238, annexe B (QA-01, AUTH-40, ADR 0055)",
+  "generator": "src/protocol/tools/gen_vectors.py",
+  "secret": "3132333435363738393031323334353637383930",
+  "period": 30,
+  "tests": [
+    {
+      "unixSeconds": 59,
+      "step": 1,
+      "digits": 8,
+      "code": "94287082"
+    },
+    {
+      "unixSeconds": 1111111109,
+      "step": 37037036,
+      "digits": 8,
+      "code": "07081804"
+    },
+    {
+      "unixSeconds": 1111111111,
+      "step": 37037037,
+      "digits": 8,
+      "code": "14050471"
+    },
+    {
+      "unixSeconds": 1234567890,
+      "step": 41152263,
+      "digits": 8,
+      "code": "89005924"
+    },
+    {
+      "unixSeconds": 2000000000,
+      "step": 66666666,
+      "digits": 8,
+      "code": "69279037"
+    },
+    {
+      "unixSeconds": 20000000000,
+      "step": 666666666,
+      "digits": 8,
+      "code": "65353130"
+    }
+  ]
+}
