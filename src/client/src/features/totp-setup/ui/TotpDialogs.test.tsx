@@ -1,0 +1,212 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { type ComponentProps, useState } from 'react'
+import { describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { render } from 'vitest-browser-react'
+import { type ISessionApi, SessionApiProvider, useCurrentAccount } from '@/entities/session'
+import { ApiError } from '@/shared/lib'
+import { TotpSetupApiProvider } from '../model/totpSetupApiPort'
+import { RecoveryCodesDialog } from './RecoveryCodesDialog'
+import { TotpDisableDialog } from './TotpDisableDialog'
+import { TotpEnableDialog } from './TotpEnableDialog'
+
+type ITotpSetupApi = ComponentProps<typeof TotpSetupApiProvider>['api']
+
+const SECRET = 'KQ7MX3PA2LVDR6WNT5HEY4JCZB2SGU7F'
+const CODES = [
+  '7KQ2-M9TD-4XPA-H3RV',
+  'P4XW-2HCN-8ZJE-T6MB',
+  'B8RJ-6VYE-Q2NK-5DWC',
+  'Z3GM-Q7FA-9KXT-R4HP',
+  'H6TP-4KDS-W8BY-2ENJ',
+  'N2CV-8WQB-5TGR-M7XA',
+  'E9GX-3RMJ-6PHD-Z4KW',
+  'Y5DK-2PTH-7NCQ-B3VS',
+  'W7SA-6ZNK-2XRE-9GMD',
+  'C4FH-9JQW-3BTY-8PKN',
+]
+
+function unexpected(): never {
+  throw new Error('non attendu')
+}
+
+const API: ITotpSetupApi = {
+  setup: () =>
+    Promise.resolve({
+      secret: SECRET,
+      uri: `otpauth://totp/SEAL:valentin?secret=${SECRET}&issuer=SEAL&algorithm=SHA1&digits=6&period=30`,
+    }),
+  enable: () => Promise.resolve(CODES),
+  disable: () => Promise.resolve(),
+  regenerateRecoveryCodes: () => Promise.resolve(CODES),
+}
+
+function SessionReader() {
+  useCurrentAccount()
+  return null
+}
+
+type Which = 'enable' | 'disable' | 'codes'
+
+function Harness({
+  which,
+  onReauthRequired,
+}: {
+  readonly which: Which
+  readonly onReauthRequired: (retry: () => void) => void
+}) {
+  const [open, setOpen] = useState(true)
+  const close = () => {
+    setOpen(false)
+  }
+  if (!open) {
+    return <p>Dialogue fermé</p>
+  }
+  switch (which) {
+    case 'enable':
+      return <TotpEnableDialog onClose={close} onReauthRequired={onReauthRequired} />
+    case 'disable':
+      return <TotpDisableDialog onClose={close} onReauthRequired={onReauthRequired} />
+    case 'codes':
+      return <RecoveryCodesDialog onClose={close} onReauthRequired={onReauthRequired} />
+  }
+}
+
+async function renderDialog(which: Which, api: Partial<ITotpSetupApi> = {}) {
+  const calls: string[] = []
+  const retries: (() => void)[] = []
+  const merged: ITotpSetupApi = {
+    setup: () => {
+      calls.push('setup')
+      return (api.setup ?? API.setup)()
+    },
+    enable: (code) => {
+      calls.push(`enable ${code}`)
+      return (api.enable ?? API.enable)(code)
+    },
+    disable: (code) => {
+      calls.push(`disable ${code}`)
+      return (api.disable ?? API.disable)(code)
+    },
+    regenerateRecoveryCodes: () => {
+      calls.push('regenerate')
+      return (api.regenerateRecoveryCodes ?? API.regenerateRecoveryCodes)()
+    },
+  }
+  const session: ISessionApi = { me: () => Promise.resolve(null), reloadCsrf: unexpected }
+  const screen = await render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <SessionApiProvider api={session}>
+        <TotpSetupApiProvider api={merged}>
+          <SessionReader />
+          <Harness
+            which={which}
+            onReauthRequired={(retry) => {
+              retries.push(retry)
+            }}
+          />
+        </TotpSetupApiProvider>
+      </SessionApiProvider>
+    </QueryClientProvider>,
+  )
+  return { screen, calls, retries }
+}
+
+describe('features/totp-setup : Dialogue-2FA', () => {
+  it('AUTH-40 : QR de l’URI rendu en SVG, clé en deux lignes de quatre groupes', async () => {
+    const { screen } = await renderDialog('enable')
+
+    await expect.element(screen.getByText('Étape 1 sur 2')).toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Activer la double authentification' }))
+      .toBeVisible()
+    const qr = screen.getByRole('img', { name: 'Code QR de configuration' })
+    await expect.element(qr).toBeVisible()
+    expect(qr.element().tagName.toLowerCase()).toBe('svg')
+    expect(qr.element().getAttribute('style')).toBeNull()
+    await expect.element(screen.getByText('KQ7M X3PA 2LVD R6WN')).toBeVisible()
+    await expect.element(screen.getByText('T5HE Y4JC ZB2S GU7F')).toBeVisible()
+    await expect.element(screen.getByText('TOTP · 6 chiffres · 30 s')).toBeVisible()
+    await expect.element(screen.getByRole('button', { name: 'Vérifier et activer' })).toBeDisabled()
+  })
+
+  it('AUTH-43, AUTH-44 : le code active, puis les 10 codes s’affichent ; fermés, ils ne sont plus dans le DOM', async () => {
+    const { screen, calls } = await renderDialog('enable')
+    await screen.getByLabelText('Chiffre 1 sur 6').click()
+    await userEvent.keyboard('482915')
+    await screen.getByRole('button', { name: 'Vérifier et activer' }).click()
+
+    await expect.element(screen.getByText('Étape 2 sur 2')).toBeVisible()
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Double authentification activée.')
+    await expect.element(screen.getByRole('list', { name: 'Codes de secours' })).toBeVisible()
+    await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
+    expect(calls).toEqual(['setup', 'enable 482915'])
+
+    await screen.getByRole('button', { name: 'J’ai enregistré mes codes' }).click()
+
+    await expect.element(screen.getByText('Dialogue fermé')).toBeVisible()
+    expect(document.body.textContent).not.toContain('7KQ2-M9TD-4XPA-H3RV')
+    expect(document.body.textContent).not.toContain('KQ7M')
+  })
+
+  it('AUTH-44 : un code faux annonce « Code incorrect. » et vide les cases', async () => {
+    const { screen } = await renderDialog('enable', {
+      enable: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
+    })
+    await screen.getByLabelText('Chiffre 1 sur 6').click()
+    await userEvent.keyboard('000000')
+    await screen.getByRole('button', { name: 'Vérifier et activer' }).click()
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('Code incorrect.')
+    await expect.element(screen.getByLabelText('Chiffre 1 sur 6')).toHaveValue('')
+  })
+
+  it('AUTH-55 : hors du mode sudo, setup demande la ré-authentification puis rejoue', async () => {
+    let refused = true
+    const { calls, retries } = await renderDialog('enable', {
+      setup: () => {
+        if (refused) {
+          refused = false
+          return Promise.reject(new ApiError(403, 'REAUTH_REQUIRED'))
+        }
+        return API.setup()
+      },
+    })
+
+    await expect.poll(() => retries.length).toBe(1)
+    retries[0]?.()
+    await expect.poll(() => calls).toEqual(['setup', 'setup'])
+  })
+
+  it('AUTH-44 : désactivation par un code de secours', async () => {
+    const { screen, calls } = await renderDialog('disable')
+
+    await expect
+      .element(screen.getByRole('heading', { name: 'Désactiver la double authentification ?' }))
+      .toBeVisible()
+    await screen
+      .getByLabelText('Code de l’application ou code de secours')
+      .fill('7KQ2-M9TD-4XPA-H3RV')
+    await screen.getByRole('button', { name: 'Désactiver' }).click()
+
+    await expect.element(screen.getByText('Dialogue fermé')).toBeVisible()
+    expect(calls).toEqual(['disable 7KQ2-M9TD-4XPA-H3RV'])
+  })
+
+  it('AUTH-43 : régénération confirmée, les nouveaux codes affichés une fois', async () => {
+    const { screen, calls } = await renderDialog('codes')
+
+    await expect
+      .element(screen.getByText('Les anciens codes ne fonctionneront plus.'))
+      .toBeVisible()
+    expect(calls).toEqual([])
+    await screen.getByRole('button', { name: 'Régénérer' }).click()
+
+    await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
+    expect(calls).toEqual(['regenerate'])
+  })
+})

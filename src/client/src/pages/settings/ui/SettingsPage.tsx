@@ -28,6 +28,7 @@ import { Avatar, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import { AccountIcon, ChevronLeft, ChevronRight, ShieldIcon } from './icons'
 import { KeysCard } from './KeysCard'
+import { TotpCard } from './TotpCard'
 
 /**
  * Paramètres (ACC-01 à ACC-03, ADR 0035). Ordinateur et tablette : navigation des sections à gauche, section choisie à
@@ -91,8 +92,11 @@ export function SettingsPage() {
             <SectionTitle level={wide ? 2 : 1} section={section} />
             {returnError !== null && <ReauthReturnAlert error={returnError} />}
             {section === 'securite' ? (
-              // ADR 0054 (décision 5) : « Mes clés » ; sessions, double authentification et verrouillage à la PR 4.
-              <KeysCard account={account} headingLevel={wide ? 3 : 2} />
+              // Parametres-Tablette : double authentification, puis « Mes clés » (ADR 0054, ADR 0055).
+              <div className="flex flex-col gap-4 lg:gap-5">
+                <TotpCard account={account} headingLevel={wide ? 3 : 2} />
+                <KeysCard account={account} headingLevel={wide ? 3 : 2} />
+              </div>
             ) : (
               <AccountContent account={account} headingLevel={wide ? 3 : 2} />
             )}

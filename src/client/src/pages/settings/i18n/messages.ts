@@ -14,6 +14,14 @@ export const settingsMessages = defineMessages({
     security: 'Sécurité',
     // Comme « comptes liés » (ADR 0035) : sessions et double authentification arrivent avec la PR 4 du lot 5.
     securitySummary: 'Clés',
+    // Parametres-Tablette ; état désactivé : ADR 0055 (décision 6), texte à ajouter à la maquette.
+    totpTitle: 'Double authentification (TOTP)',
+    totpOn: 'Activée — un code vous est demandé à chaque connexion.',
+    totpOff: 'Désactivée — seul votre mot de passe ou votre fournisseur vous est demandé.',
+    totpEnable: 'Activer',
+    totpDisable: 'Désactiver',
+    totpEnabled: 'Double authentification activée.',
+    totpCodes: '10 codes de secours',
     keysTitle: 'Mes clés',
     keysText:
       'Votre clé d’identité publique. Un contact la compare, écran contre écran, avec l’empreinte qu’il voit pour vous.',

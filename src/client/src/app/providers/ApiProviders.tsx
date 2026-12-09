@@ -48,6 +48,7 @@ import {
   SendFriendRequestApiProvider,
 } from '@/features/send-friend-request'
 import { type ITotpLoginApi, TotpLoginApiProvider } from '@/features/totp-login'
+import { type ITotpSetupApi, TotpSetupApiProvider } from '@/features/totp-setup'
 import { type IVerifyEmailApi, VerifyEmailApiProvider } from '@/features/verify-email'
 import { type IStartDirectApi, StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { type IRemoveMemberApi, RemoveMemberApiProvider } from '@/features/remove-group-member'
@@ -68,6 +69,7 @@ export interface Apis {
   readonly oauthRegistration: IOAuthRegistrationApi
   readonly verifyEmail: IVerifyEmailApi
   readonly totpLogin: ITotpLoginApi
+  readonly totpSetup: ITotpSetupApi
   readonly passwordReset: IPasswordResetApi
   readonly logout: ILogoutApi
   readonly loginMethods: ILoginMethodsApi
@@ -130,6 +132,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     ),
     (inner) => <VerifyEmailApiProvider api={apis.verifyEmail}>{inner}</VerifyEmailApiProvider>,
     (inner) => <TotpLoginApiProvider api={apis.totpLogin}>{inner}</TotpLoginApiProvider>,
+    (inner) => <TotpSetupApiProvider api={apis.totpSetup}>{inner}</TotpSetupApiProvider>,
     (inner) => (
       <PasswordResetApiProvider api={apis.passwordReset}>{inner}</PasswordResetApiProvider>
     ),
