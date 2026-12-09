@@ -26,6 +26,8 @@ public enum ErrorCode {
     USERNAME_RESERVED(422),
     /** AUTH-11 : mot de passe refusé par l'une des règles, longueur maximale comprise. */
     PASSWORD_TOO_WEAK(422),
+    /** AUTH-12, ADR 0055 : mot de passe trouvé dans une fuite par Pwned Passwords. */
+    PASSWORD_COMPROMISED(422),
     /** AUTH-14 : code de vérification erroné ; l'essai est compté. */
     INVALID_CODE(422),
     /** AUTH-14 : aucun code vivant (expiré, consommé, remplacé ou épuisé par les 5 essais). */

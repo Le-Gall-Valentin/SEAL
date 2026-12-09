@@ -224,6 +224,6 @@ final class PasswordFixture {
     }
 
     PasswordPreparation preparation() {
-        return new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher);
+        return new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher, password -> false);
     }
 }

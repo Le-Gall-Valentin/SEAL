@@ -74,6 +74,9 @@ server:
     use-relative-redirects: true
 
 logging:
+  level:
+    # AUTH-12 : le vérificateur de Spring écrit sa panne en ERROR avec la pile ; PwnedPasswordsAdapter l'écrit en WARN.
+    org.springframework.security.web.authentication.password.HaveIBeenPwnedRestApiPasswordChecker: "off"
   pattern:
     # SEC-21 : l'identifiant de corrélation de la requête (CorrelationIdFilter) ouvre chaque ligne.
     correlation: "[%X{correlationId:-}] "
@@ -119,6 +122,11 @@ seal:
   # KEY-10 : clé de l'Autorité et autres données générées par SEAL. Le Dockerfile fixe SEAL_DATA_DIR=/data (volume
   # app-data) ; en local, depuis src/server, ../data désigne src/data, hors de Git et de projet.zip.
   data-dir: ${SEAL_DATA_DIR:../data}
+  compromised-passwords:
+    # AUTH-12, ADR 0055 (décision 11) : Pwned Passwords par k-anonymat ; 3 secondes pour répondre, puis l'action
+    # continue et la panne est écrite en WARN.
+    url: https://api.pwnedpasswords.com/range/
+    timeout: PT3S
   oauth:
     # AUTH-35, OPS-03, ADR 0032 (point 5) : applications OAuth, toutes facultatives. Un fournisseur n'est proposé que
     # si son identifiant et son secret sont renseignés ; une seule des deux valeurs arrête le démarrage.
