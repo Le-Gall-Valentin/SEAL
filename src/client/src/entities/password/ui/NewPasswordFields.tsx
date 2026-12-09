@@ -19,6 +19,8 @@ interface NewPasswordFieldsProps {
   readonly rules: PasswordRules
   readonly strength: PasswordStrength
   readonly disabled?: boolean
+  /** AUTH-12 : ce mot de passe a été refusé comme divulgué (PASSWORD_COMPROMISED). */
+  readonly compromised?: boolean
   /** Lignes ajoutées après les règles, propres à l'écran. */
   readonly children?: ReactNode
 }
@@ -38,6 +40,7 @@ export function NewPasswordFields({
   rules,
   strength,
   disabled = false,
+  compromised = false,
   children,
 }: NewPasswordFieldsProps) {
   const t = useMessages(passwordMessages)
@@ -50,6 +53,7 @@ export function NewPasswordFields({
         rules={rules}
         strength={strength}
         disabled={disabled}
+        compromised={compromised}
       >
         {children}
       </NewPasswordField>

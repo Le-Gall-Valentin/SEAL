@@ -2,7 +2,11 @@ import { type ErrorCode, failureOf, type FormFailure } from '@/shared/lib'
 
 /** Refus du changement de mot de passe (ACC-01, CDC 14.2). */
 export type PasswordChangeFailure =
-  { readonly kind: 'invalid-current' } | { readonly kind: 'weak' } | FormFailure
+  | { readonly kind: 'invalid-current' }
+  | { readonly kind: 'weak' }
+  | { readonly kind: 'compromised' }
+  | { readonly kind: 'reauth-required' }
+  | FormFailure
 
 const BY_CODE: ReadonlyMap<ErrorCode, PasswordChangeFailure> = new Map<
   ErrorCode,
@@ -10,6 +14,8 @@ const BY_CODE: ReadonlyMap<ErrorCode, PasswordChangeFailure> = new Map<
 >([
   ['INVALID_CREDENTIALS', { kind: 'invalid-current' }],
   ['PASSWORD_TOO_WEAK', { kind: 'weak' }],
+  ['PASSWORD_COMPROMISED', { kind: 'compromised' }],
+  ['REAUTH_REQUIRED', { kind: 'reauth-required' }],
 ])
 
 export function passwordChangeFailureOf(error: unknown): PasswordChangeFailure {

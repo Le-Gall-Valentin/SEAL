@@ -7,9 +7,15 @@ import { ChangePasswordDialog } from './ChangePasswordDialog'
 /** ACC-01 : carte Mot de passe de Parametres-Ordinateur, qui ouvre le dialogue ; la réussite est annoncée. */
 export function PasswordCard({
   account,
+  passwordSet = true,
+  onReauthRequired,
   headingLevel = 3,
 }: {
   readonly account: Account
+  /** ACC-04, ADR 0055 : faux pour un compte arrivé par un fournisseur, qui définit alors son premier mot de passe. */
+  readonly passwordSet?: boolean
+  /** 403 REAUTH_REQUIRED de la définition : l'écran ouvre la ré-authentification, puis appelle retry. */
+  readonly onReauthRequired?: (retry: () => void) => void
   /** 2 sous le titre de la sous-page du téléphone, 3 sous « Compte » de l'ordinateur (ADR 0035). */
   readonly headingLevel?: 2 | 3
 }) {
@@ -28,7 +34,9 @@ export function PasswordCard({
           <Heading id={titleId} className="m-0 text-[16px] font-bold">
             {t('title')}
           </Heading>
-          <p className="mt-1 mb-0 text-[13px] leading-[1.35] text-ink-3">{t('description')}</p>
+          <p className="mt-1 mb-0 text-[13px] leading-[1.35] text-ink-3">
+            {passwordSet ? t('description') : t('defineDescription')}
+          </p>
         </div>
         <button
           type="button"
@@ -38,7 +46,7 @@ export function PasswordCard({
             setOpen(true)
           }}
         >
-          {t('open')}
+          {passwordSet ? t('open') : t('define')}
         </button>
       </div>
       <span role="status" className="mt-3 text-[13px] font-semibold text-accent-text empty:mt-0">
@@ -49,11 +57,12 @@ export function PasswordCard({
         account={account}
         onChanged={() => {
           setOpen(false)
-          setChanged(true)
+          setChanged(passwordSet)
         }}
         onCancel={() => {
           setOpen(false)
         }}
+        define={passwordSet ? null : { onReauthRequired: onReauthRequired ?? (() => undefined) }}
       />
     </section>
   )

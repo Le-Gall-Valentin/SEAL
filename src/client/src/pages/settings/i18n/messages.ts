@@ -7,8 +7,14 @@ export const settingsMessages = defineMessages({
     title: 'Paramètres',
     sections: 'Sections des paramètres',
     account: 'Compte',
-    // ADR 0035 : « comptes liés » revient avec ACC-04 (P1) ; SEAL n'annonce pas une fonction absente.
-    accountSummary: 'Profil, courriel, mot de passe',
+    accountSummary: 'Profil, courriel, mot de passe, comptes liés',
+    // ACC-04 : carte « Comptes liés » de Parametres-Ordinateur.
+    linkedTitle: 'Comptes liés',
+    linkedDescription:
+      'Connectez-vous avec un fournisseur d’identité en plus de votre mot de passe.',
+    linked: 'Lié',
+    notLinked: 'Non lié',
+    uqacAccount: '(compte UQAC)',
     usernameFinal: 'Identifiant définitif',
     // ADR 0054 (décision 5), Parametres-Tablette et Parametres-Telephone : section Sécurité, carte « Mes clés ».
     security: 'Sécurité',

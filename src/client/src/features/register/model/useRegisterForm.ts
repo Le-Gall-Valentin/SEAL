@@ -28,6 +28,8 @@ export function useRegisterForm() {
   const [values, setValues] = useState<RegisterValues>(INITIAL)
   const [touched, setTouched] = useState({ email: false, displayName: false, confirm: false })
   const [refused, setRefused] = useState<RegisterRefusals>({})
+  // AUTH-12 : le mot de passe refusé comme divulgué ; le même ne repart pas.
+  const [compromisedPassword, setCompromisedPassword] = useState<string | null>(null)
   const guard = useSubmitGuard()
 
   const choice = useUsernameChoice(values.email)
@@ -57,6 +59,9 @@ export function useRegisterForm() {
         case 'password':
           setRefused((current) => ({ ...current, password: submitted.password }))
           return
+        case 'compromised':
+          setCompromisedPassword(submitted.password)
+          return
         case 'rate-limited':
         case 'network':
         case 'unexpected':
@@ -70,7 +75,8 @@ export function useRegisterForm() {
   const alert = failure !== null && isFormFailure(failure) ? failure : null
 
   const view = registerView({ values, username, status: usernameStatus, rules, touched, refused })
-  const canSubmit = view.valid && !locked && !mutation.isPending
+  const compromised = compromisedPassword !== null && compromisedPassword === values.password
+  const canSubmit = view.valid && !compromised && !locked && !mutation.isPending
 
   const set = (field: keyof RegisterValues) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -96,6 +102,7 @@ export function useRegisterForm() {
     emailInvalid: view.emailInvalid,
     displayNameInvalid: view.displayNameInvalid,
     confirmMismatch: view.confirmMismatch,
+    compromised,
     alert,
     locked,
     canSubmit,

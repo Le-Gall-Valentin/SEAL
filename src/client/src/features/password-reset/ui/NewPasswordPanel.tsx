@@ -89,6 +89,7 @@ export function NewPasswordPanel({ token, linkId }: NewPasswordPanelProps) {
           confirmMismatch={panel.confirmMismatch}
           rules={panel.rules}
           strength={panel.strength}
+          compromised={panel.compromised}
         />
         <div
           role="note"

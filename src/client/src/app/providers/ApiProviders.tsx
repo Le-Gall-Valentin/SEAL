@@ -33,6 +33,7 @@ import { CreateGroupApiProvider, type ICreateGroupApi } from '@/features/create-
 import { type ILeaveGroupApi, LeaveGroupApiProvider } from '@/features/leave-group'
 import { EmailChangeApiProvider, type IEmailChangeApi } from '@/features/change-email'
 import { type IPasswordChangeApi, PasswordChangeApiProvider } from '@/features/change-password'
+import { type ILinkIdentityApi, LinkIdentityApiProvider } from '@/features/link-identity'
 import { type ILoginApi, LoginApiProvider } from '@/features/login'
 import { type ILogoutApi, LogoutApiProvider } from '@/features/logout'
 import {
@@ -78,6 +79,7 @@ export interface Apis {
   readonly reauth: IReauthApi
   readonly profile: IProfileApi
   readonly passwordChange: IPasswordChangeApi
+  readonly linkIdentity: ILinkIdentityApi
   readonly emailChange: IEmailChangeApi
   readonly friends: IFriendsApi
   readonly sendFriendRequest: ISendFriendRequestApi
@@ -148,6 +150,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     (inner) => (
       <PasswordChangeApiProvider api={apis.passwordChange}>{inner}</PasswordChangeApiProvider>
     ),
+    (inner) => <LinkIdentityApiProvider api={apis.linkIdentity}>{inner}</LinkIdentityApiProvider>,
     (inner) => <EmailChangeApiProvider api={apis.emailChange}>{inner}</EmailChangeApiProvider>,
     (inner) => <FriendsApiProvider api={apis.friends}>{inner}</FriendsApiProvider>,
     (inner) => (

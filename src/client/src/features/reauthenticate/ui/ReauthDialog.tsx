@@ -93,11 +93,16 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
 /** Refus d'un retour OAuth vers les paramètres (ADR 0034, point 2), comme les alertes de Connexion (ADR 0033). */
 export function ReauthReturnAlert({ error }: { readonly error: ReauthReturnError }) {
   const t = useMessages(reauthMessages)
-  return error === 'RATE_LIMITED' ? (
-    <Alert variant="rate-limited" title={t('rateLimitedTitle')}>
-      {t('rateLimitedBody')}
-    </Alert>
-  ) : (
-    <Alert variant="error">{t('rejected')}</Alert>
-  )
+  switch (error) {
+    case 'RATE_LIMITED':
+      return (
+        <Alert variant="rate-limited" title={t('rateLimitedTitle')}>
+          {t('rateLimitedBody')}
+        </Alert>
+      )
+    case 'OAUTH_ALREADY_LINKED':
+      return <Alert variant="error">{t('alreadyLinked')}</Alert>
+    case 'REQUEST_REJECTED':
+      return <Alert variant="error">{t('rejected')}</Alert>
+  }
 }

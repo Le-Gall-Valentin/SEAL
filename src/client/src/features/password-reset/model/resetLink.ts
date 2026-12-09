@@ -17,6 +17,7 @@ export function minutesLeft(expiresAt: Date, now: number): number {
 export type ResetFailure =
   | { readonly kind: 'expired-link' }
   | { readonly kind: 'password' }
+  | { readonly kind: 'compromised' }
   | { readonly kind: 'email' }
   | { readonly kind: 'rate-limited'; readonly minutes: number }
   | { readonly kind: 'network' }
@@ -25,6 +26,7 @@ export type ResetFailure =
 const BY_CODE: ReadonlyMap<ErrorCode, ResetFailure> = new Map<ErrorCode, ResetFailure>([
   ['CODE_EXPIRED', { kind: 'expired-link' }],
   ['PASSWORD_TOO_WEAK', { kind: 'password' }],
+  ['PASSWORD_COMPROMISED', { kind: 'compromised' }],
 ])
 
 function fieldFailure(error: unknown): ResetFailure {

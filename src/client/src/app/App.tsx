@@ -17,6 +17,7 @@ import { profileApi } from '@/features/change-display-name'
 import { createGroupApi } from '@/features/create-group'
 import { emailChangeApi } from '@/features/change-email'
 import { passwordChangeApi } from '@/features/change-password'
+import { linkIdentityApi } from '@/features/link-identity'
 import { loginApi } from '@/features/login'
 import { logoutApi } from '@/features/logout'
 import { oauthRegistrationApi } from '@/features/oauth-registration'
@@ -71,6 +72,7 @@ const apis: Apis = {
   reauth: reauthApi,
   profile: profileApi,
   passwordChange: passwordChangeApi,
+  linkIdentity: linkIdentityApi,
   emailChange: emailChangeApi,
   friends: friendsApi,
   sendFriendRequest: sendFriendRequestApi,

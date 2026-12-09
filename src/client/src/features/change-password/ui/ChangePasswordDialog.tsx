@@ -17,6 +17,8 @@ interface ChangePasswordDialogProps {
   readonly account: Account
   readonly onChanged: () => void
   readonly onCancel: () => void
+  /** ACC-04, ADR 0055 : compte sans mot de passe ; ni mot de passe actuel, ni « Déconnecter mes autres sessions ». */
+  readonly define?: { readonly onReauthRequired: (retry: () => void) => void } | null
 }
 
 /** ACC-01 : « Changer le mot de passe », dialogue validé par Valentin (ADR 0035, point 1). */
@@ -25,15 +27,21 @@ export function ChangePasswordDialog({
   account,
   onChanged,
   onCancel,
+  define = null,
 }: ChangePasswordDialogProps) {
   const t = useMessages(passwordChangeMessages)
-  const form = usePasswordChange(account, onChanged)
+  const form = usePasswordChange(account, onChanged, define)
   const cancel = () => {
     form.clear()
     onCancel()
   }
   return (
-    <ModalDialog open={open} onClose={cancel} closable={!form.pending} title={t('dialogTitle')}>
+    <ModalDialog
+      open={open}
+      onClose={cancel}
+      closable={!form.pending}
+      title={define === null ? t('dialogTitle') : t('define')}
+    >
       <form
         noValidate
         onSubmit={(event) => {
@@ -43,15 +51,17 @@ export function ChangePasswordDialog({
       >
         <DialogBody>
           <FormAlert failure={form.formFailure} />
-          <PasswordField
-            label={t('current')}
-            autoComplete="current-password"
-            maxLength={PASSWORD_INPUT_MAX_LENGTH}
-            value={form.current}
-            onChange={form.setCurrent}
-            disabled={form.locked}
-            error={form.currentRefused ? t('invalidCurrent') : null}
-          />
+          {define === null && (
+            <PasswordField
+              label={t('current')}
+              autoComplete="current-password"
+              maxLength={PASSWORD_INPUT_MAX_LENGTH}
+              value={form.current}
+              onChange={form.setCurrent}
+              disabled={form.locked}
+              error={form.currentRefused ? t('invalidCurrent') : null}
+            />
+          )}
           <NewPasswordFields
             passwordLabel={t('next')}
             password={form.next}
@@ -63,20 +73,23 @@ export function ChangePasswordDialog({
             rules={form.rules}
             strength={form.strength}
             disabled={form.locked}
+            compromised={form.compromised}
           >
             <CompositionNote />
           </NewPasswordFields>
-          <Switch
-            label={t('signOut')}
-            checked={form.signOut}
-            onChange={form.setSignOut}
-            disabled={form.locked}
-          />
+          {define === null && (
+            <Switch
+              label={t('signOut')}
+              checked={form.signOut}
+              onChange={form.setSignOut}
+              disabled={form.locked}
+            />
+          )}
         </DialogBody>
         <DialogFooter
           onCancel={cancel}
           cancelable={!form.pending}
-          submitLabel={t('submit')}
+          submitLabel={define === null ? t('submit') : t('define')}
           canSubmit={form.canSubmit}
         />
       </form>

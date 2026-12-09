@@ -19,7 +19,7 @@ const ACCOUNT: Account = {
 const STRONG = 'raquette-sous-la-neige'
 
 interface PasswordChange {
-  readonly currentPassword: string
+  readonly currentPassword: string | null
   readonly newPassword: string
   readonly signOutOtherSessions: boolean
 }
@@ -208,6 +208,99 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
     await vi.waitFor(() => {
       expect(secrets()).not.toContain('ancienne phrase')
       expect(secrets()).not.toContain(STRONG)
+    })
+  })
+})
+
+describe('AUTH-12 : mot de passe divulgué', () => {
+  it('AUTH-12 : PASSWORD_COMPROMISED s’affiche sous le nouveau mot de passe, qui ne repart pas tel quel', async () => {
+    const changePassword = vi.fn(() => Promise.reject(new ApiError(422, 'PASSWORD_COMPROMISED')))
+    const screen = await renderCard(changePassword)
+
+    const dialog = screen.getByRole('dialog')
+    await dialog.getByLabelText('Mot de passe actuel').fill('ancienne phrase')
+    await dialog.getByLabelText('Nouveau mot de passe').fill(STRONG)
+    await dialog.getByLabelText('Confirmer le mot de passe').fill(STRONG)
+    const submit = dialog.getByRole('button', { name: 'Changer le mot de passe' })
+    await submit.click()
+
+    await expect
+      .element(dialog.getByLabelText('Nouveau mot de passe'))
+      .toHaveAccessibleDescription(/Ce mot de passe a déjà été divulgué\. Choisissez-en un autre\./)
+    await expect.element(submit).toBeDisabled()
+    expect(changePassword).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ACC-04, ADR 0055 : « Définir un mot de passe » d’un compte sans mot de passe', () => {
+  async function renderDefine(
+    changePassword: (change: PasswordChange) => Promise<void>,
+    onReauthRequired: (retry: () => void) => void = () => undefined,
+  ) {
+    const screen = await render(
+      <QueryClientProvider client={queryClient()}>
+        <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
+          <PasswordChangeApiProvider api={{ changePassword }}>
+            <PasswordCard
+              account={ACCOUNT}
+              passwordSet={false}
+              onReauthRequired={onReauthRequired}
+            />
+          </PasswordChangeApiProvider>
+        </PasswordBlocklistProvider>
+      </QueryClientProvider>,
+    )
+    await expect
+      .element(screen.getByText('Ajoutez un mot de passe pour vous connecter sans fournisseur.'))
+      .toBeVisible()
+    await screen.getByRole('button', { name: 'Définir un mot de passe' }).click()
+    return screen
+  }
+
+  it('ACC-04 : ni mot de passe actuel ni option de déconnexion ; la demande part sans mot de passe actuel', async () => {
+    const sent: PasswordChange[] = []
+    const screen = await renderDefine((change) => {
+      sent.push(change)
+      return Promise.resolve()
+    })
+
+    const dialog = screen.getByRole('dialog', { name: 'Définir un mot de passe' })
+    await expect.element(dialog.getByLabelText('Mot de passe actuel')).not.toBeInTheDocument()
+    await expect.element(dialog.getByRole('switch')).not.toBeInTheDocument()
+    await dialog.getByLabelText('Nouveau mot de passe').fill(STRONG)
+    await dialog.getByLabelText('Confirmer le mot de passe').fill(STRONG)
+    await dialog.getByRole('button', { name: 'Définir un mot de passe' }).click()
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    expect(sent).toEqual([
+      { currentPassword: null, newPassword: STRONG, signOutOtherSessions: true },
+    ])
+  })
+
+  it('ACC-04, AUTH-55 : REAUTH_REQUIRED ouvre la ré-authentification, puis la définition est rejouée', async () => {
+    const changePassword = vi
+      .fn<(change: PasswordChange) => Promise<void>>()
+      .mockRejectedValueOnce(new ApiError(403, 'REAUTH_REQUIRED'))
+      .mockResolvedValueOnce(undefined)
+    const pending: { retry: (() => void) | null } = { retry: null }
+    const screen = await renderDefine(changePassword, (next) => {
+      pending.retry = next
+    })
+
+    const dialog = screen.getByRole('dialog')
+    await dialog.getByLabelText('Nouveau mot de passe').fill(STRONG)
+    await dialog.getByLabelText('Confirmer le mot de passe').fill(STRONG)
+    await dialog.getByRole('button', { name: 'Définir un mot de passe' }).click()
+    await expect.poll(() => pending.retry).not.toBeNull()
+
+    pending.retry?.()
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    expect(changePassword).toHaveBeenCalledTimes(2)
+    expect(changePassword).toHaveBeenLastCalledWith({
+      currentPassword: null,
+      newPassword: STRONG,
+      signOutOtherSessions: true,
     })
   })
 })

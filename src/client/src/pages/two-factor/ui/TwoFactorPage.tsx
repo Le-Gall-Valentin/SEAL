@@ -1,3 +1,4 @@
+import { LogoutButton } from '@/features/logout'
 import { TotpLoginPanel } from '@/features/totp-login'
 import { useMessages } from '@/shared/i18n'
 import { AuthLayout } from '@/widgets/auth-layout'
@@ -5,7 +6,8 @@ import { twoFactorPageMessages } from '../i18n'
 
 /**
  * Écran Verification-2FA (AUTH-24, ADR 0055 décision 3), réservé à la session qui attend le code TOTP, après le mot de
- * passe comme après un retour OAuth.
+ * passe comme après un retour OAuth. « Se déconnecter » lui donne une issue, comme à Verification-Courriel (ADR 0055,
+ * décision 6).
  */
 export function TwoFactorPage() {
   const t = useMessages(twoFactorPageMessages)
@@ -19,6 +21,7 @@ export function TwoFactorPage() {
           <p className="m-0 leading-[1.45] text-ink-3">{t('instruction')}</p>
         </header>
         <TotpLoginPanel />
+        <LogoutButton />
       </div>
     </AuthLayout>
   )

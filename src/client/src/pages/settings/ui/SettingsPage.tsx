@@ -28,6 +28,7 @@ import { Avatar, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import { AccountIcon, ChevronLeft, ChevronRight, ShieldIcon } from './icons'
 import { KeysCard } from './KeysCard'
+import { LinkedAccountsCard } from './LinkedAccountsCard'
 import { SessionsCard } from './SessionsCard'
 import { TotpCard } from './TotpCard'
 
@@ -110,8 +111,8 @@ export function SettingsPage() {
 }
 
 /**
- * Section Compte : Profil, Courriel, Mot de passe (ADR 0035, point 4 : « Comptes liés » attend ACC-04 ; un compte
- * sans mot de passe, ou dont les méthodes ne sont pas encore lues, ne voit pas la carte Mot de passe).
+ * Section Compte : Profil, Courriel, Mot de passe, Comptes liés (ACC-04, ADR 0055). Tant que les méthodes du compte ne
+ * sont pas lues, ni Mot de passe ni Comptes liés ne s'affichent ; un compte sans mot de passe en définit un.
  */
 function AccountContent({
   account,
@@ -133,8 +134,24 @@ function AccountContent({
           setPendingRetry({ retry })
         }}
       />
-      {methods.data?.passwordSet === true && (
-        <PasswordCard account={account} headingLevel={headingLevel} />
+      {methods.data !== undefined && (
+        <PasswordCard
+          account={account}
+          passwordSet={methods.data.passwordSet}
+          headingLevel={headingLevel}
+          onReauthRequired={(retry) => {
+            setPendingRetry({ retry })
+          }}
+        />
+      )}
+      {methods.data !== undefined && (
+        <LinkedAccountsCard
+          methods={methods.data}
+          headingLevel={headingLevel}
+          onReauthRequired={(retry) => {
+            setPendingRetry({ retry })
+          }}
+        />
       )}
       <ReauthDialog
         open={pendingRetry !== null}

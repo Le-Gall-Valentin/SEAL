@@ -13,5 +13,7 @@ export const reauthMessages = defineMessages({
     rejected: 'La confirmation par le fournisseur a échoué. Réessayez.',
     rateLimitedTitle: 'Trop de tentatives',
     rateLimitedBody: 'Réessayez plus tard.',
+    // ACC-04, ADR 0055 (décision 6) : texte à ajouter à la maquette.
+    alreadyLinked: 'Ce compte est déjà lié à un autre compte SEAL.',
   },
 })

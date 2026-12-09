@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   canSubmitPassword,
@@ -9,6 +9,7 @@ import {
   rulesAfterRefusal,
   usePasswordBlocklist,
 } from '@/entities/password'
+import { LOGIN_METHODS_QUERY_KEY } from '@/entities/account'
 import type { Account } from '@/entities/session'
 import { isFormFailure, useRetryAfterLock, useSubmitGuard } from '@/shared/lib'
 import { passwordChangeFailureOf } from './passwordChangeFailure'
@@ -19,8 +20,14 @@ import { usePasswordChangeApi } from './passwordChangeApiPort'
  * sessions », cochée par défaut. Un mot de passe actuel refusé vide son champ ; un nouveau refusé par le serveur
  * marque la liste de blocage ; un 429 bloque le formulaire jusqu'à la fin de Retry-After.
  */
-export function usePasswordChange(account: Account, onChanged: () => void) {
+export function usePasswordChange(
+  account: Account,
+  onChanged: () => void,
+  /** ACC-04, ADR 0055 : un compte sans mot de passe en définit un ; un refus faute de mode sudo est rejoué. */
+  define: { readonly onReauthRequired: (retry: () => void) => void } | null = null,
+) {
   const api = usePasswordChangeApi()
+  const client = useQueryClient()
   const blocklist = usePasswordBlocklist()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -28,10 +35,12 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [signOut, setSignOut] = useState(true)
   const [refusedNext, setRefusedNext] = useState<string | null>(null)
+  // AUTH-12 : le nouveau mot de passe refusé comme divulgué ; le même ne repart pas.
+  const [compromisedNext, setCompromisedNext] = useState<string | null>(null)
   const guard = useSubmitGuard()
   const mutation = useMutation({
     mutationFn: (change: {
-      currentPassword: string
+      currentPassword: string | null
       newPassword: string
       signOutOtherSessions: boolean
     }) => api.changePassword(change),
@@ -42,6 +51,10 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
       setConfirmTouched(false)
       setSignOut(true)
       setRefusedNext(null)
+      if (define !== null) {
+        // La carte passe au changement, et la ré-authentification propose désormais le mot de passe.
+        void client.invalidateQueries({ queryKey: LOGIN_METHODS_QUERY_KEY })
+      }
       onChanged()
     },
     onError: (error, change) => {
@@ -50,6 +63,12 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
         setCurrent('')
       } else if (failure.kind === 'weak') {
         setRefusedNext(change.newPassword)
+      } else if (failure.kind === 'compromised') {
+        setCompromisedNext(change.newPassword)
+      } else if (failure.kind === 'reauth-required' && define !== null) {
+        define.onReauthRequired(() => {
+          mutation.mutate(change)
+        })
       }
     },
   })
@@ -62,8 +81,10 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
   )
   const rules = rulesAfterRefusal(evaluated, refusedNext, next)
   const failure = error === null ? null : passwordChangeFailureOf(error)
+  const compromised = compromisedNext !== null && compromisedNext === next
   const ready =
-    current !== '' &&
+    !compromised &&
+    (define !== null || current !== '') &&
     current.length <= PASSWORD_INPUT_MAX_LENGTH &&
     canSubmitPassword(rules) &&
     confirm === next
@@ -78,6 +99,7 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
       setConfirmTouched(true)
     },
     confirmMismatch: confirmMismatch({ password: next, confirm, confirmTouched }),
+    compromised,
     signOut,
     setSignOut,
     rules,
@@ -91,7 +113,7 @@ export function usePasswordChange(account: Account, onChanged: () => void) {
       if (!locked && !mutation.isPending && ready) {
         guard.run(async () => {
           await mutation.mutateAsync({
-            currentPassword: current,
+            currentPassword: define === null ? current : null,
             newPassword: next,
             signOutOtherSessions: signOut,
           })
