@@ -10,6 +10,7 @@ const PENDING = {
   status: 'PENDING_EMAIL',
   factors: ['PASSWORD'],
   verification: { codeExpiresAt: '2026-11-13T20:10:00Z', resendsRemaining: 2 },
+  totpEnabled: false,
 }
 
 function respond(status: number, body: unknown) {
@@ -44,7 +45,22 @@ describe('entities/session : adaptateur de GET /api/v1/auth/me', () => {
       email: 'valentin@exemple.ca',
       status: 'PENDING_EMAIL',
       verification: { codeExpiresAt: new Date('2026-11-13T20:10:00Z'), resendsRemaining: 2 },
+      totpEnabled: false,
     })
+  })
+
+  it('AUTH-40, ADR 0055 : totpEnabled est lu ; absent ou mal typé, la réponse est refusée', async () => {
+    respond(200, { ...PENDING, status: 'ACTIVE', verification: null, totpEnabled: true })
+    expect((await sessionApi.me())?.totpEnabled).toBe(true)
+
+    respond(200, { ...PENDING, totpEnabled: 'oui' })
+    await expect(sessionApi.me()).rejects.toThrow()
+  })
+
+  it('AUTH-24, ADR 0055 : 403 MFA_REQUIRED n’est pas « anonyme » : le refus remonte aux gardes', async () => {
+    respond(403, { status: 403, code: 'MFA_REQUIRED' })
+
+    await expect(sessionApi.me()).rejects.toMatchObject({ status: 403, code: 'MFA_REQUIRED' })
   })
 
   it('AUTH-16 : un compte actif n’a pas de vérification, et un code mort a une expiration nulle', async () => {

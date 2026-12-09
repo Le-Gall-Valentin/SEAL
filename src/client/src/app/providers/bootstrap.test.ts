@@ -24,6 +24,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     register: { register: never },
     oauthRegistration: { pending: never, complete: never },
     verifyEmail: { verify: never, resend: never, changeEmail: never },
+    totpLogin: { verify: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: never },
     loginMethods: { loginMethods: never },

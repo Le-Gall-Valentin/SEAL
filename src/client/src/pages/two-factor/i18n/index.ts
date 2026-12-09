@@ -1,0 +1,1 @@
+export { twoFactorPageMessages } from './messages'

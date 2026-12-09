@@ -11,6 +11,8 @@ export const ROUTES = {
   CHOOSE_USERNAME: '/inscription/identifiant',
   // ACC-01 à ACC-03, ADR 0034 et 0035 : Paramètres, où revient aussi une ré-authentification OAuth.
   SETTINGS: '/parametres',
+  // AUTH-24, ADR 0055 (décision 3) : Verification-2FA, pour la session qui attend le code TOTP.
+  TWO_FACTOR: '/double-authentification',
   // ADR 0038 (point 5) : écran Amis ; l'onglet Invitations est un paramètre de requête.
   FRIENDS: '/amis',
 } as const

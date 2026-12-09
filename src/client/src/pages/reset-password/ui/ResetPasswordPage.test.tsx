@@ -18,6 +18,7 @@ const ACTIVE: Account = {
   email: 'noah@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 async function renderPage(initial: Account | null) {

@@ -23,6 +23,7 @@ const ACCOUNT = {
   email: 'valentin@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 describe('features/change-display-name : adaptateur du profil', () => {

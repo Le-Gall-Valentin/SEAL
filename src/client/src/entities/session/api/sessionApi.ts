@@ -20,6 +20,7 @@ const ACCOUNT = z.object({
       resendsRemaining: z.number().int().min(0).max(100),
     })
     .nullable(),
+  totpEnabled: z.boolean(),
 })
 
 function toAccount(dto: z.infer<typeof ACCOUNT>): Account {
@@ -39,6 +40,7 @@ function toAccount(dto: z.infer<typeof ACCOUNT>): Account {
                 : new Date(dto.verification.codeExpiresAt),
             resendsRemaining: dto.verification.resendsRemaining,
           },
+    totpEnabled: dto.totpEnabled,
   }
 }
 

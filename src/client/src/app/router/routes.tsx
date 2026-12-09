@@ -7,11 +7,12 @@ import { LoginPage } from '@/pages/login'
 import { RegisterPage } from '@/pages/register'
 import { ResetPasswordPage } from '@/pages/reset-password'
 import { SettingsPage } from '@/pages/settings'
+import { TwoFactorPage } from '@/pages/two-factor'
 import { VerifyEmailPage } from '@/pages/verify-email'
 import { ROUTES } from '@/shared/config'
 import { AppShell } from '@/widgets/app-shell'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
-import { ActiveRoute, AnonymousRoute, PendingRoute } from './routeGuards'
+import { ActiveRoute, AnonymousRoute, MfaRoute, PendingRoute } from './routeGuards'
 
 /** Route racine sans chemin : toute erreur de rendu d'une route enfant aboutit à l'état « Erreur de chargement » (A10). */
 export function withRootErrorBoundary(children: RouteObject[]): RouteObject[] {
@@ -51,6 +52,11 @@ export const routes = withRootErrorBoundary([
   {
     element: <PendingRoute />,
     children: [{ path: ROUTES.VERIFY_EMAIL, element: <VerifyEmailPage /> }],
+  },
+  // AUTH-24, ADR 0055 : Verification-2FA, pour la seule session qui attend le code TOTP.
+  {
+    element: <MfaRoute />,
+    children: [{ path: ROUTES.TWO_FACTOR, element: <TwoFactorPage /> }],
   },
   // Aucun écran « page introuvable » dans la maquette : une adresse inconnue ramène à l'accueil (ADR 0012).
   { path: '*', element: <Navigate to="/" replace /> },

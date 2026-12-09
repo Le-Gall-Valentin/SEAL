@@ -13,6 +13,7 @@ const ACCOUNT: Account = {
   email: 'valentin@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 function Probe() {

@@ -17,6 +17,7 @@ describe('Écran Verification-Courriel', () => {
           email: 'valentin.dupont@uqac.ca',
           status: 'PENDING_EMAIL',
           verification: { codeExpiresAt: new Date(Date.now() + 60_000), resendsRemaining: 3 },
+          totpEnabled: false,
         }),
       reloadCsrf: () => Promise.resolve(),
     }

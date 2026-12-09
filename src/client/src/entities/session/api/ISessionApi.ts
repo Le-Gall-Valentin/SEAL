@@ -10,11 +10,16 @@ export interface Account {
     readonly codeExpiresAt: Date | null
     readonly resendsRemaining: number
   } | null
+  /** AUTH-40, ADR 0055 : le compte a un TOTP actif ; la carte Double authentification en dépend. */
+  readonly totpEnabled: boolean
 }
 
 /** Port de la tranche session (ADR 0024, point 7) : les hooks ne connaissent que lui. */
 export interface ISessionApi {
-  /** Compte de la session, ou null pour un anonyme. */
+  /**
+   * Compte de la session, ou null pour un anonyme. AUTH-24, ADR 0055 : une session qui attend le TOTP rejette par une
+   * ApiError MFA_REQUIRED (403), que les gardes de route reconnaissent.
+   */
   me(signal?: AbortSignal): Promise<Account | null>
   /** AUTH-60 : jeton CSRF rechargé au démarrage. */
   reloadCsrf(): Promise<void>

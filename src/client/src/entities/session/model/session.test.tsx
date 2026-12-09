@@ -13,6 +13,7 @@ const ACCOUNT: Account = {
   email: 'valentin@exemple.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 function fakeApi(account: Account | null): ISessionApi {

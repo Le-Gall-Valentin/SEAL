@@ -14,6 +14,7 @@ const ACCOUNT: Account = {
   email: 'valentin.dupont@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 interface FakeEmailChangeApi {

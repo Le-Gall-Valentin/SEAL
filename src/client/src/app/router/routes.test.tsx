@@ -23,6 +23,7 @@ const ACTIVE: Account = {
   email: 'valentin@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 const PENDING: Account = {
   ...ACTIVE,
@@ -65,6 +66,7 @@ function fakeApis(account: Account | null): Apis {
       complete: never,
     },
     verifyEmail: { verify: never, resend: never, changeEmail: never },
+    totpLogin: { verify: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: () => Promise.resolve() },
     loginMethods: {

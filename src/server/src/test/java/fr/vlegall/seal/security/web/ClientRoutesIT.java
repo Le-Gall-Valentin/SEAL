@@ -49,7 +49,8 @@ class ClientRoutesIT {
                 "/inscription/identifiant",
                 "/parametres",
                 "/amis",
-                "/amis?onglet=invitations"
+                "/amis?onglet=invitations",
+                "/double-authentification"
             })
     @DisplayName(
             "AUTH-70, TRN-20, FRD-10, ADR 0034, ADR 0038 : chaque écran de l'authentification, Paramètres et Amis, rend le client"

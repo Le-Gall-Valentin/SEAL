@@ -10,6 +10,7 @@ const OLD: Account = {
   email: 'ancienne@exemple.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 describe('ACC-02, ACC-03, ADR 0035 : compte rendu par une route du compte', () => {

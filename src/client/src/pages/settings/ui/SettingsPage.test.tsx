@@ -53,6 +53,7 @@ const ACCOUNT: Account = {
   email: 'valentin.dupont@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 const never = () => Promise.reject(new Error('non attendu'))
 

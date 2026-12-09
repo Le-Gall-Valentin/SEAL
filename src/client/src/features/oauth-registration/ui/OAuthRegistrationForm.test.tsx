@@ -34,6 +34,7 @@ const ACTIVE: Account = {
   email: 'valentin.dupont@gmail.com',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 const TAKEN = new Set(['pris'])

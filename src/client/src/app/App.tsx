@@ -25,6 +25,7 @@ import { reauthApi } from '@/features/reauthenticate'
 import { registerApi } from '@/features/register'
 import { removeFriendApi } from '@/features/remove-friend'
 import { sendFriendRequestApi } from '@/features/send-friend-request'
+import { totpLoginApi } from '@/features/totp-login'
 import { verifyEmailApi } from '@/features/verify-email'
 import { startDirectApi } from '@/features/start-direct-conversation'
 import { leaveGroupApi } from '@/features/leave-group'
@@ -59,6 +60,7 @@ const apis: Apis = {
   register: registerApi,
   oauthRegistration: oauthRegistrationApi,
   verifyEmail: verifyEmailApi,
+  totpLogin: totpLoginApi,
   passwordReset: passwordResetApi,
   logout: logoutApi,
   loginMethods: loginMethodsApi,

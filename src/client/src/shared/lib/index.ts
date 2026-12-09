@@ -2,6 +2,7 @@
 export {
   ApiError,
   ERROR_CODES,
+  isMfaRequired,
   isUnauthenticated,
   NetworkError,
   retryAfterMinutes,

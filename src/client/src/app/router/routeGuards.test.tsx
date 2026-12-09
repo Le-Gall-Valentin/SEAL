@@ -22,7 +22,7 @@ import {
   servingAuthority,
   VECTOR_AUTHORITY,
 } from '../testing/authority'
-import { ActiveRoute, AnonymousRoute, PendingRoute } from './routeGuards'
+import { ActiveRoute, AnonymousRoute, MfaRoute, PendingRoute } from './routeGuards'
 
 // KEY-02, KEY-33 : l'état des clés, choisi par chaque test, avec la même sémantique que useKeyStatus (testé dans sa
 // tranche) ; le dialogue et la restauration sont des doublures, testés dans leur tranche.
@@ -98,6 +98,7 @@ const ACTIVE: Account = {
   email: 'valentin@exemple.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 const PENDING: Account = {
   ...ACTIVE,
@@ -116,6 +117,19 @@ function ExpiringPage() {
     },
   })
   return <p>{query.isError ? 'Session perdue' : 'Données'}</p>
+}
+
+// Une page qui découvre que la session attend le TOTP (activé depuis une autre session) : /me répond alors 403.
+let mfaRequired = false
+function MfaRequiredPage() {
+  const query = useQuery({
+    queryKey: ['donnees-mfa'],
+    queryFn: () => {
+      mfaRequired = true
+      return Promise.reject(new ApiError(403, 'MFA_REQUIRED'))
+    },
+  })
+  return <p>{query.isError ? 'Second facteur demandé' : 'Données'}</p>
 }
 
 // Un formulaire en cours de saisie, et une relecture de /me (comme au retour du focus) qu'on déclenche à la demande.
@@ -152,6 +166,10 @@ const TREE: RouteObject[] = [
     element: <PendingRoute />,
     children: [{ path: '/verification-courriel', element: <p>Écran de vérification</p> }],
   },
+  {
+    element: <MfaRoute />,
+    children: [{ path: '/double-authentification', element: <p>Écran du second facteur</p> }],
+  },
   // Hors de toute garde, comme /reinitialisation : on peut sortir de la zone du compte actif et y revenir.
   { path: '/libre', element: <p>Libre</p> },
   {
@@ -160,6 +178,7 @@ const TREE: RouteObject[] = [
       { path: '/', element: <p>Accueil</p> },
       { path: '/expire', element: <ExpiringPage /> },
       { path: '/saisie', element: <TypingPage /> },
+      { path: '/mfa', element: <MfaRequiredPage /> },
     ],
   },
 ]
@@ -226,6 +245,41 @@ describe('AUTH-16 : gardes de route selon le compte courant', () => {
 
     await expect.element(screen.getByText('Écran de connexion')).toBeVisible()
     expect(router.state.location.pathname).toBe('/connexion')
+  })
+
+  it.each([
+    ['/', 'accueil'],
+    ['/connexion', 'connexion'],
+    ['/verification-courriel', 'vérification'],
+  ])(
+    'AUTH-24 : session en attente du TOTP (%s, %s) menée à /double-authentification',
+    async (path) => {
+      const { router, screen } = await renderAt(path, () =>
+        Promise.reject(new ApiError(403, 'MFA_REQUIRED')),
+      )
+
+      await expect.element(screen.getByText('Écran du second facteur')).toBeVisible()
+      expect(router.state.location.pathname).toBe('/double-authentification')
+    },
+  )
+
+  it('AUTH-24 : une session complète ne reste pas sur /double-authentification', async () => {
+    const { router, screen } = await renderAt('/double-authentification', () =>
+      Promise.resolve(ACTIVE),
+    )
+
+    await expect.element(screen.getByText('Accueil')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('AUTH-24, ADR 0055 : un 403 MFA_REQUIRED en cours de route relit /me et mène au second facteur', async () => {
+    mfaRequired = false
+    const { router, screen } = await renderAt('/mfa', () =>
+      mfaRequired ? Promise.reject(new ApiError(403, 'MFA_REQUIRED')) : Promise.resolve(ACTIVE),
+    )
+
+    await expect.element(screen.getByText('Écran du second facteur')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/double-authentification')
   })
 
   it('A10 : /me injoignable affiche « Impossible de charger », et « Réessayer » relit le compte', async () => {

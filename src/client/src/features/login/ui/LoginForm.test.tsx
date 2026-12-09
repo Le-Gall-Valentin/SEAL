@@ -22,6 +22,7 @@ const ACTIVE: Account = {
   email: 'valentin@exemple.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
 }
 
 // Observe le compte courant, comme la garde de route : une connexion réussie le fait relire.
