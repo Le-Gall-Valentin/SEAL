@@ -31,6 +31,7 @@ import fr.vlegall.archfixture.conversations.infrastructure.messaging.StoringBrid
 import fr.vlegall.archfixture.crypto.PureCrypto;
 import fr.vlegall.archfixture.keys.infrastructure.pki.CertificationAdapter;
 import fr.vlegall.archfixture.messaging.infrastructure.pki.StampingAdapter;
+import fr.vlegall.archfixture.mfa.infrastructure.crypto.SecretSealing;
 import fr.vlegall.archfixture.security.FixtureJournal;
 import fr.vlegall.archfixture.security.session.FixtureSessionWriter;
 import fr.vlegall.archfixture.ws.application.port.in.InboundFrameHandler;
@@ -223,6 +224,13 @@ class ContextRulesTest {
     void adr0026OnlyAuthenticationReadsThePepper() {
         expectViolations(ContextRules.onlyAuthenticationReadsThePepper(ROOT), "PepperReader");
         expectAllowed(ContextRules.onlyAuthenticationReadsThePepper(ROOT), PepperedHasher.class, AlphaThing.class);
+    }
+
+    @Test
+    @DisplayName("AUTH-41, ADR 0055 : seul mfa lit la clé serveur SEAL_DATA_KEY")
+    void auth41OnlyMfaReadsTheDataKey() {
+        expectViolations(ContextRules.onlyMfaReadsTheDataKey(ROOT), "DataKeyReader");
+        expectAllowed(ContextRules.onlyMfaReadsTheDataKey(ROOT), SecretSealing.class, AlphaThing.class);
     }
 
     @Test

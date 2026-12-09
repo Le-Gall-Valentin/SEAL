@@ -4,6 +4,9 @@ seal:
   passwords:
     # ADR 0026 : poivre fixe des tests (les octets 0 à 31), sans valeur secrète.
     pepper: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+  data-protection:
+    # ADR 0055 : clé serveur fixe des tests (les octets 32 à 63), sans valeur secrète.
+    key: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=
   ws:
     # ADR 0044 : les tests lancent eux-mêmes la ronde, à l'horloge réglable ; la ronde de fond attend une heure.
     sweep-delay: PT1H

@@ -174,6 +174,16 @@ class SecurityConfig {
                         // complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/identities")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // AUTH-40 à AUTH-44, ADR 0055 : TOTP du compte, pour la seule session complète ; le mode sudo
+                        // est
+                        // vérifié par les handlers (SEC-03).
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/account/totp/setup",
+                                "/api/v1/account/totp/enable",
+                                "/api/v1/account/totp/disable",
+                                "/api/v1/account/totp/recovery-codes")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // ACC-01, ADR 0034 : changement du mot de passe, pour la seule session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/account/password")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)

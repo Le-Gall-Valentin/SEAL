@@ -26,15 +26,23 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
  * il échoue en la nommant ; avec une valeur invalide, il échoue sans jamais l'écrire dans le rapport d'échec.
  */
 @ExtendWith(OutputCaptureExtension.class)
-@DisplayName("SEC-22 : démarrage et poivre des mots de passe")
+@DisplayName("SEC-22 : démarrage, poivre des mots de passe et clé serveur")
 class PasswordPepperStartupTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(PasswordPepper.class)
     static class Binding {}
 
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(DataKey.class)
+    static class DataKeyBinding {}
+
     private static SpringApplication application(StandardEnvironment environment) {
-        SpringApplication application = new SpringApplication(Binding.class);
+        return application(Binding.class, environment);
+    }
+
+    private static SpringApplication application(Class<?> binding, StandardEnvironment environment) {
+        SpringApplication application = new SpringApplication(binding);
         application.setWebApplicationType(WebApplicationType.NONE);
         application.setEnvironment(environment);
         return application;
@@ -54,6 +62,27 @@ class PasswordPepperStartupTest {
         assertThatThrownBy(() -> application(environment(Map.of())).run()).isNotNull();
 
         assertThat(output.getAll()).contains("SEAL_PASSWORD_PEPPER est vide");
+    }
+
+    @Test
+    @DisplayName("AUTH-41, ADR 0055 : sans SEAL_DATA_KEY, le démarrage échoue en nommant la variable")
+    void auth41MissingDataKeyIsNamed(CapturedOutput output) {
+        assertThatThrownBy(() ->
+                        application(DataKeyBinding.class, environment(Map.of())).run())
+                .isNotNull();
+
+        assertThat(output.getAll()).contains("SEAL_DATA_KEY est vide");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidPeppers")
+    @DisplayName("SEC-21, AUTH-41 : une clé serveur invalide arrête le démarrage sans être écrite")
+    void sec21InvalidDataKeyNeverShows(String label, String key, CapturedOutput output) {
+        assertThatThrownBy(() -> application(DataKeyBinding.class, environment(Map.of("SEAL_DATA_KEY", key)))
+                        .run())
+                .isNotNull();
+
+        assertThat(output.getAll()).as(label).doesNotContain(key.strip());
     }
 
     static Stream<Arguments> invalidPeppers() {

@@ -84,7 +84,9 @@ récupération du compte, ou un nouveau compte si la base a été effacée.
 
 Le fichier `.env` est à sauvegarder lui aussi : il porte le poivre des mots de passe (`SEAL_PASSWORD_PEPPER`,
 ADR 0026), gardé hors de la base. Sans lui, aucun mot de passe enregistré ne se vérifie plus, et chaque compte
-devrait passer par « mot de passe oublié ».
+devrait passer par « mot de passe oublié ». Il porte aussi la clé serveur `SEAL_DATA_KEY` (ADR 0055), qui chiffre
+les secrets TOTP : sans elle, aucun code TOTP ne se vérifie plus, et la double authentification ne s'ouvre plus que
+par un code de secours.
 
 ### Connexion avec Google et GitHub
 
@@ -116,7 +118,7 @@ Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `
 
 | Tâche | Dossier | Commande |
 | --- | --- | --- |
-| Serveur, avec un PostgreSQL jetable (Testcontainers) et, sans `SEAL_PASSWORD_PEPPER`, un poivre jetable | `src/server` | `./mvnw spring-boot:test-run` |
+| Serveur, avec un PostgreSQL jetable (Testcontainers) et, sans `SEAL_PASSWORD_PEPPER` ni `SEAL_DATA_KEY`, un poivre et une clé jetables | `src/server` | `./mvnw spring-boot:test-run` |
 | Client, sur <https://localhost:5173>, relayé vers le serveur | `src/client` | `npm ci`, puis `npm run dev` |
 | Navigateur des tests du client et de bout en bout, une fois après `npm ci` | `src/client` | `npx playwright install --with-deps --only-shell chromium` (sans `--with-deps` sur macOS et Windows) |
 | Tests, formatage, analyse statique et couverture du serveur | `src/server` | `./mvnw verify` |

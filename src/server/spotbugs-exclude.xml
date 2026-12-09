@@ -114,6 +114,12 @@
         <Class name="fr.vlegall.seal.keys.infrastructure.web.CertificatesController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- /api/v1/account/totp : setup, enable, disable, recovery-codes (session complète ; sudo pour setup, disable et
+         recovery-codes, ADR 0055) : TotpIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.mfa.infrastructure.web.TotpController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- /api/v1/friends (session complète, ADR 0037) : FriendListsIT. -->
     <Match>
         <Class name="fr.vlegall.seal.friends.infrastructure.web.FriendsController"/>
@@ -225,6 +231,17 @@
     <Match>
         <Class name="fr.vlegall.seal.keys.infrastructure.security.KeysJournalAdapter"/>
         <Method name="signatureRejected"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
+      CRLF_INJECTION_LOGS : un secret TOTP illisible avec SEAL_DATA_KEY ne journalise que l'UUID du compte, tiré de la
+      session (chiffres hexadécimaux et tirets) ; ni secret ni code (AUTH-41, SEC-21, ADR 0055). Exclusion limitée à cette
+      méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.mfa.infrastructure.crypto.DataKeySecretSealer"/>
+        <Method name="open"/>
         <Bug pattern="CRLF_INJECTION_LOGS"/>
     </Match>
 

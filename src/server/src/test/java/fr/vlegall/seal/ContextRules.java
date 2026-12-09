@@ -386,6 +386,21 @@ final class ContextRules {
                 .haveFullyQualifiedName(pepper);
     }
 
+    // AUTH-41, ADR 0055 : la clé serveur SEAL_DATA_KEY ne sert qu'au chiffrement du secret TOTP (moindre privilège).
+    static ArchRule onlyMfaReadsTheDataKey(String root) {
+        String key = root + ".common.DataKey";
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackage(root + ".mfa..")
+                .and()
+                .doNotHaveFullyQualifiedName(key)
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName(key);
+    }
+
     // Règle 12, complétée par l'ADR 0018
     static ArchRule noDirectBouncyCastle(String root) {
         return noClasses()

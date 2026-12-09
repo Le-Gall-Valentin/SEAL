@@ -1,0 +1,30 @@
+package fr.vlegall.seal.mfa.application.handler;
+
+import fr.vlegall.seal.common.ApplicationService;
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.mfa.application.port.in.VerifySecondFactorUseCase;
+import fr.vlegall.seal.mfa.domain.model.StoredTotp;
+import fr.vlegall.seal.mfa.domain.port.out.TotpFactorRepository;
+import org.springframework.transaction.annotation.Transactional;
+
+@ApplicationService
+public class VerifySecondFactorHandler implements VerifySecondFactorUseCase {
+
+    private final TotpFactorRepository factors;
+    private final SecondFactorCheck check;
+
+    public VerifySecondFactorHandler(TotpFactorRepository factors, SecondFactorCheck check) {
+        this.factors = factors;
+        this.check = check;
+    }
+
+    /** AUTH-24, AUTH-55 : sans TOTP actif, faux, sans prendre d'essai ; sinon {@link SecondFactorCheck}. */
+    @Override
+    @Transactional
+    public boolean verify(UserId user, String code) {
+        return factors.lock(user)
+                .filter(StoredTotp::enabled)
+                .map(factor -> check.accepts(user, factor, code))
+                .orElse(false);
+    }
+}

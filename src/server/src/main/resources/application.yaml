@@ -132,3 +132,7 @@ seal:
     # AUTH-13, ADR 0026 : poivre des mots de passe, 32 octets en base64. Une valeur absente ou vide arrête le
     # démarrage avec un message qui nomme la variable (échec fermé) ; seul le lanceur de développement en tire une.
     pepper: ${SEAL_PASSWORD_PEPPER:}
+  data-protection:
+    # AUTH-41, ADR 0055 : clé serveur du chiffrement au repos (secret TOTP), 32 octets en base64. Une valeur absente ou
+    # vide arrête le démarrage avec un message qui nomme la variable ; seul le lanceur de développement en tire une.
+    key: ${SEAL_DATA_KEY:}

@@ -31,6 +31,12 @@ public enum SecurityEventType {
     SUBKEY_PUBLISHED,
     /** SEC-20 : clé de récupération régénérée (KEY-35, rotation de clé), avec la version du coffre écrit. */
     RECOVERY_KEY_REGENERATED,
+    /** SEC-20 : TOTP activé (AUTH-44, ADR 0055). */
+    TOTP_ENABLED,
+    /** SEC-20 : TOTP désactivé (AUTH-44, ADR 0055). */
+    TOTP_DISABLED,
+    /** SEC-20 : codes de secours régénérés (AUTH-43, ADR 0055). */
+    RECOVERY_CODES_REGENERATED,
     /** SEC-20 : compte lié à un fournisseur OAuth (AUTH-31), avec le fournisseur. */
     OAUTH_LINKED,
     /** FRD-02, ADR 0037 (point 5) : invitation créée, avec l'identifiant interne du destinataire et de l'invitation. */
