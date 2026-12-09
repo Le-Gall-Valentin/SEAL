@@ -185,6 +185,8 @@ interface DialogFooterProps {
   /** Absent : pas de bouton d'envoi (ré-authentification par fournisseur seulement). */
   readonly submitLabel?: string | undefined
   readonly canSubmit?: boolean
+  /** Pictogramme devant le texte d'envoi : la corbeille de Dialogue-Suppression. */
+  readonly submitIcon?: ReactNode
 }
 
 /**
@@ -196,6 +198,7 @@ export function DialogFooter({
   cancelable,
   submitLabel,
   canSubmit = false,
+  submitIcon,
 }: DialogFooterProps) {
   const t = useMessages(formMessages)
   // Bouton d'envoi en --danger quand la fenêtre annonce une action irréversible (Dialogue-Suppression).
@@ -214,8 +217,9 @@ export function DialogFooter({
         <button
           type="submit"
           disabled={!canSubmit}
-          className={`h-11 rounded-[10px] px-4 font-sans text-[14.5px] font-semibold whitespace-nowrap disabled:opacity-55 ${danger ? 'bg-danger text-on-danger' : 'bg-accent text-on-accent'}`}
+          className={`inline-flex h-11 items-center gap-2 rounded-[10px] px-4 font-sans text-[14.5px] font-semibold whitespace-nowrap disabled:opacity-55 ${submitIcon === undefined ? '' : 'pl-3'} ${danger ? 'bg-danger text-on-danger' : 'bg-accent text-on-accent'}`}
         >
+          {submitIcon}
           {submitLabel}
         </button>
       )}

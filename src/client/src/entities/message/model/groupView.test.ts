@@ -20,7 +20,7 @@ const state: GroupState = {
 }
 
 function member(userId: string, role: Member['role']): Member {
-  return { userId, username: userId.slice(-4), displayName: userId.slice(-4), role }
+  return { userId, username: userId.slice(-4), displayName: userId.slice(-4), role, deleted: false }
 }
 
 const view = { name: 'Ski', members: [member(BOB, 'MEMBER'), member(ALICE.toUpperCase(), 'ADMIN')] }

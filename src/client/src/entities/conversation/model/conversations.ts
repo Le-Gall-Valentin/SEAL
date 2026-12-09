@@ -36,17 +36,26 @@ export function memberOf(conversation: Conversation, userId: string): Member | u
   return conversation.members.find((member) => member.userId.toLowerCase() === wanted)
 }
 
-/** CNV-04, CNV-05 : le prénom d'un membre actif, ou rien pour un ancien membre. */
+/** CNV-04, CNV-05 : le prénom d'un membre actif, ou rien pour un ancien membre ou un compte supprimé (ACC-07). */
 export function memberFirstName(conversation: Conversation, userId: string): string | undefined {
   const member = memberOf(conversation, userId)
-  return member === undefined ? undefined : firstNameOf(member.displayName)
+  return member === undefined || member.deleted ? undefined : firstNameOf(member.displayName)
 }
 
-/** CNV-04 : nom du groupe, ou nom affiché de l'interlocuteur ; une directe sans interlocuteur n'a pas de titre. */
-export function titleOf(conversation: Conversation, me: string): string | undefined {
-  return conversation.type === 'GROUP'
-    ? (conversation.name ?? undefined)
-    : counterpartOf(conversation, me)?.displayName
+/**
+ * CNV-04 : nom du groupe, ou nom affiché de l'interlocuteur ; une directe sans interlocuteur n'a pas de titre, et celle
+ * d'un compte supprimé prend `deletedLabel` (ACC-07, « Compte supprimé »).
+ */
+export function titleOf(
+  conversation: Conversation,
+  me: string,
+  deletedLabel: string,
+): string | undefined {
+  if (conversation.type === 'GROUP') {
+    return conversation.name ?? undefined
+  }
+  const counterpart = counterpartOf(conversation, me)
+  return counterpart?.deleted === true ? deletedLabel : counterpart?.displayName
 }
 
 /** CNV-04 : l'instant de la dernière activité, le dernier message ou, sans message, la création. */
@@ -74,7 +83,7 @@ export function matchConversation(conversation: Conversation, me: string, query:
   const names =
     conversation.type === 'GROUP'
       ? [conversation.name ?? '']
-      : counterpart
+      : counterpart && !counterpart.deleted
         ? [counterpart.username, counterpart.displayName]
         : []
   return names.some((name) => normalizeSearch(name).includes(wanted))

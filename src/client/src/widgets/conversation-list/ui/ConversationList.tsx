@@ -54,7 +54,7 @@ export function ConversationList({
   // Mémorisée : la recherche et l'heure ne relancent pas les aperçus.
   const data = conversations.data
   const loaded = useMemo(
-    () => data?.filter((conversation) => titleOf(conversation, me) !== undefined),
+    () => data?.filter((conversation) => titleOf(conversation, me, '') !== undefined),
     [data, me],
   )
   const shown = loaded?.filter((conversation) => matchConversation(conversation, me, query))

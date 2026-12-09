@@ -14,6 +14,8 @@ export interface Member {
   readonly username: string
   readonly displayName: string
   readonly role: MemberRole
+  /** ACC-07, ADR 0055 (décision 9) : compte supprimé, gardé dans sa directe ; identifiant et nom vides, jamais rendus. */
+  readonly deleted: boolean
 }
 
 /** CNV-04 : une conversation telle que l'appelant la voit (14.5, ADR 0046). */

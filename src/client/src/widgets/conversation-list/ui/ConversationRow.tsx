@@ -3,7 +3,7 @@ import {
   type Conversation,
   ConversationAvatar,
   memberFirstName,
-  titleOf,
+  useConversationTitle,
 } from '@/entities/conversation'
 import {
   listTime,
@@ -36,6 +36,7 @@ export function ConversationRow({
   readonly preview: MessageView | undefined
   readonly now: number
 }) {
+  const titleOf = useConversationTitle()
   const unread = conversation.unreadCount > 0
   const at = conversation.lastEnvelope?.serverReceivedAt
   // GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis à son ouverture le dit à la place de l'aperçu.

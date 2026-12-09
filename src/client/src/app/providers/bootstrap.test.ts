@@ -34,6 +34,13 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     profile: { changeDisplayName: never },
     passwordChange: { changePassword: never },
     linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },
+    deleteAccount: {
+      reauthenticate: never,
+      activeGroups: never,
+      leave: never,
+      deleteAccount: never,
+      leaveApp: () => undefined,
+    },
     emailChange: { request: never, confirm: never },
     friends: { friends: never, receivedRequests: never, sentRequests: never },
     sendFriendRequest: { send: never },

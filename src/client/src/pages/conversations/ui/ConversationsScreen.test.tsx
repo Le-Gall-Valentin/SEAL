@@ -63,6 +63,7 @@ const member = (
   username,
   displayName,
   role,
+  deleted: false,
 })
 const SKI: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000001',

@@ -11,12 +11,26 @@ import type { Conversation, IConversationsApi } from './IConversationsApi'
 const UUID = z.uuid()
 // SEC-01, AUTH-01, ACC-03 : le nom d'un autre compte qui ne suit pas les règles d'écriture est refusé (échec fermé),
 // à la règle de lecture de l'ADR 0042.
-const MEMBER = z.strictObject({
-  userId: UUID,
-  username: z.string().max(20).refine(isUsernameWellFormed),
-  displayName: z.string().max(200).refine(isDisplayNameReadable),
-  role: z.enum(['ADMIN', 'MEMBER']),
-})
+// ACC-07, ADR 0055 (décision 9) : un compte supprimé n'a ni identifiant ni nom affiché.
+const ROLE = z.enum(['ADMIN', 'MEMBER'])
+const MEMBER = z.union([
+  z.strictObject({
+    userId: UUID,
+    username: z.string().max(20).refine(isUsernameWellFormed),
+    displayName: z.string().max(200).refine(isDisplayNameReadable),
+    role: ROLE,
+    deleted: z.literal(false),
+  }),
+  z
+    .strictObject({
+      userId: UUID,
+      username: z.null(),
+      displayName: z.null(),
+      role: ROLE,
+      deleted: z.literal(true),
+    })
+    .transform((member) => ({ ...member, username: '', displayName: '' })),
+])
 
 const MEMBERSHIP = z
   .strictObject({

@@ -24,12 +24,14 @@ export const ROUTES = {
  */
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSection = 'compte' | 'securite'
+export type SettingsSection = 'compte' | 'securite' | 'zone-dangereuse'
 
 /** La sous-page de l'adresse, une règle pour la coque et pour la page : toute autre valeur, ou aucune, n'en est pas. */
 export function settingsSectionOf(params: URLSearchParams): SettingsSection | null {
   const section = params.get(SETTINGS_SECTION_PARAM)
-  return section === 'compte' || section === 'securite' ? section : null
+  return section === 'compte' || section === 'securite' || section === 'zone-dangereuse'
+    ? section
+    : null
 }
 
 /** L'adresse de la sous-page Compte. */
@@ -37,6 +39,9 @@ export const SETTINGS_ACCOUNT = `/parametres?${SETTINGS_SECTION_PARAM}=compte`
 
 /** L'adresse de la section Sécurité (ADR 0054, décision 5). */
 export const SETTINGS_SECURITY = `/parametres?${SETTINGS_SECTION_PARAM}=securite`
+
+/** L'adresse de la section Zone dangereuse (ACC-07, ADR 0055). */
+export const SETTINGS_DANGER = `/parametres?${SETTINGS_SECTION_PARAM}=zone-dangereuse`
 
 /** ADR 0038 (point 5) : onglet de l'écran Amis, `?onglet=invitations` ; absent, l'onglet Amis. */
 const FRIENDS_TAB_PARAM = 'onglet'

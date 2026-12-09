@@ -40,7 +40,7 @@ const ME = CAROL
 const KEYRING = { userId: ME, identityPublicKey: BOB_RECEIPT_KEY.ikPublic } as unknown as Keyring
 
 function member(userId: string, role: Member['role']): Member {
-  return { userId, username: userId.slice(-4), displayName: userId.slice(-4), role }
+  return { userId, username: userId.slice(-4), displayName: userId.slice(-4), role, deleted: false }
 }
 
 const VIEW: GroupView = {

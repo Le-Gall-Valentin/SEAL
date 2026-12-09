@@ -16,6 +16,7 @@ export { ConversationsApiProvider } from './model/conversationsPort'
 export { ReadPointerApiProvider } from './model/readPointerPort'
 export { type ReadTarget, useReadPointer } from './model/useReadPointer'
 export { useConversationReader } from './model/useConversationReader'
+export { useConversationTitle } from './model/useConversationTitle'
 export { conversationFailureOf } from './model/conversationFailure'
 export type { ConversationFailure } from './model/conversationFailure'
 export {

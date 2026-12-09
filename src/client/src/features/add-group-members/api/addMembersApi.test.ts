@@ -35,8 +35,14 @@ describe('features/add-group-members : adaptateur de l’ajout (GRP-03)', () => 
       type: 'GROUP',
       name: 'Ski',
       members: [
-        { userId: ME, username: 'moi', displayName: 'Moi', role: 'ADMIN' },
-        { userId: NEW, username: 'camille.t', displayName: 'Camille', role: 'MEMBER' },
+        { userId: ME, username: 'moi', displayName: 'Moi', role: 'ADMIN', deleted: false },
+        {
+          userId: NEW,
+          username: 'camille.t',
+          displayName: 'Camille',
+          role: 'MEMBER',
+          deleted: false,
+        },
       ],
       createdAt: '2026-11-24T10:00:00Z',
       lastServerSeq: 0,

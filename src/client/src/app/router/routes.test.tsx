@@ -78,6 +78,13 @@ function fakeApis(account: Account | null): Apis {
     profile: { changeDisplayName: never },
     passwordChange: { changePassword: never },
     linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },
+    deleteAccount: {
+      reauthenticate: never,
+      activeGroups: never,
+      leave: never,
+      deleteAccount: never,
+      leaveApp: () => undefined,
+    },
     emailChange: { request: never, confirm: never },
     friends: {
       friends: () => Promise.resolve({ items: [], next: null }),

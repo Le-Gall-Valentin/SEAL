@@ -18,6 +18,9 @@ export const settingsMessages = defineMessages({
     usernameFinal: 'Identifiant définitif',
     // ADR 0054 (décision 5), Parametres-Tablette et Parametres-Telephone : section Sécurité, carte « Mes clés ».
     security: 'Sécurité',
+    // ACC-07 : Parametres-Ordinateur, Parametres-Telephone.
+    danger: 'Zone dangereuse',
+    dangerSummary: 'Suppression du compte',
     securitySummary: 'Sessions, double authentification, clés',
     // Parametres-Tablette, carte « Sessions actives » ; appareil non reconnu : ADR 0055, texte à ajouter à la maquette.
     sessionsTitle: 'Sessions actives',

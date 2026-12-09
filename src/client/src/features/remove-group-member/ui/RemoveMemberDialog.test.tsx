@@ -15,12 +15,16 @@ const CAMILLE: Member = {
   username: 'camille.t',
   displayName: 'Camille Tremblay',
   role: 'MEMBER',
+  deleted: false,
 }
 const GROUP: Conversation = {
   id: 'g-1',
   type: 'GROUP',
   name: 'Ski',
-  members: [{ userId: 'me', username: 'moi', displayName: 'Moi', role: 'ADMIN' }, CAMILLE],
+  members: [
+    { userId: 'me', username: 'moi', displayName: 'Moi', role: 'ADMIN', deleted: false },
+    CAMILLE,
+  ],
   createdAt: new Date(0),
   lastServerSeq: 0,
   lastSenderSeq: null,

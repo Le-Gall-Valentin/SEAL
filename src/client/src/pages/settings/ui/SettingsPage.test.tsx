@@ -9,8 +9,10 @@ import { AccountSessionsApiProvider } from '@/entities/account-session'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
+import { GroupOpSignerProvider } from '@/entities/message'
 import { type Account, SessionApiProvider } from '@/entities/session'
 import { ProfileApiProvider } from '@/features/change-display-name'
+import { DeleteAccountApiProvider } from '@/features/delete-account'
 import { EmailChangeApiProvider } from '@/features/change-email'
 import { PasswordChangeApiProvider } from '@/features/change-password'
 import { type ILinkIdentityApi, LinkIdentityApiProvider } from '@/features/link-identity'
@@ -188,7 +190,19 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                   revokeOthers: never,
                                 }}
                               >
-                                {children}
+                                <GroupOpSignerProvider api={{ act: never, create: never }}>
+                                  <DeleteAccountApiProvider
+                                    api={{
+                                      reauthenticate: never,
+                                      activeGroups: never,
+                                      leave: never,
+                                      deleteAccount: never,
+                                      leaveApp: () => undefined,
+                                    }}
+                                  >
+                                    {children}
+                                  </DeleteAccountApiProvider>
+                                </GroupOpSignerProvider>
                               </AccountSessionsApiProvider>
                             </KeyStoreProvider>
                           </KeysApiProvider>
@@ -224,7 +238,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-03, ADR 0054 (décision 5), Parametres-Ordinateur : navigation des sections (Compte et Sécurité), puis Profil, Courriel et Mot de passe', async () => {
+  it('ACC-03, ADR 0054 (décision 5), ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100)
 
     const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
@@ -234,7 +248,10 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(sections.getByRole('link', { name: 'Compte' }))
       .toHaveAttribute('aria-current', 'page')
-    expect(sections.getByRole('link').elements()).toHaveLength(2)
+    expect(sections.getByRole('link').elements()).toHaveLength(3)
+    await expect
+      .element(sections.getByRole('link', { name: 'Zone dangereuse' }))
+      .toHaveAttribute('href', '/parametres?section=zone-dangereuse')
     await expect
       .element(sections.getByRole('link', { name: 'Sécurité' }))
       .not.toHaveAttribute('aria-current')
@@ -550,6 +567,23 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(screen.getByText('Profil, courriel, mot de passe, comptes liés', { exact: true }))
       .toBeVisible()
+  })
+
+  it('ACC-07, Parametres-Telephone : « Zone dangereuse », carte à part, ouvre la sous-page « Supprimer le compte »', async () => {
+    const { router, screen } = await renderAt('/parametres', 390, 844)
+
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect.element(list.getByText('Suppression du compte', { exact: true })).toBeVisible()
+    await list.getByRole('link', { name: /Zone dangereuse/ }).click()
+
+    expect(router.state.location.search).toBe('?section=zone-dangereuse')
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Zone dangereuse' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Supprimer le compte' }))
+      .toBeVisible()
+    await expect.element(screen.getByRole('button', { name: 'Supprimer le compte…' })).toBeVisible()
   })
 
   it('ACC-03 : sur la sous-page du téléphone, les cartes sont des titres de niveau 2 sous « Compte »', async () => {

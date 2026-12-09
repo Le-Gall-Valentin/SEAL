@@ -9,6 +9,7 @@ import {
   isAdmin,
   isGroupNameValid,
   matchConversation,
+  memberFirstName,
   memberOf,
   otherFirstNames,
   seatsLeft,
@@ -22,6 +23,7 @@ const member = (userId: string, displayName: string, role: Member['role'] = 'MEM
   username: `${userId}.u`,
   displayName,
   role,
+  deleted: false,
 })
 
 function conversation(overrides: Partial<Conversation>): Conversation {
@@ -49,11 +51,26 @@ const direct = conversation({
 describe('entities/conversation : règles de la liste et des groupes (CNV-04, CNV-10, GRP-03)', () => {
   it('CNV-04 : une directe se nomme par son interlocuteur ; sans lui, elle n’a pas de titre', () => {
     expect(counterpartOf(direct, ME)?.userId).toBe('mathis')
-    expect(titleOf(direct, ME)).toBe('Mathis Bouchard')
-    expect(titleOf(conversation({}), ME)).toBe('Ski du dimanche')
+    expect(titleOf(direct, ME, 'Compte supprimé')).toBe('Mathis Bouchard')
+    expect(titleOf(conversation({}), ME, 'Compte supprimé')).toBe('Ski du dimanche')
     const alone = conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi')] })
     expect(counterpartOf(alone, ME)).toBeUndefined()
-    expect(titleOf(alone, ME)).toBeUndefined()
+    expect(titleOf(alone, ME, 'Compte supprimé')).toBeUndefined()
+  })
+
+  it('ACC-07 : la directe d’un compte supprimé prend le titre donné, ni son prénom ni la recherche ne le trouvent', () => {
+    const gone: Member = {
+      userId: 'mathis',
+      username: '',
+      displayName: '',
+      role: 'MEMBER',
+      deleted: true,
+    }
+    const orphan = conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] })
+
+    expect(titleOf(orphan, ME, 'Compte supprimé')).toBe('Compte supprimé')
+    expect(memberFirstName(orphan, 'mathis')).toBeUndefined()
+    expect(matchConversation(orphan, ME, 'a')).toBe(false)
   })
 
   it('CNV-04, ADR 0048 : par activité, le dernier message d’abord ; sans message, la date de création ; puis par identifiant', () => {

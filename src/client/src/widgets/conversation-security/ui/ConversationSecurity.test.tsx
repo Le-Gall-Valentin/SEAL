@@ -36,12 +36,14 @@ const ME: Member = {
   username: 'valentin.dupont',
   displayName: 'Valentin Dupont',
   role: 'MEMBER',
+  deleted: false,
 }
 const CAMILLE: Member = {
   userId: '0192f7a1-0000-7000-8000-0000000000c1',
   username: 'camille.tremblay',
   displayName: 'Camille Tremblay',
   role: 'MEMBER',
+  deleted: false,
 }
 
 function entry(state: 'changed' | 'unverified' | 'verified'): Entry {

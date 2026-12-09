@@ -23,6 +23,7 @@ const member = (userId: string, username: string, displayName: string, role = 'M
   username,
   displayName,
   role,
+  deleted: false,
 })
 
 const group = {
@@ -162,10 +163,47 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     ['une directe à trois', { ...direct, members: [...direct.members, member(ME, 'moi', 'Moi')] }],
     ['un champ inconnu', { ...group, createdBy: ME }],
     ['un identifiant mal formé', { ...group, members: [member(ME, 'Pas Bon', 'Moi')] }],
+    [
+      'un membre sans « deleted »',
+      { ...direct, members: [{ userId: ME, username: 'moi', displayName: 'Moi', role: 'MEMBER' }] },
+    ],
+    [
+      'un compte supprimé qui garde son nom (ACC-07)',
+      { ...direct, members: [{ ...member(FRIEND, 'camille.t', 'Camille'), deleted: true }] },
+    ],
+    [
+      'un compte actif sans nom',
+      {
+        ...direct,
+        members: [
+          { userId: FRIEND, username: null, displayName: null, role: 'MEMBER', deleted: false },
+        ],
+      },
+    ],
   ])('SEC-01, ADR 0038 (point 9) : refuse %s', async (_cas, body) => {
     request.mockResolvedValue(body)
 
     await expect(conversationsApi.get(CONVERSATION)).rejects.toThrow()
+  })
+
+  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé se lit, son membre marqué, sans nom', async () => {
+    request.mockResolvedValue({
+      ...direct,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: FRIEND, username: null, displayName: null, role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    const conversation = await conversationsApi.get(CONVERSATION)
+
+    expect(conversation.members[1]).toEqual({
+      userId: FRIEND,
+      username: '',
+      displayName: '',
+      role: 'MEMBER',
+      deleted: true,
+    })
   })
 
   it('SEC-01, ADR 0042 : un nom avec un caractère inconnu des tables du navigateur se lit quand même', async () => {

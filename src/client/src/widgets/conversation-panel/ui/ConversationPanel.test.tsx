@@ -138,6 +138,7 @@ const member = (userId: string, username: string, displayName: string) => ({
   username,
   displayName,
   role: 'MEMBER' as const,
+  deleted: false,
 })
 const GROUP: Conversation = {
   id: 'g-1',
@@ -389,6 +390,22 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
 
     await expect
       .element(screen.getByRole('textbox', { name: /Écrire à .*Mathis.*…/ }))
+      .toBeVisible()
+  })
+
+  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans identifiant', async () => {
+    const { screen } = await show({
+      ...DIRECT,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: 'u2', username: '', displayName: '', role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    await expect.element(screen.getByRole('heading', { name: 'Compte supprimé' })).toBeVisible()
+    expect(screen.getByText('@', { exact: true }).elements()).toHaveLength(0)
+    await expect
+      .element(screen.getByRole('textbox', { name: /Écrire à .*Compte supprimé.*…/ }))
       .toBeVisible()
   })
 

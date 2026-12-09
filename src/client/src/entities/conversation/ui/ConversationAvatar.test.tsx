@@ -12,9 +12,16 @@ const member = (displayName: string): Member => {
     username: `u${String(next)}`,
     displayName,
     role: 'MEMBER',
+    deleted: false,
   }
 }
-const me: Member = { userId: ME, username: 'moi', displayName: 'Moi Même', role: 'ADMIN' }
+const me: Member = {
+  userId: ME,
+  username: 'moi',
+  displayName: 'Moi Même',
+  role: 'ADMIN',
+  deleted: false,
+}
 
 function group(members: readonly Member[], name = 'Équipe 8INF138'): Conversation {
   return {
