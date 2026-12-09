@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import fr.vlegall.seal.authentication.application.port.in.LogoutUseCase;
+import fr.vlegall.seal.authentication.application.port.in.SessionLineagesUseCase;
 import fr.vlegall.seal.authentication.infrastructure.web.dto.LoginRequest;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.journal.SecurityJournal;
@@ -48,7 +49,8 @@ class SessionControllerTest {
             new RateLimiter(MutableClock.fixedAt(Instant.parse("2026-11-13T12:00:00Z")), mock(SecurityJournal.class)));
 
     private final SessionEstablisher sessions = mock(SessionEstablisher.class);
-    private final SessionController controller = new SessionController(authentication, logout, limiter, sessions);
+    private final SessionController controller =
+            new SessionController(authentication, logout, limiter, sessions, mock(SessionLineagesUseCase.class));
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();

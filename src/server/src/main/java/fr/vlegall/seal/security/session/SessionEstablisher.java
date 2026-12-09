@@ -77,7 +77,7 @@ public final class SessionEstablisher {
             throw new IllegalStateException("authentification sans compte SEAL");
         }
         boolean active = FullSessions.user(authenticated).isPresent();
-        return establish(principal, active ? fullAuthorities() : restrictedAuthorities(), request, response);
+        return establish(principal, active ? fullAuthorities() : restrictedAuthorities(), true, request, response);
     }
 
     /**
@@ -105,7 +105,7 @@ public final class SessionEstablisher {
         OptionalLong version = versions.current(user);
         SealPrincipal principal =
                 version.isPresent() ? new SealPrincipal(user, version.getAsLong()) : new SealPrincipal(user);
-        return establish(principal, restrictedAuthorities(), request, response);
+        return establish(principal, restrictedAuthorities(), true, request, response);
     }
 
     /**
@@ -134,7 +134,7 @@ public final class SessionEstablisher {
         GrantedAuthority factor = FactorGrantedAuthority.withAuthority(SealAuthorities.FACTOR_AUTHORIZATION_CODE)
                 .issuedAt(factorIssuedAt)
                 .build();
-        return establish(new SealPrincipal(user), List.of(account, factor), request, response);
+        return establish(new SealPrincipal(user), List.of(account, factor), true, request, response);
     }
 
     /**
@@ -189,7 +189,7 @@ public final class SessionEstablisher {
         current.getAuthorities().stream()
                 .filter(FactorGrantedAuthority.class::isInstance)
                 .forEach(authorities::add);
-        return establish(principal, authorities, request, response);
+        return establish(principal, authorities, false, request, response);
     }
 
     /**
@@ -247,7 +247,7 @@ public final class SessionEstablisher {
         authorities.add(FactorGrantedAuthority.withAuthority(factorAuthority)
                 .issuedAt(clock.instant())
                 .build());
-        return establish(principal, authorities, request, response);
+        return establish(principal, authorities, false, request, response);
     }
 
     /** Facteurs obtenus par la session, sans leur préfixe : {@code ["PASSWORD"]} au lot 1 ({@code GET /me}). */
@@ -260,13 +260,22 @@ public final class SessionEstablisher {
                 .toList();
     }
 
+    /**
+     * @param newLineage vrai pour une ouverture (connexion, inscription, retour OAuth) : la session reçoit une lignée
+     *     neuve (AUTH-54, ADR 0055) ; faux pour une élévation, qui garde celle que la migration a reportée
+     */
     private Authentication establish(
             SealPrincipal principal,
             List<GrantedAuthority> authorities,
+            boolean newLineage,
             HttpServletRequest request,
             HttpServletResponse response) {
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
         renewal.onAuthentication(authentication, request, response);
+        HttpSession session = request.getSession();
+        if (newLineage || SessionLineage.of(session).isEmpty()) {
+            session.setAttribute(SessionLineage.ATTRIBUTE, SessionLineage.start(request));
+        }
         // ADR 0032, point 7 : la session ouverte ne garde ni départ OAuth ni inscription en attente.
         cleanups.forEach(cleanup -> cleanup.clean(request));
         SecurityContext context = holder.createEmptyContext();

@@ -6,7 +6,9 @@ import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.AbsoluteSessionTimeoutFilter;
 import fr.vlegall.seal.security.session.CredentialVersionFilter;
 import fr.vlegall.seal.security.session.CredentialVersions;
+import fr.vlegall.seal.security.session.RevokedLineages;
 import fr.vlegall.seal.security.session.SealAuthorities;
+import fr.vlegall.seal.security.session.SessionLineageFilter;
 import fr.vlegall.seal.security.session.TotpRequirement;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import fr.vlegall.seal.security.web.OAuthRoutes;
@@ -119,7 +121,8 @@ class SecurityConfig {
             Customizer<OAuth2LoginConfigurer<HttpSecurity>> oauthLogin,
             RateLimiter limiter,
             ApplicationEventPublisher events,
-            TotpRequirement totp) {
+            TotpRequirement totp,
+            RevokedLineages revokedLineages) {
         http.authorizeHttpRequests(requests -> requests
                         // Le client React compilé, servi par Spring sur l'origine unique (TRN-02).
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg")
@@ -213,6 +216,11 @@ class SecurityConfig {
                                 "/api/v1/account/totp/enable",
                                 "/api/v1/account/totp/disable",
                                 "/api/v1/account/totp/recovery-codes")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account/sessions", "/api/v1/account/sessions/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // ACC-01, ADR 0034 : changement du mot de passe, pour la seule session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/account/password")
@@ -340,6 +348,8 @@ class SecurityConfig {
                 // le chargement du contexte de sécurité.
                 .addFilterAfter(
                         new CredentialVersionFilter(credentialVersions, events), SecurityContextHolderFilter.class)
+                // AUTH-54, ADR 0055 : une session d'une lignée révoquée ou déconnectée tombe de même, juste après.
+                .addFilterAfter(new SessionLineageFilter(revokedLineages, events), SecurityContextHolderFilter.class)
                 // SEC-01 : corps borné avant toute lecture par la chaîne (jeton CSRF de formulaire compris), après les
                 // en-têtes, que le refus porte aussi. FormContentFilter, placé avant, est désactivé (application.yaml).
                 .addFilterAfter(

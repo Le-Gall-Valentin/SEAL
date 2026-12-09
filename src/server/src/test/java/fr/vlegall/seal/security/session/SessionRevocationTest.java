@@ -31,8 +31,9 @@ class SessionRevocationTest {
     private final FindByIndexNameSessionRepository<MapSession> sessions = mock(FindByIndexNameSessionRepository.class);
 
     private final SecurityJournal journal = mock(SecurityJournal.class);
+    private final RevokedLineages lineages = mock(RevokedLineages.class);
     private final List<Object> published = new ArrayList<>();
-    private final SessionRevocation revocation = new SessionRevocation(sessions, journal, published::add);
+    private final SessionRevocation revocation = new SessionRevocation(sessions, journal, published::add, lineages);
     private final UserId user = new UserId(UUID.randomUUID());
 
     @Test
