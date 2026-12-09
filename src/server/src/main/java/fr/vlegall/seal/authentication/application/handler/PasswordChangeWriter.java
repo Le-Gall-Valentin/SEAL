@@ -51,4 +51,20 @@ public class PasswordChangeWriter {
         mail.sendPasswordChanged(contact.email(), contact.username());
         return version;
     }
+
+    /**
+     * ACC-04, ADR 0055 (décision 12) : premier mot de passe d'un compte qui n'en avait pas, journalisé et annoncé comme un
+     * changement.
+     *
+     * @return sa version ; vide si un mot de passe existe déjà : rien n'est écrit
+     */
+    @Transactional
+    public OptionalLong define(AccountContact contact, String newHash) {
+        OptionalLong version = credentials.defineIfAbsent(contact.user(), newHash);
+        if (version.isPresent()) {
+            journal.passwordChanged(contact.user());
+            mail.sendPasswordChanged(contact.email(), contact.username());
+        }
+        return version;
+    }
 }

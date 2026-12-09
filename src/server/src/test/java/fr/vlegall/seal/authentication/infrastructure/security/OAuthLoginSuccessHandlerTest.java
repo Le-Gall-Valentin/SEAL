@@ -1,7 +1,9 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import fr.vlegall.seal.authentication.application.port.in.LinkIdentityUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthLoginUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthReauthenticateUseCase;
 import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
@@ -79,7 +81,9 @@ class OAuthLoginSuccessHandlerTest {
                     new SessionMigration(event -> {}, id -> true)),
             new PendingOAuthSession(clock),
             // Aucun compte de ces retours n'a de TOTP actif.
-            new TotpRequirement(user -> false));
+            new TotpRequirement(user -> false),
+            // Un retour de connexion ne passe jamais par la liaison (ADR 0055).
+            mock(LinkIdentityUseCase.class));
 
     private MockHttpServletResponse handle(Authentication authentication) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();

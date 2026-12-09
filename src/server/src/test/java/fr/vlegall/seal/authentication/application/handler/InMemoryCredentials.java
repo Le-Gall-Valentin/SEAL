@@ -60,4 +60,13 @@ class InMemoryCredentials implements CredentialRepository {
     Map<UserId, String> hashes() {
         return hashes;
     }
+
+    @Override
+    public OptionalLong defineIfAbsent(UserId user, String passwordHash) {
+        if (hashes.containsKey(user)) {
+            return OptionalLong.empty();
+        }
+        save(user, passwordHash);
+        return OptionalLong.of(versions.getOrDefault(user, 1L));
+    }
 }

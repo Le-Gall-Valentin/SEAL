@@ -6,10 +6,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Corps de {@code POST /api/v1/account/password} (ACC-01, ADR 0034). L'option « déconnecter mes autres sessions » est
- * cochée par défaut : absente, elle vaut vrai. {@link #toString()} ne révèle aucun mot de passe.
+ * cochée par défaut : absente, elle vaut vrai. ACC-04, ADR 0055 (décision 12) : sans {@code currentPassword}, un compte
+ * qui n'a pas de mot de passe en définit un, en mode sudo. {@link #toString()} ne révèle aucun mot de passe.
  */
 public record ChangePasswordRequest(
-        @NotNull @Size(max = 512) String currentPassword,
+        @Nullable @Size(max = 512) String currentPassword,
         @NotNull @Size(max = 512) String newPassword,
         @Nullable Boolean signOutOtherSessions) {
 

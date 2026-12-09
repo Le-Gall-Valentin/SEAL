@@ -66,8 +66,8 @@ class LoginMethodsHandlerTest {
         identities.put(OAuthProvider.GITHUB, "sujet-gh", user);
         identities.put(OAuthProvider.MICROSOFT, "sujet-ms", user);
 
-        assertThat(handler.of(user))
-                .isEqualTo(new LoginMethods(false, List.of(OAuthProvider.MICROSOFT, OAuthProvider.GITHUB)));
+        assertThat(handler.of(user).passwordSet()).isFalse();
+        assertThat(handler.of(user).providers()).containsExactly(OAuthProvider.MICROSOFT, OAuthProvider.GITHUB);
     }
 
     @Test
@@ -79,7 +79,8 @@ class LoginMethodsHandlerTest {
         identities.put(OAuthProvider.GOOGLE, "sujet-autre", other);
         identities.put(OAuthProvider.GOOGLE, "sujet-moi", user);
 
-        assertThat(handler.of(user)).isEqualTo(new LoginMethods(false, List.of(OAuthProvider.GOOGLE)));
+        assertThat(handler.of(user).passwordSet()).isFalse();
+        assertThat(handler.of(user).providers()).containsExactly(OAuthProvider.GOOGLE);
     }
 
     @Test

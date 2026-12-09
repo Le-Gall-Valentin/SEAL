@@ -60,6 +60,15 @@ class AccountIdentitiesIT {
     private AuthClient client;
     private OAuthFlow oauth;
 
+    /** ACC-04, ADR 0055 : date de liaison fixe, rendue telle quelle en ISO 8601 UTC. */
+    private static final Instant LINKED_AT = Instant.parse("2026-11-20T12:00:00Z");
+
+    /** Un fournisseur tel que la réponse le rend (ADR 0055) : identifiant, dernier courriel vu, date de liaison. */
+    private static String provider(String registrationId, String email) {
+        return "{\"provider\":\"" + registrationId + "\",\"email\":\"" + email + "\",\"linkedAt\":\"" + LINKED_AT
+                + "\"}";
+    }
+
     /** Suffixe propre à ce test : la base est partagée par toute la série des tests d'intégration. */
     private final String run = UUID.randomUUID().toString().substring(0, 6);
 
@@ -84,7 +93,7 @@ class AccountIdentitiesIT {
             identities.link(
                     new UserId(account.id()),
                     ExternalIdentity.of(provider, provider + googleSubject(), account.email(), true, "Nom"),
-                    Instant.now());
+                    LINKED_AT);
         }
         return full;
     }
@@ -111,13 +120,13 @@ class AccountIdentitiesIT {
         identities.link(
                 new UserId(account.id()),
                 ExternalIdentity.of(OAuthProvider.GOOGLE, googleSubject(), account.email(), true, "Nom"),
-                Instant.now());
+                LINKED_AT);
 
         mvc.perform(client.from(get(IDENTITIES)).cookie(full))
                 .andExpect(status().isOk())
                 .andExpect(content()
                         .json(
-                                "{\"passwordSet\":true,\"providers\":[{\"provider\":\"google\"}]}",
+                                "{\"passwordSet\":true,\"providers\":[" + provider("google", account.email()) + "]}",
                                 JsonCompareMode.STRICT));
     }
 
@@ -136,10 +145,12 @@ class AccountIdentitiesIT {
 
         mvc.perform(client.from(get(IDENTITIES)).cookie(AuthClient.sessionOf(completed)))
                 .andExpect(status().isOk())
-                .andExpect(content()
-                        .json(
-                                "{\"passwordSet\":false,\"providers\":[{\"provider\":\"google\"}]}",
-                                JsonCompareMode.STRICT));
+                .andExpect(jsonPath("$.passwordSet").value(false))
+                .andExpect(jsonPath("$.providers.length()").value(1))
+                .andExpect(jsonPath("$.providers[0].length()").value(3))
+                .andExpect(jsonPath("$.providers[0].provider").value("google"))
+                .andExpect(jsonPath("$.providers[0].email").value(email))
+                .andExpect(jsonPath("$.providers[0].linkedAt").isString());
     }
 
     @Test
@@ -186,7 +197,9 @@ class AccountIdentitiesIT {
                 .andExpect(status().isOk())
                 .andExpect(content()
                         .json(
-                                "{\"passwordSet\":true,\"providers\":[{\"provider\":\"google\"},{\"provider\":\"github\"}]}",
+                                "{\"passwordSet\":true,\"providers\":["
+                                        + provider("google", "ordre" + run + "@exemple.ca") + ","
+                                        + provider("github", "ordre" + run + "@exemple.ca") + "]}",
                                 JsonCompareMode.STRICT));
     }
 
@@ -199,7 +212,9 @@ class AccountIdentitiesIT {
                 .andExpect(status().isOk())
                 .andExpect(content()
                         .json(
-                                "{\"passwordSet\":true,\"providers\":[{\"provider\":\"microsoft\"},{\"provider\":\"github\"}]}",
+                                "{\"passwordSet\":true,\"providers\":["
+                                        + provider("microsoft", "nonconf" + run + "@exemple.ca") + ","
+                                        + provider("github", "nonconf" + run + "@exemple.ca") + "]}",
                                 JsonCompareMode.STRICT));
     }
 }

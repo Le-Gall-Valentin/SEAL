@@ -1,5 +1,6 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
+import fr.vlegall.seal.authentication.application.port.in.LinkIdentityUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthLoginUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthReauthenticateUseCase;
 import fr.vlegall.seal.common.OAuthClientProperties;
@@ -42,19 +43,21 @@ class OAuthLoginConfiguration {
             SessionEstablisher sessions,
             PendingOAuthSession pending,
             OAuthAuthorizationRequests requests,
-            TotpRequirement totp) {
+            TotpRequirement totp,
+            PendingOAuthLink links,
+            LinkIdentityUseCase linker) {
         return configurer -> configurer
                 .clientRegistrationRepository(registrations)
                 .authorizedClientRepository(new DiscardingAuthorizedClientRepository())
                 // ADR 0032, point 7 : même dépôt pour le départ et le retour (Spring le partage entre les deux
                 // filtres).
                 .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(
-                                new OAuthAuthorizationRequestResolver(registrations, reauthentication, totp))
+                                new OAuthAuthorizationRequestResolver(registrations, reauthentication, totp, links))
                         .authorizationRequestRepository(requests))
                 .tokenEndpoint(token -> token.accessTokenResponseClient(ProviderHttp.tokenClient()))
                 .userInfoEndpoint(userInfo ->
                         userInfo.userService(new GitHubUserService()).oidcUserService(new GoogleUserService()))
-                .successHandler(new OAuthLoginSuccessHandler(login, reauthentication, sessions, pending, totp))
+                .successHandler(new OAuthLoginSuccessHandler(login, reauthentication, sessions, pending, totp, linker))
                 .failureHandler(new OAuthLoginFailureHandler(login));
     }
 }

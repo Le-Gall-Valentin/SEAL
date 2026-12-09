@@ -47,7 +47,10 @@ public class OAuthReauthenticateHandler implements OAuthReauthenticateUseCase {
                 .isPresent();
         if (!linked) {
             journal.oauthLoginFailed(user, identity.provider(), "reauth_identity_mismatch");
+            return false;
         }
-        return linked;
+        // ACC-04 : dernier courriel vu chez le fournisseur.
+        identities.rememberEmail(identity.provider(), identity.subject(), identity.email());
+        return true;
     }
 }

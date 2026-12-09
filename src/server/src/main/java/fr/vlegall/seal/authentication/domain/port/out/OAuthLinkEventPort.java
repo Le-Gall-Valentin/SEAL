@@ -8,4 +8,7 @@ public interface OAuthLinkEventPort {
 
     /** SEC-20 : compte lié à un fournisseur OAuth (AUTH-31). */
     void oauthLinked(UserId user, OAuthProvider provider);
+
+    /** SEC-20 : compte délié d'un fournisseur OAuth (ACC-04, ADR 0055). */
+    void oauthUnlinked(UserId user, OAuthProvider provider);
 }

@@ -39,6 +39,8 @@ public enum ErrorCode {
     OAUTH_EMAIL_IN_USE(409),
     /** AUTH-31 : ce compte du fournisseur est déjà lié à un compte SEAL, ou ce compte SEAL l'est déjà à ce fournisseur. */
     OAUTH_ALREADY_LINKED(409),
+    /** ACC-04, ADR 0055 : délier la dernière méthode de connexion d'un compte sans mot de passe. */
+    LAST_LOGIN_METHOD(409),
     // Cryptographie : statuts fixés par l'ADR 0025, point 5.
     /** Le certificat ou le coffre désigné n'existe pas (KEY-05, KEY-32). */
     KEY_NOT_FOUND(404),

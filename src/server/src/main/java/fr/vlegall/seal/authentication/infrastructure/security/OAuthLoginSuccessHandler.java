@@ -1,8 +1,10 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
+import fr.vlegall.seal.authentication.application.port.in.LinkIdentityUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthLoginUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthReauthenticateUseCase;
 import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
+import fr.vlegall.seal.authentication.domain.model.IdentityLink;
 import fr.vlegall.seal.authentication.domain.model.OAuthLoginOutcome;
 import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
 import fr.vlegall.seal.common.UserId;
@@ -41,18 +43,21 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final SessionEstablisher sessions;
     private final PendingOAuthSession pending;
     private final TotpRequirement totp;
+    private final LinkIdentityUseCase linker;
 
     OAuthLoginSuccessHandler(
             OAuthLoginUseCase login,
             OAuthReauthenticateUseCase reauthentication,
             SessionEstablisher sessions,
             PendingOAuthSession pending,
-            TotpRequirement totp) {
+            TotpRequirement totp,
+            LinkIdentityUseCase linker) {
         this.login = login;
         this.reauthentication = reauthentication;
         this.sessions = sessions;
         this.pending = pending;
         this.totp = totp;
+        this.linker = linker;
     }
 
     @Override
@@ -61,7 +66,9 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
             throws IOException {
         // L'authentification de Spring ne survit pas à ce gestionnaire, quelle que soit l'issue.
         holder.clearContext();
-        boolean reauthenticating = request.getAttribute(OAuthAuthorizationRequests.REAUTHENTICATED_USER) != null;
+        boolean linking = request.getAttribute(OAuthAuthorizationRequests.LINKING_USER) != null;
+        boolean reauthenticating =
+                linking || request.getAttribute(OAuthAuthorizationRequests.REAUTHENTICATED_USER) != null;
         if (!(authentication instanceof OAuth2AuthenticationToken token)) {
             reject(response, null, reauthenticating);
             return;
@@ -81,6 +88,10 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
             identity = ExternalIdentities.from(provider.get(), user);
         } catch (OAuth2AuthenticationException e) {
             reject(response, provider.get(), reauthenticating);
+            return;
+        }
+        if (linking) {
+            link(request, response, identity);
             return;
         }
         if (reauthenticating) {
@@ -127,6 +138,27 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
         holder.setContext(stored);
         sessions.refreshFactor(SealAuthorities.FACTOR_AUTHORIZATION_CODE, request, response);
         response.sendRedirect(ClientRoutesController.SETTINGS);
+    }
+
+    /**
+     * ACC-04, ADR 0055 : la session complète qui a demandé la liaison, relue dans la session, lie l'identité revenue.
+     * Rien ne change dans la session (aucun renommage) ; une identité déjà liée ailleurs mène à {@code
+     * /parametres?erreur=OAUTH_ALREADY_LINKED} (point de vigilance 5). Une session qui attend le TOTP est refusée.
+     */
+    private void link(HttpServletRequest request, HttpServletResponse response, ExternalIdentity identity)
+            throws IOException {
+        SecurityContext stored = FullSessions.stored(request);
+        Optional<UserId> user = FullSessions.user(stored.getAuthentication());
+        if (user.isEmpty() || totp.awaitsTotp(stored.getAuthentication())) {
+            response.sendRedirect(ClientRoutesController.rejectedTo(true));
+            return;
+        }
+        switch (linker.link(user.get(), identity)) {
+            case IdentityLink.Linked linked -> response.sendRedirect(ClientRoutesController.SETTINGS);
+            case IdentityLink.AlreadyLinked taken ->
+                response.sendRedirect(ClientRoutesController.SETTINGS_OAUTH_ALREADY_LINKED);
+            case IdentityLink.Rejected rejected -> response.sendRedirect(ClientRoutesController.rejectedTo(true));
+        }
     }
 
     private void reject(HttpServletResponse response, @Nullable OAuthProvider provider, boolean reauthenticating)

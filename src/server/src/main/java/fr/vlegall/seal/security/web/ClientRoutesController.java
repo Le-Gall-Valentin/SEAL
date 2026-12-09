@@ -36,6 +36,9 @@ public class ClientRoutesController {
 
     public static final String SETTINGS_RATE_LIMITED = SETTINGS + "?erreur=RATE_LIMITED";
 
+    /** ACC-04, ADR 0055 : le retour d'une liaison dont l'identité appartient déjà à un compte. */
+    public static final String SETTINGS_OAUTH_ALREADY_LINKED = SETTINGS + "?erreur=OAUTH_ALREADY_LINKED";
+
     /** Adresses ouvertes à tous par {@code SecurityConfig}, comme {@code /} : du HTML statique, sans donnée. */
     public static final List<String> PATHS =
             List.of(LOGIN, REGISTER, VERIFY_EMAIL, FORGOT_PASSWORD, RESET_PASSWORD, CHOOSE_USERNAME, SETTINGS, FRIENDS);

@@ -48,6 +48,8 @@ public class OAuthLoginHandler implements OAuthLoginUseCase {
                 return new OAuthLoginOutcome.Rejected();
             }
             journal.oauthLoginSucceeded(user, provider);
+            // ACC-04 : dernier courriel vu chez le fournisseur.
+            identities.rememberEmail(provider, identity.subject(), identity.email());
             return new OAuthLoginOutcome.SignedIn(user, state == AccountLoginState.ACTIVE);
         }
         if (identity.emailVerified() && accounts.activeAccountOwns(identity.email())) {

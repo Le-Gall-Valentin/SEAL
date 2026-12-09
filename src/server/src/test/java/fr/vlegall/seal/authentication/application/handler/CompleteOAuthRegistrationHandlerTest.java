@@ -39,8 +39,17 @@ class CompleteOAuthRegistrationHandlerTest {
         identities.onLink(steps::add);
     }
 
-    private final OAuthLinkEventPort journal =
-            (user, provider) -> steps.add("journal:" + provider + ":" + user.value());
+    private final OAuthLinkEventPort journal = new OAuthLinkEventPort() {
+        @Override
+        public void oauthLinked(UserId user, OAuthProvider provider) {
+            steps.add("journal:" + provider + ":" + user.value());
+        }
+
+        @Override
+        public void oauthUnlinked(UserId user, OAuthProvider provider) {
+            throw new AssertionError("aucun retrait attendu");
+        }
+    };
 
     private final CompleteOAuthRegistrationHandler handler =
             new CompleteOAuthRegistrationHandler(accounts, identities, journal, MutableClock.fixedAt(NOW));

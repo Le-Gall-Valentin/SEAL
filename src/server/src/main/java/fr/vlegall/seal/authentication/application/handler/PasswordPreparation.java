@@ -1,13 +1,12 @@
 package fr.vlegall.seal.authentication.application.handler;
 
+import fr.vlegall.seal.authentication.domain.model.CompromisedPasswordException;
 import fr.vlegall.seal.authentication.domain.model.Password;
 import fr.vlegall.seal.authentication.domain.model.PasswordPolicy;
 import fr.vlegall.seal.authentication.domain.port.out.Blocklist;
 import fr.vlegall.seal.authentication.domain.port.out.CompromisedPasswordPort;
 import fr.vlegall.seal.authentication.domain.port.out.PasswordHasher;
 import fr.vlegall.seal.common.ApplicationService;
-import fr.vlegall.seal.common.ErrorCode;
-import fr.vlegall.seal.common.SealException;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Propagation;
@@ -36,7 +35,7 @@ public class PasswordPreparation {
      *
      * @param personalWords identifiant et partie locale du courriel, qui ne comptent pas (ADR 0019)
      * @return le haché, préfixé par son algorithme ; vide si le mot de passe enfreint AUTH-11
-     * @throws SealException {@code PASSWORD_COMPROMISED} (422) si le mot de passe a fuité (AUTH-12) ; un mot de passe
+     * @throws CompromisedPasswordException {@code PASSWORD_COMPROMISED} (422) si le mot de passe a fuité (AUTH-12) ; un mot de passe
      *     refusé par AUTH-11 n'est pas envoyé au service
      */
     @Transactional(propagation = Propagation.NEVER)
@@ -46,7 +45,7 @@ public class PasswordPreparation {
             return Optional.empty();
         }
         if (compromised.isCompromised(candidate)) {
-            throw new SealException(ErrorCode.PASSWORD_COMPROMISED);
+            throw new CompromisedPasswordException();
         }
         return Optional.of(hasher.hash(candidate));
     }

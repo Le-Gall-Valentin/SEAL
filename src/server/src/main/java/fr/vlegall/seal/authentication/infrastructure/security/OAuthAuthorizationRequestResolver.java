@@ -45,15 +45,27 @@ final class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationRequ
     private final OAuthReauthenticateUseCase reauthenticated;
     private final DefaultOAuth2AuthorizationRequestResolver login;
     private final DefaultOAuth2AuthorizationRequestResolver reauthentication;
+    private final DefaultOAuth2AuthorizationRequestResolver linking;
     private final TotpRequirement totp;
+    private final PendingOAuthLink links;
 
     OAuthAuthorizationRequestResolver(
             ClientRegistrationRepository registrations,
             OAuthReauthenticateUseCase reauthenticated,
-            TotpRequirement totp) {
+            TotpRequirement totp,
+            PendingOAuthLink links) {
         this.registrations = registrations;
         this.reauthenticated = reauthenticated;
         this.totp = totp;
+        this.links = links;
+        // ACC-04, ADR 0055 : une liaison force aussi le choix du compte chez le fournisseur.
+        this.linking = new DefaultOAuth2AuthorizationRequestResolver(registrations, OAuthRoutes.AUTHORIZATION_BASE);
+        this.linking.setAuthorizationRequestCustomizer(builder -> builder.additionalParameters(
+                        parameters -> parameters.put("prompt", SELECT_ACCOUNT))
+                .attributes(attributes -> OAuthRequests.fullSessionUser()
+                        .ifPresent(user -> attributes.put(
+                                OAuthAuthorizationRequests.LINKING_USER,
+                                user.value().toString()))));
         this.login = new DefaultOAuth2AuthorizationRequestResolver(registrations, OAuthRoutes.AUTHORIZATION_BASE);
         this.reauthentication =
                 new DefaultOAuth2AuthorizationRequestResolver(registrations, OAuthRoutes.AUTHORIZATION_BASE);
@@ -87,6 +99,10 @@ final class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationRequ
                     .getContext()
                     .getAuthentication())) {
                 return null;
+            }
+            // ACC-04, ADR 0055 : la liaison demandée par cette session, pour ce fournisseur, part une fois.
+            if (links.take(request, fullSession.get(), clientRegistrationId)) {
+                return linking.resolve(request, clientRegistrationId);
             }
             // ADR 0034 : pas d'aller-retour vers un fournisseur que le compte n'a pas lié ;
             // OAuthStartController renvoie alors aux paramètres.
