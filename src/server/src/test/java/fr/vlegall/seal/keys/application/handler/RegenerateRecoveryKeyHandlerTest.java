@@ -55,6 +55,11 @@ class RegenerateRecoveryKeyHandlerTest {
             stored.put(user, vault);
             return true;
         }
+
+        @Override
+        public void forget(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+        }
     };
 
     private RegenerateRecoveryKeyHandler handler() {

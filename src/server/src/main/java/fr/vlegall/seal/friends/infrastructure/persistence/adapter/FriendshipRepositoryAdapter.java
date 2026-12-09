@@ -99,4 +99,11 @@ public class FriendshipRepositoryAdapter implements FriendshipRepository {
                         row.getTimestamp("created_at").toInstant()))
                 .list();
     }
+
+    @Override
+    public void forgetAllOf(UserId user) {
+        jdbc.sql("DELETE FROM friendships WHERE user_low = :user OR user_high = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

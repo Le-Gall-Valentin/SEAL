@@ -34,4 +34,9 @@ public class SecurityJournalAdapter implements SecurityEventPort {
     private void record(SecurityEventType type, UserId user, EmailAddress email) {
         journal.recordInTransaction(new SecurityEvent(type, user, Map.of("email", LogValues.maskEmail(email.value()))));
     }
+
+    @Override
+    public void accountDeleted(UserId user) {
+        journal.recordInTransaction(new SecurityEvent(SecurityEventType.ACCOUNT_DELETED, user, Map.of()));
+    }
 }

@@ -39,6 +39,8 @@ public enum SecurityEventType {
     RECOVERY_CODES_REGENERATED,
     /** SEC-20 : compte lié à un fournisseur OAuth (AUTH-31), avec le fournisseur. */
     OAUTH_LINKED,
+    /** SEC-20 : compte supprimé (ACC-07, ADR 0055). */
+    ACCOUNT_DELETED,
     /** SEC-20 : compte délié d'un fournisseur OAuth (ACC-04, ADR 0055), avec le fournisseur. */
     OAUTH_UNLINKED,
     /** FRD-02, ADR 0037 (point 5) : invitation créée, avec l'identifiant interne du destinataire et de l'invitation. */

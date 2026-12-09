@@ -118,4 +118,11 @@ public class EmailCodeRepositoryAdapter implements EmailCodeRepository {
                         .update(),
                 "consommation du code");
     }
+
+    @Override
+    public void forgetAll(UserId user) {
+        jdbc.sql("DELETE FROM email_codes WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

@@ -79,6 +79,11 @@ class ReadUserKeysHandlerTest {
                 calls.add("current " + subject.value());
                 return current;
             }
+
+            @Override
+            public void retire(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
         SubkeyRepository subkeys = new SubkeyRepository() {
             @Override
@@ -100,6 +105,11 @@ class ReadUserKeysHandlerTest {
             @Override
             public boolean save(SubkeyBinding binding, byte[] signature) {
                 throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void forgetAll(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
         };
         RelationPort friendship = (caller, owner) -> {

@@ -29,4 +29,7 @@ public interface SubkeyRepository {
 
     /** Enregistre la liaison et sa signature ; faux si l'{@code ekId} existe déjà, sans erreur. */
     boolean save(SubkeyBinding binding, byte[] signature);
+
+    /** ACC-07 : efface toutes les sous-clés du compte. */
+    void forgetAll(UserId user);
 }

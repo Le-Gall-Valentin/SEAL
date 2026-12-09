@@ -11,4 +11,7 @@ public interface ChallengeRepository {
 
     /** Consomme le défi s'il est celui du compte, vivant et jamais utilisé ; faux sinon, même sous concurrence. */
     boolean consume(UserId user, byte[] hash, Instant at);
+
+    /** ACC-07 : efface les défis du compte. */
+    void forgetAll(UserId user);
 }

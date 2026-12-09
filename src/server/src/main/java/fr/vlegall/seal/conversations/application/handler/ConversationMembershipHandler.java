@@ -63,4 +63,10 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
     public Set<UserId> contactsOf(UserId user) {
         return conversations.contactsOf(user);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean activeInGroup(UserId user) {
+        return conversations.activeInGroup(user);
+    }
 }

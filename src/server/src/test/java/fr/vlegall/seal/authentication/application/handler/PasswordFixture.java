@@ -144,6 +144,11 @@ final class PasswordFixture {
         public void consumeAll(UserId user, Instant now) {
             rows.replaceAll(row -> row.user().equals(user) && row.isLive(now) ? row.consumed(now) : row);
         }
+
+        @Override
+        public void forgetAll(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+        }
     };
 
     final PasswordHasher hasher = new PasswordHasher() {

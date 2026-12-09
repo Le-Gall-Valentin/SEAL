@@ -28,4 +28,7 @@ public interface FriendshipRepository {
 
     /** FRD-21 : nombre de comptes de {@code others} amis de {@code user}, en une requête ; {@code user} n'y compte pas. */
     int countAmong(UserId user, Collection<UserId> others);
+
+    /** ACC-07 : efface toutes les amitiés du compte. */
+    void forgetAllOf(UserId user);
 }

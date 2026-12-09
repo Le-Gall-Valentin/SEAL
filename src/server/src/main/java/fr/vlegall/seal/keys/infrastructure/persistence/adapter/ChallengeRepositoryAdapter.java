@@ -40,4 +40,11 @@ public class ChallengeRepositoryAdapter implements ChallengeRepository {
                         .update()
                 == 1;
     }
+
+    @Override
+    public void forgetAll(UserId user) {
+        jdbc.sql("DELETE FROM key_challenges WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

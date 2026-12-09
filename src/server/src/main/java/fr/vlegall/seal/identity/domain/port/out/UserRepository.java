@@ -79,4 +79,14 @@ public interface UserRepository {
 
     /** Ceux de ces identifiants qui sont déjà pris, en une seule requête. */
     Set<String> takenAmong(Collection<Username> candidates);
+
+    /**
+     * ACC-07 : verrouille le compte non supprimé jusqu'à la fin de la transaction, en {@code FOR NO KEY UPDATE} : une
+     * écriture concurrente qui ne fait que référencer le compte (une amitié, ADR 0037) ne l'attend pas. Son identifiant,
+     * ou vide s'il est supprimé ou inconnu.
+     */
+    Optional<Username> lockForErasure(UserId id);
+
+    /** ACC-07, ADR 0055 (décision 9) : statut {@code DELETED}, adresse libérée, date de suppression. */
+    void markDeleted(UserId id, Instant deletedAt);
 }

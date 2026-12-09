@@ -15,6 +15,7 @@ import fr.vlegall.seal.conversations.domain.model.ReadState;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -54,8 +55,10 @@ public class ConversationSummaries {
                 .flatMap(c -> c.activeMembers().stream().map(Member::user))
                 .distinct()
                 .toList();
-        Map<UserId, MemberProfile> profiles = directory.activeProfiles(users).stream()
-                .collect(Collectors.toMap(MemberProfile::user, Function.identity()));
+        Map<UserId, MemberProfile> profiles = new HashMap<>(directory.activeProfiles(users).stream()
+                .collect(Collectors.toMap(MemberProfile::user, Function.identity())));
+        // ACC-07, ADR 0055 (décision 9) : un compte supprimé reste membre de ses directes, sans identifiant ni nom.
+        directory.closedAmong(users).forEach(user -> profiles.putIfAbsent(user, MemberProfile.deleted(user)));
         List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
         // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur ; périodes d'appartenance.
         Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
@@ -63,6 +66,7 @@ public class ConversationSummaries {
         Map<ConversationId, List<MembershipPeriod>> periods = this.conversations.periods(ids);
         return conversations.stream()
                 .filter(c -> !listing || c.type() != ConversationType.DIRECT || counterpartActive(viewer, c, profiles))
+                // Une directe dont l'autre compte est supprimé reste lisible, mais quitte la liste (décision 10).
                 .map(c -> new ConversationSummary(
                         c.id(),
                         c.type(),
@@ -82,7 +86,8 @@ public class ConversationSummaries {
         return direct.activeMembers().stream()
                 .map(Member::user)
                 .filter(user -> !user.equals(viewer))
-                .allMatch(profiles::containsKey);
+                .allMatch(user ->
+                        profiles.containsKey(user) && !profiles.get(user).deleted());
     }
 
     /**

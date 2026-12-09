@@ -234,6 +234,16 @@ final class InMemoryIdentity {
                         .map(Username::value)
                         .collect(Collectors.toSet());
             }
+
+            @Override
+            public Optional<Username> lockForErasure(UserId id) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
+
+            @Override
+            public void markDeleted(UserId id, Instant deletedAt) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
     }
 
@@ -306,6 +316,11 @@ final class InMemoryIdentity {
             @Override
             public void consume(UUID id, Instant now) {
                 codes.replaceAll(code -> code.id().equals(id) ? code.consume() : code);
+            }
+
+            @Override
+            public void forgetAll(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
         };
     }
@@ -381,6 +396,11 @@ final class InMemoryIdentity {
             @Override
             public void emailChanged(UserId user, EmailAddress newEmail) {
                 events.add("email-changed:" + user.value() + ":" + newEmail.value());
+            }
+
+            @Override
+            public void accountDeleted(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
         };
     }

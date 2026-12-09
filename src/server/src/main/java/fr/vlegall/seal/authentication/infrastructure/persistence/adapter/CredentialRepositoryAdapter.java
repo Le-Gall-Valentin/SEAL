@@ -86,4 +86,11 @@ public class CredentialRepositoryAdapter implements CredentialRepository {
                 .map(OptionalLong::of)
                 .orElseGet(OptionalLong::empty);
     }
+
+    @Override
+    public void forget(UserId user) {
+        jdbc.sql("DELETE FROM user_credentials WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

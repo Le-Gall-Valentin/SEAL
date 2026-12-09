@@ -10,4 +10,7 @@ public interface SecurityEventPort {
 
     /** AUTH-17, ACC-02 : courriel remplacé, journalisé masqué (SEC-21). */
     void emailChanged(UserId user, EmailAddress newEmail);
+
+    /** SEC-20 : compte supprimé (ACC-07, ADR 0055), dans la transaction de la suppression. */
+    void accountDeleted(UserId user);
 }

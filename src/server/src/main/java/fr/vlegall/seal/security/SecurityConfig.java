@@ -223,6 +223,10 @@ class SecurityConfig {
                                 "/api/v1/account/totp/disable",
                                 "/api/v1/account/totp/recovery-codes")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-07, ADR 0055 : suppression du compte, pour la seule session complète ; le mode sudo est
+                        // vérifié par le handler (SEC-03).
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)

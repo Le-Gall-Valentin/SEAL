@@ -69,4 +69,10 @@ class InMemoryCredentials implements CredentialRepository {
         save(user, passwordHash);
         return OptionalLong.of(versions.getOrDefault(user, 1L));
     }
+
+    @Override
+    public void forget(UserId user) {
+        hashes.remove(user);
+        versions.remove(user);
+    }
 }

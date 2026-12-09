@@ -10,6 +10,7 @@ import fr.vlegall.seal.pki.application.port.in.CertificateDetails;
 import fr.vlegall.seal.pki.application.port.in.CurrentCertificateQuery;
 import fr.vlegall.seal.pki.application.port.in.IssueCertificateUseCase;
 import fr.vlegall.seal.pki.application.port.in.ReplaceCertificateUseCase;
+import fr.vlegall.seal.pki.application.port.in.RetireCertificateUseCase;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -21,16 +22,19 @@ public class CertificationAdapter implements CertificationPort, CertificateRepla
     private final ReplaceCertificateUseCase replacement;
     private final CurrentCertificateQuery currentCertificates;
     private final CertificateBySerialQuery certificatesBySerial;
+    private final RetireCertificateUseCase retirement;
 
     public CertificationAdapter(
             IssueCertificateUseCase issuance,
             ReplaceCertificateUseCase replacement,
             CurrentCertificateQuery currentCertificates,
-            CertificateBySerialQuery certificatesBySerial) {
+            CertificateBySerialQuery certificatesBySerial,
+            RetireCertificateUseCase retirement) {
         this.issuance = issuance;
         this.replacement = replacement;
         this.currentCertificates = currentCertificates;
         this.certificatesBySerial = certificatesBySerial;
+        this.retirement = retirement;
     }
 
     @Override
@@ -66,5 +70,10 @@ public class CertificationAdapter implements CertificationPort, CertificateRepla
                 details.notAfter(),
                 details.usage(),
                 details.signature());
+    }
+
+    @Override
+    public void retire(UserId subject) {
+        retirement.retire(subject);
     }
 }

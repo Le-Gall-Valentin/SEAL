@@ -123,4 +123,11 @@ public class OAuthIdentityRepositoryAdapter implements OAuthIdentityRepository {
                 .param("subject", subject)
                 .update();
     }
+
+    @Override
+    public void forgetAll(UserId user) {
+        jdbc.sql("DELETE FROM oauth_identities WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

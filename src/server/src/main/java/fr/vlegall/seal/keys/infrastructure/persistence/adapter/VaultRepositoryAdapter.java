@@ -84,4 +84,11 @@ public class VaultRepositoryAdapter implements VaultRepository {
                         .update()
                 == 1;
     }
+
+    @Override
+    public void forget(UserId user) {
+        jdbc.sql("DELETE FROM key_vaults WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

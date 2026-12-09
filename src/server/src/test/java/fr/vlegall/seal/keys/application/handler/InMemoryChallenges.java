@@ -29,4 +29,9 @@ final class InMemoryChallenges implements ChallengeRepository {
         live.remove(user);
         return true;
     }
+
+    @Override
+    public void forgetAll(UserId user) {
+        throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+    }
 }

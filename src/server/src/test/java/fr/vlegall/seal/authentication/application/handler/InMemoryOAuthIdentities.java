@@ -107,4 +107,9 @@ class InMemoryOAuthIdentities implements OAuthIdentityRepository {
 
     @Override
     public void rememberEmail(OAuthProvider provider, String subject, @Nullable String email) {}
+
+    @Override
+    public void forgetAll(UserId user) {
+        bySubject.values().removeIf(user::equals);
+    }
 }

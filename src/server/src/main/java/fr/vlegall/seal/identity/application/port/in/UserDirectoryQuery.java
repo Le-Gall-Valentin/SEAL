@@ -4,6 +4,7 @@ import fr.vlegall.seal.common.UserId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Annuaire interne demandé par le contexte {@code friends} (FRD-02, ADR 0037, point 8) : il ne trouve que les comptes
@@ -37,4 +38,7 @@ public interface UserDirectoryQuery {
 
     /** NR-04, ACC-06 : faux si le compte a désactivé ses accusés de lecture (ADR 0049, décision 12). */
     boolean sendsReadReceipts(UserId user);
+
+    /** ACC-07, ADR 0055 (décision 9) : les comptes supprimés parmi ceux demandés, pour marquer les vues. */
+    Set<UserId> closedAmong(Collection<UserId> users);
 }

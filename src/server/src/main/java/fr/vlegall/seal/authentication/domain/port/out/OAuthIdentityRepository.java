@@ -46,4 +46,7 @@ public interface OAuthIdentityRepository {
 
     /** Dernier courriel vu chez le fournisseur pour cette identité (ACC-04). */
     void rememberEmail(OAuthProvider provider, String subject, @Nullable String email);
+
+    /** ACC-07 : efface toutes les liaisons du compte. */
+    void forgetAll(UserId user);
 }

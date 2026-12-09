@@ -45,4 +45,7 @@ public interface FriendRequestRepository {
 
     /** Section 14.4 : invitations en attente reçues ou envoyées, après {@code after}, triées par identifiant. */
     List<FriendRequest> pending(UserId user, Direction direction, Optional<UUID> after, int limit);
+
+    /** ACC-07 : efface toutes les invitations envoyées ou reçues par le compte, en prenant leurs verrous de ligne. */
+    void forgetAllOf(UserId user);
 }

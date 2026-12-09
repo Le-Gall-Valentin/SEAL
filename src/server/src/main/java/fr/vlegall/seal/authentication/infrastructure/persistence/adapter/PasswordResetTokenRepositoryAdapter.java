@@ -62,4 +62,11 @@ public class PasswordResetTokenRepositoryAdapter implements PasswordResetTokenRe
                 .param("now", Timestamp.from(now))
                 .update();
     }
+
+    @Override
+    public void forgetAll(UserId user) {
+        jdbc.sql("DELETE FROM password_reset_tokens WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

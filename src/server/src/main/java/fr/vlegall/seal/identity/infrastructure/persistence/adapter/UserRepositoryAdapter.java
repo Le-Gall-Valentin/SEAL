@@ -10,6 +10,7 @@ import fr.vlegall.seal.identity.domain.model.Username;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
 import fr.vlegall.seal.identity.infrastructure.persistence.entity.UserEntity;
 import fr.vlegall.seal.identity.infrastructure.persistence.repository.UserJpaRepository;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
@@ -219,5 +220,24 @@ public class UserRepositoryAdapter implements UserRepository {
                 new DisplayName(entity.getDisplayName()),
                 email == null ? null : new EmailAddress(email),
                 AccountStatus.valueOf(entity.getStatus()));
+    }
+
+    @Override
+    public Optional<Username> lockForErasure(UserId id) {
+        return jdbc.sql("SELECT username FROM users WHERE id = :id AND status <> 'DELETED' FOR NO KEY UPDATE")
+                .param("id", id.value())
+                .query(String.class)
+                .optional()
+                .map(Username::parse);
+    }
+
+    @Override
+    public void markDeleted(UserId id, Instant deletedAt) {
+        SqlSupport.requireOneRow(
+                jdbc.sql("UPDATE users SET status = 'DELETED', email = NULL, deleted_at = :deletedAt WHERE id = :id")
+                        .param("deletedAt", Timestamp.from(deletedAt))
+                        .param("id", id.value())
+                        .update(),
+                "compte à supprimer introuvable");
     }
 }
