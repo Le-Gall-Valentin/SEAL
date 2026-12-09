@@ -28,6 +28,7 @@ import { Avatar, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import { AccountIcon, ChevronLeft, ChevronRight, ShieldIcon } from './icons'
 import { KeysCard } from './KeysCard'
+import { SessionsCard } from './SessionsCard'
 import { TotpCard } from './TotpCard'
 
 /**
@@ -92,8 +93,9 @@ export function SettingsPage() {
             <SectionTitle level={wide ? 2 : 1} section={section} />
             {returnError !== null && <ReauthReturnAlert error={returnError} />}
             {section === 'securite' ? (
-              // Parametres-Tablette : double authentification, puis « Mes clés » (ADR 0054, ADR 0055).
+              // Parametres-Tablette : sessions, double authentification, puis « Mes clés » (ADR 0054, ADR 0055).
               <div className="flex flex-col gap-4 lg:gap-5">
+                <SessionsCard headingLevel={wide ? 3 : 2} />
                 <TotpCard account={account} headingLevel={wide ? 3 : 2} />
                 <KeysCard account={account} headingLevel={wide ? 3 : 2} />
               </div>

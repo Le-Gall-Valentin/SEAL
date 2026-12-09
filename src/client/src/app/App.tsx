@@ -27,6 +27,7 @@ import { removeFriendApi } from '@/features/remove-friend'
 import { sendFriendRequestApi } from '@/features/send-friend-request'
 import { totpLoginApi } from '@/features/totp-login'
 import { totpSetupApi } from '@/features/totp-setup'
+import { accountSessionsApi } from '@/entities/account-session'
 import { verifyEmailApi } from '@/features/verify-email'
 import { startDirectApi } from '@/features/start-direct-conversation'
 import { leaveGroupApi } from '@/features/leave-group'
@@ -63,6 +64,7 @@ const apis: Apis = {
   verifyEmail: verifyEmailApi,
   totpLogin: totpLoginApi,
   totpSetup: totpSetupApi,
+  accountSessions: accountSessionsApi,
   passwordReset: passwordResetApi,
   logout: logoutApi,
   loginMethods: loginMethodsApi,

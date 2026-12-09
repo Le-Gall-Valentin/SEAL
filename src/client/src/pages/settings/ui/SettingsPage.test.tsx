@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
+import { AccountSessionsApiProvider } from '@/entities/account-session'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
@@ -158,7 +159,17 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                             readOwnKeys: never,
                           }}
                         >
-                          <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+                          <KeyStoreProvider api={store}>
+                            <AccountSessionsApiProvider
+                              api={{
+                                sessions: () => Promise.resolve([]),
+                                revoke: never,
+                                revokeOthers: never,
+                              }}
+                            >
+                              {children}
+                            </AccountSessionsApiProvider>
+                          </KeyStoreProvider>
                         </KeysApiProvider>
                       </LogoutApiProvider>
                     </EmailChangeApiProvider>
@@ -532,7 +543,9 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect.element(profile).toBeVisible()
     expect(profile.element().getBoundingClientRect().width).toBe(40)
     const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
-    await expect.element(list.getByText('Clés', { exact: true })).toBeVisible()
+    await expect
+      .element(list.getByText('Sessions, double authentification, clés', { exact: true }))
+      .toBeVisible()
     await list.getByRole('link', { name: /Sécurité/ }).click()
 
     expect(router.state.location.search).toBe('?section=securite')

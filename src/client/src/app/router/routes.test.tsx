@@ -68,6 +68,7 @@ function fakeApis(account: Account | null): Apis {
     verifyEmail: { verify: never, resend: never, changeEmail: never },
     totpLogin: { verify: never },
     totpSetup: { setup: never, enable: never, disable: never, regenerateRecoveryCodes: never },
+    accountSessions: { sessions: never, revoke: never, revokeOthers: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: () => Promise.resolve() },
     loginMethods: {
