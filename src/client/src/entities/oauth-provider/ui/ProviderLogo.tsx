@@ -8,10 +8,27 @@ interface ProviderLogoProps {
 /**
  * ADR 0033 : logos officiels, à la place des emplacements « G » et « GH » de la maquette. Le « G » de Google reprend
  * les tracés du bouton de sa bibliothèque de connexion (accounts.google.com/gsi/client) ; la marque de GitHub, l'icône
- * mark-github des Octicons de GitHub, en currentColor pour le thème sombre. Décoratifs : le nom suit en texte.
+ * mark-github des Octicons de GitHub, en currentColor pour le thème sombre ; les quatre carrés de Microsoft (AUTH-34).
+ * Décoratifs : le nom suit en texte.
  */
 export function ProviderLogo({ provider, size }: ProviderLogoProps) {
   switch (provider) {
+    case 'microsoft':
+      // AUTH-34 : les quatre carrés du logo de Microsoft, à la place de l'emplacement « MS » (ADR 0033).
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 21 21"
+          aria-hidden="true"
+          className="flex-none"
+        >
+          <path fill="#F25022" d="M0 0h10v10H0z" />
+          <path fill="#7FBA00" d="M11 0h10v10H11z" />
+          <path fill="#00A4EF" d="M0 11h10v10H0z" />
+          <path fill="#FFB900" d="M11 11h10v10H11z" />
+        </svg>
+      )
     case 'google':
       return (
         <svg

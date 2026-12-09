@@ -127,7 +127,8 @@ async function renderPage(api: IKeysApi, reauthenticate: (password: string) => P
               <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
                 <LoginMethodsApiProvider
                   api={{
-                    loginMethods: () => Promise.resolve({ passwordSet: true, providers: [] }),
+                    loginMethods: () =>
+                      Promise.resolve({ passwordSet: true, providers: [], identities: [] }),
                   }}
                 >
                   <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve([]) }}>

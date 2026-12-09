@@ -38,6 +38,9 @@ export function ProviderLinks({ providers }: { readonly providers: readonly OAut
           <span className="flex-1 text-left">
             {t('continueWith', { provider: name(provider) })}
           </span>
+          {provider === 'microsoft' && (
+            <span className="text-[13px] font-normal text-ink-3">{t('uqacAccount')}</span>
+          )}
         </a>
       ))}
     </div>

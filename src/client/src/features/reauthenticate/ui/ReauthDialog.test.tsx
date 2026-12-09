@@ -9,7 +9,7 @@ import { ApiError } from '@/shared/lib'
 import { ReauthApiProvider } from '../model/reauthApiPort'
 import { ReauthDialog } from './ReauthDialog'
 
-const PASSWORD_ONLY: LoginMethods = { passwordSet: true, providers: [] }
+const PASSWORD_ONLY: LoginMethods = { passwordSet: true, providers: [], identities: [] }
 
 interface FakeReauthApi {
   readonly reauthenticate: (password: string) => Promise<void>
@@ -164,7 +164,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
 
   it('AUTH-55, ADR 0034 : compte sans mot de passe, les seuls fournisseurs liés et configurés, vers leur départ', async () => {
     const { screen } = await renderDialog(
-      { passwordSet: false, providers: ['google'] },
+      { passwordSet: false, providers: ['google'], identities: [] },
       { reauthenticate: () => Promise.reject(new Error('non attendu')) },
     )
 
@@ -183,7 +183,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
 
   it('AUTH-55 : un fournisseur lié mais plus configuré n’est pas proposé ; mot de passe et fournisseur : « ou » entre les deux', async () => {
     const { screen } = await renderDialog(
-      { passwordSet: true, providers: ['google', 'github'] },
+      { passwordSet: true, providers: ['google', 'github'], identities: [] },
       { reauthenticate: () => Promise.resolve() },
       ['github'],
     )

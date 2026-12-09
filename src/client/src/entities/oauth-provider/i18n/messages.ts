@@ -4,9 +4,12 @@ import { defineMessages } from '@/shared/i18n'
 // boutons de Connexion-*, d'Inscription-Telephone et de la ré-authentification (ADR 0035).
 export const oauthProviderMessages = defineMessages({
   fr: {
+    microsoft: 'Microsoft',
     google: 'Google',
     github: 'GitHub',
     or: 'ou',
     continueWith: 'Continuer avec {provider}',
+    // Connexion-*, Parametres-Ordinateur : mention du bouton Microsoft (ADR 0033).
+    uqacAccount: 'compte UQAC',
   },
 })

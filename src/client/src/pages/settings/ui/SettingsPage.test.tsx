@@ -133,7 +133,9 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
           <LoginMethodsApiProvider
             api={{
               loginMethods: () =>
-                Promise.resolve(fakes.methods ?? { passwordSet: true, providers: [] }),
+                Promise.resolve(
+                  fakes.methods ?? { passwordSet: true, providers: [], identities: [] },
+                ),
             }}
           >
             <OAuthProvidersApiProvider
@@ -249,7 +251,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
 
   it('ACC-01, ADR 0035 (point 4) : un compte sans mot de passe ne voit pas la carte Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100, {
-      methods: { passwordSet: false, providers: ['google'] },
+      methods: { passwordSet: false, providers: ['google'], identities: [] },
     })
 
     await expect.element(screen.getByRole('heading', { level: 3, name: 'Courriel' })).toBeVisible()

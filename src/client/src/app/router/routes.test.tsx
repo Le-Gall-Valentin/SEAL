@@ -72,7 +72,7 @@ function fakeApis(account: Account | null): Apis {
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: () => Promise.resolve() },
     loginMethods: {
-      loginMethods: () => Promise.resolve({ passwordSet: true, providers: [] }),
+      loginMethods: () => Promise.resolve({ passwordSet: true, providers: [], identities: [] }),
     },
     reauth: { reauthenticate: never },
     profile: { changeDisplayName: never },
