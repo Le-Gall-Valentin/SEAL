@@ -40,6 +40,11 @@ public class SecondFactorCheck {
         if (recoveryHash.isPresent()) {
             return recoveryCodes.consume(user, recoveryHash.get(), clock.instant());
         }
+        return acceptsTotp(user, factor, code);
+    }
+
+    /** Code TOTP seulement : une saisie qui n'a pas la forme d'un code TOTP est refusée. */
+    boolean acceptsTotp(UserId user, StoredTotp factor, String code) {
         Optional<byte[]> secret = sealer.open(user, factor.sealedSecret());
         if (secret.isEmpty()) {
             return false;

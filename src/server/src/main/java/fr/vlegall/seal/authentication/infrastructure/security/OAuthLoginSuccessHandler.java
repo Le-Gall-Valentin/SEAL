@@ -9,6 +9,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.session.FullSessions;
 import fr.vlegall.seal.security.session.SealAuthorities;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.TotpRequirement;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,16 +40,19 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final OAuthReauthenticateUseCase reauthentication;
     private final SessionEstablisher sessions;
     private final PendingOAuthSession pending;
+    private final TotpRequirement totp;
 
     OAuthLoginSuccessHandler(
             OAuthLoginUseCase login,
             OAuthReauthenticateUseCase reauthentication,
             SessionEstablisher sessions,
-            PendingOAuthSession pending) {
+            PendingOAuthSession pending,
+            TotpRequirement totp) {
         this.login = login;
         this.reauthentication = reauthentication;
         this.sessions = sessions;
         this.pending = pending;
+        this.totp = totp;
     }
 
     @Override
@@ -108,13 +112,15 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
      * AUTH-55, ADR 0034 (point 2) : la session complète qui a demandé la ré-authentification, relue dans la session
      * puisque Spring a remplacé le contexte de la requête, ne gagne le facteur redaté que pour l'identité déjà liée à
      * son compte. Un refus la laisse telle quelle. Le dépôt des requêtes d'autorisation a déjà vérifié que c'est bien
-     * elle.
+     * elle. AUTH-24, ADR 0055 : une session qui attend le TOTP est refusée, en défense en profondeur du résolveur.
      */
     private void reauthenticate(HttpServletRequest request, HttpServletResponse response, ExternalIdentity identity)
             throws IOException {
         SecurityContext stored = FullSessions.stored(request);
         Optional<UserId> user = FullSessions.user(stored.getAuthentication());
-        if (user.isEmpty() || !reauthentication.reauthenticate(user.get(), identity)) {
+        if (user.isEmpty()
+                || totp.awaitsTotp(stored.getAuthentication())
+                || !reauthentication.reauthenticate(user.get(), identity)) {
             response.sendRedirect(ClientRoutesController.rejectedTo(true));
             return;
         }

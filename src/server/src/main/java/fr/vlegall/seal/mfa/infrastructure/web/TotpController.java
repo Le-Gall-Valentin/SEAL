@@ -16,7 +16,12 @@ import fr.vlegall.seal.mfa.infrastructure.web.dto.TotpCodeRequest;
 import fr.vlegall.seal.mfa.infrastructure.web.dto.TotpSetupResponse;
 import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
+import fr.vlegall.seal.security.session.SealAuthorities;
+import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionRevocation;
 import fr.vlegall.seal.security.web.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,18 +44,24 @@ public class TotpController {
     private final DisableTotpUseCase disable;
     private final RegenerateRecoveryCodesUseCase recoveryCodes;
     private final RateLimiter limiter;
+    private final SessionEstablisher sessions;
+    private final SessionRevocation revocation;
 
     public TotpController(
             SetupTotpUseCase setup,
             EnableTotpUseCase enable,
             DisableTotpUseCase disable,
             RegenerateRecoveryCodesUseCase recoveryCodes,
-            RateLimiter limiter) {
+            RateLimiter limiter,
+            SessionEstablisher sessions,
+            SessionRevocation revocation) {
         this.setup = setup;
         this.enable = enable;
         this.disable = disable;
         this.recoveryCodes = recoveryCodes;
         this.limiter = limiter;
+        this.sessions = sessions;
+        this.revocation = revocation;
     }
 
     /** 200 {@code {secret, uri}} ; 403 {@code REAUTH_REQUIRED} hors sudo, {@code FORBIDDEN} si le TOTP est actif. */
@@ -64,13 +75,23 @@ public class TotpController {
 
     /**
      * 200 {@code {recoveryCodes}} ; 422 {@code INVALID_CODE}, ou {@code CODE_EXPIRED} sans secret en attente ; 429
-     * {@code RATE_LIMITED}.
+     * {@code RATE_LIMITED}. AUTH-24, ADR 0055 : la session qui active gagne le facteur TOTP, sous un nouvel identifiant
+     * et sans jeton CSRF (AUTH-23, AUTH-60) ; les WebSockets des autres sessions se ferment (TRN-12), et leurs requêtes
+     * suivantes répondent {@code MFA_REQUIRED}.
      */
     @PostMapping("/enable")
-    public RecoveryCodesResponse enable(@CurrentUser UserId user, @Valid @RequestBody TotpCodeRequest body) {
+    public RecoveryCodesResponse enable(
+            @CurrentUser UserId user,
+            @Valid @RequestBody TotpCodeRequest body,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         limiter.consume(RateLimit.TOTP_ATTEMPTS_PER_USER, user);
         return switch (enable.enable(user, body.code())) {
-            case TotpActivation.Enabled enabled -> new RecoveryCodesResponse(enabled.recoveryCodes());
+            case TotpActivation.Enabled enabled -> {
+                sessions.refreshFactor(SealAuthorities.FACTOR_TOTP, request, response);
+                revocation.disconnectOthers(user, request.getSession().getId());
+                yield new RecoveryCodesResponse(enabled.recoveryCodes());
+            }
             case TotpActivation.NoPendingSecret none -> throw new SealException(ErrorCode.CODE_EXPIRED);
             case TotpActivation.InvalidCode invalid -> throw new SealException(ErrorCode.INVALID_CODE);
             case TotpActivation.AlreadyEnabled enabled -> throw new SealException(ErrorCode.FORBIDDEN);

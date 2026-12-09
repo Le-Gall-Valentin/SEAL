@@ -3,11 +3,13 @@ package fr.vlegall.seal.authentication.infrastructure.security;
 import fr.vlegall.seal.authentication.application.port.in.OAuthReauthenticateUseCase;
 import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.security.session.TotpRequirement;
 import fr.vlegall.seal.security.web.OAuthRoutes;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
@@ -43,11 +45,15 @@ final class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationRequ
     private final OAuthReauthenticateUseCase reauthenticated;
     private final DefaultOAuth2AuthorizationRequestResolver login;
     private final DefaultOAuth2AuthorizationRequestResolver reauthentication;
+    private final TotpRequirement totp;
 
     OAuthAuthorizationRequestResolver(
-            ClientRegistrationRepository registrations, OAuthReauthenticateUseCase reauthenticated) {
+            ClientRegistrationRepository registrations,
+            OAuthReauthenticateUseCase reauthenticated,
+            TotpRequirement totp) {
         this.registrations = registrations;
         this.reauthenticated = reauthenticated;
+        this.totp = totp;
         this.login = new DefaultOAuth2AuthorizationRequestResolver(registrations, OAuthRoutes.AUTHORIZATION_BASE);
         this.reauthentication =
                 new DefaultOAuth2AuthorizationRequestResolver(registrations, OAuthRoutes.AUTHORIZATION_BASE);
@@ -76,6 +82,12 @@ final class OAuthAuthorizationRequestResolver implements OAuth2AuthorizationRequ
         }
         Optional<UserId> fullSession = OAuthRequests.fullSessionUser();
         if (fullSession.isPresent()) {
+            // AUTH-24, ADR 0055 : une session qui attend le TOTP ne part pas ; la règle d'accès répond MFA_REQUIRED.
+            if (totp.awaitsTotp(SecurityContextHolder.getContextHolderStrategy()
+                    .getContext()
+                    .getAuthentication())) {
+                return null;
+            }
             // ADR 0034 : pas d'aller-retour vers un fournisseur que le compte n'a pas lié ;
             // OAuthStartController renvoie alors aux paramètres.
             Optional<OAuthProvider> provider = OAuthProvider.fromRegistrationId(clientRegistrationId);

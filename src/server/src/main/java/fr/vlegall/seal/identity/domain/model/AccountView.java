@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
  * Compte courant, relu en base à chaque appel de {@code GET /api/v1/auth/me} (ADR 0019, point 5).
  *
  * @param verification données de la vérification pour un compte en attente, {@code null} sinon
+ * @param totpEnabled vrai si le compte a un TOTP actif (AUTH-40, ADR 0055)
  */
 public record AccountView(
         UserId id,
@@ -14,4 +15,5 @@ public record AccountView(
         DisplayName displayName,
         EmailAddress email,
         AccountStatus status,
-        @Nullable PendingVerification verification) {}
+        @Nullable PendingVerification verification,
+        boolean totpEnabled) {}

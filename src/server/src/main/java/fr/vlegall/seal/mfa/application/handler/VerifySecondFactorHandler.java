@@ -27,4 +27,14 @@ public class VerifySecondFactorHandler implements VerifySecondFactorUseCase {
                 .map(factor -> check.accepts(user, factor, code))
                 .orElse(false);
     }
+
+    /** AUTH-55 : {@code reauth} par un code TOTP, jamais par un code de secours (ADR 0055). */
+    @Override
+    @Transactional
+    public boolean verifyTotp(UserId user, String code) {
+        return factors.lock(user)
+                .filter(StoredTotp::enabled)
+                .map(factor -> check.acceptsTotp(user, factor, code))
+                .orElse(false);
+    }
 }

@@ -11,6 +11,8 @@ import fr.vlegall.seal.identity.domain.model.AccountStatus;
 import fr.vlegall.seal.identity.domain.model.AccountView;
 import fr.vlegall.seal.identity.domain.model.PendingVerification;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,8 +20,19 @@ import org.junit.jupiter.api.Test;
 class CurrentAccountHandlerTest {
 
     private final InMemoryIdentity identity = new InMemoryIdentity();
-    private final CurrentAccountHandler handler =
-            new CurrentAccountHandler(identity.users(), identity.emailCodes(), identity.allowance(), identity.clock);
+    private final Set<UserId> totpAccounts = new HashSet<>();
+    private final CurrentAccountHandler handler = new CurrentAccountHandler(
+            identity.users(), identity.emailCodes(), identity.allowance(), identity.clock, totpAccounts::contains);
+
+    @Test
+    @DisplayName("AUTH-40, ADR 0055 : la vue du compte dit si son TOTP est actif")
+    void auth40ViewTellsWhetherTotpIsEnabled() {
+        Account account = identity.add("totp_vue", "t@exemple.ca", AccountStatus.ACTIVE);
+
+        assertThat(handler.current(account.id()).totpEnabled()).isFalse();
+        totpAccounts.add(account.id());
+        assertThat(handler.current(account.id()).totpEnabled()).isTrue();
+    }
 
     @Test
     @DisplayName("AUTH-14 : un compte en attente reçoit l'expiration de son code vivant et ses renvois restants")

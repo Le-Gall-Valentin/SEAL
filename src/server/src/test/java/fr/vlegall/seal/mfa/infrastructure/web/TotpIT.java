@@ -17,8 +17,10 @@ import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,8 +60,17 @@ class TotpIT {
         clock.reset();
     }
 
+    /** Session courante de chaque compte : l'activation la renomme (AUTH-23, ADR 0055). */
+    private final Map<UUID, Cookie> sessions = new HashMap<>();
+
     private ResultActions call(TestAccount account, String path, Map<String, ?> body) throws Exception {
-        return mvc.perform(account.unsafe(post(path), body));
+        Cookie session = sessions.getOrDefault(account.id, account.session);
+        ResultActions actions = mvc.perform(account.client.unsafe(post(path), session, body));
+        Cookie renewed = actions.andReturn().getResponse().getCookie(AuthClient.SESSION_COOKIE);
+        if (renewed != null && renewed.getMaxAge() != 0) {
+            sessions.put(account.id, renewed);
+        }
+        return actions;
     }
 
     private static Map<String, String> code(String code) {

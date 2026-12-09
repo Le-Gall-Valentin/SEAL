@@ -7,7 +7,10 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Compte courant, corps de {@code GET /me}, de {@code register} et de {@code verify-email} (ADR 0019, point 5). */
+/**
+ * Compte courant, corps de {@code GET /me}, de {@code register} et de {@code verify-email} (ADR 0019, point 5) ;
+ * {@code totpEnabled} renseigne l'écran Sécurité (ADR 0055).
+ */
 public record MeResponse(
         UUID id,
         String username,
@@ -15,7 +18,8 @@ public record MeResponse(
         String email,
         String status,
         List<String> factors,
-        @Nullable Verification verification) {
+        @Nullable Verification verification,
+        boolean totpEnabled) {
 
     public MeResponse {
         factors = List.copyOf(factors);
@@ -33,6 +37,7 @@ public record MeResponse(
                 account.email().value(),
                 account.status().name(),
                 List.copyOf(factors),
-                pending == null ? null : new Verification(pending.codeExpiresAt(), pending.resendsRemaining()));
+                pending == null ? null : new Verification(pending.codeExpiresAt(), pending.resendsRemaining()),
+                account.totpEnabled());
     }
 }

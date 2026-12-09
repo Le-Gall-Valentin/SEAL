@@ -14,4 +14,10 @@ public interface VerifySecondFactorUseCase {
      * {@code RateLimit.TOTP_ATTEMPTS_PER_USER}, depuis la couche web et hors transaction (ADR 0013, ADR 0055).
      */
     boolean verify(UserId user, String code);
+
+    /**
+     * AUTH-55, ADR 0055 : comme {@link #verify}, mais pour un code TOTP seulement ; un code de secours est refusé, sans
+     * être consommé ({@code reauth}).
+     */
+    boolean verifyTotp(UserId user, String code);
 }

@@ -20,6 +20,9 @@ public final class SealAuthorities {
     /** Facteur d'une connexion OAuth, daté de même (AUTH-30, ADR 0032, point 6). */
     public static final String FACTOR_AUTHORIZATION_CODE = FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY;
 
+    /** Facteur TOTP, daté du code accepté (AUTH-24, AUTH-55, ADR 0055). */
+    public static final String FACTOR_TOTP = "FACTOR_TOTP";
+
     static final String FACTOR_PREFIX = "FACTOR_";
 
     private SealAuthorities() {}

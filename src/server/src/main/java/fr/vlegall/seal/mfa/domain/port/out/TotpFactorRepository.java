@@ -11,6 +11,9 @@ public interface TotpFactorRepository {
     /** Le secret du compte, verrouillé jusqu'à la fin de la transaction : les vérifications d'un compte se suivent. */
     Optional<StoredTotp> lock(UserId user);
 
+    /** Vrai si le compte a un TOTP actif ; sans verrou, relu à chaque requête (AUTH-24). */
+    boolean enabled(UserId user);
+
     /** Enregistre ou remplace le secret en attente ; faux si le TOTP est déjà actif. */
     boolean savePending(UserId user, byte[] sealedSecret);
 

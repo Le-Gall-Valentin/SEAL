@@ -28,6 +28,14 @@ public class TotpFactorRepositoryAdapter implements TotpFactorRepository {
                 .optional();
     }
 
+    @Override
+    public boolean enabled(UserId user) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM totp_factors WHERE user_id = :user AND enabled_at IS NOT NULL)")
+                .param("user", user.value())
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Un secret actif n'est jamais remplacé : la clause {@code WHERE} de la mise à jour l'écarte. */
     @Override
     public boolean savePending(UserId user, byte[] sealedSecret) {

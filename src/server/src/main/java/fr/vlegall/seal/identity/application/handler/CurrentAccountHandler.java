@@ -12,6 +12,7 @@ import fr.vlegall.seal.identity.domain.model.EmailAddress;
 import fr.vlegall.seal.identity.domain.model.PendingVerification;
 import fr.vlegall.seal.identity.domain.port.out.EmailCodeRepository;
 import fr.vlegall.seal.identity.domain.port.out.ResendAllowance;
+import fr.vlegall.seal.identity.domain.port.out.SecondFactorStatusPort;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
 import java.time.Clock;
 import java.util.Objects;
@@ -24,13 +25,19 @@ public class CurrentAccountHandler implements CurrentAccountQuery {
     private final EmailCodeRepository codes;
     private final ResendAllowance resends;
     private final Clock clock;
+    private final SecondFactorStatusPort secondFactor;
 
     public CurrentAccountHandler(
-            UserRepository users, EmailCodeRepository codes, ResendAllowance resends, Clock clock) {
+            UserRepository users,
+            EmailCodeRepository codes,
+            ResendAllowance resends,
+            Clock clock,
+            SecondFactorStatusPort secondFactor) {
         this.users = users;
         this.codes = codes;
         this.resends = resends;
         this.clock = clock;
+        this.secondFactor = secondFactor;
     }
 
     /** Une session dont le compte n'existe plus, ou est supprimé, n'obtient rien (échec fermé, A01). */
@@ -46,6 +53,12 @@ public class CurrentAccountHandler implements CurrentAccountQuery {
                 : null;
         EmailAddress email = Objects.requireNonNull(account.email(), "courriel d'un compte non supprimé");
         return new AccountView(
-                account.id(), account.username(), account.displayName(), email, account.status(), verification);
+                account.id(),
+                account.username(),
+                account.displayName(),
+                email,
+                account.status(),
+                verification,
+                secondFactor.totpEnabled(user));
     }
 }

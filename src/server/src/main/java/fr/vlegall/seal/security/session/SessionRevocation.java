@@ -7,6 +7,7 @@ import fr.vlegall.seal.security.journal.SecurityJournal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -49,6 +50,20 @@ public final class SessionRevocation {
                 sessions.findByPrincipalName(user.value().toString()).keySet().stream()
                         .filter(id -> !id.equals(currentSessionId))
                         .toList());
+    }
+
+    /**
+     * AUTH-24, TRN-12, ADR 0055 : ferme les WebSockets des autres sessions du compte, sans les révoquer. Après
+     * l'activation du TOTP, elles n'ont plus le facteur exigé : leur poignée de main suivante est refusée et leurs API
+     * répondent {@code MFA_REQUIRED}.
+     */
+    public void disconnectOthers(UserId user, String currentSessionId) {
+        Set<String> others = sessions.findByPrincipalName(user.value().toString()).keySet().stream()
+                .filter(id -> !id.equals(currentSessionId))
+                .collect(Collectors.toUnmodifiableSet());
+        if (!others.isEmpty()) {
+            events.publishEvent(new SessionsEndedEvent(others));
+        }
     }
 
     /** Toutes les sessions du compte (AUTH-70). */
