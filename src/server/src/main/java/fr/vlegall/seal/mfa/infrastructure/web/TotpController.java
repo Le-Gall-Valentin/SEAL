@@ -24,6 +24,7 @@ import fr.vlegall.seal.security.web.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -88,16 +89,28 @@ public class TotpController {
             @Valid @RequestBody TotpCodeRequest body,
             HttpServletRequest request,
             HttpServletResponse response) {
+        UUID lineage = lineage(request);
+        // 15.2, ADR 0055 (décision 14) : seule une requête qui vérifie un code prend un essai.
+        Optional<TotpActivation> refusal = enable.refusalWithoutCode(user, lineage);
+        if (refusal.isPresent()) {
+            throw refused(refusal.get());
+        }
         limiter.consume(RateLimit.TOTP_ATTEMPTS_PER_USER, user);
-        return switch (enable.enable(user, lineage(request), body.code())) {
-            case TotpActivation.Enabled enabled -> {
-                sessions.refreshFactor(SealAuthorities.FACTOR_TOTP, request, response);
-                revocation.disconnectOthers(user, request.getSession().getId());
-                yield new RecoveryCodesResponse(enabled.recoveryCodes());
-            }
-            case TotpActivation.NoPendingSecret none -> throw new SealException(ErrorCode.CODE_EXPIRED);
-            case TotpActivation.InvalidCode invalid -> throw new SealException(ErrorCode.INVALID_CODE);
-            case TotpActivation.AlreadyEnabled enabled -> throw new SealException(ErrorCode.FORBIDDEN);
+        TotpActivation activation = enable.enable(user, lineage, body.code());
+        if (!(activation instanceof TotpActivation.Enabled enabled)) {
+            throw refused(activation);
+        }
+        sessions.refreshFactor(SealAuthorities.FACTOR_TOTP, request, response);
+        revocation.disconnectOthers(user, request.getSession().getId());
+        return new RecoveryCodesResponse(enabled.recoveryCodes());
+    }
+
+    private static SealException refused(TotpActivation activation) {
+        return switch (activation) {
+            case TotpActivation.NoPendingSecret none -> new SealException(ErrorCode.CODE_EXPIRED);
+            case TotpActivation.InvalidCode invalid -> new SealException(ErrorCode.INVALID_CODE);
+            case TotpActivation.AlreadyEnabled enabled -> new SealException(ErrorCode.FORBIDDEN);
+            case TotpActivation.Enabled enabled -> throw new IllegalArgumentException("activation réussie");
         };
     }
 
@@ -108,12 +121,24 @@ public class TotpController {
     @PostMapping("/disable")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void disable(@CurrentUser UserId user, @Valid @RequestBody TotpCodeRequest body) {
-        limiter.consume(RateLimit.TOTP_ATTEMPTS_PER_USER, user);
-        switch (disable.disable(user, body.code())) {
-            case TotpDeactivation.Disabled disabled -> {}
-            case TotpDeactivation.NotEnabled none -> throw new SealException(ErrorCode.FORBIDDEN);
-            case TotpDeactivation.InvalidCode invalid -> throw new SealException(ErrorCode.INVALID_CODE);
+        // 15.2, ADR 0055 (décision 14) : hors sudo ou sans TOTP actif, le refus ne prend pas d'essai.
+        Optional<TotpDeactivation> refusal = disable.refusalWithoutCode(user);
+        if (refusal.isPresent()) {
+            throw refused(refusal.get());
         }
+        limiter.consume(RateLimit.TOTP_ATTEMPTS_PER_USER, user);
+        TotpDeactivation deactivation = disable.disable(user, body.code());
+        if (!(deactivation instanceof TotpDeactivation.Disabled)) {
+            throw refused(deactivation);
+        }
+    }
+
+    private static SealException refused(TotpDeactivation deactivation) {
+        return switch (deactivation) {
+            case TotpDeactivation.NotEnabled none -> new SealException(ErrorCode.FORBIDDEN);
+            case TotpDeactivation.InvalidCode invalid -> new SealException(ErrorCode.INVALID_CODE);
+            case TotpDeactivation.Disabled disabled -> throw new IllegalArgumentException("désactivation réussie");
+        };
     }
 
     /** 200 {@code {recoveryCodes}} ; 403 {@code REAUTH_REQUIRED} hors sudo, {@code FORBIDDEN} sans TOTP actif. */

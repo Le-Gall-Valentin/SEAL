@@ -53,11 +53,9 @@ public class EnableTotpHandler implements EnableTotpUseCase {
     @Transactional
     public TotpActivation enable(UserId user, UUID lineage, String code) {
         Optional<StoredTotp> factor = factors.lock(user);
-        if (factor.isPresent() && factor.get().enabled()) {
-            return new TotpActivation.AlreadyEnabled();
-        }
-        if (factor.isEmpty() || !factor.get().activatableBy(lineage, clock.instant(), pendingLifetime)) {
-            return new TotpActivation.NoPendingSecret();
+        Optional<TotpActivation> refusal = refusalWithoutCode(factor, lineage);
+        if (refusal.isPresent()) {
+            return refusal.get();
         }
         byte[] sealed = factor.get().sealedSecret();
         OptionalLong step = sealer.open(user, sealed)
@@ -69,5 +67,21 @@ public class EnableTotpHandler implements EnableTotpUseCase {
         TotpActivation.Enabled enabled = new TotpActivation.Enabled(issuer.issue(user));
         events.totpEnabled(user);
         return enabled;
+    }
+
+    @Override
+    @Transactional
+    public Optional<TotpActivation> refusalWithoutCode(UserId user, UUID lineage) {
+        return refusalWithoutCode(factors.lock(user), lineage);
+    }
+
+    private Optional<TotpActivation> refusalWithoutCode(Optional<StoredTotp> factor, UUID lineage) {
+        if (factor.isPresent() && factor.get().enabled()) {
+            return Optional.of(new TotpActivation.AlreadyEnabled());
+        }
+        if (factor.isEmpty() || !factor.get().activatableBy(lineage, clock.instant(), pendingLifetime)) {
+            return Optional.of(new TotpActivation.NoPendingSecret());
+        }
+        return Optional.empty();
     }
 }

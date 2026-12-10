@@ -349,6 +349,34 @@ class TotpIT {
 
     @Test
     @DisplayName(
+            "15.2, ADR 0055 (décision 14) : une requête refusée avant de vérifier un code ne prend pas d'essai TOTP")
+    void totpLimitIsOnlyTakenByCodeChecks() throws Exception {
+        TestAccount fresh = TestAccount.fresh(mvc, mail, "totp_nolim");
+        for (int attempt = 1; attempt <= 6; attempt++) {
+            call(fresh, ENABLE, code("000000"))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("CODE_EXPIRED"));
+        }
+        String secret = setUp(fresh);
+        enable(fresh, secret);
+        clock.advance(Duration.ofMinutes(11));
+        for (int attempt = 1; attempt <= 6; attempt++) {
+            call(fresh, ENABLE, code("000000"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            call(fresh, DISABLE, code("000000"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        }
+
+        Cookie other = login(fresh);
+        mvc.perform(fresh.client.unsafe(
+                        post("/api/v1/auth/login/totp"), other, code(TotpCodes.at(secret, clock.instant(), 0))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName(
             "QA-05 : sans session 401, sans jeton CSRF 403, en session restreinte 403, champ inconnu ou trop long 400")
     void qa05AccessIsChecked() throws Exception {
         AuthClient client = new AuthClient(mvc, mail);

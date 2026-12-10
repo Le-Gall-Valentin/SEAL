@@ -57,4 +57,11 @@ public class DisableTotpHandler implements DisableTotpUseCase {
         events.totpDisabled(user);
         return new TotpDeactivation.Disabled();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<TotpDeactivation> refusalWithoutCode(UserId user) {
+        sudo.require();
+        return factors.enabledAt(user).isPresent() ? Optional.empty() : Optional.of(new TotpDeactivation.NotEnabled());
+    }
 }
