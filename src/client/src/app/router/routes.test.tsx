@@ -74,7 +74,7 @@ function fakeApis(account: Account | null): Apis {
     loginMethods: {
       loginMethods: () => Promise.resolve({ passwordSet: true, providers: [], identities: [] }),
     },
-    reauth: { reauthenticate: never },
+    reauth: { reauthenticate: never, reauthenticateWithCode: never },
     profile: { changeDisplayName: never },
     passwordChange: { changePassword: never },
     linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },

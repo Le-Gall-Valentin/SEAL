@@ -28,6 +28,11 @@ describe('features/reauthenticate : adaptateur de la ré-authentification', () =
     expect(calls).toEqual(['POST /api/v1/auth/reauth {"password":"phrase secrète"}', 'reloadCsrf'])
   })
 
+  it('AUTH-55, ADR 0055 (décision 14) : le code de l’application part seul, puis le jeton CSRF est rechargé', async () => {
+    await reauthApi.reauthenticateWithCode('123456')
+    expect(calls).toEqual(['POST /api/v1/auth/reauth {"code":"123456"}', 'reloadCsrf'])
+  })
+
   it('AUTH-60 : un rechargement raté du jeton ne fait pas échouer la ré-authentification réussie', async () => {
     fail.mockReturnValue(true)
 

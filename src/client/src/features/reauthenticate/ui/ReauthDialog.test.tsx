@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { type OAuthProviderId, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
+import { type Account, SessionApiProvider } from '@/entities/session'
 import { ApiError } from '@/shared/lib'
 import { ReauthApiProvider } from '../model/reauthApiPort'
 import { ReauthDialog } from './ReauthDialog'
@@ -13,6 +14,20 @@ const PASSWORD_ONLY: LoginMethods = { passwordSet: true, providers: [], identiti
 
 interface FakeReauthApi {
   readonly reauthenticate: (password: string) => Promise<void>
+  readonly reauthenticateWithCode?: (code: string) => Promise<void>
+}
+
+/** Le compte courant, TOTP actif ou non (AUTH-55, ADR 0055 décision 14). */
+function account(totpEnabled: boolean): Account {
+  return {
+    id: '01938f7e-0000-7000-8000-000000000001',
+    username: 'valentin',
+    displayName: 'Valentin',
+    email: 'valentin@exemple.ca',
+    status: 'ACTIVE',
+    verification: null,
+    totpEnabled,
+  }
 }
 
 function Harness({ onReauthenticated }: { readonly onReauthenticated: () => void }) {
@@ -49,23 +64,38 @@ async function renderDialog(
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
   }),
+  totpEnabled = false,
 ) {
   const onReauthenticated = vi.fn()
   const screen = await render(
     <QueryClientProvider client={client}>
-      <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
-        <LoginMethodsApiProvider
-          api={{
-            loginMethods: typeof methods === 'function' ? methods : () => Promise.resolve(methods),
-          }}
-        >
-          <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve(configured) }}>
-            <ReauthApiProvider api={api}>
-              <Harness onReauthenticated={onReauthenticated} />
-            </ReauthApiProvider>
-          </OAuthProvidersApiProvider>
-        </LoginMethodsApiProvider>
-      </PasswordBlocklistProvider>
+      <SessionApiProvider
+        api={{
+          me: () => Promise.resolve(account(totpEnabled)),
+          reloadCsrf: () => Promise.resolve(),
+        }}
+      >
+        <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
+          <LoginMethodsApiProvider
+            api={{
+              loginMethods:
+                typeof methods === 'function' ? methods : () => Promise.resolve(methods),
+            }}
+          >
+            <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve(configured) }}>
+              <ReauthApiProvider
+                api={{
+                  reauthenticate: api.reauthenticate,
+                  reauthenticateWithCode:
+                    api.reauthenticateWithCode ?? (() => Promise.reject(new Error('non attendu'))),
+                }}
+              >
+                <Harness onReauthenticated={onReauthenticated} />
+              </ReauthApiProvider>
+            </OAuthProvidersApiProvider>
+          </LoginMethodsApiProvider>
+        </PasswordBlocklistProvider>
+      </SessionApiProvider>
     </QueryClientProvider>,
   )
   return { screen, onReauthenticated }
@@ -246,5 +276,99 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
 
     await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
     expect(calls).toBe(2)
+  })
+
+  describe('AUTH-55, ADR 0055 (décision 14) : confirmation par l’application d’authentification', () => {
+    const TOTP_INTRO =
+      'Saisissez le code à 6 chiffres de votre application d’authentification pour continuer. La confirmation vaut 10 minutes.'
+
+    it('AUTH-55 : un compte au TOTP actif confirme par le code ; l’écran est prévenu', async () => {
+      const sent: string[] = []
+      const { screen, onReauthenticated } = await renderDialog(
+        PASSWORD_ONLY,
+        {
+          reauthenticate: () => Promise.reject(new Error('non attendu')),
+          reauthenticateWithCode: (code) => {
+            sent.push(code)
+            return Promise.resolve()
+          },
+        },
+        [],
+        undefined,
+        true,
+      )
+
+      await screen
+        .getByRole('button', { name: 'Utiliser l’application d’authentification' })
+        .click()
+
+      await expect.element(screen.getByText(TOTP_INTRO)).toBeVisible()
+      expect(screen.getByLabelText('Mot de passe', { exact: true }).elements()).toHaveLength(0)
+      await screen.getByLabelText('Code de l’application').fill('123456')
+      await screen.getByRole('button', { name: 'Confirmer' }).click()
+
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+      expect(sent).toEqual(['123456'])
+      expect(onReauthenticated).toHaveBeenCalledTimes(1)
+    })
+
+    it('AUTH-55 : un code refusé annonce « Code incorrect. » et vide le champ ; « Utiliser le mot de passe » revient', async () => {
+      const { screen, onReauthenticated } = await renderDialog(
+        PASSWORD_ONLY,
+        {
+          reauthenticate: () => Promise.reject(new Error('non attendu')),
+          reauthenticateWithCode: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
+        },
+        [],
+        undefined,
+        true,
+      )
+      await screen
+        .getByRole('button', { name: 'Utiliser l’application d’authentification' })
+        .click()
+      const field = screen.getByLabelText('Code de l’application')
+      await field.fill('000000')
+      await screen.getByRole('button', { name: 'Confirmer' }).click()
+
+      await expect.element(screen.getByText('Code incorrect.')).toBeVisible()
+      await expect.element(field).toHaveValue('')
+      expect(onReauthenticated).not.toHaveBeenCalled()
+
+      await screen.getByRole('button', { name: 'Utiliser le mot de passe' }).click()
+      await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
+      expect(screen.getByText('Code incorrect.').elements()).toHaveLength(0)
+    })
+
+    it('AUTH-55 : sans mot de passe, le code s’offre d’emblée, à côté du fournisseur, sans bascule', async () => {
+      const { screen } = await renderDialog(
+        { passwordSet: false, providers: ['google'], identities: [] },
+        { reauthenticate: () => Promise.reject(new Error('non attendu')) },
+        ['google'],
+        undefined,
+        true,
+      )
+
+      await expect.element(screen.getByText(TOTP_INTRO)).toBeVisible()
+      await expect.element(screen.getByLabelText('Code de l’application')).toBeVisible()
+      await expect
+        .element(screen.getByRole('link', { name: 'Continuer avec Google' }))
+        .toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Utiliser le mot de passe' }).elements(),
+      ).toHaveLength(0)
+    })
+
+    it('AUTH-55 : sans TOTP actif, le code n’est pas proposé', async () => {
+      const { screen } = await renderDialog(PASSWORD_ONLY, {
+        reauthenticate: () => Promise.resolve(),
+      })
+
+      await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
+      expect(
+        screen
+          .getByRole('button', { name: 'Utiliser l’application d’authentification' })
+          .elements(),
+      ).toHaveLength(0)
+    })
   })
 })

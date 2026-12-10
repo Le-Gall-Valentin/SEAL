@@ -10,6 +10,13 @@ export const reauthMessages = defineMessages({
     password: 'Mot de passe',
     submit: 'Confirmer',
     invalidPassword: 'Mot de passe incorrect.',
+    // AUTH-55, ADR 0055 (décision 14) : textes à ajouter à la maquette.
+    useTotp: 'Utiliser l’application d’authentification',
+    usePassword: 'Utiliser le mot de passe',
+    totpIntro:
+      'Saisissez le code à 6 chiffres de votre application d’authentification pour continuer. La confirmation vaut 10 minutes.',
+    code: 'Code de l’application',
+    invalidCode: 'Code incorrect.',
     rejected: 'La confirmation par le fournisseur a échoué. Réessayez.',
     rateLimitedTitle: 'Trop de tentatives',
     rateLimitedBody: 'Réessayez plus tard.',

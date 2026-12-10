@@ -152,7 +152,12 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
             <OAuthProvidersApiProvider
               api={{ providers: () => Promise.resolve(['google', 'github']) }}
             >
-              <ReauthApiProvider api={{ reauthenticate: fakes.reauthenticate ?? never }}>
+              <ReauthApiProvider
+                api={{
+                  reauthenticate: fakes.reauthenticate ?? never,
+                  reauthenticateWithCode: never,
+                }}
+              >
                 <ProfileApiProvider api={{ changeDisplayName: never }}>
                   <PasswordChangeApiProvider
                     api={{ changePassword: fakes.changePassword ?? never }}

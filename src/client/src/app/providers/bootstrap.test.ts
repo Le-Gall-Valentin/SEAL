@@ -30,7 +30,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: never },
     loginMethods: { loginMethods: never },
-    reauth: { reauthenticate: never },
+    reauth: { reauthenticate: never, reauthenticateWithCode: never },
     profile: { changeDisplayName: never },
     passwordChange: { changePassword: never },
     linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },

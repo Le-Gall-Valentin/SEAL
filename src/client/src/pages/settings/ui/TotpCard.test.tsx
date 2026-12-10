@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { LoginMethodsApiProvider } from '@/entities/account'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
-import type { Account } from '@/entities/session'
+import { type Account, SessionApiProvider } from '@/entities/session'
 import { ReauthApiProvider } from '@/features/reauthenticate'
 import { TotpCard } from './TotpCard'
 
@@ -20,17 +20,24 @@ const ACCOUNT: Account = {
 function renderCard(account: Account) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <LoginMethodsApiProvider
-        api={{ loginMethods: () => Promise.reject(new Error('non attendu')) }}
+      <SessionApiProvider
+        api={{ me: () => Promise.resolve(account), reloadCsrf: () => Promise.resolve() }}
       >
-        <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve([]) }}>
-          <ReauthApiProvider
-            api={{ reauthenticate: () => Promise.reject(new Error('non attendu')) }}
-          >
-            <TotpCard account={account} headingLevel={3} />
-          </ReauthApiProvider>
-        </OAuthProvidersApiProvider>
-      </LoginMethodsApiProvider>
+        <LoginMethodsApiProvider
+          api={{ loginMethods: () => Promise.reject(new Error('non attendu')) }}
+        >
+          <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve([]) }}>
+            <ReauthApiProvider
+              api={{
+                reauthenticate: () => Promise.reject(new Error('non attendu')),
+                reauthenticateWithCode: () => Promise.reject(new Error('non attendu')),
+              }}
+            >
+              <TotpCard account={account} headingLevel={3} />
+            </ReauthApiProvider>
+          </OAuthProvidersApiProvider>
+        </LoginMethodsApiProvider>
+      </SessionApiProvider>
     </QueryClientProvider>,
   )
 }
