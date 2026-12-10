@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { OrSeparator, ProviderLinks } from '@/entities/oauth-provider'
 import { PASSWORD_INPUT_MAX_LENGTH } from '@/entities/password'
 import { useMessages } from '@/shared/i18n'
@@ -39,6 +39,16 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
   const { passwordSet, providers, totp } = methods
   // AUTH-55, ADR 0055 (décision 14) : sans mot de passe, le code de l'application est la seule saisie possible.
   const byCode = totp && (reauth.mode === 'totp' || !passwordSet)
+  // WCAG 2.4.3 : à chaque bascule entre mot de passe et code, le focus va au champ affiché (l'ouverture, elle, le
+  // place par ModalDialog).
+  const form = useRef<HTMLFormElement>(null)
+  const shownMode = useRef(reauth.mode)
+  useEffect(() => {
+    if (shownMode.current !== reauth.mode) {
+      shownMode.current = reauth.mode
+      form.current?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus()
+    }
+  }, [reauth.mode])
   const cancel = () => {
     reauth.clear()
     onCancel()
@@ -53,6 +63,7 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
       describedBy={methods.loaded ? descriptionId : undefined}
     >
       <form
+        ref={form}
         noValidate
         onSubmit={(event) => {
           event.preventDefault()

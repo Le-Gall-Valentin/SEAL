@@ -304,6 +304,8 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
         .click()
 
       await expect.element(screen.getByText(TOTP_INTRO)).toBeVisible()
+      // WCAG 2.4.3 : la bascule place le focus dans le champ du code.
+      await expect.element(screen.getByLabelText('Code de l’application')).toHaveFocus()
       expect(screen.getByLabelText('Mot de passe', { exact: true }).elements()).toHaveLength(0)
       await screen.getByLabelText('Code de l’application').fill('123456')
       await screen.getByRole('button', { name: 'Confirmer' }).click()
@@ -336,7 +338,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
       expect(onReauthenticated).not.toHaveBeenCalled()
 
       await screen.getByRole('button', { name: 'Utiliser le mot de passe' }).click()
-      await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
+      await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toHaveFocus()
       expect(screen.getByText('Code incorrect.').elements()).toHaveLength(0)
     })
 
