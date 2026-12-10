@@ -127,6 +127,16 @@ public class FriendRequestRepositoryAdapter implements FriendRequestRepository {
     }
 
     @Override
+    public void forgetPendingBetween(UserPair pair) {
+        jdbc.sql(
+                        "DELETE FROM friend_requests WHERE status = 'PENDING'"
+                                + " AND ((sender_id = :low AND receiver_id = :high) OR (sender_id = :high AND receiver_id = :low))")
+                .param("low", pair.low().value())
+                .param("high", pair.high().value())
+                .update();
+    }
+
+    @Override
     public void forgetAllOf(UserId user) {
         jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :user OR receiver_id = :user")
                 .param("user", user.value())

@@ -46,6 +46,12 @@ public interface FriendRequestRepository {
     /** Section 14.4 : invitations en attente reçues ou envoyées, après {@code after}, triées par identifiant. */
     List<FriendRequest> pending(UserId user, Direction direction, Optional<UUID> after, int limit);
 
+    /**
+     * FRD-12 : efface l'invitation en attente de la paire, dans un sens ou l'autre. L'appelant tient déjà le verrou de la
+     * paire, et celui de la ligne qu'il a pu lire avant (ordre de l'ADR 0037).
+     */
+    void forgetPendingBetween(UserPair pair);
+
     /** ACC-07 : efface toutes les invitations envoyées ou reçues par le compte, en prenant leurs verrous de ligne. */
     void forgetAllOf(UserId user);
 }

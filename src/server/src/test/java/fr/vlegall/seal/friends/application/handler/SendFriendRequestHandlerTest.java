@@ -3,6 +3,7 @@ package fr.vlegall.seal.friends.application.handler;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.friends.domain.model.Block;
 import fr.vlegall.seal.friends.domain.model.Direction;
 import fr.vlegall.seal.friends.domain.model.Friend;
 import fr.vlegall.seal.friends.domain.model.FriendRequest;
@@ -137,6 +138,11 @@ class SendFriendRequestHandlerTest {
             }
 
             @Override
+            public void forgetPendingBetween(UserPair pair) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public void forgetAllOf(UserId user) {
                 throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
@@ -164,6 +170,21 @@ class SendFriendRequestHandlerTest {
                     public boolean blockedEitherWay(UserPair pair) {
                         calls.add("blocks");
                         return blocked;
+                    }
+
+                    @Override
+                    public boolean block(UserId blocker, UserId target, Instant at) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public void unblock(UserId blocker, UserId target) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public List<Block> blockedBy(UserId blocker) {
+                        throw new UnsupportedOperationException();
                     }
 
                     @Override
