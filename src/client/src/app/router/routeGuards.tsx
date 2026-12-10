@@ -28,12 +28,9 @@ function useSessionGate(allow: SessionState, allowed: ReactNode = <Outlet />): R
   }
   // AUTH-24, ADR 0055 : /me refusé faute du code TOTP, même à la relecture, mène à la double authentification.
   const mfaPending = isMfaRequired(account.error)
-  if (mfaPending) {
-    return allow === 'mfa' ? allowed : <Navigate to={destinationFor('mfa')} replace />
-  }
   // A10 : seule une première lecture ratée remplace l'écran ; une relecture ratée (retour du focus) garde le compte
   // connu, l'écran et sa saisie.
-  if (account.isError && account.data === undefined) {
+  if (!mfaPending && account.isError && account.data === undefined) {
     return (
       <ErrorPage
         onRetry={() => {
@@ -42,7 +39,7 @@ function useSessionGate(allow: SessionState, allowed: ReactNode = <Outlet />): R
       />
     )
   }
-  const state = sessionStateOf(account.data)
+  const state = sessionStateOf(account.data ?? null, mfaPending)
   return state === allow ? allowed : <Navigate to={destinationFor(state)} replace />
 }
 
