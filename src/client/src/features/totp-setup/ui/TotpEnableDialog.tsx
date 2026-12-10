@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMessages } from '@/shared/i18n'
 import { Alert, CodeInput, CopyIcon, FormAlert, ModalDialog } from '@/shared/ui'
 import { totpSetupMessages } from '../i18n'
@@ -43,6 +43,13 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
   const dialog = useTotpEnable(onReauthRequired, () => {
     boxes.current[0]?.focus()
   })
+  // WCAG 2.4.3 : les cases restent désactivées jusqu'au code QR ; reçu, le focus quitte « Fermer » pour la première.
+  const ready = dialog.enrollment !== undefined
+  useEffect(() => {
+    if (ready) {
+      boxes.current[0]?.focus()
+    }
+  }, [ready])
   const codes = dialog.recoveryCodes
   if (codes !== undefined) {
     return (
@@ -98,6 +105,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
                   size={152}
                   marginSize={2}
                   level={QR_LEVEL}
+                  className="[&_path:last-of-type]:fill-qr-fg"
                   role="img"
                   aria-label={t('qr')}
                 />

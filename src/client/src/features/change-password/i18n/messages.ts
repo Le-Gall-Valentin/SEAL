@@ -13,7 +13,7 @@ export const passwordChangeMessages = defineMessages({
     submit: 'Changer le mot de passe',
     invalidCurrent: 'Mot de passe actuel incorrect.',
     changed: 'Mot de passe changé.',
-    // ACC-04, ADR 0055 (décision 6) : carte et dialogue d'un compte sans mot de passe, textes à ajouter à la maquette.
+    // ACC-04, ADR 0055 (décision 6) : carte d'un compte sans mot de passe, Etats-Compte.
     defineDescription: 'Ajoutez un mot de passe pour vous connecter sans fournisseur.',
     define: 'Définir un mot de passe',
   },

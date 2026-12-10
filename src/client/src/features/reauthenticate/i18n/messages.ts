@@ -1,6 +1,6 @@
 import { defineMessages } from '@/shared/i18n'
 
-// Dialogue de ré-authentification, absent de la maquette : textes validés par Valentin (ADR 0035, point 1).
+// Dialogues-Compte : dialogue de ré-authentification, textes validés par Valentin (ADR 0035, point 1).
 export const reauthMessages = defineMessages({
   fr: {
     title: 'Confirmez votre identité',
@@ -10,7 +10,7 @@ export const reauthMessages = defineMessages({
     password: 'Mot de passe',
     submit: 'Confirmer',
     invalidPassword: 'Mot de passe incorrect.',
-    // AUTH-55, ADR 0055 (décision 14) : textes à ajouter à la maquette.
+    // AUTH-55, ADR 0055 (décision 14) : Dialogues-Compte, confirmation par le code.
     useTotp: 'Utiliser l’application d’authentification',
     usePassword: 'Utiliser le mot de passe',
     totpIntro:
@@ -20,7 +20,7 @@ export const reauthMessages = defineMessages({
     rejected: 'La confirmation par le fournisseur a échoué. Réessayez.',
     rateLimitedTitle: 'Trop de tentatives',
     rateLimitedBody: 'Réessayez plus tard.',
-    // ACC-04, ADR 0055 (décision 6) : texte à ajouter à la maquette.
+    // ACC-04, ADR 0055 (décision 6) : Etats-Compte.
     alreadyLinked: 'Ce compte est déjà lié à un autre compte SEAL.',
   },
 })

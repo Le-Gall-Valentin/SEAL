@@ -22,7 +22,7 @@ export const settingsMessages = defineMessages({
     danger: 'Zone dangereuse',
     dangerSummary: 'Suppression du compte',
     securitySummary: 'Sessions, double authentification, clés',
-    // Parametres-Tablette, carte « Sessions actives » ; appareil non reconnu : ADR 0055, texte à ajouter à la maquette.
+    // Parametres-Tablette, carte « Sessions actives » ; appareil non reconnu : Etats-Compte (ADR 0055).
     sessionsTitle: 'Sessions actives',
     sessionsText:
       'Sessions ouvertes sur votre compte. Elles expirent après 30 minutes d’inactivité ou 12 heures au total ; les adresses IP sont tronquées.',
@@ -30,7 +30,7 @@ export const settingsMessages = defineMessages({
     activeNow: 'Active maintenant',
     lastActivity: 'Dernière activité il y a {minutes} min',
     unknownDevice: 'Appareil inconnu',
-    // Parametres-Tablette ; état désactivé : ADR 0055 (décision 6), texte à ajouter à la maquette.
+    // Parametres-Tablette ; état désactivé : Etats-Compte (ADR 0055, décision 6).
     totpTitle: 'Double authentification (TOTP)',
     totpOn: 'Activée — un code vous est demandé à chaque connexion.',
     totpOff: 'Désactivée — seul votre mot de passe ou votre fournisseur vous est demandé.',

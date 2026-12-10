@@ -1,6 +1,6 @@
 import { defineMessages } from '@/shared/i18n'
 
-// Dialogue-2FA ; désactivation et régénération : ADR 0055 (décision 6), textes à ajouter à la maquette.
+// Dialogue-2FA ; désactivation et régénération : Dialogues-Compte (ADR 0055, décision 6).
 export const totpSetupMessages = defineMessages({
   fr: {
     step1: 'Étape 1 sur 2',
@@ -29,7 +29,7 @@ export const totpSetupMessages = defineMessages({
     regenerateText: 'Les anciens codes ne fonctionneront plus.',
     regenerate: 'Régénérer',
     invalidCode: 'Code incorrect.',
-    // ADR 0055 (décision 14) : texte à ajouter à la maquette.
+    // Dialogue-2FA, état « code QR expiré » (ADR 0055, décision 14).
     qrExpired: 'Ce code QR a expiré : scannez le nouveau.',
     fileName: 'seal-codes-de-secours.txt',
   },

@@ -28,6 +28,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
   --color-raised: var(--raised);
   --color-overlay: var(--overlay);
   --color-sunken: var(--sunken);

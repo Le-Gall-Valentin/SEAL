@@ -1,6 +1,6 @@
 import { defineMessages } from '@/shared/i18n'
 
-// Parametres-Ordinateur, carte « Comptes liés » ; refus : ADR 0055 (décision 6), textes à ajouter à la maquette.
+// Parametres-Ordinateur, carte « Comptes liés » ; refus : Etats-Compte (ADR 0055, décision 6).
 export const linkIdentityMessages = defineMessages({
   fr: {
     link: 'Lier',

@@ -93,6 +93,8 @@ final class InMemoryIdentity {
     final Map<UserId, InvitationPolicy> policies = new HashMap<>();
 
     final Set<UserId> silentReaders = new HashSet<>();
+    /** ACC-07 : date de suppression de chaque compte supprimé. */
+    final Map<UserId, Instant> deletions = new HashMap<>();
 
     Account add(String username, String email, AccountStatus status) {
         UserId id = new UserId(UUID.randomUUID());
@@ -237,12 +239,19 @@ final class InMemoryIdentity {
 
             @Override
             public Optional<Username> lockForErasure(UserId id) {
-                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+                return Optional.ofNullable(accounts.get(id))
+                        .filter(account -> account.status() != AccountStatus.DELETED)
+                        .map(Account::username);
             }
 
             @Override
             public void markDeleted(UserId id, Instant deletedAt) {
-                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+                Account account = accounts.get(id);
+                accounts.put(
+                        id,
+                        new Account(
+                                id, account.username(), account.displayName(), account.email(), AccountStatus.DELETED));
+                deletions.put(id, deletedAt);
             }
         };
     }
@@ -320,7 +329,7 @@ final class InMemoryIdentity {
 
             @Override
             public void forgetAll(UserId user) {
-                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+                codes.removeIf(code -> code.user().equals(user));
             }
         };
     }
@@ -400,7 +409,7 @@ final class InMemoryIdentity {
 
             @Override
             public void accountDeleted(UserId user) {
-                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+                events.add("deleted:" + user.value());
             }
         };
     }
