@@ -115,9 +115,12 @@ export function useTotpDisable(onReauthRequired: ReauthRequired, onDisabled: () 
 /** AUTH-43 : régénération confirmée, en mode sudo ; les nouveaux codes s'affichent une fois. */
 export function useRecoveryCodesRenewal(onReauthRequired: ReauthRequired) {
   const api = useTotpSetupApi()
+  const client = useQueryClient()
   const guard = useSubmitGuard()
   const renew = useMutation({
     mutationFn: () => api.regenerateRecoveryCodes(),
+    // ADR 0055 (décision 14) : /me est relu, la pastille repasse à dix codes.
+    onSuccess: () => refreshSession(client),
     onError: (error) => {
       if (totpFailureOf(error).kind === 'reauth-required') {
         onReauthRequired(() => {

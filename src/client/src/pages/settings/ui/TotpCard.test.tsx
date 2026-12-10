@@ -15,6 +15,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 function renderCard(account: Account) {
@@ -61,7 +62,7 @@ describe('pages/settings : carte Double authentification', () => {
   })
 
   it('AUTH-40 : activée, elle propose « Désactiver » et « 10 codes de secours »', async () => {
-    const screen = await renderCard({ ...ACCOUNT, totpEnabled: true })
+    const screen = await renderCard({ ...ACCOUNT, totpEnabled: true, recoveryCodesLeft: 10 })
 
     await expect
       .element(screen.getByText('Activée — un code vous est demandé à chaque connexion.'))
@@ -72,4 +73,17 @@ describe('pages/settings : carte Double authentification', () => {
       .toMatchTextContent('Double authentification activée.')
     await expect.element(screen.getByRole('button', { name: '10 codes de secours' })).toBeVisible()
   })
+
+  it.each([
+    [9, '9 codes de secours'],
+    [1, '1 code de secours'],
+    [0, 'Aucun code de secours'],
+  ])(
+    'AUTH-43, ADR 0055 (décision 14) : %i code(s) restant(s), la pastille dit « %s »',
+    async (left, label) => {
+      const screen = await renderCard({ ...ACCOUNT, totpEnabled: true, recoveryCodesLeft: left })
+
+      await expect.element(screen.getByRole('button', { name: label })).toBeVisible()
+    },
+  )
 })

@@ -11,6 +11,7 @@ const PENDING = {
   factors: ['PASSWORD'],
   verification: { codeExpiresAt: '2026-11-13T20:10:00Z', resendsRemaining: 2 },
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 function respond(status: number, body: unknown) {
@@ -46,7 +47,18 @@ describe('entities/session : adaptateur de GET /api/v1/auth/me', () => {
       status: 'PENDING_EMAIL',
       verification: { codeExpiresAt: new Date('2026-11-13T20:10:00Z'), resendsRemaining: 2 },
       totpEnabled: false,
+      recoveryCodesLeft: 0,
     })
+  })
+
+  it('AUTH-43, ADR 0055 (décision 14) : recoveryCodesLeft est lu, de 0 à 10 ; hors bornes ou absent, la réponse est refusée', async () => {
+    respond(200, { ...PENDING, totpEnabled: true, recoveryCodesLeft: 7 })
+    expect((await sessionApi.me())?.recoveryCodesLeft).toBe(7)
+
+    for (const recoveryCodesLeft of [-1, 11, 2.5, '7', undefined]) {
+      respond(200, { ...PENDING, totpEnabled: true, recoveryCodesLeft })
+      await expect(sessionApi.me()).rejects.toThrow()
+    }
   })
 
   it('AUTH-40, ADR 0055 : totpEnabled est lu ; absent ou mal typé, la réponse est refusée', async () => {

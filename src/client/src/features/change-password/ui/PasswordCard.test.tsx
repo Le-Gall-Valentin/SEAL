@@ -15,6 +15,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const STRONG = 'raquette-sous-la-neige'
 

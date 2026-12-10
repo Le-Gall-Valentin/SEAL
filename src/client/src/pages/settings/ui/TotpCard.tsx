@@ -4,6 +4,7 @@ import { ReauthDialog } from '@/features/reauthenticate'
 import { RecoveryCodesDialog, TotpDisableDialog, TotpEnableDialog } from '@/features/totp-setup'
 import { useMessages } from '@/shared/i18n'
 import { settingsMessages } from '../i18n'
+import { recoveryCodesLabel } from '../model/recoveryCodesLabel'
 
 type Open = 'enable' | 'disable' | 'codes' | null
 
@@ -83,7 +84,9 @@ export function TotpCard({
               setOpen('codes')
             }}
           >
-            {t('totpCodes')}
+            {t(recoveryCodesLabel(account.recoveryCodesLeft), {
+              count: account.recoveryCodesLeft,
+            })}
           </button>
         </div>
       )}

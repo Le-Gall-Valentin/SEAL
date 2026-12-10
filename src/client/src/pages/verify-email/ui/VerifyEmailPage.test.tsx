@@ -18,6 +18,7 @@ describe('Écran Verification-Courriel', () => {
           status: 'PENDING_EMAIL',
           verification: { codeExpiresAt: new Date(Date.now() + 60_000), resendsRemaining: 3 },
           totpEnabled: false,
+          recoveryCodesLeft: 0,
         }),
       reloadCsrf: () => Promise.resolve(),
     }

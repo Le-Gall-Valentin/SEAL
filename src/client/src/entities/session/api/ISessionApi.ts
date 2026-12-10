@@ -12,6 +12,8 @@ export interface Account {
   } | null
   /** AUTH-40, ADR 0055 : le compte a un TOTP actif ; la carte Double authentification en dépend. */
   readonly totpEnabled: boolean
+  /** AUTH-43, ADR 0055 (décision 14) : codes de secours inutilisés, de 0 à 10 ; 0 sans TOTP actif. */
+  readonly recoveryCodesLeft: number
 }
 
 /** Port de la tranche session (ADR 0024, point 7) : les hooks ne connaissent que lui. */

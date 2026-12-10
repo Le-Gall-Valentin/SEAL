@@ -37,7 +37,10 @@ export const settingsMessages = defineMessages({
     totpEnable: 'Activer',
     totpDisable: 'Désactiver',
     totpEnabled: 'Double authentification activée.',
-    totpCodes: '10 codes de secours',
+    // AUTH-43, ADR 0055 (décision 14) : nombre de codes restants, accordé.
+    totpCodesMany: '{count} codes de secours',
+    totpCodesOne: '1 code de secours',
+    totpCodesNone: 'Aucun code de secours',
     keysTitle: 'Mes clés',
     keysText:
       'Votre clé d’identité publique. Un contact la compare, écran contre écran, avec l’empreinte qu’il voit pour vous.',

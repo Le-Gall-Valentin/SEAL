@@ -58,6 +58,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const never = () => Promise.reject(new Error('non attendu'))
 

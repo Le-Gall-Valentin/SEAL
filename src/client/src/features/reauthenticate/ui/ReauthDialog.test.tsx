@@ -27,6 +27,7 @@ function account(totpEnabled: boolean): Account {
     status: 'ACTIVE',
     verification: null,
     totpEnabled,
+    recoveryCodesLeft: totpEnabled ? 10 : 0,
   }
 }
 

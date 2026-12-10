@@ -93,7 +93,14 @@ async function renderDialog(which: Which, api: Partial<ITotpSetupApi> = {}) {
       return (api.regenerateRecoveryCodes ?? API.regenerateRecoveryCodes)()
     },
   }
-  const session: ISessionApi = { me: () => Promise.resolve(null), reloadCsrf: unexpected }
+  let meCalls = 0
+  const session: ISessionApi = {
+    me: () => {
+      meCalls += 1
+      return Promise.resolve(null)
+    },
+    reloadCsrf: unexpected,
+  }
   const screen = await render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -111,7 +118,7 @@ async function renderDialog(which: Which, api: Partial<ITotpSetupApi> = {}) {
       </SessionApiProvider>
     </QueryClientProvider>,
   )
-  return { screen, calls, retries }
+  return { screen, calls, retries, meCalls: () => meCalls }
 }
 
 describe('features/totp-setup : Dialogue-2FA', () => {
@@ -228,15 +235,18 @@ describe('features/totp-setup : Dialogue-2FA', () => {
   })
 
   it('AUTH-43 : régénération confirmée, les nouveaux codes affichés une fois', async () => {
-    const { screen, calls } = await renderDialog('codes')
+    const { screen, calls, meCalls } = await renderDialog('codes')
 
     await expect
       .element(screen.getByText('Les anciens codes ne fonctionneront plus.'))
       .toBeVisible()
     expect(calls).toEqual([])
+    await expect.poll(meCalls).toBe(1)
     await screen.getByRole('button', { name: 'Régénérer' }).click()
 
     await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
     expect(calls).toEqual(['regenerate'])
+    // ADR 0055 (décision 14) : /me est relu, la pastille repasse à 10 codes.
+    await expect.poll(meCalls).toBe(2)
   })
 })

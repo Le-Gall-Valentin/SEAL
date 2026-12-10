@@ -24,6 +24,7 @@ const ACTIVE: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 function received(count: number): ReceivedRequest[] {

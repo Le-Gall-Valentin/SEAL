@@ -20,6 +20,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 /** GRP-10 : doublure du signataire ; la signature est éprouvée dans entities/message et shared/crypto. */

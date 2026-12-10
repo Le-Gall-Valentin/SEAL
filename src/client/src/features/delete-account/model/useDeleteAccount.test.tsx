@@ -19,6 +19,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const USER = '0192f0c4-7b1a-7cc0-9a51-3f6f8e2d4b11'
 

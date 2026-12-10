@@ -10,6 +10,7 @@ const ACCOUNT: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 describe('entities/session : orientation selon le compte courant', () => {

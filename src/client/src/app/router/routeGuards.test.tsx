@@ -99,6 +99,7 @@ const ACTIVE: Account = {
   status: 'ACTIVE',
   verification: null,
   totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const PENDING: Account = {
   ...ACTIVE,
