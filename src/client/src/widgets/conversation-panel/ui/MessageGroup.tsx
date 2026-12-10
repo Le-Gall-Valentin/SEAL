@@ -1,6 +1,11 @@
 import { Fragment } from 'react'
 import { initialsOf } from '@/entities/account'
-import { type Conversation, memberFirstName, memberOf } from '@/entities/conversation'
+import {
+  type Conversation,
+  isDeletedAccount,
+  memberOf,
+  useSenderName,
+} from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
 import {
   gapBounds,
@@ -49,13 +54,20 @@ export function MessageGroup({
 }) {
   const group = conversation.type === 'GROUP'
   const author = item.senderId === null ? undefined : memberOf(conversation, item.senderId)
+  const senderName = useSenderName()
+  // ACC-07, ADR 0055 (décision 14) : un ancien membre supprimé signe « Compte supprimé ».
+  const authorName =
+    author?.displayName ??
+    (item.senderId !== null && isDeletedAccount(conversation, item.senderId)
+      ? senderName(conversation, item.senderId)
+      : undefined)
   // Conv-Telephone-Fil : le bloc rouge occupe jusqu'à 88 % du fil, les bulles 82 %.
   const refused = item.messages.every(
     (view) => view.status === 'signature_invalid' || view.status === 'integrity_failed',
   )
   const showAvatar = group && !item.mine
   const nameOf = (userId: string | null) =>
-    userId === null ? undefined : memberFirstName(conversation, userId)
+    userId === null ? undefined : senderName(conversation, userId)
   const usernameOf = (userId: string | null) =>
     userId === null ? undefined : memberOf(conversation, userId)?.username
   return (
@@ -82,7 +94,7 @@ export function MessageGroup({
               mine={item.mine}
               first={index === 0}
               last={index === item.messages.length - 1}
-              author={showAvatar && index === 0 ? author?.displayName : undefined}
+              author={showAvatar && index === 0 ? authorName : undefined}
               senderName={nameOf(view.senderId)}
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}

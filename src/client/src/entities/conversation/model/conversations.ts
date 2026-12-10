@@ -43,6 +43,46 @@ export function memberFirstName(conversation: Conversation, userId: string): str
 }
 
 /**
+ * ACC-07, ADR 0055 (décision 14) : le compte `userId` est-il supprimé ? Un membre actif le dit par `deleted`, un ancien
+ * membre par sa période d'appartenance.
+ */
+export function isDeletedAccount(conversation: Conversation, userId: string): boolean {
+  const wanted = userId.toLowerCase()
+  return (
+    memberOf(conversation, userId)?.deleted === true ||
+    conversation.memberships.some(
+      (period) => period.deleted && period.userId.toLowerCase() === wanted,
+    )
+  )
+}
+
+/**
+ * CNV-04, ACC-07 : le prénom de l'auteur d'un message ; `deletedLabel` (« Compte supprimé ») pour un compte supprimé,
+ * rien pour un autre ancien membre (ADR 0055, décision 14).
+ */
+export function senderFirstName(
+  conversation: Conversation,
+  userId: string,
+  deletedLabel: string,
+): string | undefined {
+  return isDeletedAccount(conversation, userId)
+    ? deletedLabel
+    : memberFirstName(conversation, userId)
+}
+
+/**
+ * CNV-06, ACC-07 : une directe sans interlocuteur, ou dont l'interlocuteur est supprimé, prend l'état « Conversation
+ * disparue, ou directe sans interlocuteur » d'Etats-Conversations (ADR 0055, décision 14).
+ */
+export function hasNoCounterpart(conversation: Conversation, me: string): boolean {
+  if (conversation.type !== 'DIRECT') {
+    return false
+  }
+  const counterpart = counterpartOf(conversation, me)
+  return counterpart === undefined || counterpart.deleted
+}
+
+/**
  * CNV-04 : nom du groupe, ou nom affiché de l'interlocuteur ; une directe sans interlocuteur n'a pas de titre, et celle
  * d'un compte supprimé prend `deletedLabel` (ACC-07, « Compte supprimé »).
  */

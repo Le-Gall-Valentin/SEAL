@@ -40,8 +40,8 @@ const group = {
   lastSenderSeq: null,
   lastEnvelope: null,
   memberships: [
-    { userId: ME, joinedSeq: 0, leftSeq: null },
-    { userId: FRIEND, joinedSeq: 0, leftSeq: null },
+    { userId: ME, joinedSeq: 0, leftSeq: null, deleted: false },
+    { userId: FRIEND, joinedSeq: 0, leftSeq: null, deleted: false },
   ],
 }
 
@@ -96,7 +96,8 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
   })
 
   it('CNV-04, ADR 0046 : la vue porte le dernier message et les périodes d’appartenance', async () => {
-    const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2 }
+    // ADR 0055 (décision 14) : un ancien membre supprimé est marqué dans sa période.
+    const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2, deleted: true }
     request.mockResolvedValue({
       ...group,
       lastServerSeq: 3,
@@ -137,15 +138,26 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     ['une vue sans périodes (ADR 0046, décision 6)', { ...group, memberships: undefined }],
     [
       'une période à champ inconnu',
-      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, role: 'ADMIN' }] },
+      {
+        ...group,
+        memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, deleted: false, role: 'ADMIN' }],
+      },
     ],
     [
       'une période close avant son ouverture',
-      { ...group, memberships: [{ userId: ME, joinedSeq: 4, leftSeq: 3 }] },
+      { ...group, memberships: [{ userId: ME, joinedSeq: 4, leftSeq: 3, deleted: false }] },
     ],
     [
       'une période d’identifiant mal formé',
-      { ...group, memberships: [{ userId: 'x', joinedSeq: 0, leftSeq: null }] },
+      { ...group, memberships: [{ userId: 'x', joinedSeq: 0, leftSeq: null, deleted: false }] },
+    ],
+    [
+      'une période sans deleted (ADR 0055, décision 14)',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null }] },
+    ],
+    [
+      'une période à deleted non booléen',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, deleted: 'oui' }] },
     ],
     [
       'un nom de groupe invisible (ADR 0040)',

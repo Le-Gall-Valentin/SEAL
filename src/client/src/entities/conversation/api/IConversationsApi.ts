@@ -43,11 +43,15 @@ export interface Conversation {
   readonly unreadCount: number
 }
 
-/** ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. */
+/**
+ * ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. `deleted` : compte
+ * supprimé (ADR 0055, décision 14).
+ */
 export interface MembershipPeriod {
   readonly userId: string
   readonly joinedSeq: number
   readonly leftSeq: number | null
+  readonly deleted: boolean
 }
 
 /** Port des lectures de la section 14.5 : la liste page par page, et le détail d'une conversation. */

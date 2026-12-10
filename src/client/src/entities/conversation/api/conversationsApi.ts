@@ -37,6 +37,8 @@ const MEMBERSHIP = z
     userId: UUID,
     joinedSeq: z.int().min(0),
     leftSeq: z.int().min(0).nullable(),
+    // ADR 0055 (décision 14) : compte supprimé, dont les messages sont signés « Compte supprimé ».
+    deleted: z.boolean(),
   })
   .refine((period) => period.leftSeq === null || period.leftSeq >= period.joinedSeq)
 

@@ -6,12 +6,15 @@ import {
   canRemove,
   canRename,
   counterpartOf,
+  hasNoCounterpart,
   isAdmin,
+  isDeletedAccount,
   isGroupNameValid,
   matchConversation,
   memberFirstName,
   memberOf,
   otherFirstNames,
+  senderFirstName,
   seatsLeft,
   sortConversations,
   titleOf,
@@ -187,5 +190,49 @@ describe('entities/conversation : sous-titre d’un groupe (CNV-04, maquette Con
     })
 
     expect(otherFirstNames(group, ME)).toEqual(['\u3164 Camille', '\u0301\u0302 Mathis', 'Inès'])
+  })
+})
+
+describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 14)', () => {
+  const gone: Member = {
+    userId: 'lea',
+    username: '',
+    displayName: '',
+    role: 'MEMBER',
+    deleted: true,
+  }
+
+  it('ACC-07 : une directe dont l’interlocuteur est supprimé n’a plus d’interlocuteur', () => {
+    expect(hasNoCounterpart(direct, ME)).toBe(false)
+    expect(
+      hasNoCounterpart(
+        conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] }),
+        ME,
+      ),
+    ).toBe(true)
+    expect(
+      hasNoCounterpart(
+        conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi')] }),
+        ME,
+      ),
+    ).toBe(true)
+    expect(hasNoCounterpart(conversation({}), ME)).toBe(false)
+  })
+
+  it('ACC-07 : un ancien membre supprimé est reconnu par sa période ; son message est signé « Compte supprimé »', () => {
+    const group = conversation({
+      memberships: [
+        { userId: ME, joinedSeq: 0, leftSeq: null, deleted: false },
+        { userId: 'camille', joinedSeq: 0, leftSeq: null, deleted: false },
+        { userId: 'LEA', joinedSeq: 0, leftSeq: 3, deleted: true },
+        { userId: 'paul', joinedSeq: 0, leftSeq: 2, deleted: false },
+      ],
+    })
+    expect(isDeletedAccount(group, 'lea')).toBe(true)
+    expect(isDeletedAccount(group, 'paul')).toBe(false)
+    expect(isDeletedAccount(group, 'camille')).toBe(false)
+    expect(senderFirstName(group, 'lea', 'Compte supprimé')).toBe('Compte supprimé')
+    expect(senderFirstName(group, 'camille', 'Compte supprimé')).toBe('Camille')
+    expect(senderFirstName(group, 'paul', 'Compte supprimé')).toBeUndefined()
   })
 })

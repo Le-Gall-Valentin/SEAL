@@ -12,12 +12,14 @@ import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
 import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
 import fr.vlegall.seal.conversations.domain.model.ReadState;
+import fr.vlegall.seal.conversations.domain.model.SeenMembership;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -64,6 +66,12 @@ public class ConversationSummaries {
         Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
         Map<ConversationId, Activity> activities = activity.activityOf(viewer, states);
         Map<ConversationId, List<MembershipPeriod>> periods = this.conversations.periods(ids);
+        // ADR 0055 (décision 14) : un ancien membre supprimé est signalé dans sa période d'appartenance.
+        Set<UserId> closed = directory.closedAmong(periods.values().stream()
+                .flatMap(List::stream)
+                .map(MembershipPeriod::user)
+                .distinct()
+                .toList());
         return conversations.stream()
                 .filter(c -> !listing || c.type() != ConversationType.DIRECT || counterpartActive(viewer, c, profiles))
                 // Une directe dont l'autre compte est supprimé reste lisible, mais quitte la liste (décision 10).
@@ -78,7 +86,7 @@ public class ConversationSummaries {
                         c.createdAt(),
                         c.lastServerSeq(),
                         activities.getOrDefault(c.id(), Activity.NONE),
-                        seenBy(states.get(c.id()), periods.getOrDefault(c.id(), List.of()))))
+                        seenBy(states.get(c.id()), periods.getOrDefault(c.id(), List.of()), closed)))
                 .toList();
     }
 
@@ -94,12 +102,14 @@ public class ConversationSummaries {
      * ADR 0046 (point 7), API-01 : les seules périodes qui recoupent ce que le lecteur voit, les messages postérieurs à
      * son arrivée : ouvertes, ou closes après elle. Un membre parti avant lui reste inconnu.
      */
-    private static List<MembershipPeriod> seenBy(@Nullable ReadState viewer, List<MembershipPeriod> periods) {
+    private static List<SeenMembership> seenBy(
+            @Nullable ReadState viewer, List<MembershipPeriod> periods, Set<UserId> closed) {
         if (viewer == null) {
             return List.of();
         }
         return periods.stream()
                 .filter(period -> period.leftSeq().isEmpty() || period.leftSeq().getAsLong() > viewer.joinedSeq())
+                .map(period -> new SeenMembership(period, closed.contains(period.user())))
                 .toList();
     }
 }

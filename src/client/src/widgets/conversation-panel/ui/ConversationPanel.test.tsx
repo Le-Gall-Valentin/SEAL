@@ -449,6 +449,25 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
   })
 
+  it('ACC-07, ADR 0055 (décision 14) : le message d’un ancien membre supprimé est signé « Compte supprimé »', async () => {
+    fake.reset(
+      thread({
+        messages: [view(1, 'u9', 'Bonjour à tous.'), view(2, 'u8', 'Je pars bientôt.')],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [
+        { userId: 'u9', joinedSeq: 0, leftSeq: 1, deleted: true },
+        { userId: 'u8', joinedSeq: 0, leftSeq: 2, deleted: false },
+      ],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('Bonjour à tous.')).toBeVisible()
+    expect(log.getByText('Compte supprimé', { exact: true }).elements()).toHaveLength(1)
+  })
+
   it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
     fake.receipts = new Map([['m2', 'read']])
     const messages = [view(1, 'u1', 'salut'), view(2, ME, 'bonjour')]

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import {
   ConversationAlert,
   conversationFailureOf,
-  counterpartOf,
+  hasNoCounterpart,
   useConversation,
   useConversations,
 } from '@/entities/conversation'
@@ -53,8 +53,8 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const opened = detail.data
   const gone =
     selectedId !== null &&
-    (failure?.kind === 'gone' ||
-      (opened?.type === 'DIRECT' && counterpartOf(opened, me) === undefined))
+    // ACC-07, ADR 0055 (décision 14) : la directe d'un compte supprimé est une directe sans interlocuteur.
+    (failure?.kind === 'gone' || (opened !== undefined && hasNoCounterpart(opened, me)))
   const conversation = selectedId === null || gone ? null : (opened ?? null)
   const loading = selectedId !== null && !gone && conversation === null && failure === null
   // KEY-52, ADR 0054 (décision 6) : sur ordinateur, le panneau de sécurité prend la place des infos du groupe.

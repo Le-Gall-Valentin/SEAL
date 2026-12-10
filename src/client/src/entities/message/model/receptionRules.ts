@@ -1,4 +1,4 @@
-import type { MembershipPeriod } from '@/entities/conversation/@x/message'
+import type { MembershipPeriod as ConversationPeriod } from '@/entities/conversation/@x/message'
 import type { MessageRejection, MessageWarning } from '@/shared/crypto'
 import type { GroupState } from './groupChain'
 
@@ -13,8 +13,11 @@ export type MessageStatus =
   | 'clock_skew'
   | MessageRejection
 
-/** Période d'appartenance de la vue d'une conversation (ADR 0046), définie par l'entité conversation. */
-export type { MembershipPeriod }
+/**
+ * Bornes d'une période d'appartenance de la vue d'une conversation (ADR 0046), définie par l'entité conversation ; les
+ * règles de réception ne lisent pas son drapeau `deleted` (ADR 0055, décision 14).
+ */
+export type MembershipPeriod = Pick<ConversationPeriod, 'userId' | 'joinedSeq' | 'leftSeq'>
 
 /** CDC 7.7, étape 10 : 5 minutes entre `sentAt` et `serverReceivedAt`. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000

@@ -316,6 +316,29 @@ class DeleteAccountIT {
     }
 
     @Test
+    @DisplayName(
+            "ACC-07, ADR 0055 (décision 14) : dans un groupe, la période d'un ancien membre supprimé porte deleted")
+    void acc07DeletedFormerMemberIsMarkedInMemberships() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "del_former");
+        TestAccount admin = TestAccount.fresh(mvc, mail, "del_admin");
+        TestRelations.befriend(jdbc, account.id, admin.id);
+        UUID group = TestRelations.group(jdbc, admin.id, account.id);
+        jdbc.sql("UPDATE conversations SET last_server_seq = 3 WHERE id = ?")
+                .param(group)
+                .update();
+        TestRelations.leave(jdbc, group, account.id);
+
+        deleteAccount(account, account.session, account.username).andExpect(status().isNoContent());
+
+        mvc.perform(admin.safe(get("/api/v1/conversations/" + group)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberships[?(@.userId == '" + account.id + "')].deleted")
+                        .value(true))
+                .andExpect(jsonPath("$.memberships[?(@.userId == '" + admin.id + "')].deleted")
+                        .value(false));
+    }
+
+    @Test
     @DisplayName("ACC-07, ADR 0037 : une acceptation concurrente d'invitation n'interbloque pas et ne survit pas")
     void acc07ConcurrentAcceptanceDoesNotDeadlock() throws Exception {
         for (int round = 0; round < 4; round++) {

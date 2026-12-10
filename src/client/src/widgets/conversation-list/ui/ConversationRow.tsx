@@ -2,8 +2,8 @@ import { Link } from 'react-router'
 import {
   type Conversation,
   ConversationAvatar,
-  memberFirstName,
   useConversationTitle,
+  useSenderName,
 } from '@/entities/conversation'
 import {
   listTime,
@@ -124,7 +124,8 @@ function PreviewLine({
 }) {
   const t = useMessages(conversationListMessages)
   const group = conversation.type === 'GROUP'
-  const preview = previewOf(view, me, group, (userId) => memberFirstName(conversation, userId))
+  const senderName = useSenderName()
+  const preview = previewOf(view, me, group, (userId) => senderName(conversation, userId))
   const base =
     'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
   if (preview.kind === 'state') {
