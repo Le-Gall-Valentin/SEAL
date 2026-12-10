@@ -13,7 +13,7 @@ export const passwordMessages = defineMessages({
     unmet: 'non respectée',
     confirm: 'Confirmer le mot de passe',
     mismatch: 'Les mots de passe ne correspondent pas.',
-    // AUTH-12, ADR 0055 (décision 6) : texte à ajouter à la maquette.
+    // AUTH-12, ADR 0055 (décision 6) : Etats-Compte.
     compromised: 'Ce mot de passe a déjà été divulgué. Choisissez-en un autre.',
     strength: 'Robustesse',
     level0: 'Insuffisant',
