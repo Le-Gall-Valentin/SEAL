@@ -14,6 +14,9 @@ public interface MfaEventPort {
 
     void recoveryCodesRegenerated(UserId user);
 
-    /** SEC-20 : un code TOTP ou de secours refusé à la connexion (AUTH-24) est une connexion échouée. */
+    /**
+     * SEC-20 : un code TOTP ou de secours refusé (connexion, {@code reauth}, désactivation) est une connexion échouée
+     * (ADR 0055, décision 14).
+     */
     void secondFactorFailed(UserId user);
 }

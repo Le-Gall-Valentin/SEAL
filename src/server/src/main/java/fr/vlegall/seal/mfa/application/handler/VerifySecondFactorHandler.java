@@ -38,13 +38,20 @@ public class VerifySecondFactorHandler implements VerifySecondFactorUseCase {
         return accepted;
     }
 
-    /** AUTH-55 : {@code reauth} par un code TOTP, jamais par un code de secours (ADR 0055). */
+    /**
+     * AUTH-55 : {@code reauth} par un code TOTP, jamais par un code de secours (ADR 0055). Un code refusé est journalisé
+     * comme à la connexion (SEC-20, ADR 0055 décision 14).
+     */
     @Override
     @Transactional
     public boolean verifyTotp(UserId user, String code) {
-        return factors.lock(user)
+        boolean accepted = factors.lock(user)
                 .filter(StoredTotp::enabled)
                 .map(factor -> check.acceptsTotp(user, factor, code))
                 .orElse(false);
+        if (!accepted) {
+            events.secondFactorFailed(user);
+        }
+        return accepted;
     }
 }

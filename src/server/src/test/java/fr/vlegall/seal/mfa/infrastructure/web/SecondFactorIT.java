@@ -188,6 +188,35 @@ class SecondFactorIT {
     }
 
     @Test
+    @DisplayName(
+            "SEC-20, ADR 0055 (décision 14) : un code refusé à reauth et à la désactivation est journalisé, sans lui")
+    void sec20WrongCodeAtReauthAndDisableIsJournaled() throws Exception {
+        TotpAccount totp = totpAccount("mfa_jrn2");
+        TestAccount account = totp.account();
+        String wrong = totp.code(clock, 0);
+
+        mvc.perform(account.client.unsafe(post(REAUTH), totp.session(), Map.of("code", wrong)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_CODE"));
+        mvc.perform(account.client.unsafe(post(DISABLE), totp.session(), Map.of("code", wrong)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_CODE"));
+
+        assertThat(jdbc.sql("SELECT type || ':' || coalesce(details->>'method', '') FROM security_events"
+                                + " WHERE user_id = ? AND type LIKE 'LOGIN_FAILED' ORDER BY id")
+                        .param(account.id)
+                        .query(String.class)
+                        .list())
+                .containsExactly("LOGIN_FAILED:totp", "LOGIN_FAILED:totp");
+        assertThat(jdbc.sql("SELECT count(*) FROM security_events WHERE user_id = ? AND details::text LIKE ?")
+                        .param(account.id)
+                        .param("%" + wrong + "%")
+                        .query(Long.class)
+                        .single())
+                .isZero();
+    }
+
+    @Test
     @DisplayName("SEC-20, SEC-21 : un code faux à login/totp est une connexion échouée au journal, sans le code saisi")
     void sec20WrongSecondFactorIsJournaled() throws Exception {
         TotpAccount totp = totpAccount("mfa_jrn");

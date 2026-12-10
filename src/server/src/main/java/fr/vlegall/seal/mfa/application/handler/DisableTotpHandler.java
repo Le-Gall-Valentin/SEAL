@@ -47,6 +47,9 @@ public class DisableTotpHandler implements DisableTotpUseCase {
             return new TotpDeactivation.NotEnabled();
         }
         if (!check.accepts(user, factor.get(), code)) {
+            // SEC-20, ADR 0055 (décision 14) : un code refusé est journalisé, dans la transaction qui n'est pas
+            // annulée.
+            events.secondFactorFailed(user);
             return new TotpDeactivation.InvalidCode();
         }
         factors.forget(user);
