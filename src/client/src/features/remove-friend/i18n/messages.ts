@@ -7,4 +7,9 @@ export const removeFriendMessages = defineMessages({
     text: 'Vous ne pourrez plus lui écrire. Vos groupes communs ne changent pas.',
     submit: 'Retirer',
   },
+  en: {
+    title: 'Remove {name} from your friends?',
+    text: 'You will no longer be able to write to them. Your shared groups do not change.',
+    submit: 'Remove',
+  },
 })

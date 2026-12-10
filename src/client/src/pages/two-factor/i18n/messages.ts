@@ -8,4 +8,9 @@ export const twoFactorPageMessages = defineMessages({
     // Verification-2FA, état « code de secours » (ADR 0055, décision 14).
     recoveryInstruction: 'Saisissez l’un de vos codes de secours.',
   },
+  en: {
+    title: 'Two-factor authentication',
+    instruction: 'Enter the 6-digit code from your authenticator app.',
+    recoveryInstruction: 'Enter one of your recovery codes.',
+  },
 })

@@ -15,4 +15,17 @@ export const sendMessageMessages = defineMessages({
     network: 'Envoi impossible : la connexion est coupée. Votre message est gardé ici.',
     refused: 'Envoi refusé. Réessayez.',
   },
+  en: {
+    send: 'Send',
+    encrypted: 'End-to-end encrypted',
+    keyboardHint: 'Enter to send · Shift+Enter for a new line',
+    tooLong: '4,000 characters at most.',
+    keyUnavailable: 'Key unavailable: a member has no usable key for now.',
+    keyChangeUnaccepted: '{name}’s key has changed: accept it before writing.',
+    notFriends:
+      'You are no longer friends: you can no longer write here. The history stays readable.',
+    rateLimited: 'Too many messages. Try again in {seconds} s.',
+    network: 'Unable to send: the connection is down. Your message is kept here.',
+    refused: 'Sending refused. Try again.',
+  },
 })

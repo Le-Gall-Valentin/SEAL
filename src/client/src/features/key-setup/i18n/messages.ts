@@ -36,4 +36,32 @@ export const keySetupMessages = defineMessages({
     fileTitle: 'SEAL — clé de récupération',
     fileAccount: 'Compte : {username}',
   },
+  en: {
+    step: 'Step {current} of 2',
+    showTitle: 'Your recovery key',
+    showText:
+      'Only it can restore your keys on a new device. SEAL does not know it and can never recover it for you.',
+    groupsLabel: 'Recovery key, 8 groups of 4 characters',
+    download: 'Download (.txt)',
+    onceTitle: 'Shown only once.',
+    onceText: 'Store it away from this device: on paper or in a password manager.',
+    noted: 'I have written down my key',
+    verifyTitle: 'Check your key',
+    verifyText:
+      'Enter two randomly chosen groups to confirm that your key is written down correctly.',
+    group: 'Group {number}',
+    wrongGroup: 'This group does not match your key.',
+    confirmed: 'Key confirmed.',
+    savedText: 'Your keyring will be saved encrypted on the server, which cannot read it.',
+    regenerateLater:
+      'You can regenerate this key in Settings › Security; the old one will then stop working.',
+    otherDevices: 'Your other devices will ask you for the new key.',
+    review: 'Review the key',
+    cancel: 'Cancel',
+    waitingOther: 'Your keys are being changed in another tab.',
+    finish: 'Finish',
+    saveFailed: 'Your keys could not be saved. Check your network and try again.',
+    fileTitle: 'SEAL — recovery key',
+    fileAccount: 'Account: {username}',
+  },
 })

@@ -17,4 +17,19 @@ export const accountMessages = defineMessages({
     displayNameHint: 'Visible par vos amis. Modifiable à tout moment.',
     invalidDisplayName: '1 à 50 caractères, dont un visible au moins.',
   },
+  en: {
+    username: 'Username',
+    available: 'Available',
+    fromEmail: '· Suggested from your email.',
+    taken: 'Already taken.',
+    invalidUsername:
+      '3 to 20 characters: lowercase letters, digits, and “.” or “_” between two of them.',
+    reserved: 'Reserved.',
+    suggestions: 'Suggestions:',
+    finalTitle: 'Permanent username.',
+    finalBody: 'It cannot be changed once the account is created.',
+    displayName: 'Display name',
+    displayNameHint: 'Visible to your friends. Can be changed at any time.',
+    invalidDisplayName: '1 to 50 characters, at least one of them visible.',
+  },
 })

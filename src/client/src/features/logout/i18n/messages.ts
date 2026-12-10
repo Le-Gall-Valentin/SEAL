@@ -13,4 +13,14 @@ export const logoutMessages = defineMessages({
     // ADR 0054 (décision 19), texte validé par Valentin le 2026-12-07.
     eraseWaiting: 'Fermez vos autres onglets SEAL pour terminer l’effacement.',
   },
+  en: {
+    logout: 'Sign out',
+    eraseKeys: 'Sign out and erase this device’s keys',
+    eraseTitle: 'Erase this device’s keys?',
+    eraseText:
+      'Your keys will be deleted from this device. To read your messages here again, you will need your recovery key.',
+    eraseFailed: 'The keys could not be erased. Try again.',
+    eraseSubmit: 'Erase and sign out',
+    eraseWaiting: 'Close your other SEAL tabs to finish erasing.',
+  },
 })

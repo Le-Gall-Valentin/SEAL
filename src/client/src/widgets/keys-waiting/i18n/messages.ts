@@ -5,4 +5,7 @@ export const keysWaitingPageMessages = defineMessages({
   fr: {
     text: 'Vos clés sont en cours de création dans un autre onglet.',
   },
+  en: {
+    text: 'Your keys are being created in another tab.',
+  },
 })

@@ -12,4 +12,14 @@ export const answerFriendRequestMessages = defineMessages({
     revokeLabel: 'Révoquer — {username}',
     gone: 'Cette invitation n’existe plus.',
   },
+  en: {
+    accept: 'Accept',
+    decline: 'Decline',
+    revoke: 'Revoke',
+    pending: 'Pending',
+    acceptLabel: 'Accept — {name}',
+    declineLabel: 'Decline — {name}',
+    revokeLabel: 'Revoke — {username}',
+    gone: 'This invitation no longer exists.',
+  },
 })

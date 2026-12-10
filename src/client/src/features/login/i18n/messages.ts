@@ -10,4 +10,12 @@ export const loginMessages = defineMessages({
     invalidCredentials: 'Identifiant ou mot de passe incorrect.',
     resetHint: 'Vous pouvez aussi réinitialiser votre mot de passe.',
   },
+  en: {
+    login: 'Username or email',
+    password: 'Password',
+    forgotPassword: 'Forgot password?',
+    submit: 'Sign in',
+    invalidCredentials: 'Incorrect username or password.',
+    resetHint: 'You can also reset your password.',
+  },
 })

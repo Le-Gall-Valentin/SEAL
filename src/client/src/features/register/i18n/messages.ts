@@ -9,4 +9,10 @@ export const registerMessages = defineMessages({
     password: 'Mot de passe',
     submit: 'Créer mon compte',
   },
+  en: {
+    email: 'Email',
+    invalidEmail: 'Invalid address.',
+    password: 'Password',
+    submit: 'Create my account',
+  },
 })

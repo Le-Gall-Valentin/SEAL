@@ -36,4 +36,35 @@ export const messageMessages = defineMessages({
     recipientsTextAnonymous:
       'Ce message n’était pas adressé exactement aux membres de la conversation.',
   },
+  en: {
+    signatureInvalidTitle: 'Invalid signature — content hidden',
+    sealTitle: 'Sealed message',
+    sealEncrypted: 'End-to-end encrypted',
+    sealSignature: 'Signature verified',
+    sealAuthor: 'Authenticated author ·',
+    receiptDelivered: 'Delivered',
+    receiptRead: 'Read',
+    signatureInvalidBefore: 'This message may not come from ',
+    signatureInvalidAfter: '. It will not be shown.',
+    signatureInvalidUnknown:
+      'This message may not come from the stated sender. It will not be shown.',
+    integrityTitle: 'Altered message — content hidden',
+    integrityText: 'Its content no longer matches what was encrypted. It will not be shown.',
+    hiddenAt: 'Hidden · {time}',
+    undecryptable: 'Message unreadable on this device',
+    gapTitle: 'A message is missing',
+    gapText: 'A message from {name} never arrived between {from} and {to}.',
+    gapTextAnonymous: 'A message never arrived between {from} and {to}.',
+    replayedTitle: 'Replayed message',
+    replayedText: 'This message from {name} was already received once.',
+    replayedTextAnonymous: 'This message was already received once.',
+    clockSkewTitle: 'Doubtful time',
+    clockSkewText: 'This message from {name} is dated more than 5 minutes away from its arrival.',
+    clockSkewTextAnonymous: 'This message is dated more than 5 minutes away from its arrival.',
+    recipientsTitle: 'Unexpected recipients',
+    recipientsText:
+      'This message from {name} was not addressed exactly to the conversation’s members.',
+    recipientsTextAnonymous:
+      'This message was not addressed exactly to the conversation’s members.',
+  },
 })

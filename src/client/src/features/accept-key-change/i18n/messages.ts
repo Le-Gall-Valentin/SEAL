@@ -10,4 +10,11 @@ export const acceptKeyChangeMessages = defineMessages({
     accept: 'Accepter',
     stale: 'Cette clé n’est plus celle en attente.',
   },
+  en: {
+    changed: '{name}’s key has changed',
+    changedFormer: 'A former member’s key has changed',
+    compare: 'Compare fingerprints',
+    accept: 'Accept',
+    stale: 'This key is no longer the pending one.',
+  },
 })

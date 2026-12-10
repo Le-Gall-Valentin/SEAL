@@ -18,4 +18,20 @@ export const conversationSecurityMessages = defineMessages({
     markVerified: 'Marquer comme vérifiée',
     acceptUnverified: 'Accepter sans vérifier',
   },
+  en: {
+    title: 'Conversation security',
+    closePanel: 'Close panel',
+    close: 'Close',
+    encryption: 'Each message is encrypted for {name} and for you, then signed by its author.',
+    changedTitle: '{name}’s key has changed',
+    changedText:
+      '{name} reset their SEAL identity; a new device keeps the same key. Their messages carry an amber seal until you verify or accept this key.',
+    theirKey: '{name}’s key',
+    yourKey: 'Your key',
+    copy: 'Copy fingerprint',
+    compare:
+      'Compare these fingerprints in person with {name}, screen to screen. If the pattern and the blocks match, mark the key as verified.',
+    markVerified: 'Mark as verified',
+    acceptUnverified: 'Accept without verifying',
+  },
 })

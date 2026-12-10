@@ -18,4 +18,19 @@ export const restoreKeysPageMessages = defineMessages({
       'Vos anciens messages deviendront illisibles et vos contacts verront que votre clé a changé. Une nouvelle clé de récupération vous sera remise.',
     confirmSubmit: 'Réinitialiser',
   },
+  en: {
+    title: 'Restore your keys',
+    text: 'First visit on this device: enter your recovery key. Your identity stays the same, and your contacts will see no alert.',
+    staleText:
+      'Your recovery key has changed since your last visit on this device: enter the new one. Your identity stays the same, and your contacts will see no alert.',
+    lostTitle: 'Lost your recovery key?',
+    lostText:
+      'Resetting your identity creates new keys: your old messages will become unreadable and your contacts will see that your key has changed.',
+    reset: 'Reset my identity…',
+    confirmTitle: 'Reset your identity?',
+    confirmSubtitle: 'This cannot be undone.',
+    confirmText:
+      'Your old messages will become unreadable and your contacts will see that your key has changed. You will be given a new recovery key.',
+    confirmSubmit: 'Reset',
+  },
 })

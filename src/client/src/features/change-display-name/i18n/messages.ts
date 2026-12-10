@@ -10,4 +10,12 @@ export const displayNameMessages = defineMessages({
     save: 'Enregistrer',
     saved: 'Nom affiché enregistré.',
   },
+  en: {
+    profile: 'Profile',
+    avatarNote: 'Your avatar uses the initials of your display name.',
+    username: 'Username',
+    usernameLocked: 'The username cannot be changed.',
+    save: 'Save',
+    saved: 'Display name saved.',
+  },
 })

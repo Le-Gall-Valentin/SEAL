@@ -30,6 +30,10 @@ export function TypeChecks() {
   t('greeting')
   // @ts-expect-error ADR 0017 (Q6) : un paramètre en trop ne compile pas.
   t('retry', { name: 'Ada' })
+  // @ts-expect-error ACC-05, ADR 0056 (décision 2) : une tranche sans textes anglais ne compile pas.
+  defineMessages({ fr: { solo: 'Seul' } })
+  // @ts-expect-error ACC-05, ADR 0056 (décision 2) : un texte anglais manquant ne compile pas.
+  defineMessages({ fr: { one: 'Un', two: 'Deux' }, en: { one: 'One' } })
   return null
 }
 

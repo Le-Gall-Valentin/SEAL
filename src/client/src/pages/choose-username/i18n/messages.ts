@@ -7,4 +7,9 @@ export const chooseUsernamePageMessages = defineMessages({
     arrivedFrom: 'Vous arrivez de {provider} avec',
     rest: '. Il ne reste qu’à choisir votre identifiant.',
   },
+  en: {
+    title: 'Choose your username',
+    arrivedFrom: 'You are coming from {provider} with',
+    rest: '. All that is left is to choose your username.',
+  },
 })

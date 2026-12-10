@@ -6,4 +6,8 @@ export const loadErrorStateMessages = defineMessages({
     title: 'Impossible de charger',
     retry: 'Réessayer',
   },
+  en: {
+    title: 'Unable to load',
+    retry: 'Try again',
+  },
 })

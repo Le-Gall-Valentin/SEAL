@@ -22,4 +22,22 @@ export const sendFriendRequestMessages = defineMessages({
     alreadyPending: 'Invitation déjà envoyée',
     cannotInvite: 'Impossible d’inviter cet utilisateur',
   },
+  en: {
+    title: 'Add a friend',
+    close: 'Close',
+    username: 'Username',
+    submit: 'Send the invitation',
+    help: 'Enter the exact username: SEAL offers no user directory.',
+    invalidUsername:
+      '3 to 20 characters: lowercase letters, digits, and “.” or “_” between two of them.',
+    sent: 'Invitation sent to {username}.',
+    notFound: 'No user has the username {username}.',
+    incoming: '{username} has already invited you. Accept directly!',
+    accept: 'Accept the invitation',
+    gone: 'This invitation no longer exists.',
+    self: 'You cannot invite yourself',
+    alreadyFriends: 'You are already friends',
+    alreadyPending: 'Invitation already sent',
+    cannotInvite: 'Unable to invite this user',
+  },
 })

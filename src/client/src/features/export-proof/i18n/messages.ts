@@ -7,4 +7,8 @@ export const exportProofMessages = defineMessages({
     exportProof: 'Exporter une preuve',
     exportFailed: 'Impossible d’exporter la preuve. Réessayez.',
   },
+  en: {
+    exportProof: 'Export a proof',
+    exportFailed: 'Unable to export the proof. Try again.',
+  },
 })

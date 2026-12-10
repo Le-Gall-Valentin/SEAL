@@ -10,4 +10,11 @@ export const loginPageMessages = defineMessages({
     createAccount: 'Créer un compte',
     passwordSaved: 'Mot de passe enregistré. Connectez-vous avec le nouveau.',
   },
+  en: {
+    title: 'Sign in',
+    subtitle: 'Good to see you again.',
+    noAccount: 'No account yet?',
+    createAccount: 'Create an account',
+    passwordSaved: 'Password saved. Sign in with the new one.',
+  },
 })

@@ -19,4 +19,18 @@ export const appShellMessages = defineMessages({
     reconnecting: 'Reconnexion…',
     restored: 'Connexion rétablie',
   },
+  en: {
+    mainNav: 'Main navigation',
+    home: 'SEAL',
+    conversations: 'Conversations',
+    conversationsOne: 'Conversations, 1 unread',
+    conversationsMany: 'Conversations, {count} unread',
+    friends: 'Friends',
+    friendsOne: 'Friends, 1 invitation',
+    friendsMany: 'Friends, {count} invitations',
+    settings: 'Settings',
+    profile: 'My profile',
+    reconnecting: 'Reconnecting…',
+    restored: 'Connection restored',
+  },
 })

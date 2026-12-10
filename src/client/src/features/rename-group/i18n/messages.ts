@@ -6,4 +6,8 @@ export const renameGroupMessages = defineMessages({
     title: 'Renommer le groupe',
     submit: 'Enregistrer',
   },
+  en: {
+    title: 'Rename the group',
+    submit: 'Save',
+  },
 })
