@@ -29,6 +29,8 @@ export const totpSetupMessages = defineMessages({
     regenerateText: 'Les anciens codes ne fonctionneront plus.',
     regenerate: 'Régénérer',
     invalidCode: 'Code incorrect.',
+    // ADR 0055 (décision 14) : texte à ajouter à la maquette.
+    qrExpired: 'Ce code QR a expiré : scannez le nouveau.',
     fileName: 'seal-codes-de-secours.txt',
   },
 })

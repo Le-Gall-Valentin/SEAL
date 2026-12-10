@@ -169,6 +169,32 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     await expect.element(screen.getByLabelText('Chiffre 1 sur 6')).toHaveValue('')
   })
 
+  it('ADR 0055 (décision 14) : un QR expiré relance le setup, vide les cases et demande de scanner le nouveau', async () => {
+    const NEW_SECRET = 'MZXW6YTBOI2DMNRQGQ3TKMBZHA4DCMJS'
+    let secret = SECRET
+    const { screen, calls } = await renderDialog('enable', {
+      setup: () =>
+        Promise.resolve({
+          secret,
+          uri: `otpauth://totp/SEAL:valentin?secret=${secret}&issuer=SEAL&algorithm=SHA1&digits=6&period=30`,
+        }),
+      enable: () => {
+        secret = NEW_SECRET
+        return Promise.reject(new ApiError(422, 'CODE_EXPIRED'))
+      },
+    })
+    await screen.getByLabelText('Chiffre 1 sur 6').click()
+    await userEvent.keyboard('123456')
+    await screen.getByRole('button', { name: 'Vérifier et activer' }).click()
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('Ce code QR a expiré : scannez le nouveau.')
+    await expect.element(screen.getByText('MZXW 6YTB OI2D MNRQ')).toBeVisible()
+    await expect.element(screen.getByLabelText('Chiffre 1 sur 6')).toHaveValue('')
+    expect(calls).toEqual(['setup', 'enable 123456', 'setup'])
+  })
+
   it('AUTH-55 : hors du mode sudo, setup demande la ré-authentification puis rejoue', async () => {
     let refused = true
     const { calls, retries } = await renderDialog('enable', {

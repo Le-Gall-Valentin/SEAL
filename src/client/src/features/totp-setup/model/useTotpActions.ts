@@ -32,9 +32,14 @@ export function useTotpEnable(onReauthRequired: ReauthRequired, onCodeCleared: (
     mutationFn: (code: string) => api.enable(code),
     onSuccess: () => refreshSession(client),
     onError: (error) => {
-      if (totpFailureOf(error).kind === 'invalid-code') {
+      const kind = totpFailureOf(error).kind
+      if (kind === 'invalid-code' || kind === 'qr-expired') {
         setCells(EMPTY_CODE)
         onCodeCleared()
+      }
+      // ADR 0055 (décision 14) : le secret en attente a expiré ; un nouveau est demandé, à scanner.
+      if (kind === 'qr-expired') {
+        setup.mutate()
       }
     },
   })

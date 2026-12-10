@@ -22,6 +22,8 @@ export function FailureView({ failure }: { readonly failure: TotpFailure }) {
   switch (failure.kind) {
     case 'invalid-code':
       return <Alert variant="error">{t('invalidCode')}</Alert>
+    case 'qr-expired':
+      return <Alert variant="error">{t('qrExpired')}</Alert>
     case 'reauth-required':
       return null
     case 'rate-limited':
