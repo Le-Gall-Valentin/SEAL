@@ -2,7 +2,10 @@ package fr.vlegall.seal.mfa.domain.port.out;
 
 import fr.vlegall.seal.common.UserId;
 
-/** SEC-20 : changements du TOTP, journalisés dans la transaction du changement ; jamais de secret ni de code. */
+/**
+ * SEC-20 : changements du TOTP et seconds facteurs refusés à la connexion, journalisés dans la transaction du cas
+ * d'usage ; jamais de secret ni de code (SEC-21).
+ */
 public interface MfaEventPort {
 
     void totpEnabled(UserId user);
@@ -10,4 +13,7 @@ public interface MfaEventPort {
     void totpDisabled(UserId user);
 
     void recoveryCodesRegenerated(UserId user);
+
+    /** SEC-20 : un code TOTP ou de secours refusé à la connexion (AUTH-24) est une connexion échouée. */
+    void secondFactorFailed(UserId user);
 }

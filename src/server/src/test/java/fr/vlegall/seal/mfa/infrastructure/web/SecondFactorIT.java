@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -61,6 +62,9 @@ class SecondFactorIT {
 
     @Autowired
     private OAuthIdentityRepository identities;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @AfterEach
     void reset() {
@@ -155,6 +159,32 @@ class SecondFactorIT {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INVALID_CODE"));
         mfaRequired(me(account, second));
+    }
+
+    @Test
+    @DisplayName("SEC-20, SEC-21 : un code faux à login/totp est une connexion échouée au journal, sans le code saisi")
+    void sec20WrongSecondFactorIsJournaled() throws Exception {
+        TotpAccount totp = totpAccount("mfa_jrn");
+        TestAccount account = totp.account();
+        Cookie session = login(account);
+        // Le pas de l'activation, déjà accepté (AUTH-42) : un code refusé à coup sûr.
+        String wrong = totp.code(clock, 0);
+
+        secondFactor(account, session, wrong).andExpect(status().isUnprocessableContent());
+        secondFactor(account, session, totp.code(clock, 1)).andExpect(status().isNoContent());
+
+        assertThat(jdbc.sql("SELECT type || ':' || coalesce(details->>'method', '') FROM security_events"
+                                + " WHERE user_id = ? AND type LIKE 'LOGIN_%' ORDER BY id")
+                        .param(account.id)
+                        .query(String.class)
+                        .list())
+                .containsExactly("LOGIN_SUCCEEDED:", "LOGIN_FAILED:totp");
+        assertThat(jdbc.sql("SELECT count(*) FROM security_events WHERE user_id = ? AND details::text LIKE ?")
+                        .param(account.id)
+                        .param("%" + wrong + "%")
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     @Test

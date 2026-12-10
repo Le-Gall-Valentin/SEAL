@@ -11,7 +11,8 @@ public interface VerifySecondFactorUseCase {
     /**
      * Vrai si {@code code} est un code TOTP valide d'un pas jamais accepté, ou un code de secours inutilisé, qui est
      * alors consommé. Faux sans TOTP actif. AUTH-42 : l'appelant prend d'abord un essai de
-     * {@code RateLimit.TOTP_ATTEMPTS_PER_USER}, depuis la couche web et hors transaction (ADR 0013, ADR 0055).
+     * {@code RateLimit.TOTP_ATTEMPTS_PER_USER}, depuis la couche web et hors transaction (ADR 0013, ADR 0055). Un refus
+     * est une connexion échouée au journal (SEC-20).
      */
     boolean verify(UserId user, String code);
 

@@ -8,7 +8,10 @@ import fr.vlegall.seal.security.journal.SecurityJournal;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** SEC-20 : changements du TOTP dans {@code security_events}, dans la transaction du changement ; sans détail. */
+/**
+ * SEC-20 : changements du TOTP et seconds facteurs refusés dans {@code security_events}, dans la transaction du cas
+ * d'usage.
+ */
 @Component
 public class MfaJournalAdapter implements MfaEventPort {
 
@@ -31,6 +34,12 @@ public class MfaJournalAdapter implements MfaEventPort {
     @Override
     public void recoveryCodesRegenerated(UserId user) {
         record(SecurityEventType.RECOVERY_CODES_REGENERATED, user);
+    }
+
+    /** SEC-21 : la méthode seulement, jamais le code saisi. */
+    @Override
+    public void secondFactorFailed(UserId user) {
+        journal.recordInTransaction(new SecurityEvent(SecurityEventType.LOGIN_FAILED, user, Map.of("method", "totp")));
     }
 
     private void record(SecurityEventType type, UserId user) {
