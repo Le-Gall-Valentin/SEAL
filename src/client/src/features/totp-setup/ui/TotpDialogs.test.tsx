@@ -136,11 +136,23 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     // Maquette Dialogue-2FA, ADR 0055 (décision 14) : fond blanc dans les deux thèmes, zone de silence de 2 modules.
     const frame = qr.element().parentElement
     expect(frame && getComputedStyle(frame).backgroundColor).toBe('rgb(255, 255, 255)')
-    expect(qr.element().querySelector('path:last-of-type')?.getAttribute('d')).toMatch(/^M2 2/)
+    const modules = qr.element().querySelector('path:last-of-type')
+    expect(modules?.getAttribute('d')).toMatch(/^M2 2/)
+    // Maquette Dialogue-2FA : modules en #1B1F14, fixes dans les deux thèmes comme le fond.
+    expect(modules && getComputedStyle(modules).fill).toBe('rgb(27, 31, 20)')
     await expect.element(screen.getByText('KQ7M X3PA 2LVD R6WN')).toBeVisible()
     await expect.element(screen.getByText('T5HE Y4JC ZB2S GU7F')).toBeVisible()
     await expect.element(screen.getByText('TOTP · 6 chiffres · 30 s')).toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Vérifier et activer' })).toBeDisabled()
+  })
+
+  it('AUTH-40, WCAG 2.4.3 : le code QR reçu, le focus va à la première case du code', async () => {
+    const { screen } = await renderDialog('enable')
+
+    await expect
+      .element(screen.getByRole('img', { name: 'Code QR de configuration' }))
+      .toBeVisible()
+    await expect.element(screen.getByLabelText('Chiffre 1 sur 6')).toHaveFocus()
   })
 
   it('AUTH-43, AUTH-44 : le code active, puis les 10 codes s’affichent ; fermés, ils ne sont plus dans le DOM', async () => {
