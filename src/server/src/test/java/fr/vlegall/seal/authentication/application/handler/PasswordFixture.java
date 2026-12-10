@@ -149,7 +149,7 @@ final class PasswordFixture {
 
         @Override
         public void forgetAll(UserId user) {
-            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            rows.removeIf(row -> row.user().equals(user));
         }
     };
 
