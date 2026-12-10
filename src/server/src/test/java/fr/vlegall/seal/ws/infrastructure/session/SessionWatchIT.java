@@ -140,7 +140,7 @@ class SessionWatchIT {
         TestWebSocketClient.Connection kept = connect(account.session);
         TestWebSocketClient.Connection revoked = connect(other);
 
-        revocation.revokeOthers(new UserId(account.id), sessionId(account.session));
+        revocation.revokeOthers(new UserId(account.id), sessionId(account.session), null);
 
         expectRevokedThenClosed(revoked);
         expectOpen(kept);

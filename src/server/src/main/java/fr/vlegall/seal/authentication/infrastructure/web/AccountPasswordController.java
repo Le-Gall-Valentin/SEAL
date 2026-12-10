@@ -2,6 +2,7 @@ package fr.vlegall.seal.authentication.infrastructure.web;
 
 import fr.vlegall.seal.authentication.application.port.in.ChangePasswordUseCase;
 import fr.vlegall.seal.authentication.application.port.in.DefinePasswordUseCase;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.PasswordChangeOutcome;
 import fr.vlegall.seal.authentication.domain.model.PasswordDefinition;
 import fr.vlegall.seal.authentication.infrastructure.web.dto.ChangePasswordRequest;
@@ -9,6 +10,7 @@ import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionLineage;
 import fr.vlegall.seal.security.web.ClientAddress;
 import fr.vlegall.seal.security.web.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -78,7 +80,10 @@ public class AccountPasswordController {
             return;
         }
         limits.take(user, ip);
-        switch (passwords.change(user, currentPassword, body.newPassword(), body.signOut(), current.getId())) {
+        KeptSession kept = new KeptSession(
+                current.getId(),
+                SessionLineage.of(current).map(SessionLineage::id).orElse(null));
+        switch (passwords.change(user, currentPassword, body.newPassword(), body.signOut(), kept)) {
             case PasswordChangeOutcome.Changed changed -> {
                 // La session est regravée d'abord : si elle échoue, les jetons ne sont pas rendus (échec fermé).
                 sessions.passwordChanged(changed.version(), request, response);

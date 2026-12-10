@@ -4,6 +4,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.journal.SecurityEvent;
 import fr.vlegall.seal.security.journal.SecurityEventType;
 import fr.vlegall.seal.security.journal.SecurityJournal;
+import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -98,13 +100,29 @@ public final class SessionRevocation {
         return !ids.isEmpty();
     }
 
-    /** Toutes les sessions du compte sauf {@code currentSessionId} (AUTH-16, ADR 0021 point 4). */
-    public void revokeOthers(UserId user, String currentSessionId) {
+    /** Toutes les sessions du compte sauf la session courante (AUTH-16, ADR 0021 point 4). */
+    public void revokeOthers(UserId user, HttpSession current) {
+        revokeOthers(
+                user,
+                current.getId(),
+                SessionLineage.of(current).map(SessionLineage::id).orElse(null));
+    }
+
+    /**
+     * Toutes les sessions du compte sauf {@code currentSessionId} et celles de sa lignée (AUTH-16, ADR 0021 point 4) :
+     * une requête concurrente peut avoir renommé la session courante, dont la nouvelle ligne porte la même lignée (ADR
+     * 0055, décision 14).
+     */
+    public void revokeOthers(UserId user, String currentSessionId, @Nullable UUID currentLineage) {
         Map<String, ? extends Session> found =
                 sessions.findByPrincipalName(user.value().toString());
         Map<String, Session> others = new HashMap<>();
         found.forEach((id, session) -> {
-            if (!id.equals(currentSessionId)) {
+            boolean sameLineage = currentLineage != null
+                    && SessionLineage.of(session)
+                            .map(lineage -> lineage.id().equals(currentLineage))
+                            .orElse(false);
+            if (!id.equals(currentSessionId) && !sameLineage) {
                 others.put(id, session);
             }
         });

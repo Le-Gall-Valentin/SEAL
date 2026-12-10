@@ -83,7 +83,7 @@ public class SessionsController {
         if (!OTHERS.equals(scope)) {
             throw new SealException(ErrorCode.VALIDATION_FAILED);
         }
-        revocation.revokeOthers(user, request.getSession().getId());
+        revocation.revokeOthers(user, request.getSession());
     }
 
     private static Optional<UUID> currentLineage(HttpServletRequest request) {

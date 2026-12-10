@@ -4,6 +4,7 @@ import static fr.vlegall.seal.authentication.application.handler.PasswordFixture
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.vlegall.seal.authentication.domain.model.AccountContact;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.PasswordChangeOutcome;
 import fr.vlegall.seal.authentication.domain.model.ResetToken;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class ChangePasswordHandlerTest {
 
     private static final String NEW_PASSWORD = "raquette-sous-la-neige";
-    private static final String SESSION = "session-courante";
+    private static final KeptSession SESSION = new KeptSession("session-courante", null);
 
     private final PasswordFixture fixture = new PasswordFixture();
     private final ChangePasswordHandler handler = new ChangePasswordHandler(
@@ -45,7 +46,7 @@ class ChangePasswordHandlerTest {
                         "hachage",
                         "journal-changement:" + contact.user().value(),
                         "courriel-changement:" + contact.email(),
-                        "révocation-autres:" + contact.user().value() + ":" + SESSION);
+                        "révocation-autres:" + contact.user().value() + ":" + SESSION.id());
         assertThat(fixture.tokens.findLive(link.hash(), fixture.clock.instant()))
                 .as("un lien de réinitialisation émis avant ne sert plus (ADR 0034)")
                 .isEmpty();

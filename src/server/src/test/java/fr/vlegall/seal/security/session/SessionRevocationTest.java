@@ -42,9 +42,30 @@ class SessionRevocationTest {
         when(sessions.findByPrincipalName(user.value().toString()))
                 .thenReturn(Map.of("courante", new MapSession("courante"), "autre", new MapSession("autre")));
 
-        revocation.revokeOthers(user, "courante");
+        revocation.revokeOthers(user, "courante", null);
 
         assertThat(published).containsExactly(new SessionsEndedEvent(Set.of("autre")));
+    }
+
+    @Test
+    @DisplayName("AUTH-54, ADR 0055 (décision 14) : la lignée courante n'est jamais révoquée, même migrée entre-temps")
+    void auth54CurrentLineageIsKeptDuringAConcurrentMigration() {
+        UUID current = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        // L'ancienne ligne « courante » a déjà disparu : une requête concurrente l'a renommée en « renommee ».
+        when(sessions.findByPrincipalName(user.value().toString()))
+                .thenReturn(Map.of("renommee", withLineage("renommee", current), "autre", withLineage("autre", other)));
+
+        revocation.revokeOthers(user, "courante", current);
+
+        verify(lineages).revoke(user, Set.of(other));
+        assertThat(published).containsExactly(new SessionsEndedEvent(Set.of("autre")));
+    }
+
+    private static MapSession withLineage(String id, UUID lineage) {
+        MapSession session = new MapSession(id);
+        session.setAttribute(SessionLineage.ATTRIBUTE, new SessionLineage(lineage, UserAgentSummary.of(null), null));
+        return session;
     }
 
     @Test
@@ -53,7 +74,7 @@ class SessionRevocationTest {
         when(sessions.findByPrincipalName(user.value().toString()))
                 .thenReturn(Map.of("courante", new MapSession("courante")));
 
-        revocation.revokeOthers(user, "courante");
+        revocation.revokeOthers(user, "courante", null);
 
         assertThat(published).isEmpty();
     }
@@ -65,7 +86,7 @@ class SessionRevocationTest {
                 .thenReturn(Map.of("courante", new MapSession("courante"), "autre", new MapSession("autre")));
         doThrow(new IllegalStateException("base indisponible")).when(journal).recordStandalone(any());
 
-        assertThatNoException().isThrownBy(() -> revocation.revokeOthers(user, "courante"));
+        assertThatNoException().isThrownBy(() -> revocation.revokeOthers(user, "courante", null));
 
         verify(sessions).deleteById("autre");
         verify(sessions, never()).deleteById("courante");

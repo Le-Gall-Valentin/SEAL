@@ -71,7 +71,7 @@ class SessionRevocationIT {
         sessionOf(user);
         sessionOf(neighbour);
 
-        revocation.revokeOthers(user, current);
+        revocation.revokeOthers(user, current, null);
 
         assertThat(repository.findByPrincipalName(user.value().toString())).containsOnlyKeys(current);
         assertThat(sessionsOf(neighbour)).isEqualTo(1);
@@ -102,8 +102,8 @@ class SessionRevocationIT {
         UserId alone = account();
         String only = sessionOf(alone);
 
-        revocation.revokeOthers(user, current);
-        revocation.revokeOthers(alone, only);
+        revocation.revokeOthers(user, current, null);
+        revocation.revokeOthers(alone, only, null);
 
         assertThat(revocationEvents(user)).containsExactly("2");
         assertThat(revocationEvents(alone)).isEmpty();

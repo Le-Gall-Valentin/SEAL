@@ -1,6 +1,7 @@
 package fr.vlegall.seal.authentication.application.handler;
 
 import fr.vlegall.seal.authentication.domain.model.AccountContact;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.LiveReset;
 import fr.vlegall.seal.authentication.domain.model.Password;
 import fr.vlegall.seal.authentication.domain.model.ResetToken;
@@ -189,8 +190,8 @@ final class PasswordFixture {
         }
 
         @Override
-        public void revokeOthers(UserId user, String keptSession) {
-            calls.add("révocation-autres:" + user.value() + ":" + keptSession);
+        public void revokeOthers(UserId user, KeptSession kept) {
+            calls.add("révocation-autres:" + user.value() + ":" + kept.id());
         }
     };
 
