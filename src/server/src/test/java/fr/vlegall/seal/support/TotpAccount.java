@@ -14,9 +14,11 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Compte au TOTP actif (AUTH-40 à AUTH-44) : {@code session} est la session qui l'a activé, renommée et dotée du
- * facteur TOTP (ADR 0055).
+ * facteur TOTP (ADR 0055). {@code acceptedCode} est le code accepté à l'activation : rejoué, il est refusé à coup sûr
+ * (AUTH-42), même si l'horloge, qui suit l'heure réelle, a changé de pas depuis.
  */
-public record TotpAccount(TestAccount account, String secret, List<String> recoveryCodes, Cookie session) {
+public record TotpAccount(
+        TestAccount account, String secret, List<String> recoveryCodes, Cookie session, String acceptedCode) {
 
     public TotpAccount {
         recoveryCodes = List.copyOf(recoveryCodes);
@@ -29,14 +31,14 @@ public record TotpAccount(TestAccount account, String secret, List<String> recov
                         .andReturn())
                 .get("secret")
                 .asString();
-        MvcResult enabled = mvc.perform(account.unsafe(
-                        post("/api/v1/account/totp/enable"), Map.of("code", TotpCodes.at(secret, clock.instant(), 0))))
+        String accepted = TotpCodes.at(secret, clock.instant(), 0);
+        MvcResult enabled = mvc.perform(account.unsafe(post("/api/v1/account/totp/enable"), Map.of("code", accepted)))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode body = AuthClient.body(enabled);
         List<String> codes = new ArrayList<>();
         body.get("recoveryCodes").forEach(node -> codes.add(node.asString()));
-        return new TotpAccount(account, secret, codes, AuthClient.sessionOf(enabled));
+        return new TotpAccount(account, secret, codes, AuthClient.sessionOf(enabled), accepted);
     }
 
     /** Code TOTP du pas qui contient l'instant de {@code clock}, décalé de {@code offset} pas. */

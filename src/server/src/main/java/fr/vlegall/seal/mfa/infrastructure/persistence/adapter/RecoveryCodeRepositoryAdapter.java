@@ -42,6 +42,14 @@ public class RecoveryCodeRepositoryAdapter implements RecoveryCodeRepository {
     }
 
     @Override
+    public int unused(UserId user) {
+        return jdbc.sql("SELECT count(*) FROM recovery_codes WHERE user_id = :user AND used_at IS NULL")
+                .param("user", user.value())
+                .query(Integer.class)
+                .single();
+    }
+
+    @Override
     public void forgetAll(UserId user) {
         jdbc.sql("DELETE FROM recovery_codes WHERE user_id = :user")
                 .param("user", user.value())

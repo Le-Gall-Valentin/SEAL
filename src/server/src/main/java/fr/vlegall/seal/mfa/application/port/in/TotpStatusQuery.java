@@ -17,4 +17,7 @@ public interface TotpStatusQuery {
     default boolean totpEnabled(UserId user) {
         return totpEnabledAt(user).isPresent();
     }
+
+    /** AUTH-43, ADR 0055 (décision 14) : codes de secours non utilisés, 0 sans TOTP actif. */
+    int recoveryCodesLeft(UserId user);
 }

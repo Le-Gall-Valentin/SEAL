@@ -13,6 +13,9 @@ public interface RecoveryCodeRepository {
     /** Marque le code utilisé ; faux s'il n'existe pas ou l'a déjà été. */
     boolean consume(UserId user, byte[] hash, Instant now);
 
+    /** Nombre de codes du compte non encore utilisés (ADR 0055, décision 14). */
+    int unused(UserId user);
+
     /** Efface tous les codes du compte. */
     void forgetAll(UserId user);
 }

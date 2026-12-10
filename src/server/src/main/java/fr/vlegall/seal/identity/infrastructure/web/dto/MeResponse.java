@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Compte courant, corps de {@code GET /me}, de {@code register} et de {@code verify-email} (ADR 0019, point 5) ;
- * {@code totpEnabled} renseigne l'écran Sécurité (ADR 0055).
+ * {@code totpEnabled} et {@code recoveryCodesLeft} renseignent l'écran Sécurité (ADR 0055, décision 14).
  */
 public record MeResponse(
         UUID id,
@@ -19,7 +19,8 @@ public record MeResponse(
         String status,
         List<String> factors,
         @Nullable Verification verification,
-        boolean totpEnabled) {
+        boolean totpEnabled,
+        int recoveryCodesLeft) {
 
     public MeResponse {
         factors = List.copyOf(factors);
@@ -38,6 +39,7 @@ public record MeResponse(
                 account.status().name(),
                 List.copyOf(factors),
                 pending == null ? null : new Verification(pending.codeExpiresAt(), pending.resendsRemaining()),
-                account.totpEnabled());
+                account.totpEnabled(),
+                account.recoveryCodesLeft());
     }
 }

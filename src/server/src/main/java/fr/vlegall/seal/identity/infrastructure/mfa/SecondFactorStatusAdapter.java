@@ -1,11 +1,12 @@
 package fr.vlegall.seal.identity.infrastructure.mfa;
 
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.identity.domain.model.SecondFactorStatus;
 import fr.vlegall.seal.identity.domain.port.out.SecondFactorStatusPort;
 import fr.vlegall.seal.mfa.application.port.in.TotpStatusQuery;
 import org.springframework.stereotype.Component;
 
-/** Demande l'état du TOTP au contexte {@code mfa}, par son port d'entrée (ADR 0008, règle 7). */
+/** Demande l'état du second facteur au contexte {@code mfa}, par son port d'entrée (ADR 0008, règle 7). */
 @Component
 public class SecondFactorStatusAdapter implements SecondFactorStatusPort {
 
@@ -16,7 +17,7 @@ public class SecondFactorStatusAdapter implements SecondFactorStatusPort {
     }
 
     @Override
-    public boolean totpEnabled(UserId user) {
-        return status.totpEnabled(user);
+    public SecondFactorStatus status(UserId user) {
+        return new SecondFactorStatus(status.totpEnabled(user), status.recoveryCodesLeft(user));
     }
 }

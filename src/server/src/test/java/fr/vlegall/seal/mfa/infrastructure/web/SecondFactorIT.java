@@ -181,10 +181,31 @@ class SecondFactorIT {
         secondFactor(account, second, totp.recoveryCodes().get(0))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INVALID_CODE"));
-        secondFactor(account, second, totp.code(clock, 0))
+        secondFactor(account, second, totp.acceptedCode())
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INVALID_CODE"));
         mfaRequired(me(account, second));
+    }
+
+    @Test
+    @DisplayName("AUTH-43, ADR 0055 (décision 14) : /me compte les codes de secours non utilisés, 0 sans TOTP")
+    void auth43MeCountsUnusedRecoveryCodes() throws Exception {
+        TestAccount plain = TestAccount.fresh(mvc, mail, "mfa_cnt0");
+        me(plain, login(plain))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recoveryCodesLeft").value(0));
+
+        TotpAccount totp = totpAccount("mfa_cnt");
+        TestAccount account = totp.account();
+        me(account, totp.session()).andExpect(jsonPath("$.recoveryCodesLeft").value(10));
+
+        MvcResult result = secondFactor(
+                        account, login(account), totp.recoveryCodes().get(0))
+                .andExpect(status().isNoContent())
+                .andReturn();
+        me(account, AuthClient.sessionOf(result))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recoveryCodesLeft").value(9));
     }
 
     @Test
@@ -193,7 +214,7 @@ class SecondFactorIT {
     void sec20WrongCodeAtReauthAndDisableIsJournaled() throws Exception {
         TotpAccount totp = totpAccount("mfa_jrn2");
         TestAccount account = totp.account();
-        String wrong = totp.code(clock, 0);
+        String wrong = totp.acceptedCode();
 
         mvc.perform(account.client.unsafe(post(REAUTH), totp.session(), Map.of("code", wrong)))
                 .andExpect(status().isUnprocessableContent())
@@ -222,8 +243,8 @@ class SecondFactorIT {
         TotpAccount totp = totpAccount("mfa_jrn");
         TestAccount account = totp.account();
         Cookie session = login(account);
-        // Le pas de l'activation, déjà accepté (AUTH-42) : un code refusé à coup sûr.
-        String wrong = totp.code(clock, 0);
+        // Le code de l'activation, déjà accepté (AUTH-42) : un code refusé à coup sûr.
+        String wrong = totp.acceptedCode();
 
         secondFactor(account, session, wrong).andExpect(status().isUnprocessableContent());
         secondFactor(account, session, totp.code(clock, 1)).andExpect(status().isNoContent());
