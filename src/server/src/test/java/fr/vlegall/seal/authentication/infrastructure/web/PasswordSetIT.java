@@ -1,5 +1,6 @@
 package fr.vlegall.seal.authentication.infrastructure.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +23,8 @@ import fr.vlegall.seal.support.TestAccount;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -119,5 +122,31 @@ class PasswordSetIT {
         mvc.perform(account.client.unsafe(post(PASSWORD), session, Map.of("newPassword", NEW_PASSWORD)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+    }
+
+    @Test
+    @DisplayName("ACC-04, ADR 0055 (décision 14) : la définition prend la limite du changement ; au-delà, 429")
+    void acc04PasswordSetIsRateLimited() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "pwset_lim");
+        Cookie session = oauthOnly(account, "1" + UUID.randomUUID().toString().replaceAll("[^0-9]", ""));
+        List<Integer> statuses = new ArrayList<>();
+        // 60 tentatives par IP et par 15 minutes (15.2), partagées avec la connexion.
+        for (int attempt = 0; attempt <= 60; attempt++) {
+            statuses.add(mvc.perform(account.client.unsafe(post(PASSWORD), session, Map.of("newPassword", "court")))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus());
+        }
+
+        assertThat(statuses.getFirst()).isEqualTo(422);
+        assertThat(statuses).contains(429);
+        mvc.perform(account.client.unsafe(post(PASSWORD), session, Map.of("newPassword", NEW_PASSWORD)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        assertThat(jdbc.sql("SELECT count(*) FROM user_credentials WHERE user_id = :user")
+                        .param("user", account.id)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 }

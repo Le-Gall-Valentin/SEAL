@@ -67,7 +67,14 @@ public class AccountPasswordController {
         }
         String currentPassword = body.currentPassword();
         if (currentPassword == null) {
-            define(user, body.newPassword(), request, response);
+            // ADR 0055 (décision 14) : la limite du changement borne les appels à Pwned Passwords ; sans secret
+            // vérifié, aucun essai ne compte comme un échec, seul le jeton des tentatives reste pris.
+            limits.take(user, ip);
+            try {
+                define(user, body.newPassword(), request, response);
+            } finally {
+                limits.succeeded(user, ip);
+            }
             return;
         }
         limits.take(user, ip);
