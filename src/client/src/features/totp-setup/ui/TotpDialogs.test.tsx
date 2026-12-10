@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type ISessionApi, SessionApiProvider, useCurrentAccount } from '@/entities/session'
-import { ApiError } from '@/shared/lib'
+import { ApiError, NetworkError } from '@/shared/lib'
 import { TotpSetupApiProvider } from '../model/totpSetupApiPort'
 import { RecoveryCodesDialog } from './RecoveryCodesDialog'
 import { TotpDisableDialog } from './TotpDisableDialog'
@@ -252,5 +252,90 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     await expect.element(screen.getByRole('dialog')).toHaveFocus()
     // ADR 0055 (décision 14) : /me est relu, la pastille repasse à 10 codes.
     await expect.poll(meCalls).toBe(2)
+  })
+
+  describe('cas d’erreur', () => {
+    it('SEC-10 : un 429 à l’activation annonce « Trop de tentatives » et bloque les cases', async () => {
+      const { screen } = await renderDialog('enable', {
+        enable: () => Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 300 })),
+      })
+      await screen.getByLabelText('Chiffre 1 sur 6').click()
+      await userEvent.keyboard('482915')
+      await screen.getByRole('button', { name: 'Vérifier et activer' }).click()
+
+      await expect.element(screen.getByText('Trop de tentatives')).toBeVisible()
+      await expect.element(screen.getByLabelText('Chiffre 1 sur 6')).toBeDisabled()
+    })
+
+    it('A10 : un setup en échec réseau l’annonce ; rien ne s’active', async () => {
+      const { screen } = await renderDialog('enable', {
+        setup: () => Promise.reject(new NetworkError()),
+      })
+
+      await expect
+        .element(screen.getByText('Connexion impossible. Vérifiez votre réseau puis réessayez.'))
+        .toBeVisible()
+      expect(screen.getByRole('img', { name: 'Code QR de configuration' }).elements()).toHaveLength(
+        0,
+      )
+      await expect
+        .element(screen.getByRole('button', { name: 'Vérifier et activer' }))
+        .toBeDisabled()
+    })
+
+    it('AUTH-44 : un code refusé à la désactivation annonce « Code incorrect. » ; le dialogue reste', async () => {
+      const { screen } = await renderDialog('disable', {
+        disable: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
+      })
+      await screen.getByLabelText('Code de l’application ou code de secours').fill('000000')
+      await screen.getByRole('button', { name: 'Désactiver' }).click()
+
+      await expect.element(screen.getByRole('alert')).toHaveTextContent('Code incorrect.')
+      await expect
+        .element(screen.getByRole('heading', { name: 'Désactiver la double authentification ?' }))
+        .toBeVisible()
+    })
+
+    it('AUTH-55 : hors du mode sudo, la désactivation demande la ré-authentification puis rejoue le même code', async () => {
+      let refused = true
+      const { screen, calls, retries } = await renderDialog('disable', {
+        disable: () => {
+          if (refused) {
+            refused = false
+            return Promise.reject(new ApiError(403, 'REAUTH_REQUIRED'))
+          }
+          return Promise.resolve()
+        },
+      })
+      await screen.getByLabelText('Code de l’application ou code de secours').fill('482915')
+      await screen.getByRole('button', { name: 'Désactiver' }).click()
+
+      await expect.poll(() => retries.length).toBe(1)
+      expect(screen.getByRole('alert').elements()).toHaveLength(0)
+      retries[0]?.()
+
+      await expect.element(screen.getByText('Dialogue fermé')).toBeVisible()
+      expect(calls).toEqual(['disable 482915', 'disable 482915'])
+    })
+
+    it('AUTH-55 : hors du mode sudo, la régénération demande la ré-authentification puis rejoue', async () => {
+      let refused = true
+      const { screen, calls, retries } = await renderDialog('codes', {
+        regenerateRecoveryCodes: () => {
+          if (refused) {
+            refused = false
+            return Promise.reject(new ApiError(403, 'REAUTH_REQUIRED'))
+          }
+          return API.regenerateRecoveryCodes()
+        },
+      })
+      await screen.getByRole('button', { name: 'Régénérer' }).click()
+
+      await expect.poll(() => retries.length).toBe(1)
+      retries[0]?.()
+
+      await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
+      expect(calls).toEqual(['regenerate', 'regenerate'])
+    })
   })
 })

@@ -393,6 +393,28 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       expect(unlink).toHaveBeenCalledWith('google')
     })
 
+    it('ACC-04 : « Délier » réussi relit les méthodes ; le fournisseur repasse à « Non lié »', async () => {
+      let linked = true
+      const unlink = vi.fn(() => {
+        linked = false
+        return Promise.resolve()
+      })
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: () =>
+          Promise.resolve(
+            linked ? linkedToGoogle : { passwordSet: true, providers: [], identities: [] },
+          ),
+        linkIdentity: { unlink },
+      })
+
+      await card(screen).getByRole('button', { name: 'Délier' }).click()
+
+      await expect
+        .element(card(screen).getByRole('listitem').nth(0))
+        .toMatchTextContent(/^Google\s*Non lié\s*Lier$/)
+      expect(unlink).toHaveBeenCalledWith('google')
+    })
+
     it('ACC-04 : « Lier » navigue vers le départ OAuth seulement après le 204', async () => {
       const steps: string[] = []
       const { screen } = await renderAt('/parametres', 1440, 1100, {

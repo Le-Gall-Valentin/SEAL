@@ -6,7 +6,7 @@ import {
   AccountSessionsApiProvider,
   type IAccountSessionsApi,
 } from '@/entities/account-session'
-import { ClockProvider } from '@/shared/lib'
+import { ClockProvider, NetworkError } from '@/shared/lib'
 import { SessionsCard } from './SessionsCard'
 
 const NOW = Date.parse('2026-12-09T15:00:00Z')
@@ -37,10 +37,13 @@ const UNKNOWN: AccountSession = {
   ip: null,
 }
 
-async function renderCard(initial: readonly AccountSession[]) {
+async function renderCard(
+  initial: readonly AccountSession[],
+  overrides: Partial<IAccountSessionsApi> = {},
+) {
   let sessions = initial
   const calls: string[] = []
-  const api: IAccountSessionsApi = {
+  const base: IAccountSessionsApi = {
     sessions: () => Promise.resolve(sessions),
     revoke: (id) => {
       calls.push(`revoke ${id}`)
@@ -53,6 +56,7 @@ async function renderCard(initial: readonly AccountSession[]) {
       return Promise.resolve()
     },
   }
+  const api: IAccountSessionsApi = { ...base, ...overrides }
   const screen = await render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -104,5 +108,34 @@ describe('pages/settings : carte Sessions actives', () => {
       .element(screen.getByRole('button', { name: 'Déconnecter les autres sessions' }))
       .not.toBeInTheDocument()
     expect(calls).toEqual(['others'])
+  })
+
+  it('AUTH-54 : une révocation en échec l’annonce et garde la ligne', async () => {
+    const { screen } = await renderCard([CURRENT, PHONE], {
+      revoke: () => Promise.reject(new NetworkError()),
+    })
+
+    await screen.getByRole('button', { name: 'Révoquer la session Safari · iOS' }).click()
+
+    await expect
+      .element(screen.getByText('Connexion impossible. Vérifiez votre réseau puis réessayez.'))
+      .toBeVisible()
+    await expect.element(screen.getByText('Safari · iOS')).toBeVisible()
+  })
+
+  it('A10 : la liste illisible annonce « Impossible de charger » ; « Réessayer » la relit', async () => {
+    let calls = 0
+    const { screen } = await renderCard([CURRENT], {
+      sessions: () => {
+        calls += 1
+        return calls === 1 ? Promise.reject(new NetworkError()) : Promise.resolve([CURRENT])
+      },
+    })
+
+    await expect.element(screen.getByText('Impossible de charger')).toBeVisible()
+    await screen.getByRole('button', { name: 'Réessayer' }).click()
+
+    await expect.element(screen.getByText('Cette session')).toBeVisible()
+    expect(screen.getByText('Impossible de charger').elements()).toHaveLength(0)
   })
 })

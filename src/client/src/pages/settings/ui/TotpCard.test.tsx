@@ -5,6 +5,8 @@ import { LoginMethodsApiProvider } from '@/entities/account'
 import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { type Account, SessionApiProvider } from '@/entities/session'
 import { ReauthApiProvider } from '@/features/reauthenticate'
+import { type ITotpSetupApi, TotpSetupApiProvider } from '@/features/totp-setup'
+import { ApiError } from '@/shared/lib'
 import { TotpCard } from './TotpCard'
 
 const ACCOUNT: Account = {
@@ -18,7 +20,8 @@ const ACCOUNT: Account = {
   recoveryCodesLeft: 0,
 }
 
-function renderCard(account: Account) {
+function renderCard(account: Account, setup: Partial<ITotpSetupApi> = {}) {
+  const unexpected = () => Promise.reject(new Error('non attendu'))
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <SessionApiProvider
@@ -34,7 +37,17 @@ function renderCard(account: Account) {
                 reauthenticateWithCode: () => Promise.reject(new Error('non attendu')),
               }}
             >
-              <TotpCard account={account} headingLevel={3} />
+              <TotpSetupApiProvider
+                api={{
+                  setup: unexpected,
+                  enable: unexpected,
+                  disable: unexpected,
+                  regenerateRecoveryCodes: unexpected,
+                  ...setup,
+                }}
+              >
+                <TotpCard account={account} headingLevel={3} />
+              </TotpSetupApiProvider>
             </ReauthApiProvider>
           </OAuthProvidersApiProvider>
         </LoginMethodsApiProvider>
@@ -86,4 +99,21 @@ describe('pages/settings : carte Double authentification', () => {
       await expect.element(screen.getByRole('button', { name: label })).toBeVisible()
     },
   )
+
+  it('AUTH-55 : annuler la ré-authentification ferme aussi le dialogue du geste refusé', async () => {
+    const screen = await renderCard(
+      { ...ACCOUNT, totpEnabled: true, recoveryCodesLeft: 10 },
+      { disable: () => Promise.reject(new ApiError(403, 'REAUTH_REQUIRED')) },
+    )
+    await screen.getByRole('button', { name: 'Désactiver' }).click()
+    await screen.getByLabelText('Code de l’application ou code de secours').fill('482915')
+    await screen.getByRole('dialog').getByRole('button', { name: 'Désactiver' }).click()
+
+    const reauth = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(reauth).toBeVisible()
+    await reauth.getByRole('button', { name: 'Annuler' }).click()
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Désactiver' })).toBeVisible()
+  })
 })
