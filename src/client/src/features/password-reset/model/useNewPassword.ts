@@ -8,6 +8,7 @@ import {
   passwordStrength,
   rulesAfterRefusal,
   usePasswordBlocklist,
+  stillCompromised,
 } from '@/entities/password'
 import { ROUTES } from '@/shared/config'
 import { isFormFailure, useClock, useRetryAfterLock, useSubmitGuard } from '@/shared/lib'
@@ -81,7 +82,7 @@ export function useNewPassword(token: string | null, linkId: number) {
   const rules = rulesAfterRefusal(evaluated, refusedPassword, password)
   const failure = mutation.error === null ? null : resetFailureOf(mutation.error)
   const mismatch = confirmMismatch({ password, confirm, confirmTouched })
-  const compromised = compromisedPassword !== null && compromisedPassword === password
+  const compromised = stillCompromised(compromisedPassword, password)
   const canSubmit =
     account !== undefined &&
     !compromised &&

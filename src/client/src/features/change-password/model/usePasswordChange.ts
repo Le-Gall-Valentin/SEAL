@@ -7,6 +7,7 @@ import {
   PASSWORD_INPUT_MAX_LENGTH,
   passwordStrength,
   rulesAfterRefusal,
+  stillCompromised,
   usePasswordBlocklist,
 } from '@/entities/password'
 import { LOGIN_METHODS_QUERY_KEY } from '@/entities/account'
@@ -85,7 +86,7 @@ export function usePasswordChange(
   )
   const rules = rulesAfterRefusal(evaluated, refusedNext, next)
   const failure = error === null ? null : passwordChangeFailureOf(error)
-  const compromised = compromisedNext !== null && compromisedNext === next
+  const compromised = stillCompromised(compromisedNext, next)
   const ready =
     !compromised &&
     (define !== null || current !== '') &&

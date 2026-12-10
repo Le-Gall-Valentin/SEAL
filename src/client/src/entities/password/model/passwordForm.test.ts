@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confirmMismatch, rulesAfterRefusal } from './passwordForm'
+import { confirmMismatch, rulesAfterRefusal, stillCompromised } from './passwordForm'
 
 const MET = { length: 'met', context: 'met', blocklist: 'met' } as const
 
@@ -28,5 +28,13 @@ describe('AUTH-11 : règles communes aux formulaires de mot de passe', () => {
       false,
     )
     expect(confirmMismatch({ password: 'abcdef', confirm: '', confirmTouched: true })).toBe(false)
+  })
+})
+
+describe('AUTH-12 : mot de passe refusé comme divulgué', () => {
+  it('AUTH-12 : le même mot de passe reste refusé ; un autre, ou aucun refus, ne l’est pas', () => {
+    expect(stillCompromised('phrase divulguée', 'phrase divulguée')).toBe(true)
+    expect(stillCompromised('phrase divulguée', 'phrase divulguée !')).toBe(false)
+    expect(stillCompromised(null, '')).toBe(false)
   })
 })

@@ -5,6 +5,7 @@ import {
   passwordStrength,
   rulesAfterRefusal,
   usePasswordBlocklist,
+  stillCompromised,
 } from '@/entities/password'
 import { useUsernameChoice } from '@/entities/account'
 import { refreshSession } from '@/entities/session'
@@ -75,7 +76,7 @@ export function useRegisterForm() {
   const alert = failure !== null && isFormFailure(failure) ? failure : null
 
   const view = registerView({ values, username, status: usernameStatus, rules, touched, refused })
-  const compromised = compromisedPassword !== null && compromisedPassword === values.password
+  const compromised = stillCompromised(compromisedPassword, values.password)
   const canSubmit = view.valid && !compromised && !locked && !mutation.isPending
 
   const set = (field: keyof RegisterValues) => (value: string) => {
