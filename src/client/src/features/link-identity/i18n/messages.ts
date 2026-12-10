@@ -5,7 +5,6 @@ export const linkIdentityMessages = defineMessages({
   fr: {
     link: 'Lier',
     unlink: 'Délier',
-    alreadyLinked: 'Ce compte est déjà lié à un autre compte SEAL.',
     lastMethod:
       'Définissez d’abord un mot de passe : ce fournisseur est votre seule méthode de connexion.',
   },

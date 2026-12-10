@@ -23,10 +23,14 @@ export function useLinkIdentity(onReauthRequired: (retry: () => void) => void) {
       api.navigate(`/oauth2/authorization/${provider}`)
     },
     onError: (error, provider) => {
-      if (linkFailureOf(error).kind === 'reauth-required') {
+      const kind = linkFailureOf(error).kind
+      if (kind === 'reauth-required') {
         onReauthRequired(() => {
           link.mutate(provider)
         })
+      } else if (kind === 'linked-here') {
+        // ADR 0055 (décision 13) : lié entre-temps depuis un autre onglet ; la liste le montre.
+        void client.invalidateQueries({ queryKey: LOGIN_METHODS_QUERY_KEY })
       }
     },
   })
@@ -46,7 +50,10 @@ export function useLinkIdentity(onReauthRequired: (retry: () => void) => void) {
   return {
     pending: link.isPending || unlink.isPending,
     failure:
-      failure === null || failure.kind === 'reauth-required' || failure.kind === 'gone'
+      failure === null ||
+      failure.kind === 'reauth-required' ||
+      failure.kind === 'gone' ||
+      failure.kind === 'linked-here'
         ? null
         : failure,
     link: (provider: OAuthProviderId) => {

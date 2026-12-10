@@ -6,7 +6,7 @@ describe('features/link-identity : refus', () => {
   it('ACC-04 : chaque code du CDC a son refus ; tout autre est inattendu', () => {
     expect(linkFailureOf(new ApiError(409, 'LAST_LOGIN_METHOD'))).toEqual({ kind: 'last-method' })
     expect(linkFailureOf(new ApiError(409, 'OAUTH_ALREADY_LINKED'))).toEqual({
-      kind: 'already-linked',
+      kind: 'linked-here',
     })
     expect(linkFailureOf(new ApiError(403, 'REAUTH_REQUIRED'))).toEqual({ kind: 'reauth-required' })
     expect(linkFailureOf(new ApiError(404, 'NOT_FOUND'))).toEqual({ kind: 'gone' })

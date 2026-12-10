@@ -447,6 +447,29 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
         .toEqual(['start github', 'navigate /oauth2/authorization/github'])
     })
 
+    it('ACC-04, ADR 0055 : « Lier » refusé parce que le fournisseur est déjà lié à ce compte (autre onglet) relit les méthodes, sans alerte', async () => {
+      let linked = false
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: () =>
+          Promise.resolve(
+            linked ? linkedToGoogle : { passwordSet: true, providers: [], identities: [] },
+          ),
+        linkIdentity: {
+          startLink: () => {
+            linked = true
+            return Promise.reject(new ApiError(409, 'OAUTH_ALREADY_LINKED'))
+          },
+        },
+      })
+
+      await card(screen).getByRole('listitem').nth(0).getByRole('button', { name: 'Lier' }).click()
+
+      await expect
+        .element(card(screen).getByRole('listitem').nth(0))
+        .toMatchTextContent(/^Google\s*Lié · valentin@gmail\.com\s*Délier$/)
+      expect(card(screen).getByRole('alert').elements()).toHaveLength(0)
+    })
+
     it('ACC-04, AUTH-55 : sans mode sudo, « Lier » ouvre la ré-authentification, puis repart', async () => {
       let sudo = false
       const steps: string[] = []

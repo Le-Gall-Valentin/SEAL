@@ -7,10 +7,9 @@ import type { LinkFailure } from '../model/linkFailure'
 export function LinkFailureAlert({ failure }: { readonly failure: LinkFailure }) {
   const t = useMessages(linkIdentityMessages)
   switch (failure.kind) {
-    case 'already-linked':
-      return <Alert variant="error">{t('alreadyLinked')}</Alert>
     case 'last-method':
       return <Alert variant="error">{t('lastMethod')}</Alert>
+    case 'linked-here':
     case 'reauth-required':
     case 'gone':
       return null
