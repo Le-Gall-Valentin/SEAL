@@ -180,7 +180,8 @@ class ExternalIdentitiesTest {
     }
 
     @Test
-    @DisplayName("AUTH-34 : sans courriel, preferred_username sert d'adresse ; sans tid ni oid lisibles, refus")
+    @DisplayName(
+            "AUTH-34 : sans courriel, preferred_username sert d'adresse s'il en a la forme ; sans tid ni oid, refus")
     void auth34MicrosoftClaimsAreRequired() {
         Map<String, Object> noEmail = microsoftClaims();
         noEmail.remove("email");
@@ -188,6 +189,12 @@ class ExternalIdentitiesTest {
         assertThat(ExternalIdentities.from(OAuthProvider.MICROSOFT, google(noEmail))
                         .email())
                 .isEqualTo("valentin@contoso.onmicrosoft.com");
+        // ADR 0055 (décision 14) : un preferred_username sans forme d'adresse ne tient pas lieu de courriel.
+        Map<String, Object> notAnAddress = microsoftClaims();
+        notAnAddress.remove("email");
+        notAnAddress.put("preferred_username", "valentin");
+        assertThatThrownBy(() -> ExternalIdentities.from(OAuthProvider.MICROSOFT, google(notAnAddress)))
+                .isInstanceOf(OAuth2AuthenticationException.class);
 
         for (String claim : List.of("tid", "oid")) {
             Map<String, Object> missing = microsoftClaims();
