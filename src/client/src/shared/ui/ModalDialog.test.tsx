@@ -249,4 +249,81 @@ describe('ACC-01, ACC-02, ADR 0035 (point 1) : fenêtre modale des paramètres',
     const title = screen.getByRole('heading', { level: 2 }).element()
     expect(getComputedStyle(title).overflowY).toBe('hidden')
   })
+
+  it('WCAG 2.4.3 : montée sous condition et retirée ouverte, elle rend le focus au bouton d’origine', async () => {
+    function Mounted() {
+      const [shown, setShown] = useState(false)
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setShown(true)
+            }}
+          >
+            Ouvrir
+          </button>
+          {shown && (
+            <ModalDialog
+              open
+              onClose={() => {
+                setShown(false)
+              }}
+              closable
+              title="Codes de secours"
+            >
+              <DialogBody>
+                <p>Contenu</p>
+              </DialogBody>
+              <DialogFooter
+                onCancel={() => {
+                  setShown(false)
+                }}
+                cancelable
+              />
+            </ModalDialog>
+          )}
+        </>
+      )
+    }
+    const screen = await render(<Mounted />)
+    const opener = screen.getByRole('button', { name: 'Ouvrir' })
+    await opener.click()
+    await expect.element(screen.getByRole('dialog')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
+  })
+
+  it('WCAG 2.4.3 : à chaque étape, si le bouton qui avait le focus a disparu, le focus revient à la fenêtre', async () => {
+    function Steps() {
+      const [step, setStep] = useState(1)
+      return (
+        <ModalDialog open onClose={() => undefined} closable title="Activer" stepKey={step}>
+          <DialogBody>
+            {step === 1 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(2)
+                }}
+              >
+                Suivant
+              </button>
+            ) : (
+              <p>Étape 2</p>
+            )}
+          </DialogBody>
+        </ModalDialog>
+      )
+    }
+    const screen = await render(<Steps />)
+    const next = screen.getByRole('button', { name: 'Suivant' })
+    await next.click()
+
+    await expect.element(screen.getByText('Étape 2')).toBeVisible()
+    await expect.element(screen.getByRole('dialog')).toHaveFocus()
+  })
 })

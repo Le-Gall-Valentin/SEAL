@@ -156,6 +156,8 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     await expect.element(screen.getByRole('list', { name: 'Codes de secours' })).toBeVisible()
     await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
     expect(calls).toEqual(['setup', 'enable 482915'])
+    // WCAG 2.4.3 : le bouton « Vérifier et activer » a disparu ; le focus revient à la fenêtre.
+    await expect.element(screen.getByRole('dialog')).toHaveFocus()
 
     await screen.getByRole('button', { name: 'J’ai enregistré mes codes' }).click()
 
@@ -246,6 +248,8 @@ describe('features/totp-setup : Dialogue-2FA', () => {
 
     await expect.element(screen.getByText('C4FH-9JQW-3BTY-8PKN')).toBeVisible()
     expect(calls).toEqual(['regenerate'])
+    // WCAG 2.4.3 : « Régénérer » a disparu ; le focus revient à la fenêtre.
+    await expect.element(screen.getByRole('dialog')).toHaveFocus()
     // ADR 0055 (décision 14) : /me est relu, la pastille repasse à 10 codes.
     await expect.poll(meCalls).toBe(2)
   })

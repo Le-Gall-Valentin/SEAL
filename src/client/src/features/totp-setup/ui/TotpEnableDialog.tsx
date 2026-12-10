@@ -46,7 +46,14 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
   const codes = dialog.recoveryCodes
   if (codes !== undefined) {
     return (
-      <ModalDialog open onClose={onClose} closable title={t('codesTitle')} eyebrow={t('step2')}>
+      <ModalDialog
+        open
+        onClose={onClose}
+        closable
+        title={t('codesTitle')}
+        eyebrow={t('step2')}
+        stepKey={2}
+      >
         <div className="flex flex-col gap-4 px-6 pb-5.5">
           <RecoveryCodes codes={codes} />
         </div>
@@ -70,6 +77,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
       closable={!dialog.pending}
       title={t('enableTitle')}
       eyebrow={t('step1')}
+      stepKey={1}
     >
       <form
         noValidate

@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, use, useEffect, useId, useRef } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { useMessages } from '@/shared/i18n'
 import { formMessages } from './formMessages'
 import { CrossIcon } from './icons'
@@ -29,6 +37,8 @@ interface ModalDialogProps {
   readonly wide?: boolean
   /** Feuille plein écran sur téléphone, sous 640 px (Nouvelle-Conversation, ADR 0041 point 3). */
   readonly sheet?: boolean
+  /** Change à chaque étape : le focus revient à la fenêtre si le bouton qui l'avait a disparu (WCAG 2.4.3). */
+  readonly stepKey?: string | number | undefined
   readonly children: ReactNode
 }
 
@@ -54,6 +64,7 @@ export function ModalDialog({
   describedBy,
   wide = false,
   sheet = false,
+  stepKey,
   children,
 }: ModalDialogProps) {
   const t = useMessages(formMessages)
@@ -72,13 +83,31 @@ export function ModalDialog({
       dialog.close()
     }
   }, [open])
+  // WCAG 2.4.3 : montée sous condition, la fenêtre est fermée avant son retrait du document (nettoyage d'un effet de
+  // mise en page) et rend le focus à l'élément qui l'a ouverte ; fermée après, elle le laisserait sur body.
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    return () => {
+      if (dialog?.open === true) {
+        dialog.close()
+      }
+    }
+  }, [])
+  // Une étape qui place elle-même le focus (premier champ) le garde ; sinon, il revient à la fenêtre.
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog?.open === true && !dialog.contains(document.activeElement)) {
+      dialog.focus()
+    }
+  }, [stepKey])
   return (
     <dialog
       ref={ref}
       role={danger ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
-      className={`m-auto mt-10 w-[calc(100%-32px)] overflow-y-auto rounded-[18px] bg-raised p-0 font-sans text-ink shadow-dialog backdrop:bg-overlay ${danger ? 'max-w-[520px]' : wide ? 'max-w-[528px]' : 'max-w-[500px]'} ${sheet ? 'max-sm:m-0 max-sm:h-full max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none' : ''}`}
+      tabIndex={-1}
+      className={`m-auto mt-10 w-[calc(100%-32px)] overflow-y-auto rounded-[18px] bg-raised p-0 font-sans text-ink shadow-dialog outline-none backdrop:bg-overlay ${danger ? 'max-w-[520px]' : wide ? 'max-w-[528px]' : 'max-w-[500px]'} ${sheet ? 'max-sm:m-0 max-sm:h-full max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none' : ''}`}
       onCancel={(event) => {
         // Échap : la fenêtre ne se ferme que si l'écran le permet, et par lui. React fait remonter l'annulation : une
         // fenêtre ouverte depuis une autre (le tiroir des infos d'un groupe) ne doit pas fermer aussi celle-ci.

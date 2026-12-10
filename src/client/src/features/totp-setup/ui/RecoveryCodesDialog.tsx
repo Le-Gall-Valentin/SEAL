@@ -19,7 +19,13 @@ export function RecoveryCodesDialog({ onClose, onReauthRequired }: RecoveryCodes
   const dialog = useRecoveryCodesRenewal(onReauthRequired)
   const codes = dialog.recoveryCodes
   return (
-    <ModalDialog open onClose={onClose} closable={!dialog.pending} title={t('codesTitle')}>
+    <ModalDialog
+      open
+      onClose={onClose}
+      closable={!dialog.pending}
+      title={t('codesTitle')}
+      stepKey={codes === undefined ? 1 : 2}
+    >
       {codes === undefined ? (
         <form
           noValidate
