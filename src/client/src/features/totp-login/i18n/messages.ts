@@ -7,6 +7,8 @@ export const totpLoginMessages = defineMessages({
     codeBox: 'Code d’authentification — {index}/6',
     submit: 'Vérifier',
     useRecovery: 'Utiliser un code de secours',
+    // ADR 0055 (décision 14) : texte à ajouter à la maquette.
+    useApp: 'Utiliser l’application d’authentification',
     recoveryCode: 'Code de secours',
     recoveryFormat: 'XXXX-XXXX-XXXX-XXXX',
     recoveryHintStart: 'Les codes de secours ont la forme',

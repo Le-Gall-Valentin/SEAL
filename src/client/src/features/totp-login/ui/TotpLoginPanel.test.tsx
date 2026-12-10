@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
@@ -14,6 +14,12 @@ type ITotpLoginApi = ComponentProps<typeof TotpLoginApiProvider>['api']
 function SessionReader() {
   useCurrentAccount()
   return null
+}
+
+/** L'écran tient le mode secours (ADR 0055, décision 14). */
+function PanelHarness() {
+  const [recovery, setRecovery] = useState(false)
+  return <TotpLoginPanel recovery={recovery} onRecoveryChange={setRecovery} />
 }
 
 async function renderPanel(verify: ITotpLoginApi['verify']) {
@@ -39,7 +45,7 @@ async function renderPanel(verify: ITotpLoginApi['verify']) {
       <SessionApiProvider api={session}>
         <TotpLoginApiProvider api={api}>
           <SessionReader />
-          <TotpLoginPanel />
+          <PanelHarness />
         </TotpLoginApiProvider>
       </SessionApiProvider>
     </QueryClientProvider>,

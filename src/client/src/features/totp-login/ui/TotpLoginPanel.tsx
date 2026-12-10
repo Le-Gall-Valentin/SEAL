@@ -13,22 +13,33 @@ function FailureView({ failure }: { readonly failure: TotpLoginFailure }) {
   )
 }
 
+interface TotpLoginPanelProps {
+  /** Mode secours, tenu par l'écran dont la consigne en dépend (ADR 0055, décision 14). */
+  readonly recovery: boolean
+  readonly onRecoveryChange: (recovery: boolean) => void
+}
+
 /** AUTH-24, AUTH-43 : Verification-2FA, code de l'application ou code de secours. */
-export function TotpLoginPanel() {
+export function TotpLoginPanel({ recovery, onRecoveryChange }: TotpLoginPanelProps) {
   const t = useMessages(totpLoginMessages)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const recoveryField = useRef<HTMLInputElement>(null)
-  const panel = useTotpLogin((recovery) => {
+  const panel = useTotpLogin(recovery, onRecoveryChange, (recovery) => {
     if (recovery) {
       recoveryField.current?.focus()
     } else {
       boxes.current[0]?.focus()
     }
   })
+  // Le focus suit le mode : le champ du code de secours, ou la première case (ADR 0055, décision 14).
+  const shownRecovery = useRef(panel.recovery)
   useEffect(() => {
     if (panel.recovery) {
       recoveryField.current?.focus()
+    } else if (shownRecovery.current) {
+      boxes.current[0]?.focus()
     }
+    shownRecovery.current = panel.recovery
   }, [panel.recovery])
   return (
     <>
@@ -68,11 +79,19 @@ export function TotpLoginPanel() {
         )}
         <PrimaryButton disabled={!panel.canVerify}>{t('submit')}</PrimaryButton>
       </form>
-      {!panel.recovery && (
+      {panel.recovery ? (
         <button
           type="button"
           className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
-          onClick={panel.useRecovery}
+          onClick={panel.chooseApp}
+        >
+          {t('useApp')}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
+          onClick={panel.chooseRecovery}
         >
           <KeyIcon />
           {t('useRecovery')}

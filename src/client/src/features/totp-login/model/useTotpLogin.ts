@@ -26,11 +26,15 @@ export function totpLoginFailureOf(error: unknown): TotpLoginFailure {
 /**
  * AUTH-24, AUTH-43 : le code de l'application (six cases) ou un code de secours. Un succès relit /me : la session est
  * complète, et la garde mène à l'accueil. Un code faux vide la saisie ; un 429 la bloque jusqu'à Retry-After (SEC-10).
+ * Le mode (secours ou non) est tenu par l'écran, dont la consigne en dépend (ADR 0055, décision 14).
  */
-export function useTotpLogin(onCodeCleared: (recovery: boolean) => void) {
+export function useTotpLogin(
+  recovery: boolean,
+  onRecoveryChange: (recovery: boolean) => void,
+  onCodeCleared: (recovery: boolean) => void,
+) {
   const api = useTotpLoginApi()
   const client = useQueryClient()
-  const [recovery, setRecovery] = useState(false)
   const [cells, setCells] = useState<readonly string[]>(EMPTY_CODE)
   const [recoveryCode, setRecoveryCode] = useState('')
   const guard = useSubmitGuard()
@@ -57,9 +61,14 @@ export function useTotpLogin(onCodeCleared: (recovery: boolean) => void) {
     setRecoveryCode: (raw: string) => {
       setRecoveryCode(formatRecoveryCode(raw))
     },
-    useRecovery: () => {
+    chooseRecovery: () => {
       verify.reset()
-      setRecovery(true)
+      onRecoveryChange(true)
+    },
+    chooseApp: () => {
+      verify.reset()
+      setRecoveryCode('')
+      onRecoveryChange(false)
     },
     locked,
     canVerify,

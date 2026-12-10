@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { LogoutButton } from '@/features/logout'
 import { TotpLoginPanel } from '@/features/totp-login'
 import { useMessages } from '@/shared/i18n'
@@ -11,6 +12,8 @@ import { twoFactorPageMessages } from '../i18n'
  */
 export function TwoFactorPage() {
   const t = useMessages(twoFactorPageMessages)
+  // AUTH-43, ADR 0055 (décision 14) : la consigne suit le mode du panneau.
+  const [recovery, setRecovery] = useState(false)
   return (
     <AuthLayout variant="neutral">
       <div className="flex flex-col gap-4.5">
@@ -18,9 +21,11 @@ export function TwoFactorPage() {
           <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
             {t('title')}
           </h1>
-          <p className="m-0 leading-[1.45] text-ink-3">{t('instruction')}</p>
+          <p className="m-0 leading-[1.45] text-ink-3">
+            {recovery ? t('recoveryInstruction') : t('instruction')}
+          </p>
         </header>
-        <TotpLoginPanel />
+        <TotpLoginPanel recovery={recovery} onRecoveryChange={setRecovery} />
         <LogoutButton />
       </div>
     </AuthLayout>
