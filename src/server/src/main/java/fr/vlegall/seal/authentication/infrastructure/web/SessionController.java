@@ -92,8 +92,13 @@ public class SessionController {
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@CurrentUser UserId user, HttpServletRequest request, HttpServletResponse response) {
-        SessionLineage.of(request.getSession(false)).ifPresent(lineage -> lineages.revoke(user, Set.of(lineage.id())));
-        sessions.close(request, response);
+        try {
+            SessionLineage.of(request.getSession(false))
+                    .ifPresent(lineage -> lineages.revoke(user, Set.of(lineage.id())));
+        } finally {
+            // ADR 0055 (décision 14) : une lignée qui ne s'inscrit pas ne laisse pas la session ouverte (échec fermé).
+            sessions.close(request, response);
+        }
         logout.logout(user);
     }
 }
