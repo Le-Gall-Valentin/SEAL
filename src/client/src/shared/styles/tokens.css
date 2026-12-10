@@ -7,6 +7,8 @@
   color-scheme: light;
   --bg: #f7f8f3;
   --surface: #ffffff;
+  /* Dialogue-2FA, ADR 0055 (décision 14) : fond du code QR, blanc dans les deux thèmes pour le scan. */
+  --qr-bg: #ffffff;
   --raised: #ffffff;
   --overlay: rgba(14, 18, 11, 0.38);
   --sunken: #f1f3ea;
@@ -67,6 +69,7 @@
     color-scheme: dark;
     --bg: #0e120b;
     --surface: #151a10;
+    --qr-bg: #ffffff;
     --raised: #1b2115;
     --overlay: rgba(0, 0, 0, 0.55);
     --sunken: #11150d;

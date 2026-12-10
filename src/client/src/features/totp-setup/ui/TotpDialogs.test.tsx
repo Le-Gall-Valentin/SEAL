@@ -126,6 +126,10 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     await expect.element(qr).toBeVisible()
     expect(qr.element().tagName.toLowerCase()).toBe('svg')
     expect(qr.element().getAttribute('style')).toBeNull()
+    // Maquette Dialogue-2FA, ADR 0055 (décision 14) : fond blanc dans les deux thèmes, zone de silence de 2 modules.
+    const frame = qr.element().parentElement
+    expect(frame && getComputedStyle(frame).backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(qr.element().querySelector('path:last-of-type')?.getAttribute('d')).toMatch(/^M2 2/)
     await expect.element(screen.getByText('KQ7M X3PA 2LVD R6WN')).toBeVisible()
     await expect.element(screen.getByText('T5HE Y4JC ZB2S GU7F')).toBeVisible()
     await expect.element(screen.getByText('TOTP · 6 chiffres · 30 s')).toBeVisible()

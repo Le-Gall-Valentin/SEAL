@@ -82,10 +82,11 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
           <p className="m-0 text-[14.5px] leading-[1.45] text-ink-2">{t('scan')}</p>
           {enrollment !== undefined && (
             <div className="flex flex-wrap items-center gap-5">
-              <div className="bg-white size-42 flex-none rounded-[14px] p-2 inset-ring inset-ring-line-strong">
+              <div className="size-42 flex-none rounded-[14px] bg-qr-bg p-2 inset-ring inset-ring-line-strong">
                 <QRCodeSVG
                   value={enrollment.uri}
                   size={152}
+                  marginSize={2}
                   level={QR_LEVEL}
                   role="img"
                   aria-label={t('qr')}
