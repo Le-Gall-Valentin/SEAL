@@ -26,7 +26,7 @@ import {
 } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
-import { Avatar, LockIcon } from '@/shared/ui'
+import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import { AccountIcon, ChevronLeft, ChevronRight, DangerIcon, ShieldIcon } from './icons'
 import { KeysCard } from './KeysCard'
@@ -127,7 +127,7 @@ function DangerContent({
   const methods = useLoginMethods()
   const [pendingRetry, setPendingRetry] = useState<{ readonly retry: () => void } | null>(null)
   if (methods.data === undefined) {
-    return null
+    return <MethodsLoadError methods={methods} headingLevel={headingLevel} />
   }
   return (
     <>
@@ -150,6 +150,30 @@ function DangerContent({
         }}
       />
     </>
+  )
+}
+
+/**
+ * A10 : les méthodes du compte n'ont pu être lues (sans nouvel essai automatique) ; « Réessayer » les relit. Rien
+ * pendant la lecture.
+ */
+function MethodsLoadError({
+  methods,
+  headingLevel,
+}: {
+  readonly methods: Pick<ReturnType<typeof useLoginMethods>, 'data' | 'isError' | 'refetch'>
+  readonly headingLevel: 2 | 3
+}) {
+  if (!methods.isError || methods.data !== undefined) {
+    return null
+  }
+  return (
+    <LoadErrorState
+      heading={headingLevel === 2 ? 'h2' : 'h3'}
+      onRetry={() => {
+        void methods.refetch()
+      }}
+    />
   )
 }
 
@@ -177,6 +201,7 @@ function AccountContent({
           setPendingRetry({ retry })
         }}
       />
+      <MethodsLoadError methods={methods} headingLevel={headingLevel} />
       {methods.data !== undefined && (
         <PasswordCard
           account={account}

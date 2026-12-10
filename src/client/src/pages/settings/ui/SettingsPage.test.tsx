@@ -592,6 +592,32 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect.element(screen.getByRole('button', { name: 'Supprimer le compte…' })).toBeVisible()
   })
 
+  it.each([
+    ['/parametres', 'Changer le mot de passe'],
+    ['/parametres?section=zone-dangereuse', 'Supprimer le compte…'],
+  ])(
+    'A10 : les méthodes du compte illisibles, %s annonce « Impossible de charger » ; « Réessayer » les relit',
+    async (entry, action) => {
+      let calls = 0
+      const { screen } = await renderAt(entry, 1440, 1100, {
+        methods: () => {
+          calls += 1
+          return calls === 1
+            ? Promise.reject(new Error('réseau'))
+            : Promise.resolve({ passwordSet: true, providers: [], identities: [] })
+        },
+      })
+
+      const main = screen.getByRole('main')
+      await expect.element(main.getByText('Impossible de charger')).toBeVisible()
+      await main.getByRole('button', { name: 'Réessayer' }).click()
+
+      await expect.element(main.getByRole('button', { name: action })).toBeVisible()
+      expect(main.getByText('Impossible de charger').elements()).toHaveLength(0)
+      expect(calls).toBeGreaterThanOrEqual(2)
+    },
+  )
+
   it('ACC-03 : sur la sous-page du téléphone, les cartes sont des titres de niveau 2 sous « Compte »', async () => {
     const { screen } = await renderAt('/parametres?section=compte', 390, 844)
 
