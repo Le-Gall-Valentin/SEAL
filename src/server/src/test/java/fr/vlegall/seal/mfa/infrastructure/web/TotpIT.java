@@ -77,6 +77,16 @@ class TotpIT {
         return Map.of("code", code);
     }
 
+    /** Une autre session du compte, ouverte par mot de passe. */
+    private Cookie login(TestAccount account) throws Exception {
+        return AuthClient.sessionOf(mvc.perform(account.client.unsafe(
+                        post("/api/v1/auth/login"),
+                        null,
+                        Map.of("login", account.username, "password", AuthClient.PASSWORD)))
+                .andExpect(status().isNoContent())
+                .andReturn());
+    }
+
     /** Secret base32 rendu par {@code setup}. */
     private String setUp(TestAccount account) throws Exception {
         JsonNode body = AuthClient.body(
@@ -307,6 +317,34 @@ class TotpIT {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INVALID_CODE"));
         enable(account, fresh);
+    }
+
+    @Test
+    @DisplayName(
+            "AUTH-44, AUTH-55, ADR 0055 (décision 14) : seule la session du setup active ; une autre, 422 CODE_EXPIRED")
+    void auth44OnlyTheSetupSessionEnables() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "totp_lign");
+        String secret = setUp(account);
+        Cookie other = login(account);
+
+        mvc.perform(account.client.unsafe(post(ENABLE), other, code(TotpCodes.at(secret, clock.instant(), 0))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CODE_EXPIRED"));
+        assertThat(enabled(account)).isFalse();
+        enable(account, secret);
+    }
+
+    @Test
+    @DisplayName("AUTH-44, ADR 0055 (décision 14) : le secret en attente n'est activable que 10 minutes après le setup")
+    void auth44PendingSecretExpires() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "totp_exp");
+        String secret = setUp(account);
+        clock.advance(Duration.ofMinutes(10));
+
+        call(account, ENABLE, code(TotpCodes.at(secret, clock.instant(), 0)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CODE_EXPIRED"));
+        assertThat(enabled(account)).isFalse();
     }
 
     @Test

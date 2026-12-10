@@ -18,11 +18,13 @@ import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.SealAuthorities;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionLineage;
 import fr.vlegall.seal.security.session.SessionRevocation;
 import fr.vlegall.seal.security.web.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -66,15 +68,16 @@ public class TotpController {
 
     /** 200 {@code {secret, uri}} ; 403 {@code REAUTH_REQUIRED} hors sudo, {@code FORBIDDEN} si le TOTP est actif. */
     @PostMapping("/setup")
-    public TotpSetupResponse setup(@CurrentUser UserId user) {
-        return switch (setup.begin(user)) {
+    public TotpSetupResponse setup(@CurrentUser UserId user, HttpServletRequest request) {
+        return switch (setup.begin(user, lineage(request))) {
             case TotpSetup.Ready ready -> new TotpSetupResponse(ready.secret(), ready.uri());
             case TotpSetup.AlreadyEnabled enabled -> throw new SealException(ErrorCode.FORBIDDEN);
         };
     }
 
     /**
-     * 200 {@code {recoveryCodes}} ; 422 {@code INVALID_CODE}, ou {@code CODE_EXPIRED} sans secret en attente ; 429
+     * 200 {@code {recoveryCodes}} ; 422 {@code INVALID_CODE}, ou {@code CODE_EXPIRED} sans secret activable par cette session (ADR 0055,
+     * décision 14) ; 429
      * {@code RATE_LIMITED}. AUTH-24, ADR 0055 : la session qui active gagne le facteur TOTP, sous un nouvel identifiant
      * et sans jeton CSRF (AUTH-23, AUTH-60) ; les WebSockets des autres sessions se ferment (TRN-12), et leurs requêtes
      * suivantes répondent {@code MFA_REQUIRED}.
@@ -86,7 +89,7 @@ public class TotpController {
             HttpServletRequest request,
             HttpServletResponse response) {
         limiter.consume(RateLimit.TOTP_ATTEMPTS_PER_USER, user);
-        return switch (enable.enable(user, body.code())) {
+        return switch (enable.enable(user, lineage(request), body.code())) {
             case TotpActivation.Enabled enabled -> {
                 sessions.refreshFactor(SealAuthorities.FACTOR_TOTP, request, response);
                 revocation.disconnectOthers(user, request.getSession().getId());
@@ -120,5 +123,12 @@ public class TotpController {
             case RecoveryCodesRenewal.Regenerated regenerated -> new RecoveryCodesResponse(regenerated.recoveryCodes());
             case RecoveryCodesRenewal.NotEnabled none -> throw new SealException(ErrorCode.FORBIDDEN);
         };
+    }
+
+    /** Lignée de la session courante ; le filtre de lignée refuse toute session complète qui n'en a pas (ADR 0055). */
+    private static UUID lineage(HttpServletRequest request) {
+        return SessionLineage.of(request.getSession(false))
+                .map(SessionLineage::id)
+                .orElseThrow(() -> new IllegalStateException("session complète sans lignée"));
     }
 }

@@ -6,6 +6,7 @@ import fr.vlegall.seal.mfa.domain.port.out.TotpFactorRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -21,10 +22,17 @@ public class TotpFactorRepositoryAdapter implements TotpFactorRepository {
 
     @Override
     public Optional<StoredTotp> lock(UserId user) {
-        return jdbc.sql("SELECT secret_enc, enabled_at IS NOT NULL AS enabled FROM totp_factors"
-                        + " WHERE user_id = :user FOR UPDATE")
+        return jdbc.sql("SELECT secret_enc, enabled_at IS NOT NULL AS enabled, pending_lineage, pending_at"
+                        + " FROM totp_factors WHERE user_id = :user FOR UPDATE")
                 .param("user", user.value())
-                .query((row, number) -> new StoredTotp(row.getBytes("secret_enc"), row.getBoolean("enabled")))
+                .query((row, number) -> {
+                    Timestamp pendingAt = row.getTimestamp("pending_at");
+                    return new StoredTotp(
+                            row.getBytes("secret_enc"),
+                            row.getBoolean("enabled"),
+                            row.getObject("pending_lineage", UUID.class),
+                            pendingAt == null ? null : pendingAt.toInstant());
+                })
                 .optional();
     }
 
@@ -38,19 +46,24 @@ public class TotpFactorRepositoryAdapter implements TotpFactorRepository {
 
     /** Un secret actif n'est jamais remplacé : la clause {@code WHERE} de la mise à jour l'écarte. */
     @Override
-    public boolean savePending(UserId user, byte[] sealedSecret) {
-        return jdbc.sql("INSERT INTO totp_factors (user_id, secret_enc) VALUES (:user, :secret)"
-                                + " ON CONFLICT (user_id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, last_step = NULL"
+    public boolean savePending(UserId user, byte[] sealedSecret, UUID lineage, Instant now) {
+        return jdbc.sql("INSERT INTO totp_factors (user_id, secret_enc, pending_lineage, pending_at)"
+                                + " VALUES (:user, :secret, :lineage, :now)"
+                                + " ON CONFLICT (user_id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, last_step = NULL,"
+                                + " pending_lineage = EXCLUDED.pending_lineage, pending_at = EXCLUDED.pending_at"
                                 + " WHERE totp_factors.enabled_at IS NULL")
                         .param("user", user.value())
                         .param("secret", sealedSecret)
+                        .param("lineage", lineage)
+                        .param("now", Timestamp.from(now))
                         .update()
                 == 1;
     }
 
     @Override
     public boolean enable(UserId user, byte[] sealedSecret, long step, Instant now) {
-        return jdbc.sql("UPDATE totp_factors SET enabled_at = :now, last_step = :step"
+        return jdbc.sql("UPDATE totp_factors SET enabled_at = :now, last_step = :step, pending_lineage = NULL,"
+                                + " pending_at = NULL"
                                 + " WHERE user_id = :user AND enabled_at IS NULL AND secret_enc = :secret")
                         .param("now", Timestamp.from(now))
                         .param("step", step)
