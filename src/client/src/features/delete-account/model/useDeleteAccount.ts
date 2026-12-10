@@ -5,6 +5,7 @@ import { useGroupOpSignerPort } from '@/entities/message'
 import { type Account, endSession } from '@/entities/session'
 import { eraseKeyStore, GROUP_OP } from '@/shared/crypto'
 import { isFormFailure, useRetryAfterLock, useSubmitGuard } from '@/shared/lib'
+import { activeGroupIds } from './activeGroups'
 import { useDeleteAccountApi } from './deleteAccountApiPort'
 import { deleteLeavingGroups, deletionFailureOf } from './deletion'
 
@@ -29,7 +30,7 @@ export function useDeleteAccount(account: Account, onReauthRequired: (retry: () 
       }
       await deleteLeavingGroups({
         deleteAccount: () => api.deleteAccount(username),
-        activeGroups: () => api.activeGroups(account.id),
+        activeGroups: async () => activeGroupIds(await api.conversations(), account.id),
         // GRP-10, GRP-11 : l'opération LEAVE signée, recalculée sur état périmé (ADR 0051).
         leave: (conversationId) =>
           signer.act(account.id, conversationId, GROUP_OP.LEAVE, [], '', (op) =>

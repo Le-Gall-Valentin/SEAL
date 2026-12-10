@@ -6,7 +6,7 @@ import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { AccountSessionsApiProvider } from '@/entities/account-session'
-import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
+import { type OAuthProviderId, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
 import { GroupOpSignerProvider } from '@/entities/message'
@@ -124,6 +124,7 @@ interface Fakes {
   readonly requestEmail?: (email: string) => Promise<void>
   readonly reauthenticate?: (password: string) => Promise<void>
   readonly linkIdentity?: Partial<ILinkIdentityApi>
+  readonly providers?: readonly OAuthProviderId[]
   readonly changePassword?: (change: {
     readonly currentPassword: string | null
     readonly newPassword: string
@@ -151,7 +152,7 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
             }}
           >
             <OAuthProvidersApiProvider
-              api={{ providers: () => Promise.resolve(['google', 'github']) }}
+              api={{ providers: () => Promise.resolve(fakes.providers ?? ['google', 'github']) }}
             >
               <ReauthApiProvider
                 api={{
@@ -200,7 +201,7 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                   <DeleteAccountApiProvider
                                     api={{
                                       reauthenticate: never,
-                                      activeGroups: never,
+                                      conversations: never,
                                       leave: never,
                                       deleteAccount: never,
                                       leaveApp: () => undefined,
@@ -359,6 +360,15 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
         .toMatchTextContent(/^Google\s*Lié · valentin@gmail\.com\s*Délier$/)
       await expect.element(rows.nth(1)).toMatchTextContent(/^GitHub\s*Non lié\s*Lier$/)
       expect(rows.elements()).toHaveLength(2)
+    })
+
+    it('ACC-04 : sans fournisseur configuré ni lié, la carte ne s’affiche pas', async () => {
+      const { screen } = await renderAt('/parametres', 1440, 1100, { providers: [] })
+
+      await expect
+        .element(screen.getByRole('button', { name: 'Changer le mot de passe' }))
+        .toBeVisible()
+      expect(screen.getByRole('region', { name: 'Comptes liés' }).elements()).toHaveLength(0)
     })
 
     it('ACC-04 : un fournisseur lié reste affiché, pour être délié, même s’il n’est plus configuré', async () => {

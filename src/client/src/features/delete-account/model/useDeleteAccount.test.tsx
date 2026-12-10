@@ -31,7 +31,7 @@ async function setup(deleteAccount: IDeleteAccountApi['deleteAccount']) {
   const left: string[] = []
   const api: IDeleteAccountApi = {
     reauthenticate: () => Promise.resolve(),
-    activeGroups: () => Promise.resolve([]),
+    conversations: () => Promise.resolve([]),
     leave: () => Promise.resolve(),
     deleteAccount,
     leaveApp: () => {

@@ -6,11 +6,19 @@ import { KeyStoreProvider } from '@/entities/keyring'
 import { GroupOpSignerProvider, type IGroupOpSigner } from '@/entities/message'
 import type { Account } from '@/entities/session'
 import { ApiError } from '@/shared/lib'
+import type { ConversationMembers } from '../model/activeGroups'
 import { DeleteAccountApiProvider } from '../model/deleteAccountApiPort'
 import { DeleteAccountCard } from './DeleteAccountCard'
 
 type IDeleteAccountApi = ComponentProps<typeof DeleteAccountApiProvider>['api']
 type KeyStore = ComponentProps<typeof KeyStoreProvider>['api']
+
+/** Un groupe dont le compte est encore membre (ACC-07). */
+const GROUP_G1: ConversationMembers = {
+  id: 'g1',
+  type: 'GROUP',
+  members: [{ userId: '0192f0c4-7b1a-7cc0-9a51-3f6f8e2d4b10' }],
+}
 
 const ACCOUNT: Account = {
   id: '0192f0c4-7b1a-7cc0-9a51-3f6f8e2d4b10',
@@ -60,7 +68,7 @@ async function renderCard(
       calls.push(`reauth ${password}`)
       return Promise.resolve()
     },
-    activeGroups: () => {
+    conversations: () => {
       calls.push('groupes')
       return Promise.resolve([])
     },
@@ -122,9 +130,9 @@ describe('ACC-07 : Dialogue-Suppression', () => {
   it('ACC-07, ADR 0055 : mot de passe, DELETE, LEAVE de chaque groupe sur 409, nouvel essai ; puis /connexion', async () => {
     let deletes = 0
     const { dialog, calls } = await renderCard({
-      activeGroups: () => {
+      conversations: () => {
         calls.push('groupes')
-        return Promise.resolve(['g1'])
+        return Promise.resolve([GROUP_G1])
       },
       deleteAccount: (username) => {
         calls.push(`DELETE ${username}`)
@@ -188,9 +196,9 @@ describe('ACC-07 : Dialogue-Suppression', () => {
     const onReauthRequired = vi.fn()
     const { dialog, calls } = await renderCard(
       {
-        activeGroups: () => {
+        conversations: () => {
           calls.push('groupes')
-          return Promise.resolve(['g1'])
+          return Promise.resolve([GROUP_G1])
         },
         deleteAccount: () => Promise.reject(new ApiError(403, 'REAUTH_REQUIRED')),
       },

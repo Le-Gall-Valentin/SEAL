@@ -30,7 +30,7 @@ describe('features/delete-account : adaptateur de la suppression (ACC-07)', () =
     expect(calls).toEqual(['DELETE /api/v1/account {"username":"valentin"}'])
   })
 
-  it('ACC-07, GRP-06 : les groupes à quitter sont ceux, sur toutes les pages, dont je suis encore membre', async () => {
+  it('ACC-07 : les conversations sont lues sur toutes les pages', async () => {
     pages.mockImplementation((after) =>
       after === null
         ? {
@@ -49,6 +49,7 @@ describe('features/delete-account : adaptateur de la suppression (ACC-07)', () =
           },
     )
 
-    await expect(deleteAccountApi.activeGroups(ME)).resolves.toEqual(['g1', 'g3'])
+    await expect(deleteAccountApi.conversations()).resolves.toHaveLength(4)
+    expect(pages.mock.calls).toEqual([[null], ['p2']])
   })
 })

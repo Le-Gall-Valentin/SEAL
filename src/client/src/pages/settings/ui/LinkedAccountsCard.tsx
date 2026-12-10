@@ -1,29 +1,10 @@
 import { useId } from 'react'
-import type { LinkedIdentity, LoginMethods } from '@/entities/account'
-import {
-  OAUTH_PROVIDER_IDS,
-  type OAuthProviderId,
-  ProviderLogo,
-  useOAuthProviderName,
-  useOAuthProviders,
-} from '@/entities/oauth-provider'
+import type { LoginMethods } from '@/entities/account'
+import { ProviderLogo, useOAuthProviderName, useOAuthProviders } from '@/entities/oauth-provider'
 import { LinkButton, LinkFailureAlert, useLinkIdentity } from '@/features/link-identity'
 import { useMessages } from '@/shared/i18n'
 import { settingsMessages } from '../i18n'
-
-/**
- * ACC-04 : les fournisseurs proposés sont ceux que le serveur a configurés, plus ceux déjà liés, qu'on peut toujours
- * délier ; dans l'ordre de la maquette.
- */
-export function linkedAccountRows(
-  configured: readonly OAuthProviderId[],
-  identities: readonly LinkedIdentity[],
-): readonly { readonly provider: OAuthProviderId; readonly identity: LinkedIdentity | null }[] {
-  return OAUTH_PROVIDER_IDS.flatMap((provider) => {
-    const identity = identities.find((linked) => linked.provider === provider) ?? null
-    return identity !== null || configured.includes(provider) ? [{ provider, identity }] : []
-  })
-}
+import { linkedAccountRows } from '../model/linkedAccountRows'
 
 /** ACC-04, Parametres-Ordinateur : carte « Comptes liés », « Lié · courriel » ou « Non lié », « Lier » et « Délier ». */
 export function LinkedAccountsCard({
@@ -41,6 +22,10 @@ export function LinkedAccountsCard({
   const titleId = useId()
   const actions = useLinkIdentity(onReauthRequired)
   const rows = linkedAccountRows(useOAuthProviders(), methods.identities)
+  // Aucun fournisseur configuré ni lié : la carte n'aurait rien à proposer.
+  if (rows.length === 0) {
+    return null
+  }
   return (
     <section
       aria-labelledby={titleId}

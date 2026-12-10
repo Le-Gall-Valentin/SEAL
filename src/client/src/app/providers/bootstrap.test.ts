@@ -36,7 +36,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },
     deleteAccount: {
       reauthenticate: never,
-      activeGroups: never,
+      conversations: never,
       leave: never,
       deleteAccount: never,
       leaveApp: () => undefined,

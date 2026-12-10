@@ -9,16 +9,8 @@ import type { IDeleteAccountApi } from './IDeleteAccountApi'
  * leave-group, branchés par la racine de composition (une tranche n'en importe pas une autre, ADR 0012).
  */
 export const deleteAccountApi: Omit<IDeleteAccountApi, 'reauthenticate' | 'leave'> = {
-  async activeGroups(me) {
-    const wanted = me.toLowerCase()
-    const conversations = await allPages((after) => conversationsApi.list(after))
-    return conversations
-      .filter(
-        (conversation) =>
-          conversation.type === 'GROUP' &&
-          conversation.members.some((member) => member.userId.toLowerCase() === wanted),
-      )
-      .map((conversation) => conversation.id)
+  conversations() {
+    return allPages((after) => conversationsApi.list(after))
   },
   deleteAccount(username) {
     return requestNoContent('/api/v1/account', { method: 'DELETE', body: { username } })
