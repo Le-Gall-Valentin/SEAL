@@ -41,9 +41,9 @@ class AccountSettingsHandlersTest {
                 .id();
 
         refused(() -> preferences.preferences(user), ErrorCode.FORBIDDEN);
-        refused(() -> preferences.replace(user, DARK), ErrorCode.FORBIDDEN);
+        refused(() -> preferences.change(user, DARK), ErrorCode.FORBIDDEN);
         refused(() -> privacy.privacy(user), ErrorCode.FORBIDDEN);
-        refused(() -> privacy.replace(user, CLOSED), ErrorCode.FORBIDDEN);
+        refused(() -> privacy.change(user, CLOSED), ErrorCode.FORBIDDEN);
         assertThat(identity.preferences).isEmpty();
         assertThat(identity.policies).isEmpty();
     }
@@ -56,9 +56,9 @@ class AccountSettingsHandlersTest {
 
         for (UserId user : new UserId[] {deleted, new UserId(UUID.randomUUID())}) {
             refused(() -> preferences.preferences(user), ErrorCode.UNAUTHENTICATED);
-            refused(() -> preferences.replace(user, DARK), ErrorCode.UNAUTHENTICATED);
+            refused(() -> preferences.change(user, DARK), ErrorCode.UNAUTHENTICATED);
             refused(() -> privacy.privacy(user), ErrorCode.UNAUTHENTICATED);
-            refused(() -> privacy.replace(user, CLOSED), ErrorCode.UNAUTHENTICATED);
+            refused(() -> privacy.change(user, CLOSED), ErrorCode.UNAUTHENTICATED);
         }
         assertThat(identity.preferences).isEmpty();
     }
@@ -71,8 +71,8 @@ class AccountSettingsHandlersTest {
         assertThat(preferences.preferences(account.id())).isEqualTo(Preferences.DEFAULTS);
         assertThat(privacy.privacy(account.id())).isEqualTo(PrivacySettings.DEFAULTS);
 
-        assertThat(preferences.replace(account.id(), DARK)).isEqualTo(DARK);
-        assertThat(privacy.replace(account.id(), CLOSED)).isEqualTo(CLOSED);
+        assertThat(preferences.change(account.id(), DARK)).isEqualTo(DARK);
+        assertThat(privacy.change(account.id(), CLOSED)).isEqualTo(CLOSED);
         assertThat(preferences.preferences(account.id())).isEqualTo(DARK);
         assertThat(privacy.privacy(account.id())).isEqualTo(CLOSED);
     }

@@ -9,5 +9,5 @@ public interface AccountPreferencesUseCase {
     Preferences preferences(UserId user);
 
     /** Remplace l'objet entier et le rend. */
-    Preferences replace(UserId user, Preferences preferences);
+    Preferences change(UserId user, Preferences preferences);
 }

@@ -9,5 +9,5 @@ public interface AccountPrivacyUseCase {
     PrivacySettings privacy(UserId user);
 
     /** Remplace les trois réglages et les rend. */
-    PrivacySettings replace(UserId user, PrivacySettings privacy);
+    PrivacySettings change(UserId user, PrivacySettings privacy);
 }

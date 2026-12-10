@@ -37,7 +37,7 @@ public class AccountPreferencesController {
 
     @PutMapping("/preferences")
     public PreferencesBody replacePreferences(@CurrentUser UserId user, @Valid @RequestBody PreferencesBody body) {
-        return PreferencesBody.of(preferences.replace(user, body.toPreferences()));
+        return PreferencesBody.of(preferences.change(user, body.toPreferences()));
     }
 
     @GetMapping("/privacy")
@@ -47,6 +47,6 @@ public class AccountPreferencesController {
 
     @PutMapping("/privacy")
     public PrivacyBody replacePrivacy(@CurrentUser UserId user, @Valid @RequestBody PrivacyBody body) {
-        return PrivacyBody.of(privacy.replace(user, body.toPrivacy()));
+        return PrivacyBody.of(privacy.change(user, body.toPrivacy()));
     }
 }

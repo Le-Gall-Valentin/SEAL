@@ -30,7 +30,7 @@ public class AccountPreferencesHandler implements AccountPreferencesUseCase {
     /** Le verrou du compte sérialise deux écritures et une suppression concurrente (ACC-07). */
     @Override
     @Transactional
-    public Preferences replace(UserId user, Preferences value) {
+    public Preferences change(UserId user, Preferences value) {
         AccountLocks.lockActive(users, user);
         settings.savePreferences(user, value);
         return value;

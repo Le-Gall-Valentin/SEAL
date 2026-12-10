@@ -30,7 +30,7 @@ public class AccountPrivacyHandler implements AccountPrivacyUseCase {
     /** Le verrou du compte sérialise deux écritures et une suppression concurrente (ACC-07). */
     @Override
     @Transactional
-    public PrivacySettings replace(UserId user, PrivacySettings value) {
+    public PrivacySettings change(UserId user, PrivacySettings value) {
         AccountLocks.lockActive(users, user);
         settings.savePrivacy(user, value);
         return value;
