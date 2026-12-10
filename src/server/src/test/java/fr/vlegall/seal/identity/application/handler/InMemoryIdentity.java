@@ -12,7 +12,9 @@ import fr.vlegall.seal.identity.domain.model.IdentityException;
 import fr.vlegall.seal.identity.domain.model.InvitationPolicy;
 import fr.vlegall.seal.identity.domain.model.LiveCode;
 import fr.vlegall.seal.identity.domain.model.LiveEmailChange;
+import fr.vlegall.seal.identity.domain.model.Preferences;
 import fr.vlegall.seal.identity.domain.model.PreparedPassword;
+import fr.vlegall.seal.identity.domain.model.PrivacySettings;
 import fr.vlegall.seal.identity.domain.model.Username;
 import fr.vlegall.seal.identity.domain.model.VerificationCode;
 import fr.vlegall.seal.identity.domain.port.out.AccountMailPort;
@@ -93,6 +95,8 @@ final class InMemoryIdentity {
     final Map<UserId, InvitationPolicy> policies = new HashMap<>();
 
     final Set<UserId> silentReaders = new HashSet<>();
+    final Set<UserId> silentTypers = new HashSet<>();
+    final Map<UserId, Preferences> preferences = new HashMap<>();
     /** ACC-07 : date de suppression de chaque compte supprimé. */
     final Map<UserId, Instant> deletions = new HashMap<>();
 
@@ -266,6 +270,36 @@ final class InMemoryIdentity {
             @Override
             public boolean readReceipts(UserId user) {
                 return !silentReaders.contains(user);
+            }
+
+            @Override
+            public Preferences preferences(UserId user) {
+                return preferences.getOrDefault(user, Preferences.DEFAULTS);
+            }
+
+            @Override
+            public void savePreferences(UserId user, Preferences value) {
+                preferences.put(user, value);
+            }
+
+            @Override
+            public PrivacySettings privacy(UserId user) {
+                return new PrivacySettings(invitationPolicy(user), readReceipts(user), !silentTypers.contains(user));
+            }
+
+            @Override
+            public void savePrivacy(UserId user, PrivacySettings value) {
+                policies.put(user, value.invitationPolicy());
+                if (value.readReceipts()) {
+                    silentReaders.remove(user);
+                } else {
+                    silentReaders.add(user);
+                }
+                if (value.typingIndicators()) {
+                    silentTypers.remove(user);
+                } else {
+                    silentTypers.add(user);
+                }
             }
         };
     }
