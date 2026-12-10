@@ -179,6 +179,10 @@ class TotpIT {
         call(account, SETUP, null)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        // AUTH-44 : un TOTP déjà actif ne se réactive pas, même avec un code valide.
+        call(account, ENABLE, code(TotpCodes.at(secret, clock.instant(), 1)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         String recoveryBody = call(account, RECOVERY, null)
                 .andExpect(status().isOk())
                 .andReturn()
@@ -205,17 +209,27 @@ class TotpIT {
         enable(victim, victimSecret);
         setUp(attacker);
 
-        jdbc.sql("UPDATE totp_factors SET secret_enc = (SELECT secret_enc FROM totp_factors WHERE user_id = :victim)"
-                        + " WHERE user_id = :attacker")
-                .param("victim", victim.id)
-                .param("attacker", attacker.id)
-                .update();
+        copySecret(victim, attacker);
 
-        assertThat(secondFactor.verify(new UserId(attacker.id), TotpCodes.at(victimSecret, clock.instant(), 1)))
-                .isFalse();
+        // Secret en attente : l'activation refuse le code de la victime.
         call(attacker, ENABLE, code(TotpCodes.at(victimSecret, clock.instant(), 0)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("INVALID_CODE"));
+
+        // TOTP actif : seule l'AAD, liée au compte, fait échouer la vérification du code de la victime.
+        TestAccount active = TestAccount.fresh(mvc, mail, "totp_att2");
+        enable(active, setUp(active));
+        copySecret(victim, active);
+        assertThat(secondFactor.verify(new UserId(active.id), TotpCodes.at(victimSecret, clock.instant(), 1)))
+                .isFalse();
+    }
+
+    private void copySecret(TestAccount from, TestAccount to) {
+        jdbc.sql("UPDATE totp_factors SET secret_enc = (SELECT secret_enc FROM totp_factors WHERE user_id = :from)"
+                        + " WHERE user_id = :to")
+                .param("from", from.id)
+                .param("to", to.id)
+                .update();
     }
 
     @Test

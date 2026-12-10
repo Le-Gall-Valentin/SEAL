@@ -390,6 +390,9 @@ class DeleteAccountIT {
         mvc.perform(other.unsafe(delete(ACCOUNT), Map.of("username", other.username, "extra", true)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        assertThat(UUID.randomUUID()).isNotNull();
+        mvc.perform(other.unsafe(delete(ACCOUNT), Map.of("username", "x".repeat(65))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        assertThat(accountStatus(other.id)).isEqualTo("ACTIVE");
     }
 }
