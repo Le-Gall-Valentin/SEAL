@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -207,8 +208,11 @@ class SessionsIT {
         revoke(attacker, attacker.session, UUID.randomUUID().toString())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-        // A06 : une lignée inconnue n'est pas inscrite ; la table ne grossit pas au gré des requêtes.
-        assertThat(revokedLineages(attacker)).isEmpty();
+        // ADR 0055 (décision 8) : la lignée est inscrite sous le seul compte appelant ; celle du propriétaire ne l'est
+        // pas sous le sien et sa session continue. La table est bornée par la limite de 15.2.
+        assertThat(revokedLineages(attacker)).hasSize(2);
+        assertThat(revokedLineages(owner)).isEmpty();
+        me(owner, owner.session).andExpect(status().isOk());
         revoke(attacker, attacker.session, attackerId)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -235,6 +239,44 @@ class SessionsIT {
 
         me(account, other).andExpect(status().isUnauthorized());
         me(account, account.session).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName(
+            "AUTH-54, ADR 0055 (décision 8) : une session révoquée en pleine migration est refusée une fois réécrite")
+    void auth54RevocationDuringMigrationStillRefusesTheSession() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "sess_mig");
+        Cookie other = login(account, FIREFOX_LINUX);
+        String otherId = other(list(account, account.session)).get("id").asString();
+
+        // La migration a supprimé l'ancienne ligne et n'a pas encore écrit la nouvelle : la session n'est plus listée.
+        jdbc.sql("UPDATE SPRING_SESSION SET PRINCIPAL_NAME = NULL WHERE SESSION_ID = :id")
+                .param("id", cookieId(other))
+                .update();
+        revoke(account, account.session, otherId).andExpect(status().isNotFound());
+        assertThat(revokedLineages(account)).containsExactly(UUID.fromString(otherId));
+
+        // La nouvelle ligne est écrite en fin de requête : la lignée inscrite la refuse.
+        jdbc.sql("UPDATE SPRING_SESSION SET PRINCIPAL_NAME = :user WHERE SESSION_ID = :id")
+                .param("user", account.id.toString())
+                .param("id", cookieId(other))
+                .update();
+        me(account, other).andExpect(status().isUnauthorized());
+        me(account, account.session).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("AUTH-54, 15.2 (ADR 0055) : 20 révocations par 15 minutes ; la 21e répond 429 RATE_LIMITED")
+    void auth54RevocationsAreRateLimited() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "sess_lim");
+        for (int i = 0; i < 20; i++) {
+            revoke(account, account.session, UUID.randomUUID().toString()).andExpect(status().isNotFound());
+        }
+        revoke(account, account.session, UUID.randomUUID().toString())
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        assertThat(revokedLineages(account)).hasSize(20);
     }
 
     @Test

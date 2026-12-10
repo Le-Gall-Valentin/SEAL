@@ -4,6 +4,8 @@ import fr.vlegall.seal.authentication.infrastructure.web.dto.SessionsResponse;
 import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.security.ratelimit.RateLimit;
+import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.SessionLineage;
 import fr.vlegall.seal.security.session.SessionRevocation;
 import fr.vlegall.seal.security.web.CurrentUser;
@@ -33,9 +35,11 @@ public class SessionsController {
     private static final String OTHERS = "others";
 
     private final SessionRevocation revocation;
+    private final RateLimiter limiter;
 
-    public SessionsController(SessionRevocation revocation) {
+    public SessionsController(SessionRevocation revocation, RateLimiter limiter) {
         this.revocation = revocation;
+        this.limiter = limiter;
     }
 
     @GetMapping
@@ -57,7 +61,8 @@ public class SessionsController {
 
     /**
      * 204 ; 403 {@code FORBIDDEN} pour la session courante, qui se ferme par {@code logout} ; 404 {@code NOT_FOUND} pour
-     * une lignée inconnue ou d'un autre compte, indiscernables.
+     * une lignée inconnue ou d'un autre compte, indiscernables ; 429 {@code RATE_LIMITED} au-delà de 15.2 (ADR 0055,
+     * décision 8), chaque révocation inscrivant sa lignée.
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -65,6 +70,7 @@ public class SessionsController {
         if (currentLineage(request).map(id::equals).orElse(false)) {
             throw new SealException(ErrorCode.FORBIDDEN);
         }
+        limiter.consume(RateLimit.SESSION_REVOCATIONS_PER_USER, user);
         if (!revocation.revokeLineage(user, id)) {
             throw new SealException(ErrorCode.NOT_FOUND);
         }

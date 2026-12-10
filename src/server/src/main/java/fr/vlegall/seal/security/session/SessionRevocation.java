@@ -80,9 +80,11 @@ public final class SessionRevocation {
     }
 
     /**
-     * AUTH-54, ADR 0055 : révoque les sessions de cette lignée du compte ; faux si aucune n'est active. La lignée est
-     * inscrite, sous ce compte seulement, avant la suppression : une session qu'une migration en cours écrirait après
-     * coup est refusée par {@link SessionLineageFilter} (ADR 0045). Une lignée inconnue n'est pas inscrite (A06).
+     * AUTH-54, ADR 0055 (décision 8) : révoque les sessions de cette lignée du compte ; faux si aucune n'est active.
+     * La lignée est inscrite, sous ce compte seulement, avant la suppression, et même si aucune session ne la porte : une
+     * session en pleine migration (ancienne ligne supprimée, nouvelle pas encore écrite) est refusée par
+     * {@link SessionLineageFilter} une fois réécrite (ADR 0045). L'appelant limite les révocations (15.2), contre le
+     * remplissage de la table (A06).
      */
     public boolean revokeLineage(UserId user, UUID lineage) {
         List<String> ids = sessions.findByPrincipalName(user.value().toString()).entrySet().stream()
@@ -91,12 +93,9 @@ public final class SessionRevocation {
                         .orElse(false))
                 .map(Map.Entry::getKey)
                 .toList();
-        if (ids.isEmpty()) {
-            return false;
-        }
         lineages.revoke(user, Set.of(lineage));
         revoke(user, ids);
-        return true;
+        return !ids.isEmpty();
     }
 
     /** Toutes les sessions du compte sauf {@code currentSessionId} (AUTH-16, ADR 0021 point 4). */
