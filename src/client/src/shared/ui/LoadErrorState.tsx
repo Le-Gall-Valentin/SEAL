@@ -5,7 +5,7 @@ import { StateCard } from './StateCard'
 
 interface LoadErrorStateProps {
   /** Niveau du titre, selon l'endroit où l'état s'affiche : h1 quand il remplace la page. */
-  readonly heading: 'h1' | 'h2' | 'h3'
+  readonly heading: 'h1' | 'h2' | 'h3' | 'h4'
   readonly onRetry: () => void
   /** Action de plus, après « Réessayer » : « Se déconnecter » quand l'échec peut persister (ADR 0029, point 10). */
   readonly extra?: ReactNode

@@ -98,6 +98,16 @@ export function titleOf(
   return counterpart?.deleted === true ? deletedLabel : counterpart?.displayName
 }
 
+/**
+ * WCAG 4.1.2, CNV-04 : la conversation a un titre ; une directe sans interlocuteur ou un groupe sans nom n'en a pas, et
+ * ne s'affiche pas (ADR 0039, point 6). La directe d'un compte supprimé s'intitule « Compte supprimé » (ACC-07).
+ */
+export function hasTitle(conversation: Conversation, me: string): boolean {
+  return conversation.type === 'GROUP'
+    ? conversation.name !== null
+    : counterpartOf(conversation, me) !== undefined
+}
+
 /** CNV-04 : l'instant de la dernière activité, le dernier message ou, sans message, la création. */
 function activityOf(conversation: Conversation): number {
   return conversation.lastEnvelope?.serverReceivedAt ?? conversation.createdAt.getTime()

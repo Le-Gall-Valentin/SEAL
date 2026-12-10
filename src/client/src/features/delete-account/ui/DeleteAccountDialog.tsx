@@ -7,7 +7,7 @@ import { deleteAccountMessages } from '../i18n'
 import { usernameConfirmed } from '../model/deletion'
 import { useDeleteAccount } from '../model/useDeleteAccount'
 import { ConfirmUsernameField } from './ConfirmUsernameField'
-import { TrashIcon } from './TrashIcon'
+import { TrashIcon } from './icons'
 
 interface DeleteAccountDialogProps {
   readonly open: boolean

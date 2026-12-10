@@ -38,6 +38,7 @@ export {
   seatsLeft,
   senderFirstName,
   sortConversations,
+  hasTitle,
   titleOf,
 } from './model/conversations'
 export {

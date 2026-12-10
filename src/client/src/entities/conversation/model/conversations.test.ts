@@ -7,6 +7,7 @@ import {
   canRename,
   counterpartOf,
   hasNoCounterpart,
+  hasTitle,
   isAdmin,
   isDeletedAccount,
   isGroupNameValid,
@@ -74,6 +75,29 @@ describe('entities/conversation : règles de la liste et des groupes (CNV-04, CN
     expect(titleOf(orphan, ME, 'Compte supprimé')).toBe('Compte supprimé')
     expect(memberFirstName(orphan, 'mathis')).toBeUndefined()
     expect(matchConversation(orphan, ME, 'a')).toBe(false)
+  })
+
+  it('WCAG 4.1.2, CNV-04 : une conversation a un titre, sauf une directe sans interlocuteur ou un groupe sans nom', () => {
+    expect(hasTitle(direct, ME)).toBe(true)
+    expect(hasTitle(conversation({}), ME)).toBe(true)
+    expect(hasTitle(conversation({ name: null }), ME)).toBe(false)
+    expect(
+      hasTitle(conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi')] }), ME),
+    ).toBe(false)
+    const gone: Member = {
+      userId: 'mathis',
+      username: '',
+      displayName: '',
+      role: 'MEMBER',
+      deleted: true,
+    }
+    // ACC-07 : la directe d'un compte supprimé s'intitule « Compte supprimé ».
+    expect(
+      hasTitle(
+        conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] }),
+        ME,
+      ),
+    ).toBe(true)
   })
 
   it('CNV-04, ADR 0048 : par activité, le dernier message d’abord ; sans message, la date de création ; puis par identifiant', () => {

@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { USERNAME_MAX_LENGTH } from '@/entities/account'
 import { useMessages } from '@/shared/i18n'
 import { deleteAccountMessages } from '../i18n'
-import { CheckIcon } from './TrashIcon'
+import { CheckIcon } from './icons'
 
 /** ACC-07, Dialogue-Suppression : identifiant ressaisi, précédé de « @ », coché et annoncé une fois confirmé. */
 export function ConfirmUsernameField({

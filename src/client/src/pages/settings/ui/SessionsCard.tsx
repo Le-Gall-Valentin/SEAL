@@ -153,7 +153,7 @@ export function SessionsCard({ headingLevel }: { readonly headingLevel: 2 | 3 })
       )}
       {sessions.isError && sessions.data === undefined && (
         <LoadErrorState
-          heading={'h3'}
+          heading={headingLevel === 2 ? 'h3' : 'h4'}
           onRetry={() => {
             void sessions.refetch()
           }}

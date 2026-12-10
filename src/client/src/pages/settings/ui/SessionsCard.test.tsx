@@ -132,7 +132,10 @@ describe('pages/settings : carte Sessions actives', () => {
       },
     })
 
-    await expect.element(screen.getByText('Impossible de charger')).toBeVisible()
+    // Sous le titre de la carte (h3), l'état prend le niveau suivant.
+    await expect
+      .element(screen.getByRole('heading', { level: 4, name: 'Impossible de charger' }))
+      .toBeVisible()
     await screen.getByRole('button', { name: 'Réessayer' }).click()
 
     await expect.element(screen.getByText('Cette session')).toBeVisible()
