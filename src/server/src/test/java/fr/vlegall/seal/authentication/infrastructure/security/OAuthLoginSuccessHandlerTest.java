@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -81,7 +82,7 @@ class OAuthLoginSuccessHandlerTest {
                     new SessionMigration(event -> {}, id -> true)),
             new PendingOAuthSession(clock),
             // Aucun compte de ces retours n'a de TOTP actif.
-            new TotpRequirement(user -> false),
+            new TotpRequirement(user -> Optional.empty()),
             // Un retour de connexion ne passe jamais par la liaison (ADR 0055).
             mock(LinkIdentityUseCase.class));
 

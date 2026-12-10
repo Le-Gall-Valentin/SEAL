@@ -42,6 +42,11 @@ public final class TestAccount {
         return new TestAccount(client, registered.id(), username, client.verify(registered));
     }
 
+    /** Le même compte, vu depuis une autre de ses sessions. */
+    public TestAccount withSession(Cookie other) {
+        return new TestAccount(client, id, username, other);
+    }
+
     /** Requête non sûre de ce compte, jeton CSRF compris. */
     public MockHttpServletRequestBuilder unsafe(MockHttpServletRequestBuilder request, @Nullable Map<String, ?> body)
             throws Exception {

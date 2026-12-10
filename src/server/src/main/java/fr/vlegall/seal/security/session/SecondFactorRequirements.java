@@ -1,6 +1,8 @@
 package fr.vlegall.seal.security.session;
 
 import fr.vlegall.seal.common.UserId;
+import java.time.Instant;
+import java.util.Optional;
 
 /**
  * AUTH-24, ADR 0055 : le compte exige-t-il le facteur TOTP ? Fourni par le contexte {@code mfa} : {@code security} n'en
@@ -9,6 +11,9 @@ import fr.vlegall.seal.common.UserId;
 @FunctionalInterface
 public interface SecondFactorRequirements {
 
-    /** Vrai si le compte a un TOTP actif. */
-    boolean requiresTotp(UserId user);
+    /**
+     * Date d'activation du TOTP actif du compte, vide sans TOTP actif. Un facteur TOTP émis avant elle ne compte pas
+     * (ADR 0055, décision 14).
+     */
+    Optional<Instant> totpEnabledAt(UserId user);
 }

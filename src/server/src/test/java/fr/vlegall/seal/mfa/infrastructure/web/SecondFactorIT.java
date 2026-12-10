@@ -99,6 +99,32 @@ class SecondFactorIT {
     }
 
     @Test
+    @DisplayName(
+            "AUTH-24, ADR 0055 (décision 14) : après désactivation et réactivation, l'ancien facteur ne suffit plus")
+    void auth24FactorOfAPreviousActivationNoLongerCounts() throws Exception {
+        TotpAccount totp = totpAccount("mfa_reac");
+        TestAccount account = totp.account();
+        Cookie other = AuthClient.sessionOf(secondFactor(account, login(account), totp.code(clock, 1))
+                .andExpect(status().isNoContent())
+                .andReturn());
+        me(account, other).andExpect(status().isOk());
+
+        mvc.perform(account.client.unsafe(
+                        post(DISABLE),
+                        totp.session(),
+                        Map.of("code", totp.recoveryCodes().get(0))))
+                .andExpect(status().isNoContent());
+        TotpAccount again = TotpAccount.enable(mvc, account.withSession(totp.session()), clock);
+
+        mfaRequired(me(account, other));
+        Cookie renewed = AuthClient.sessionOf(secondFactor(account, other, again.code(clock, 1))
+                .andExpect(status().isNoContent())
+                .andReturn());
+        me(account, renewed).andExpect(status().isOk());
+        me(account, again.session()).andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("AUTH-24 : après le mot de passe, me et les autres API 403 MFA_REQUIRED ; logout et csrf permis")
     void auth24PasswordAloneReachesOnlyTheSecondFactor() throws Exception {
         TotpAccount totp = totpAccount("mfa_pw");

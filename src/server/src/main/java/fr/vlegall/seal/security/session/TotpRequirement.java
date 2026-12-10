@@ -1,5 +1,6 @@
 package fr.vlegall.seal.security.session;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,7 @@ import org.springframework.security.authorization.FactorAuthorizationDecision;
 import org.springframework.security.authorization.RequiredFactor;
 import org.springframework.security.authorization.RequiredFactorError;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.stereotype.Component;
 
@@ -45,16 +47,29 @@ public final class TotpRequirement implements AuthorizationManager<RequestAuthor
     }
 
     /**
-     * Vrai pour la session d'un compte au TOTP actif qui n'a pas encore donné le code ; faux pour l'anonyme, qui reste
-     * jugé par la règle de la route.
+     * Vrai pour la session d'un compte au TOTP actif qui n'a pas donné de code depuis l'activation en cours ; faux pour
+     * l'anonyme, qui reste jugé par la règle de la route. ADR 0055 (décision 14) : un facteur TOTP émis avant cette
+     * activation, ou sans date, ne compte pas ; après une réactivation, les autres sessions repassent par
+     * Verification-2FA.
      */
     public boolean awaitsTotp(@Nullable Authentication authentication) {
-        return authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getPrincipal() instanceof SealPrincipal principal
-                && authentication.getAuthorities().stream()
-                        .noneMatch(authority -> SealAuthorities.FACTOR_TOTP.equals(authority.getAuthority()))
-                && requirements.requiresTotp(principal.userId());
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof SealPrincipal principal)) {
+            return false;
+        }
+        return requirements
+                .totpEnabledAt(principal.userId())
+                .map(enabledAt -> !hasTotpFactorSince(authentication, enabledAt))
+                .orElse(false);
+    }
+
+    private static boolean hasTotpFactorSince(Authentication authentication, Instant enabledAt) {
+        return authentication.getAuthorities().stream()
+                .filter(FactorGrantedAuthority.class::isInstance)
+                .map(FactorGrantedAuthority.class::cast)
+                .anyMatch(factor -> SealAuthorities.FACTOR_TOTP.equals(factor.getAuthority())
+                        && !factor.getIssuedAt().isBefore(enabledAt));
     }
 
     /** Vrai si le refus vient de l'absence du facteur TOTP. */

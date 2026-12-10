@@ -37,11 +37,11 @@ public class TotpFactorRepositoryAdapter implements TotpFactorRepository {
     }
 
     @Override
-    public boolean enabled(UserId user) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM totp_factors WHERE user_id = :user AND enabled_at IS NOT NULL)")
+    public Optional<Instant> enabledAt(UserId user) {
+        return jdbc.sql("SELECT enabled_at FROM totp_factors WHERE user_id = :user AND enabled_at IS NOT NULL")
                 .param("user", user.value())
-                .query(Boolean.class)
-                .single();
+                .query((row, number) -> row.getTimestamp("enabled_at").toInstant())
+                .optional();
     }
 
     /** Un secret actif n'est jamais remplacé : la clause {@code WHERE} de la mise à jour l'écarte. */
