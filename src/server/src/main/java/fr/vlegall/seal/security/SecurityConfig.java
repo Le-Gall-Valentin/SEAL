@@ -10,6 +10,8 @@ import fr.vlegall.seal.security.session.RevokedLineages;
 import fr.vlegall.seal.security.session.SealAuthorities;
 import fr.vlegall.seal.security.session.SessionLineageFilter;
 import fr.vlegall.seal.security.session.TotpRequirement;
+import fr.vlegall.seal.security.session.UnusableAccountFilter;
+import fr.vlegall.seal.security.session.UsableAccounts;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import fr.vlegall.seal.security.web.OAuthRoutes;
 import fr.vlegall.seal.security.web.ProblemDetailsSecurityHandler;
@@ -122,7 +124,8 @@ class SecurityConfig {
             RateLimiter limiter,
             ApplicationEventPublisher events,
             TotpRequirement totp,
-            RevokedLineages revokedLineages) {
+            RevokedLineages revokedLineages,
+            UsableAccounts usableAccounts) {
         http.authorizeHttpRequests(requests -> requests
                         // Le client React compilé, servi par Spring sur l'origine unique (TRN-02).
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg")
@@ -360,6 +363,8 @@ class SecurityConfig {
                         new CredentialVersionFilter(credentialVersions, events), SecurityContextHolderFilter.class)
                 // AUTH-54, ADR 0055 : une session d'une lignée révoquée ou déconnectée tombe de même, juste après.
                 .addFilterAfter(new SessionLineageFilter(revokedLineages, events), SecurityContextHolderFilter.class)
+                // ACC-07, ADR 0055 (décision 14) : une session d'un compte supprimé tombe de même.
+                .addFilterAfter(new UnusableAccountFilter(usableAccounts, events), SecurityContextHolderFilter.class)
                 // SEC-01 : corps borné avant toute lecture par la chaîne (jeton CSRF de formulaire compris), après les
                 // en-têtes, que le refus porte aussi. FormContentFilter, placé avant, est désactivé (application.yaml).
                 .addFilterAfter(

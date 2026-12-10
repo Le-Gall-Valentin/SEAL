@@ -75,6 +75,16 @@ class DeleteAccountIT {
         return mvc.perform(account.client.unsafe(delete(ACCOUNT), session, Map.of("username", username)));
     }
 
+    /** Une autre session du compte, ouverte par mot de passe. */
+    private Cookie login(TestAccount account) throws Exception {
+        return AuthClient.sessionOf(mvc.perform(account.client.unsafe(
+                        post("/api/v1/auth/login"),
+                        null,
+                        Map.of("login", account.username, "password", AuthClient.PASSWORD)))
+                .andExpect(status().isNoContent())
+                .andReturn());
+    }
+
     private long count(String sql, UUID user) {
         return jdbc.sql(sql).param("user", user).query(Long.class).single();
     }
@@ -217,6 +227,36 @@ class DeleteAccountIT {
                         post("/api/v1/auth/login"),
                         null,
                         Map.of("login", account.username, "password", AuthClient.PASSWORD)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("ACC-07 : les autres sessions du compte sont supprimées avec lui, puis refusées (401)")
+    void acc07OtherSessionsAreDeleted() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "del_other");
+        Cookie other = login(account);
+
+        deleteAccount(account, account.session, account.username).andExpect(status().isNoContent());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME = :user")
+                        .param("user", account.id.toString())
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        mvc.perform(account.client.from(get("/api/v1/auth/me")).cookie(other)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("ACC-07, ADR 0055 (décision 14) : une session qui a échappé à la suppression est refusée (401)")
+    void acc07SessionThatEscapedDeletionIsRefused() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "del_escape");
+        jdbc.sql("UPDATE users SET status = 'DELETED', deleted_at = now() WHERE id = :user")
+                .param("user", account.id)
+                .update();
+
+        mvc.perform(account.client.from(get("/api/v1/auth/me")).cookie(account.session))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(account.client.from(get("/api/v1/friends")).cookie(account.session))
                 .andExpect(status().isUnauthorized());
     }
 
