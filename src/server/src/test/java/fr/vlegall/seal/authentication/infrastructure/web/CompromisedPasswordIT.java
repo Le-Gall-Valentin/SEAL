@@ -5,14 +5,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
+import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
+import fr.vlegall.seal.authentication.domain.port.out.OAuthIdentityRepository;
+import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.support.AuthClient;
+import fr.vlegall.seal.support.FakeOAuthProvider;
+import fr.vlegall.seal.support.FakeOAuthProvider.GoogleAccount;
 import fr.vlegall.seal.support.FakePwnedPasswords;
+import fr.vlegall.seal.support.OAuthFlow;
+import fr.vlegall.seal.support.OAuthTestConfiguration;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import fr.vlegall.seal.support.TestAccount;
+import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,16 +34,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** AUTH-12, ADR 0055 (décision 11) : refus des mots de passe compromis, par k-anonymat, sans bloquer en cas de panne. */
 @SealIntegrationTest
+@Import(OAuthTestConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class CompromisedPasswordIT {
 
     private static final String LEAKED = "correct-horse-battery-staple-leaked";
+    private static final String RESET = "/api/v1/auth/password-reset";
+    private static final Pattern LINK =
+            Pattern.compile("(?m)^https://\\S+/mot-de-passe/nouveau#jeton=([A-Za-z0-9_-]{43})$");
     private static final FakePwnedPasswords FAKE;
 
     static {
@@ -52,10 +71,20 @@ class CompromisedPasswordIT {
     @Autowired
     private RecordingMailSender mail;
 
+    @Autowired
+    private FakeOAuthProvider oauth;
+
+    @Autowired
+    private OAuthIdentityRepository identities;
+
+    @Autowired
+    private JdbcClient jdbc;
+
     @AfterEach
     void reset() {
         FAKE.reset();
         mail.reset();
+        oauth.reset();
     }
 
     @AfterAll
@@ -104,6 +133,62 @@ class CompromisedPasswordIT {
                         Map.of("currentPassword", AuthClient.PASSWORD, "newPassword", LEAKED)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("PASSWORD_COMPROMISED"));
+    }
+
+    @Test
+    @DisplayName(
+            "AUTH-12, AUTH-70 : un mot de passe compromis est refusé à la réinitialisation ; le lien reste utilisable")
+    void auth12CompromisedPasswordIsRefusedAtReset() throws Exception {
+        AuthClient owner = new AuthClient(mvc, mail);
+        AuthClient.Registered account = owner.register("pwned_rst@exemple.ca", "pwned_rst");
+        owner.verify(account);
+        mail.reset();
+        FAKE.compromise(LEAKED);
+        AuthClient client = new AuthClient(mvc, mail);
+        mvc.perform(client.unsafe(post(RESET + "/request"), null, Map.of("email", account.email())))
+                .andExpect(status().isNoContent());
+        Matcher link = LINK.matcher(mail.sentTo(account.email()).getLast().getText());
+        assertThat(link.find()).isTrue();
+        String token = link.group(1);
+
+        mvc.perform(client.unsafe(post(RESET + "/confirm"), null, Map.of("token", token, "password", LEAKED)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PASSWORD_COMPROMISED"));
+
+        mvc.perform(client.unsafe(post(RESET + "/inspect"), null, Map.of("token", token)))
+                .andExpect(status().isOk());
+        mvc.perform(client.unsafe(
+                        post("/api/v1/auth/login"),
+                        null,
+                        Map.of("login", account.username(), "password", AuthClient.PASSWORD)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("AUTH-12, ACC-04 : un mot de passe compromis est refusé à la définition, rien n'est écrit")
+    void auth12CompromisedPasswordIsRefusedAtDefinition() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "pwned_def");
+        String subject = "1" + UUID.randomUUID().toString().replaceAll("[^0-9]", "");
+        identities.link(
+                new UserId(account.id),
+                ExternalIdentity.of(OAuthProvider.GOOGLE, subject, "g@gmail.com", true, "Nom"),
+                Instant.now());
+        jdbc.sql("DELETE FROM user_credentials WHERE user_id = :user")
+                .param("user", account.id)
+                .update();
+        Cookie session = AuthClient.sessionOf(new OAuthFlow(mvc, account.client, oauth)
+                .signIn("google", GoogleAccount.verified(subject, "g@gmail.com")));
+        FAKE.compromise(LEAKED);
+
+        mvc.perform(account.client.unsafe(post("/api/v1/account/password"), session, Map.of("newPassword", LEAKED)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PASSWORD_COMPROMISED"));
+
+        assertThat(jdbc.sql("SELECT count(*) FROM user_credentials WHERE user_id = :user")
+                        .param("user", account.id)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     @Test

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -228,7 +229,11 @@ final class PasswordFixture {
         };
     }
 
+    /** AUTH-12 : mots de passe que le faux service Pwned Passwords déclare compromis. */
+    final Set<String> leaked = new HashSet<>();
+
     PasswordPreparation preparation() {
-        return new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher, password -> false);
+        return new PasswordPreparation(
+                Set.of("correcthorsebatterystaple")::contains, hasher, password -> leaked.contains(password.value()));
     }
 }
