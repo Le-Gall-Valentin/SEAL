@@ -753,6 +753,37 @@ test('ACC-07, ADR 0055 (décision 10) : Essai, membre d’un groupe, supprime so
   await confirm.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
   await submit.click()
   await expect(essai).toHaveURL(/\/connexion$/u)
+  // ACC-07, KEY-42 : rien des clés ne reste sur l'appareil ; la base est supprimée, ou rouverte vide.
+  const leftovers = await essai.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((database) => database.name)
+    if (!names.includes('seal')) {
+      return 0
+    }
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('seal')
+      request.onsuccess = () => {
+        resolve(request.result)
+      }
+      request.onerror = () => {
+        reject(request.error ?? new Error('ouverture impossible'))
+      }
+    })
+    let count = 0
+    for (const store of Array.from(database.objectStoreNames)) {
+      count += await new Promise<number>((resolve, reject) => {
+        const request = database.transaction(store).objectStore(store).count()
+        request.onsuccess = () => {
+          resolve(request.result)
+        }
+        request.onerror = () => {
+          reject(request.error ?? new Error('lecture impossible'))
+        }
+      })
+    }
+    database.close()
+    return count
+  })
+  expect(leftovers).toBe(0)
   await essai.context().close()
 
   // Le groupe reste à Léa seule ; la directe avec Essai quitte sa liste (ADR 0055, décision 10).
