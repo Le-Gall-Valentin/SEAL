@@ -237,9 +237,10 @@ describe('ACC-04, ADR 0055 : « Définir un mot de passe » d’un compte sans m
   async function renderDefine(
     changePassword: (change: PasswordChange) => Promise<void>,
     onReauthRequired: (retry: () => void) => void = () => undefined,
+    client = queryClient(),
   ) {
     const screen = await render(
-      <QueryClientProvider client={queryClient()}>
+      <QueryClientProvider client={client}>
         <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
           <PasswordChangeApiProvider api={{ changePassword }}>
             <PasswordCard
@@ -302,6 +303,38 @@ describe('ACC-04, ADR 0055 : « Définir un mot de passe » d’un compte sans m
       currentPassword: null,
       newPassword: STRONG,
       signOutOtherSessions: true,
+    })
+  })
+
+  it('CDC 3, ACC-04 : après la définition rejouée, le mot de passe ne reste pas dans le cache des mutations', async () => {
+    const client = queryClient()
+    const changePassword = vi
+      .fn<(change: PasswordChange) => Promise<void>>()
+      .mockRejectedValueOnce(new ApiError(403, 'REAUTH_REQUIRED'))
+      .mockResolvedValueOnce(undefined)
+    const pending: { retry: (() => void) | null } = { retry: null }
+    const screen = await renderDefine(
+      changePassword,
+      (next) => {
+        pending.retry = next
+      },
+      client,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    await dialog.getByLabelText('Nouveau mot de passe').fill(STRONG)
+    await dialog.getByLabelText('Confirmer le mot de passe').fill(STRONG)
+    await dialog.getByRole('button', { name: 'Définir un mot de passe' }).click()
+    await expect.poll(() => pending.retry).not.toBeNull()
+    pending.retry?.()
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    await vi.waitFor(() => {
+      const variables = client
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state.variables)
+      expect(JSON.stringify(variables)).not.toContain(STRONG)
     })
   })
 })

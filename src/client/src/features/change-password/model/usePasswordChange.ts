@@ -14,6 +14,7 @@ import type { Account } from '@/entities/session'
 import { isFormFailure, useRetryAfterLock, useSubmitGuard } from '@/shared/lib'
 import { passwordChangeFailureOf } from './passwordChangeFailure'
 import { usePasswordChangeApi } from './passwordChangeApiPort'
+import type { PasswordChange } from '../api/IPasswordChangeApi'
 
 /**
  * ACC-01 : mot de passe actuel, nouveau mot de passe (règles d'AUTH-11 pour ce compte) et « Déconnecter mes autres
@@ -38,12 +39,15 @@ export function usePasswordChange(
   // AUTH-12 : le nouveau mot de passe refusé comme divulgué ; le même ne repart pas.
   const [compromisedNext, setCompromisedNext] = useState<string | null>(null)
   const guard = useSubmitGuard()
+  /** Envoi, premier ou rejoué après la ré-authentification : la réussite vide le cache des mutations. */
+  const send = (change: PasswordChange) =>
+    guard.run(async () => {
+      await mutation.mutateAsync(change)
+      // CDC 3 : la mutation, et les mots de passe qu'elle porte, quittent le cache dès la réussite.
+      mutation.reset()
+    })
   const mutation = useMutation({
-    mutationFn: (change: {
-      currentPassword: string | null
-      newPassword: string
-      signOutOtherSessions: boolean
-    }) => api.changePassword(change),
+    mutationFn: (change: PasswordChange) => api.changePassword(change),
     onSuccess: () => {
       setCurrent('')
       setNext('')
@@ -67,7 +71,7 @@ export function usePasswordChange(
         setCompromisedNext(change.newPassword)
       } else if (failure.kind === 'reauth-required' && define !== null) {
         define.onReauthRequired(() => {
-          mutation.mutate(change)
+          send(change)
         })
       }
     },
@@ -111,14 +115,10 @@ export function usePasswordChange(
     canSubmit: !locked && !mutation.isPending && ready,
     submit: () => {
       if (!locked && !mutation.isPending && ready) {
-        guard.run(async () => {
-          await mutation.mutateAsync({
-            currentPassword: define === null ? current : null,
-            newPassword: next,
-            signOutOtherSessions: signOut,
-          })
-          // CDC 3 : la mutation, et les deux mots de passe qu'elle porte, quittent le cache dès la réussite.
-          mutation.reset()
+        send({
+          currentPassword: define === null ? current : null,
+          newPassword: next,
+          signOutOtherSessions: signOut,
         })
       }
     },
