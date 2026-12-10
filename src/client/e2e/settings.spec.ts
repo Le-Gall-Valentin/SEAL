@@ -683,6 +683,13 @@ test('AUTH-24, AUTH-40, AUTH-43 : Essai active le TOTP, puis se reconnecte avec 
     .getByRole('button', { name: 'Activer' })
     .click()
   const setup = essai.getByRole('dialog', { name: 'Activer la double authentification' })
+  // AUTH-40, Dialogue-2FA : code QR reçu, le focus est sur la première case ; modules en #1B1F14 sous la CSP stricte.
+  await expect(setup.getByLabel('Chiffre 1 sur 6', { exact: true })).toBeFocused()
+  const modules = setup
+    .getByRole('img', { name: 'Code QR de configuration' })
+    .locator('path')
+    .last()
+  await expect(modules).toHaveCSS('fill', 'rgb(27, 31, 20)')
   const label = await setup.getByLabel(/^Clé de configuration /u).getAttribute('aria-label')
   const secret = (label ?? '').replace('Clé de configuration ', '').replaceAll(' ', '')
   expect(secret).toMatch(/^[A-Z2-7]{32}$/u)
