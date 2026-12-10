@@ -15,6 +15,7 @@ import { RestoreKeysPage } from '@/pages/restore-keys'
 import { LogoutButton } from '@/features/logout'
 import { ErrorPage } from '../layouts'
 import { KeysWaitingPage } from '@/widgets/keys-waiting'
+import { isMfaRequired } from '@/shared/lib'
 
 /**
  * AUTH-16 : chaque écran n'accepte qu'un état du compte ; un autre état mène à son propre écran (destinationFor).
@@ -25,9 +26,11 @@ function useSessionGate(allow: SessionState, allowed: ReactNode = <Outlet />): R
   if (account.isPending) {
     return null
   }
+  // AUTH-24, ADR 0055 : /me refusé faute du code TOTP, même à la relecture, mène à la double authentification.
+  const mfaPending = isMfaRequired(account.error)
   // A10 : seule une première lecture ratée remplace l'écran ; une relecture ratée (retour du focus) garde le compte
   // connu, l'écran et sa saisie.
-  if (account.isError && account.data === undefined) {
+  if (!mfaPending && account.isError && account.data === undefined) {
     return (
       <ErrorPage
         onRetry={() => {
@@ -36,7 +39,7 @@ function useSessionGate(allow: SessionState, allowed: ReactNode = <Outlet />): R
       />
     )
   }
-  const state = sessionStateOf(account.data)
+  const state = sessionStateOf(account.data ?? null, mfaPending)
   return state === allow ? allowed : <Navigate to={destinationFor(state)} replace />
 }
 
@@ -102,6 +105,11 @@ function KeyGateFor({ owner }: { readonly owner: KeyOwner }) {
 /** Écrans réservés aux anonymes : connexion, inscription, Identifiant-OAuth, mot de passe oublié. */
 export function AnonymousRoute() {
   return useSessionGate('anonymous')
+}
+
+/** AUTH-24, ADR 0055 : Verification-2FA, pour la seule session qui attend le code TOTP. */
+export function MfaRoute() {
+  return useSessionGate('mfa')
 }
 
 /** Écran du compte en attente de vérification (session restreinte). */

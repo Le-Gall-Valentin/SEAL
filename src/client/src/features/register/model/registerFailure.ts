@@ -7,6 +7,7 @@ export type RegisterFailure =
   | { readonly kind: 'email' }
   | { readonly kind: 'displayName' }
   | { readonly kind: 'password' }
+  | { readonly kind: 'compromised' }
   | { readonly kind: 'rate-limited'; readonly minutes: number }
   | { readonly kind: 'network' }
   | { readonly kind: 'unexpected' }
@@ -14,6 +15,7 @@ export type RegisterFailure =
 /** Refus attendus de POST /api/v1/auth/register (CDC, section 14.6 ; ADR 0019) ; tout autre est inattendu. */
 const BY_CODE: ReadonlyMap<ErrorCode, RegisterFailure> = new Map<ErrorCode, RegisterFailure>([
   ['PASSWORD_TOO_WEAK', { kind: 'password' }],
+  ['PASSWORD_COMPROMISED', { kind: 'compromised' }],
 ])
 
 /** VALIDATION_FAILED : champ en erreur, sans sa valeur (ADR 0010). */

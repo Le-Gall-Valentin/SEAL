@@ -137,7 +137,12 @@ export function OpenConversation({
   const placeholder =
     conversation.type === 'GROUP'
       ? t('composeGroup', { name: isolate(title) })
-      : t('composeDirect', { name: isolate(firstNameOf(counterpart?.displayName ?? title)) })
+      : t('composeDirect', {
+          // ACC-07 : la directe d'un compte supprimé garde son titre entier, « Compte supprimé ».
+          name: isolate(
+            counterpart?.deleted === true ? title : firstNameOf(counterpart?.displayName ?? title),
+          ),
+        })
   return (
     <>
       {journal.state === 'compromised' && <GroupIntegrityAlert />}

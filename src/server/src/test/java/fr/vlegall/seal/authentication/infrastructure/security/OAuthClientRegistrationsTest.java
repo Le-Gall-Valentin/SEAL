@@ -29,7 +29,7 @@ class OAuthClientRegistrationsTest {
     @Test
     @DisplayName("OPS-03 : aucune application configurée, aucun fournisseur, aucune inscription")
     void ops03NoProvider() {
-        OAuthClientRegistrations registrations = from(new OAuthClientProperties(null, null));
+        OAuthClientRegistrations registrations = from(new OAuthClientProperties(null, null, null));
 
         assertThat(registrations.configured()).isEmpty();
         assertThat(registrations.findByRegistrationId("google")).isNull();
@@ -88,7 +88,7 @@ class OAuthClientRegistrationsTest {
     @DisplayName("AUTH-35 : fournisseurs configurés dans l'ordre de la maquette, inscription retrouvée par son id")
     void auth35ConfiguredInMockupOrder() {
         OAuthClientRegistrations registrations =
-                from(new OAuthClientProperties(new Pair("g-id", "g-secret"), new Pair("h-id", "h-secret")));
+                from(new OAuthClientProperties(new Pair("g-id", "g-secret"), new Pair("h-id", "h-secret"), null));
 
         assertThat(registrations.configured()).containsExactly(OAuthProvider.GOOGLE, OAuthProvider.GITHUB);
         assertThat(registrations.findByRegistrationId("google").getClientId()).isEqualTo("g-id");
@@ -100,7 +100,8 @@ class OAuthClientRegistrationsTest {
     @Test
     @DisplayName("AUTH-35 : GitHub seul est configuré sans Google")
     void auth35GitHubAlone() {
-        OAuthClientRegistrations registrations = from(new OAuthClientProperties(null, new Pair("h-id", "h-secret")));
+        OAuthClientRegistrations registrations =
+                from(new OAuthClientProperties(null, new Pair("h-id", "h-secret"), null));
 
         assertThat(registrations.configured()).containsExactly(OAuthProvider.GITHUB);
     }
@@ -128,9 +129,34 @@ class OAuthClientRegistrationsTest {
     }
 
     @Test
-    @DisplayName("AUTH-34 : Microsoft n'est pas encore pris en charge (P1)")
-    void auth34MicrosoftNotYet() {
-        assertThatThrownBy(() -> OAuthClientRegistrations.registration(OAuthProvider.MICROSOFT, CLIENT, ORIGIN))
-                .isInstanceOf(IllegalArgumentException.class);
+    @DisplayName("AUTH-34 : Microsoft, point d'accès common, openid email profile, PKCE, sans émetteur fixe")
+    void auth34Microsoft() {
+        ClientRegistration microsoft = OAuthClientRegistrations.registration(OAuthProvider.MICROSOFT, CLIENT, ORIGIN)
+                .build();
+
+        assertThat(microsoft.getRegistrationId()).isEqualTo("microsoft");
+        assertThat(microsoft.getScopes()).containsExactlyInAnyOrder("openid", "email", "profile");
+        assertThat(microsoft.getClientSettings().isRequireProofKey()).isTrue();
+        assertThat(microsoft.getProviderDetails().getAuthorizationUri())
+                .isEqualTo("https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+        assertThat(microsoft.getProviderDetails().getTokenUri())
+                .isEqualTo("https://login.microsoftonline.com/common/oauth2/v2.0/token");
+        assertThat(microsoft.getProviderDetails().getJwkSetUri())
+                .isEqualTo("https://login.microsoftonline.com/common/discovery/v2.0/keys");
+        // L'émetteur varie avec le locataire : MicrosoftIssuerValidator le juge (AUTH-34).
+        assertThat(microsoft.getProviderDetails().getIssuerUri()).isNull();
+        assertThat(microsoft.getRedirectUri()).isEqualTo("https://localhost:8443/login/oauth2/code/microsoft");
+    }
+
+    @Test
+    @DisplayName("AUTH-34, AUTH-35 : les trois fournisseurs configurés suivent l'ordre de la maquette")
+    void auth34ThreeProvidersInMockupOrder() {
+        OAuthClientRegistrations registrations = from(new OAuthClientProperties(
+                new Pair("g-id", "g-secret"), new Pair("h-id", "h-secret"), new Pair("m-id", "m-secret")));
+
+        assertThat(registrations.configured())
+                .containsExactly(OAuthProvider.MICROSOFT, OAuthProvider.GOOGLE, OAuthProvider.GITHUB);
+        assertThat(registrations.findByRegistrationId("microsoft").getClientId())
+                .isEqualTo("m-id");
     }
 }

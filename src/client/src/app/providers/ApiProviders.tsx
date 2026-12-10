@@ -33,6 +33,8 @@ import { CreateGroupApiProvider, type ICreateGroupApi } from '@/features/create-
 import { type ILeaveGroupApi, LeaveGroupApiProvider } from '@/features/leave-group'
 import { EmailChangeApiProvider, type IEmailChangeApi } from '@/features/change-email'
 import { type IPasswordChangeApi, PasswordChangeApiProvider } from '@/features/change-password'
+import { DeleteAccountApiProvider, type IDeleteAccountApi } from '@/features/delete-account'
+import { type ILinkIdentityApi, LinkIdentityApiProvider } from '@/features/link-identity'
 import { type ILoginApi, LoginApiProvider } from '@/features/login'
 import { type ILogoutApi, LogoutApiProvider } from '@/features/logout'
 import {
@@ -47,6 +49,9 @@ import {
   type ISendFriendRequestApi,
   SendFriendRequestApiProvider,
 } from '@/features/send-friend-request'
+import { type ITotpLoginApi, TotpLoginApiProvider } from '@/features/totp-login'
+import { AccountSessionsApiProvider, type IAccountSessionsApi } from '@/entities/account-session'
+import { type ITotpSetupApi, TotpSetupApiProvider } from '@/features/totp-setup'
 import { type IVerifyEmailApi, VerifyEmailApiProvider } from '@/features/verify-email'
 import { type IStartDirectApi, StartDirectApiProvider } from '@/features/start-direct-conversation'
 import { type IRemoveMemberApi, RemoveMemberApiProvider } from '@/features/remove-group-member'
@@ -66,12 +71,17 @@ export interface Apis {
   readonly register: IRegisterApi
   readonly oauthRegistration: IOAuthRegistrationApi
   readonly verifyEmail: IVerifyEmailApi
+  readonly totpLogin: ITotpLoginApi
+  readonly totpSetup: ITotpSetupApi
+  readonly accountSessions: IAccountSessionsApi
   readonly passwordReset: IPasswordResetApi
   readonly logout: ILogoutApi
   readonly loginMethods: ILoginMethodsApi
   readonly reauth: IReauthApi
   readonly profile: IProfileApi
   readonly passwordChange: IPasswordChangeApi
+  readonly linkIdentity: ILinkIdentityApi
+  readonly deleteAccount: IDeleteAccountApi
   readonly emailChange: IEmailChangeApi
   readonly friends: IFriendsApi
   readonly sendFriendRequest: ISendFriendRequestApi
@@ -127,6 +137,11 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
       </OAuthRegistrationApiProvider>
     ),
     (inner) => <VerifyEmailApiProvider api={apis.verifyEmail}>{inner}</VerifyEmailApiProvider>,
+    (inner) => <TotpLoginApiProvider api={apis.totpLogin}>{inner}</TotpLoginApiProvider>,
+    (inner) => <TotpSetupApiProvider api={apis.totpSetup}>{inner}</TotpSetupApiProvider>,
+    (inner) => (
+      <AccountSessionsApiProvider api={apis.accountSessions}>{inner}</AccountSessionsApiProvider>
+    ),
     (inner) => (
       <PasswordResetApiProvider api={apis.passwordReset}>{inner}</PasswordResetApiProvider>
     ),
@@ -136,6 +151,10 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     (inner) => <ProfileApiProvider api={apis.profile}>{inner}</ProfileApiProvider>,
     (inner) => (
       <PasswordChangeApiProvider api={apis.passwordChange}>{inner}</PasswordChangeApiProvider>
+    ),
+    (inner) => <LinkIdentityApiProvider api={apis.linkIdentity}>{inner}</LinkIdentityApiProvider>,
+    (inner) => (
+      <DeleteAccountApiProvider api={apis.deleteAccount}>{inner}</DeleteAccountApiProvider>
     ),
     (inner) => <EmailChangeApiProvider api={apis.emailChange}>{inner}</EmailChangeApiProvider>,
     (inner) => <FriendsApiProvider api={apis.friends}>{inner}</FriendsApiProvider>,

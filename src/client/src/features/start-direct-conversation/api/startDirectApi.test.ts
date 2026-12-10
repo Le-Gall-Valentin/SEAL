@@ -18,8 +18,14 @@ const DIRECT = {
   type: 'DIRECT',
   name: null,
   members: [
-    { userId: ME, username: 'moi', displayName: 'Moi', role: 'MEMBER' },
-    { userId: FRIEND, username: 'camille.t', displayName: 'Camille', role: 'MEMBER' },
+    { userId: ME, username: 'moi', displayName: 'Moi', role: 'MEMBER', deleted: false },
+    {
+      userId: FRIEND,
+      username: 'camille.t',
+      displayName: 'Camille',
+      role: 'MEMBER',
+      deleted: false,
+    },
   ],
   createdAt: '2026-11-24T20:10:25Z',
   lastServerSeq: 0,

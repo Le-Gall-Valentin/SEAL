@@ -1,6 +1,7 @@
 package fr.vlegall.seal.authentication.infrastructure.web;
 
 import fr.vlegall.seal.authentication.application.port.in.LogoutUseCase;
+import fr.vlegall.seal.authentication.application.port.in.SessionLineagesUseCase;
 import fr.vlegall.seal.authentication.infrastructure.web.dto.LoginRequest;
 import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
@@ -10,12 +11,14 @@ import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimitToken;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionLineage;
 import fr.vlegall.seal.security.web.ClientAddress;
 import fr.vlegall.seal.security.web.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -39,16 +42,19 @@ public class SessionController {
     private final LogoutUseCase logout;
     private final RateLimiter limiter;
     private final SessionEstablisher sessions;
+    private final SessionLineagesUseCase lineages;
 
     public SessionController(
             AuthenticationManager authentication,
             LogoutUseCase logout,
             RateLimiter limiter,
-            SessionEstablisher sessions) {
+            SessionEstablisher sessions,
+            SessionLineagesUseCase lineages) {
         this.authentication = authentication;
         this.logout = logout;
         this.limiter = limiter;
         this.sessions = sessions;
+        this.lineages = lineages;
     }
 
     /**
@@ -80,12 +86,19 @@ public class SessionController {
 
     /**
      * AUTH-53 : la session est invalidée en base, ses cookies expirés, puis le geste est journalisé : un journal
-     * indisponible ne laisse pas la session ouverte.
+     * indisponible ne laisse pas la session ouverte. AUTH-54, ADR 0055 : sa lignée est inscrite d'abord, contre une
+     * migration en cours qui la réécrirait (ADR 0045).
      */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@CurrentUser UserId user, HttpServletRequest request, HttpServletResponse response) {
-        sessions.close(request, response);
+        try {
+            SessionLineage.of(request.getSession(false))
+                    .ifPresent(lineage -> lineages.revoke(user, Set.of(lineage.id())));
+        } finally {
+            // ADR 0055 (décision 14) : une lignée qui ne s'inscrit pas ne laisse pas la session ouverte (échec fermé).
+            sessions.close(request, response);
+        }
         logout.logout(user);
     }
 }

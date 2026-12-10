@@ -44,7 +44,9 @@ class InitialPasswordHandlerTest {
         }
     };
     private final InitialPasswordHandler handler = new InitialPasswordHandler(
-            new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher), hasher, credentials);
+            new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher, password -> false),
+            hasher,
+            credentials);
 
     @Test
     @DisplayName("AUTH-13 : un mot de passe accepté est haché, normalisé en NFKC, sans rien écrire")

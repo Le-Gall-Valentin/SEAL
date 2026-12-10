@@ -1,5 +1,6 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.port.out.SessionRevocationPort;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.session.SessionRevocation;
@@ -21,7 +22,7 @@ public class SessionRevocationAdapter implements SessionRevocationPort {
     }
 
     @Override
-    public void revokeOthers(UserId user, String keptSession) {
-        revocation.revokeOthers(user, keptSession);
+    public void revokeOthers(UserId user, KeptSession kept) {
+        revocation.revokeOthers(user, kept.id(), kept.lineage());
     }
 }

@@ -44,4 +44,10 @@ public interface CredentialRepository {
      * @return faux si le compte n'a pas de mot de passe : rien n'est verrouillé
      */
     boolean lock(UserId user);
+
+    /** ACC-04, ADR 0055 : enregistre un premier mot de passe ; sa version, ou vide si le compte en a déjà un. */
+    OptionalLong defineIfAbsent(UserId user, String passwordHash);
+
+    /** ACC-07 : efface le mot de passe du compte. */
+    void forget(UserId user);
 }

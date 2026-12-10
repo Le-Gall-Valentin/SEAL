@@ -63,6 +63,7 @@ const member = (
   username,
   displayName,
   role,
+  deleted: false,
 })
 const SKI: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000001',
@@ -308,6 +309,25 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .element(screen.getByRole('alert'))
       .toHaveTextContent('Cette conversation n’est plus disponible.')
     await expect.poll(() => screen.router.state.location.search).toBe('')
+  })
+
+  it('ACC-07, ADR 0055 (décision 14) : la directe d’un compte supprimé prend le même état, sans composeur', async () => {
+    const orphan: Conversation = {
+      ...SKI,
+      type: 'DIRECT',
+      name: null,
+      members: [
+        member(ME, 'moi', 'Moi'),
+        { userId: 'u2', username: '', displayName: '', role: 'MEMBER', deleted: true },
+      ],
+    }
+    const screen = await renderAt(`/?conversation=${SKI.id}`, 1440, () => Promise.resolve(orphan))
+
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('Cette conversation n’est plus disponible.')
+    await expect.poll(() => screen.router.state.location.search).toBe('')
+    expect(screen.getByRole('textbox', { name: /Écrire à/ }).elements()).toHaveLength(0)
   })
 
   it('CNV-06, A10 : sur téléphone, un autre échec propose « Réessayer » et « Retour »', async () => {

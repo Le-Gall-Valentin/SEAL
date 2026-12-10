@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import { confirmRecoveryKey, mailMatch, registerAccount } from './support/account'
+import { totpCode, totpStep } from './support/totp'
 
 // Écran Paramètres contre SEAL lancé par docker compose (ACC-01 à ACC-03, ADR 0035). La ré-authentification exige
 // qu'un facteur ait plus de 10 minutes : elle est éprouvée par les tests du client et du serveur, pas ici.
@@ -444,10 +445,7 @@ async function phoneOnNewDevice(browser: Browser, baseURL: string | undefined): 
 }
 
 async function login(page: Page) {
-  await page.goto('/connexion')
-  await page.getByLabel('Identifiant ou courriel').fill(`${PHONE_USERNAME}@exemple.ca`)
-  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
-  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await submitCredentials(page)
   await expect(page.getByRole('heading', { name: 'Restaurer vos clés' })).toBeVisible()
 }
 
@@ -597,7 +595,8 @@ test('KEY-34, KEY-51, KEY-52 : Essai réinitialise son identité ; chez Léa, l�
       .getByRole('alertdialog', { name: 'Réinitialiser votre identité ?' })
       .getByRole('button', { name: 'Réinitialiser', exact: true })
       .click()
-    await confirmRecoveryKey(device)
+    // Les parcours suivants restaurent Essai avec cette nouvelle clé.
+    phoneRecoveryKey = await confirmRecoveryKey(device)
     await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
     const shown = await ownBlocks(device)
 
@@ -633,4 +632,165 @@ test('KEY-34, KEY-51, KEY-52 : Essai réinitialise son identité ; chez Léa, l�
   } finally {
     await device.context().close()
   }
+})
+
+/** Essai sur un appareil neuf, clés restaurées : l'appareil des trois derniers parcours. */
+let essai: Page
+
+/** Identifiant et mot de passe d'Essai, puis « Se connecter » ; l'écran suivant dépend du compte. */
+async function submitCredentials(page: Page) {
+  await page.goto('/connexion')
+  await page.getByLabel('Identifiant ou courriel').fill(`${PHONE_USERNAME}@exemple.ca`)
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+}
+
+async function logout(page: Page) {
+  await page.goto('/parametres')
+  await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+}
+
+test('AUTH-54 : Essai voit ses sessions et déconnecte les autres ; l’autre appareil revient à la connexion', async ({
+  browser,
+}, testInfo) => {
+  essai = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
+  await restore(essai, phoneRecoveryKey)
+  await expect(essai.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+  const other = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
+  try {
+    await restore(other, phoneRecoveryKey)
+    await expect(other.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+
+    await essai.goto('/parametres?section=securite')
+    const sessions = essai.getByRole('region', { name: 'Sessions actives' })
+    await expect(sessions.getByRole('listitem').nth(1)).toBeVisible()
+    await sessions.getByRole('button', { name: 'Déconnecter les autres sessions' }).click()
+    await expect(sessions.getByRole('listitem')).toHaveCount(1)
+
+    // AUTH-54 : la session révoquée est refusée à sa prochaine requête.
+    await other.reload()
+    await expect(other.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+  } finally {
+    await other.context().close()
+  }
+})
+
+test('AUTH-24, AUTH-40, AUTH-43 : Essai active le TOTP, puis se reconnecte avec le code, puis avec un code de secours', async () => {
+  await essai.goto('/parametres?section=securite')
+  await essai
+    .getByRole('region', { name: 'Double authentification (TOTP)' })
+    .getByRole('button', { name: 'Activer' })
+    .click()
+  const setup = essai.getByRole('dialog', { name: 'Activer la double authentification' })
+  const label = await setup.getByLabel(/^Clé de configuration /u).getAttribute('aria-label')
+  const secret = (label ?? '').replace('Clé de configuration ', '').replaceAll(' ', '')
+  expect(secret).toMatch(/^[A-Z2-7]{32}$/u)
+  const step = totpStep()
+  await setup.getByLabel('Chiffre 1 sur 6', { exact: true }).fill(totpCode(secret, step))
+  await setup.getByRole('button', { name: 'Vérifier et activer' }).click()
+  const codes = essai.getByRole('dialog', { name: 'Codes de secours' })
+  await expect(codes.getByText('Double authentification activée.')).toBeVisible()
+  const recovery = (await codes.getByRole('listitem').allTextContents()).map((text) =>
+    text.slice(2).trim(),
+  )
+  expect(recovery).toHaveLength(10)
+  expect(recovery[0]).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/u)
+  await codes.getByRole('button', { name: 'J’ai enregistré mes codes' }).click()
+
+  // AUTH-24 : après le mot de passe, Verification-2FA ; le pas suivant, jamais celui de l'activation (AUTH-42).
+  await logout(essai)
+  await submitCredentials(essai)
+  await expect(
+    essai.getByRole('heading', { level: 1, name: 'Double authentification' }),
+  ).toBeVisible()
+  await essai
+    .getByLabel('Code d’authentification — 1/6', { exact: true })
+    .fill(totpCode(secret, step + 1))
+  await essai.getByRole('button', { name: 'Vérifier' }).click()
+  await expect(essai.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+
+  // AUTH-43 : un code de secours remplace l'application.
+  await logout(essai)
+  await submitCredentials(essai)
+  await essai.getByRole('button', { name: 'Utiliser un code de secours' }).click()
+  await essai.getByLabel('Code de secours', { exact: true }).fill(recovery[0] ?? '')
+  await essai.getByRole('button', { name: 'Vérifier' }).click()
+  await expect(essai.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
+})
+
+test('ACC-07, ADR 0055 (décision 10) : Essai, membre d’un groupe, supprime son compte ; Léa ne le voit plus', async () => {
+  // Le « Membre fantôme » (GRP-13) a remis Essai en base dans « Raquette au fjord », sans opération signée : son
+  // départ signé y est impossible, le journal ne le comptant pas, et le serveur refuserait la suppression (409). Le
+  // serveur honnête est d'abord rétabli, comme avant l'attaque simulée.
+  sql(
+    `UPDATE conversation_members SET left_at = now(), left_seq = joined_seq
+       WHERE left_at IS NULL AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}')
+         AND conversation_id IN (SELECT id FROM conversations WHERE type = 'GROUP');
+     UPDATE membership_periods SET left_seq = joined_seq
+       WHERE left_seq IS NULL AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}')
+         AND conversation_id IN (SELECT id FROM conversations WHERE type = 'GROUP');`,
+  )
+
+  // Léa crée un groupe avec Essai : la suppression devra d'abord le quitter, par un LEAVE signé.
+  await desktop.goto('/')
+  await desktop.getByRole('button', { name: 'Nouvelle conversation' }).first().click()
+  const dialog = desktop.getByRole('dialog', { name: 'Nouvelle conversation' })
+  await dialog.getByRole('radio', { name: 'Groupe' }).click()
+  await dialog.getByLabel('Nom du groupe').fill('Groupe d’adieu')
+  await dialog.getByRole('combobox', { name: 'Membres' }).fill('essai')
+  await dialog.getByRole('option', { name: /Essai Téléphone/u }).click()
+  await dialog.getByRole('button', { name: 'Créer le groupe (2)' }).click()
+  await expect(desktop.getByRole('heading', { level: 2, name: 'Groupe d’adieu' })).toBeVisible()
+
+  await essai.goto('/parametres?section=zone-dangereuse')
+  await essai.getByRole('button', { name: 'Supprimer le compte…' }).click()
+  const confirm = essai.getByRole('alertdialog', {
+    name: 'Supprimer définitivement votre compte ?',
+  })
+  const submit = confirm.getByRole('button', { name: 'Supprimer définitivement' })
+  await confirm.getByLabel(/^Pour confirmer, saisissez votre identifiant/u).fill(PHONE_USERNAME)
+  await confirm.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
+  await submit.click()
+  await expect(essai).toHaveURL(/\/connexion$/u)
+  // ACC-07, KEY-42 : rien des clés ne reste sur l'appareil ; la base est supprimée, ou rouverte vide.
+  const leftovers = await essai.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((database) => database.name)
+    if (!names.includes('seal')) {
+      return 0
+    }
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('seal')
+      request.onsuccess = () => {
+        resolve(request.result)
+      }
+      request.onerror = () => {
+        reject(request.error ?? new Error('ouverture impossible'))
+      }
+    })
+    let count = 0
+    for (const store of Array.from(database.objectStoreNames)) {
+      count += await new Promise<number>((resolve, reject) => {
+        const request = database.transaction(store).objectStore(store).count()
+        request.onsuccess = () => {
+          resolve(request.result)
+        }
+        request.onerror = () => {
+          reject(request.error ?? new Error('lecture impossible'))
+        }
+      })
+    }
+    database.close()
+    return count
+  })
+  expect(leftovers).toBe(0)
+  await essai.context().close()
+
+  // Le groupe reste à Léa seule ; la directe avec Essai quitte sa liste (ADR 0055, décision 10).
+  await desktop.goto('/')
+  await expect(desktop.getByRole('link', { name: /Groupe d’adieu/u })).toBeVisible()
+  await expect(desktop.getByRole('link', { name: /Essai Téléphone/u })).toHaveCount(0)
+  await desktop.getByRole('link', { name: /Groupe d’adieu/u }).click()
+  const info = desktop.getByRole('complementary', { name: 'Infos du groupe' })
+  await expect(info.getByText('Essai Téléphone')).toHaveCount(0)
 })

@@ -37,4 +37,7 @@ public interface EmailCodeRepository {
     void countFailedAttempt(UUID code);
 
     void consume(UUID code, Instant now);
+
+    /** ACC-07 : efface les codes du compte. */
+    void forgetAll(UserId user);
 }

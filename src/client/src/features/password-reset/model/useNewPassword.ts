@@ -8,6 +8,7 @@ import {
   passwordStrength,
   rulesAfterRefusal,
   usePasswordBlocklist,
+  stillCompromised,
 } from '@/entities/password'
 import { ROUTES } from '@/shared/config'
 import { isFormFailure, useClock, useRetryAfterLock, useSubmitGuard } from '@/shared/lib'
@@ -32,6 +33,8 @@ export function useNewPassword(token: string | null, linkId: number) {
   const [confirm, setConfirm] = useState('')
   const [confirmTouched, setConfirmTouched] = useState(false)
   const [refusedPassword, setRefusedPassword] = useState<string | null>(null)
+  // AUTH-12 : le mot de passe refusé comme divulgué ; le même ne repart pas.
+  const [compromisedPassword, setCompromisedPassword] = useState<string | null>(null)
   const [linkDead, setLinkDead] = useState(false)
   const guard = useSubmitGuard()
 
@@ -63,6 +66,8 @@ export function useNewPassword(token: string | null, linkId: number) {
         setLinkDead(true)
       } else if (failure.kind === 'password') {
         setRefusedPassword(submitted)
+      } else if (failure.kind === 'compromised') {
+        setCompromisedPassword(submitted)
       }
     },
   })
@@ -77,8 +82,10 @@ export function useNewPassword(token: string | null, linkId: number) {
   const rules = rulesAfterRefusal(evaluated, refusedPassword, password)
   const failure = mutation.error === null ? null : resetFailureOf(mutation.error)
   const mismatch = confirmMismatch({ password, confirm, confirmTouched })
+  const compromised = stillCompromised(compromisedPassword, password)
   const canSubmit =
     account !== undefined &&
+    !compromised &&
     canSubmitPassword(rules) &&
     confirm === password &&
     !locked &&
@@ -106,6 +113,7 @@ export function useNewPassword(token: string | null, linkId: number) {
     rules,
     strength: passwordStrength(password, rules),
     confirmMismatch: mismatch,
+    compromised,
     alert: failure !== null && isFormFailure(failure) ? failure : null,
     canSubmit,
     submit: () => {

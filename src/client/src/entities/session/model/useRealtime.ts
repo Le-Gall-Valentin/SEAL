@@ -3,7 +3,8 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { RealtimeEvent } from '../api/IRealtimeApi'
 import { useRealtimeApi } from './realtimePort'
 import { useSessionApi } from './sessionApiPort'
-import { endSession, SESSION_QUERY_KEY } from './useCurrentAccount'
+import { isMfaRequired } from '@/shared/lib'
+import { endSession, forgetAccountData, SESSION_QUERY_KEY } from './useCurrentAccount'
 
 interface RealtimeHandlers {
   readonly onEvent: (event: RealtimeEvent) => void
@@ -36,21 +37,37 @@ export function useRealtime(handlers: RealtimeHandlers): RealtimeStatus {
   const [status, setStatus] = useState<RealtimeStatus>('live')
   // ADR 0044 (décision 2), AUTH-53 : /me relu ; une session finie pendant la coupure (null) est terminée, et les
   // données lues sous le compte oubliées. Une erreur réseau laisse la session : la reconnexion continue.
+  const readSession = () =>
+    client.query({
+      queryKey: SESSION_QUERY_KEY,
+      queryFn: ({ signal }) => sessionApi.me(signal),
+      staleTime: 0,
+    })
   const unreachable = useEffectEvent(() => {
-    client
-      .query({
-        queryKey: SESSION_QUERY_KEY,
-        queryFn: ({ signal }) => sessionApi.me(signal),
-        staleTime: 0,
-      })
-      .then(
-        (account) => {
-          if (account === null) {
-            endSession(client)
-          }
-        },
-        () => undefined,
-      )
+    readSession().then(
+      (account) => {
+        if (account === null) {
+          endSession(client)
+        }
+      },
+      () => undefined,
+    )
+  })
+  // AUTH-53 : la session est finie côté serveur ; ce qui a été lu sous le compte est oublié tout de suite. AUTH-24,
+  // ADR 0055 (décision 13) : si /me répond MFA_REQUIRED (TOTP activé depuis une autre session), la garde mène à
+  // Verification-2FA ; toute autre réponse termine la session (échec fermé).
+  const ended = useEffectEvent(() => {
+    forgetAccountData(client)
+    readSession().then(
+      () => {
+        endSession(client)
+      },
+      (error: unknown) => {
+        if (!isMfaRequired(error)) {
+          endSession(client)
+        }
+      },
+    )
   })
   useEffect(
     () =>
@@ -63,7 +80,7 @@ export function useRealtime(handlers: RealtimeHandlers): RealtimeStatus {
         },
         onEnd: (reason) => {
           if (reason === 'session') {
-            endSession(client)
+            ended()
           } else {
             // ADR 0048 décision 13 : refusée trois fois, la connexion ne se rouvrira pas ; « Reconnexion… » s'efface.
             setStatus('live')

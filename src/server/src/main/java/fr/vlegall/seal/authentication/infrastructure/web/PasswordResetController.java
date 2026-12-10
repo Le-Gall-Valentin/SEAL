@@ -77,7 +77,10 @@ public class PasswordResetController {
                 .orElseThrow(() -> new SealException(ErrorCode.CODE_EXPIRED));
     }
 
-    /** ADR 0022, point 6 : 204 sans session ; 422 {@code CODE_EXPIRED} ou {@code PASSWORD_TOO_WEAK}. */
+    /**
+     * ADR 0022, point 6 : 204 sans session ; 422 {@code CODE_EXPIRED}, {@code PASSWORD_TOO_WEAK} ou
+     * {@code PASSWORD_COMPROMISED} (AUTH-12).
+     */
     @PostMapping("/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirm(@Valid @RequestBody PasswordResetConfirmRequest body) {
@@ -85,6 +88,8 @@ public class PasswordResetController {
             case ResetOutcome.Done done -> {}
             case ResetOutcome.InvalidToken invalid -> throw new SealException(ErrorCode.CODE_EXPIRED);
             case ResetOutcome.WeakPassword weak -> throw new SealException(ErrorCode.PASSWORD_TOO_WEAK);
+            case ResetOutcome.CompromisedPassword compromised ->
+                throw new SealException(ErrorCode.PASSWORD_COMPROMISED);
         }
     }
 }

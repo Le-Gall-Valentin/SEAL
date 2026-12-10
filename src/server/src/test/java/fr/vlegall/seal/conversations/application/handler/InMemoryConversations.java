@@ -339,6 +339,11 @@ final class InMemoryConversations {
             public Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids) {
                 return Map.of();
             }
+
+            @Override
+            public boolean activeInGroup(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
     }
 
@@ -359,8 +364,20 @@ final class InMemoryConversations {
     }
 
     MemberDirectoryPort directory() {
-        return users ->
-                users.stream().map(profiles::get).filter(Objects::nonNull).toList();
+        return new MemberDirectoryPort() {
+            @Override
+            public List<MemberProfile> activeProfiles(Collection<UserId> users) {
+                return users.stream()
+                        .map(profiles::get)
+                        .filter(Objects::nonNull)
+                        .toList();
+            }
+
+            @Override
+            public Set<UserId> closedAmong(Collection<UserId> users) {
+                return Set.of();
+            }
+        };
     }
 
     ConversationActivityPort activity() {

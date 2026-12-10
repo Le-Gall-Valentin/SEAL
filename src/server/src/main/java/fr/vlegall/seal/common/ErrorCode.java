@@ -10,6 +10,8 @@ public enum ErrorCode {
     FORBIDDEN(403),
     /** AUTH-55, ADR 0034 : l'action exige un facteur obtenu il y a moins de 10 minutes (mode sudo). */
     REAUTH_REQUIRED(403),
+    /** AUTH-24, ADR 0055 : la session attend encore le second facteur TOTP ({@code POST /auth/login/totp}). */
+    MFA_REQUIRED(403),
     NOT_FOUND(404),
     RATE_LIMITED(429),
     INTERNAL_ERROR(500),
@@ -24,6 +26,8 @@ public enum ErrorCode {
     USERNAME_RESERVED(422),
     /** AUTH-11 : mot de passe refusé par l'une des règles, longueur maximale comprise. */
     PASSWORD_TOO_WEAK(422),
+    /** AUTH-12, ADR 0055 : mot de passe trouvé dans une fuite par Pwned Passwords. */
+    PASSWORD_COMPROMISED(422),
     /** AUTH-14 : code de vérification erroné ; l'essai est compté. */
     INVALID_CODE(422),
     /** AUTH-14 : aucun code vivant (expiré, consommé, remplacé ou épuisé par les 5 essais). */
@@ -35,6 +39,8 @@ public enum ErrorCode {
     OAUTH_EMAIL_IN_USE(409),
     /** AUTH-31 : ce compte du fournisseur est déjà lié à un compte SEAL, ou ce compte SEAL l'est déjà à ce fournisseur. */
     OAUTH_ALREADY_LINKED(409),
+    /** ACC-04, ADR 0055 : délier la dernière méthode de connexion d'un compte sans mot de passe. */
+    LAST_LOGIN_METHOD(409),
     // Cryptographie : statuts fixés par l'ADR 0025, point 5.
     /** Le certificat ou le coffre désigné n'existe pas (KEY-05, KEY-32). */
     KEY_NOT_FOUND(404),

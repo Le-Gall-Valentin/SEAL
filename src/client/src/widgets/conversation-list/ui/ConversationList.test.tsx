@@ -58,6 +58,7 @@ const member = (userId: string, username: string, displayName: string) => ({
   username,
   displayName,
   role: 'MEMBER' as const,
+  deleted: false,
 })
 const SKI: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000001',

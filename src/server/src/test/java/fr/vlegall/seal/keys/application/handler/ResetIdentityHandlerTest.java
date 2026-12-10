@@ -301,6 +301,11 @@ class ResetIdentityHandlerTest {
             recoveryKeysSaved.add(user);
             return true;
         }
+
+        @Override
+        public void forget(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+        }
     }
 
     /** Certificat de USER, numéro de série marqué au premier octet. */
@@ -327,6 +332,11 @@ class ResetIdentityHandlerTest {
         @Override
         public Optional<IdentityCertificate> current(UserId subject) {
             return current;
+        }
+
+        @Override
+        public void retire(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
         }
     }
 

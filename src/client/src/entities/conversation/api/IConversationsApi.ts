@@ -14,6 +14,8 @@ export interface Member {
   readonly username: string
   readonly displayName: string
   readonly role: MemberRole
+  /** ACC-07, ADR 0055 (décision 9) : compte supprimé, gardé dans sa directe ; identifiant et nom vides, jamais rendus. */
+  readonly deleted: boolean
 }
 
 /** CNV-04 : une conversation telle que l'appelant la voit (14.5, ADR 0046). */
@@ -41,11 +43,15 @@ export interface Conversation {
   readonly unreadCount: number
 }
 
-/** ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. */
+/**
+ * ADR 0046 : période d'appartenance d'un membre ; `leftSeq` vaut `null` tant qu'il est membre. `deleted` : compte
+ * supprimé (ADR 0055, décision 14).
+ */
 export interface MembershipPeriod {
   readonly userId: string
   readonly joinedSeq: number
   readonly leftSeq: number | null
+  readonly deleted: boolean
 }
 
 /** Port des lectures de la section 14.5 : la liste page par page, et le détail d'une conversation. */

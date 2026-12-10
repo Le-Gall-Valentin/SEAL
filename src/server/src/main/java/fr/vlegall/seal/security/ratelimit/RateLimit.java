@@ -21,6 +21,11 @@ public enum RateLimit {
      * ACC-01), comme ceux de la connexion. La session connaît le compte : la clé est le compte, pas la saisie.
      */
     PASSWORD_CHECK_FAILURES_PER_USER(5, Duration.ofMinutes(15), RateLimitKind.USER),
+    /**
+     * AUTH-42, 15.2 : 5 essais de code TOTP ou de secours par 5 minutes et par compte, communs à la connexion, au mode
+     * sudo, à l'activation et à la désactivation (ADR 0055, décision 13).
+     */
+    TOTP_ATTEMPTS_PER_USER(5, Duration.ofMinutes(5), RateLimitKind.USER),
     REGISTRATIONS_PER_IP(5, Duration.ofHours(1), RateLimitKind.IP),
     /** AUTH-05. */
     USERNAME_CHECKS_PER_IP(30, Duration.ofMinutes(1), RateLimitKind.IP),
@@ -47,6 +52,11 @@ public enum RateLimit {
      * limite, n'importe qui le ferait grossir sans fin.
      */
     OAUTH_CALLBACKS_PER_IP(20, Duration.ofMinutes(15), RateLimitKind.IP),
+    /**
+     * AUTH-54, 15.2 (ADR 0055, décision 8) : 20 révocations unitaires de session par 15 minutes et par utilisateur ;
+     * chacune inscrit sa lignée, même introuvable : sans limite, un compte ferait grossir la table sans fin.
+     */
+    SESSION_REVOCATIONS_PER_USER(20, Duration.ofMinutes(15), RateLimitKind.USER),
     /** MSG-26, 15.2 : 30 messages par 10 secondes et par utilisateur, toutes connexions confondues. */
     MESSAGES_PER_USER(30, Duration.ofSeconds(10), RateLimitKind.USER),
     /** TRN-13, 15.2 : 30 trames par 10 secondes et par connexion WebSocket. */

@@ -1,5 +1,6 @@
 package fr.vlegall.seal.friends.infrastructure.persistence.adapter;
 
+import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.friends.domain.model.UserPair;
 import fr.vlegall.seal.friends.domain.port.out.BlockRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,5 +24,12 @@ public class BlockRepositoryAdapter implements BlockRepository {
                 .param("high", pair.high().value())
                 .query(Boolean.class)
                 .single();
+    }
+
+    @Override
+    public void forgetAllOf(UserId user) {
+        jdbc.sql("DELETE FROM blocks WHERE blocker_id = :user OR blocked_id = :user")
+                .param("user", user.value())
+                .update();
     }
 }

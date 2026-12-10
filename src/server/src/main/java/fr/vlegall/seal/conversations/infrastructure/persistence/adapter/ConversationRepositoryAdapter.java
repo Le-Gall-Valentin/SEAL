@@ -416,4 +416,14 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     /** Ligne de {@code conversations}, avant la lecture de ses membres. */
     private record Row(
             UUID id, ConversationType type, String name, UUID createdBy, Instant createdAt, long lastServerSeq) {}
+
+    @Override
+    public boolean activeInGroup(UserId user) {
+        return jdbc.sql(
+                        "SELECT EXISTS (SELECT 1 FROM conversation_members m JOIN conversations c"
+                                + " ON c.id = m.conversation_id WHERE m.user_id = :user AND c.type = 'GROUP' AND m.left_at IS NULL)")
+                .param("user", user.value())
+                .query(Boolean.class)
+                .single();
+    }
 }

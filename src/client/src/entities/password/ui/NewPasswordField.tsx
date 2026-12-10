@@ -1,5 +1,7 @@
 import { type ReactNode, useId } from 'react'
+import { useMessages } from '@/shared/i18n'
 import { PasswordField } from '@/shared/ui'
+import { passwordMessages } from '../i18n'
 import { PASSWORD_INPUT_MAX_LENGTH } from '../model/passwordForm'
 import type { PasswordRules } from '../model/passwordPolicy'
 import type { PasswordStrength } from '../model/passwordStrength'
@@ -13,6 +15,8 @@ interface NewPasswordFieldProps {
   readonly rules: PasswordRules
   readonly strength: PasswordStrength
   readonly disabled?: boolean
+  /** AUTH-12 : ce mot de passe a été refusé comme divulgué (PASSWORD_COMPROMISED). */
+  readonly compromised?: boolean
   /** Lignes ajoutées après les règles, propres à l'écran. */
   readonly children?: ReactNode
 }
@@ -28,8 +32,10 @@ export function NewPasswordField({
   rules,
   strength,
   disabled = false,
+  compromised = false,
   children,
 }: NewPasswordFieldProps) {
+  const t = useMessages(passwordMessages)
   const strengthId = useId()
   return (
     <>
@@ -41,6 +47,7 @@ export function NewPasswordField({
         onChange={onChange}
         describedBy={strengthId}
         disabled={disabled}
+        error={compromised ? t('compromised') : null}
       />
       <div id={strengthId} className="flex flex-col gap-2">
         <StrengthMeter strength={strength} />

@@ -20,6 +20,9 @@ const ACCOUNT = z.object({
       resendsRemaining: z.number().int().min(0).max(100),
     })
     .nullable(),
+  totpEnabled: z.boolean(),
+  // AUTH-43 : dix codes au plus (CDC, section 7.2).
+  recoveryCodesLeft: z.number().int().min(0).max(10),
 })
 
 function toAccount(dto: z.infer<typeof ACCOUNT>): Account {
@@ -39,6 +42,8 @@ function toAccount(dto: z.infer<typeof ACCOUNT>): Account {
                 : new Date(dto.verification.codeExpiresAt),
             resendsRemaining: dto.verification.resendsRemaining,
           },
+    totpEnabled: dto.totpEnabled,
+    recoveryCodesLeft: dto.recoveryCodesLeft,
   }
 }
 

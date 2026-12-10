@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 /** AUTH-31, section 5.4 du CDC : identité stable et courriel vérifié, lus strictement chez chaque fournisseur. */
-@DisplayName("AUTH-31 : lecture de l'identité Google et GitHub")
+@DisplayName("AUTH-31, AUTH-34 : lecture de l'identité Google, GitHub et Microsoft")
 class ExternalIdentitiesTest {
 
     private static final List<SimpleGrantedAuthority> AUTHORITIES = List.of(new SimpleGrantedAuthority("OIDC_USER"));
@@ -156,10 +156,57 @@ class ExternalIdentitiesTest {
                 .isEqualTo("octocat");
     }
 
+    private static Map<String, Object> microsoftClaims() {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", "AAAAAAAAAAAAAAAAAAAAAIkzqFVrSaSaFHy782bbtaQ");
+        claims.put("tid", "9188040d-6c67-4c5b-b112-36a304b66dad");
+        claims.put("oid", "00000000-0000-0000-66f3-3332eca7ea81");
+        claims.put("email", "valentin@outlook.com");
+        claims.put("email_verified", true);
+        claims.put("name", "Valentin Dupont");
+        return claims;
+    }
+
     @Test
-    @DisplayName("AUTH-34 : Microsoft n'est pas encore lu (P1)")
-    void auth34MicrosoftNotYet() {
-        assertThatThrownBy(() -> ExternalIdentities.from(OAuthProvider.MICROSOFT, google(googleClaims())))
+    @DisplayName("AUTH-34, AUTH-31 : Microsoft donne tid:oid ; son courriel n'est jamais tenu pour vérifié")
+    void auth34Microsoft() {
+        ExternalIdentity identity = ExternalIdentities.from(OAuthProvider.MICROSOFT, google(microsoftClaims()));
+
+        assertThat(identity.subject())
+                .isEqualTo("9188040d-6c67-4c5b-b112-36a304b66dad:00000000-0000-0000-66f3-3332eca7ea81");
+        assertThat(identity.email()).isEqualTo("valentin@outlook.com");
+        assertThat(identity.emailVerified()).isFalse();
+        assertThat(identity.displayName()).isEqualTo("Valentin Dupont");
+    }
+
+    @Test
+    @DisplayName(
+            "AUTH-34 : sans courriel, preferred_username sert d'adresse s'il en a la forme ; sans tid ni oid, refus")
+    void auth34MicrosoftClaimsAreRequired() {
+        Map<String, Object> noEmail = microsoftClaims();
+        noEmail.remove("email");
+        noEmail.put("preferred_username", "valentin@contoso.onmicrosoft.com");
+        assertThat(ExternalIdentities.from(OAuthProvider.MICROSOFT, google(noEmail))
+                        .email())
+                .isEqualTo("valentin@contoso.onmicrosoft.com");
+        // ADR 0055 (décision 14) : un preferred_username sans forme d'adresse ne tient pas lieu de courriel.
+        Map<String, Object> notAnAddress = microsoftClaims();
+        notAnAddress.remove("email");
+        notAnAddress.put("preferred_username", "valentin");
+        assertThatThrownBy(() -> ExternalIdentities.from(OAuthProvider.MICROSOFT, google(notAnAddress)))
                 .isInstanceOf(OAuth2AuthenticationException.class);
+
+        for (String claim : List.of("tid", "oid")) {
+            Map<String, Object> missing = microsoftClaims();
+            missing.remove(claim);
+            assertThatThrownBy(() -> ExternalIdentities.from(OAuthProvider.MICROSOFT, google(missing)))
+                    .as(claim)
+                    .isInstanceOf(OAuth2AuthenticationException.class);
+            Map<String, Object> malformed = microsoftClaims();
+            malformed.put(claim, "pas-un-uuid:avec-deux-points");
+            assertThatThrownBy(() -> ExternalIdentities.from(OAuthProvider.MICROSOFT, google(malformed)))
+                    .as(claim)
+                    .isInstanceOf(OAuth2AuthenticationException.class);
+        }
     }
 }

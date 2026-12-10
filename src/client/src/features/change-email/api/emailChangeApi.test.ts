@@ -32,6 +32,8 @@ describe('features/change-email : adaptateur', () => {
       email: 'neuve@exemple.ca',
       status: 'ACTIVE',
       verification: null,
+      totpEnabled: false,
+      recoveryCodesLeft: 0,
     })
 
     await emailChangeApi.request('neuve@exemple.ca')

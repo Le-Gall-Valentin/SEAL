@@ -2,8 +2,8 @@ import { Link } from 'react-router'
 import {
   type Conversation,
   ConversationAvatar,
-  memberFirstName,
-  titleOf,
+  useConversationTitle,
+  useSenderName,
 } from '@/entities/conversation'
 import {
   listTime,
@@ -36,6 +36,7 @@ export function ConversationRow({
   readonly preview: MessageView | undefined
   readonly now: number
 }) {
+  const titleOf = useConversationTitle()
   const unread = conversation.unreadCount > 0
   const at = conversation.lastEnvelope?.serverReceivedAt
   // GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis à son ouverture le dit à la place de l'aperçu.
@@ -123,7 +124,8 @@ function PreviewLine({
 }) {
   const t = useMessages(conversationListMessages)
   const group = conversation.type === 'GROUP'
-  const preview = previewOf(view, me, group, (userId) => memberFirstName(conversation, userId))
+  const senderName = useSenderName()
+  const preview = previewOf(view, me, group, (userId) => senderName(conversation, userId))
   const base =
     'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
   if (preview.kind === 'state') {

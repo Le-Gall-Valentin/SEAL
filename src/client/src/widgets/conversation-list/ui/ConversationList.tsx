@@ -2,7 +2,7 @@ import { type Ref, useMemo, useRef, useState } from 'react'
 import {
   type Conversation,
   matchConversation,
-  titleOf,
+  hasTitle,
   useConversations,
 } from '@/entities/conversation'
 import { useConversationPreviews } from '@/entities/message'
@@ -54,7 +54,7 @@ export function ConversationList({
   // Mémorisée : la recherche et l'heure ne relancent pas les aperçus.
   const data = conversations.data
   const loaded = useMemo(
-    () => data?.filter((conversation) => titleOf(conversation, me) !== undefined),
+    () => data?.filter((conversation) => hasTitle(conversation, me)),
     [data, me],
   )
   const shown = loaded?.filter((conversation) => matchConversation(conversation, me, query))

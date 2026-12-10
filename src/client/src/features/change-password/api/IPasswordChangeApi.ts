@@ -1,6 +1,7 @@
 /** Demande de POST /api/v1/account/password (ACC-01, ADR 0034). */
 export interface PasswordChange {
-  readonly currentPassword: string
+  /** null : un compte sans mot de passe en définit un, en mode sudo (ACC-04, ADR 0055, décision 12). */
+  readonly currentPassword: string | null
   readonly newPassword: string
   /** « Déconnecter mes autres sessions », cochée par défaut. */
   readonly signOutOtherSessions: boolean

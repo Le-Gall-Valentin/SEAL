@@ -16,6 +16,8 @@ export { ConversationsApiProvider } from './model/conversationsPort'
 export { ReadPointerApiProvider } from './model/readPointerPort'
 export { type ReadTarget, useReadPointer } from './model/useReadPointer'
 export { useConversationReader } from './model/useConversationReader'
+export { useConversationTitle } from './model/useConversationTitle'
+export { useSenderName } from './model/useSenderName'
 export { conversationFailureOf } from './model/conversationFailure'
 export type { ConversationFailure } from './model/conversationFailure'
 export {
@@ -25,14 +27,18 @@ export {
   canRename,
   counterpartOf,
   firstNameOf,
+  hasNoCounterpart,
   isAdmin,
+  isDeletedAccount,
   isGroupNameValid,
   matchConversation,
   memberFirstName,
   memberOf,
   otherFirstNames,
   seatsLeft,
+  senderFirstName,
   sortConversations,
+  hasTitle,
   titleOf,
 } from './model/conversations'
 export {

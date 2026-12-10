@@ -23,4 +23,7 @@ public interface PasswordResetTokenRepository {
 
     /** Invalide tous les liens encore valables du compte (ADR 0022, point 4). */
     void consumeAll(UserId user, Instant now);
+
+    /** ACC-07 : efface tous les liens de réinitialisation du compte. */
+    void forgetAll(UserId user);
 }

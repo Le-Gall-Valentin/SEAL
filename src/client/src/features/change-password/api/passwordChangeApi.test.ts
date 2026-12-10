@@ -34,4 +34,17 @@ describe('features/change-password : adaptateur', () => {
       'reloadCsrf',
     ])
   })
+
+  it('ACC-04, ADR 0055 : une définition n’envoie que le nouveau mot de passe', async () => {
+    await passwordChangeApi.changePassword({
+      currentPassword: null,
+      newPassword: 'raquette-sous-la-neige',
+      signOutOtherSessions: true,
+    })
+
+    expect(calls).toEqual([
+      'POST /api/v1/account/password {"newPassword":"raquette-sous-la-neige"}',
+      'reloadCsrf',
+    ])
+  })
 })

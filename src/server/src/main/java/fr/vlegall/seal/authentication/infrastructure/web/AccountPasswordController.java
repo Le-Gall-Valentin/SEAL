@@ -1,12 +1,16 @@
 package fr.vlegall.seal.authentication.infrastructure.web;
 
 import fr.vlegall.seal.authentication.application.port.in.ChangePasswordUseCase;
+import fr.vlegall.seal.authentication.application.port.in.DefinePasswordUseCase;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.PasswordChangeOutcome;
+import fr.vlegall.seal.authentication.domain.model.PasswordDefinition;
 import fr.vlegall.seal.authentication.infrastructure.web.dto.ChangePasswordRequest;
 import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionLineage;
 import fr.vlegall.seal.security.web.ClientAddress;
 import fr.vlegall.seal.security.web.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,12 +34,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountPasswordController {
 
     private final ChangePasswordUseCase passwords;
+    private final DefinePasswordUseCase definition;
     private final PasswordCheckLimits limits;
     private final SessionEstablisher sessions;
 
     public AccountPasswordController(
-            ChangePasswordUseCase passwords, PasswordCheckLimits limits, SessionEstablisher sessions) {
+            ChangePasswordUseCase passwords,
+            DefinePasswordUseCase definition,
+            PasswordCheckLimits limits,
+            SessionEstablisher sessions) {
         this.passwords = passwords;
+        this.definition = definition;
         this.limits = limits;
         this.sessions = sessions;
     }
@@ -58,8 +67,23 @@ public class AccountPasswordController {
         if (current == null) {
             throw new SealException(ErrorCode.UNAUTHENTICATED);
         }
+        String currentPassword = body.currentPassword();
+        if (currentPassword == null) {
+            // ADR 0055 (décision 14) : la limite du changement borne les appels à Pwned Passwords ; sans secret
+            // vérifié, aucun essai ne compte comme un échec, seul le jeton des tentatives reste pris.
+            limits.take(user, ip);
+            try {
+                define(user, body.newPassword(), request, response);
+            } finally {
+                limits.succeeded(user, ip);
+            }
+            return;
+        }
         limits.take(user, ip);
-        switch (passwords.change(user, body.currentPassword(), body.newPassword(), body.signOut(), current.getId())) {
+        KeptSession kept = new KeptSession(
+                current.getId(),
+                SessionLineage.of(current).map(SessionLineage::id).orElse(null));
+        switch (passwords.change(user, currentPassword, body.newPassword(), body.signOut(), kept)) {
             case PasswordChangeOutcome.Changed changed -> {
                 // La session est regravée d'abord : si elle échoue, les jetons ne sont pas rendus (échec fermé).
                 sessions.passwordChanged(changed.version(), request, response);
@@ -72,6 +96,26 @@ public class AccountPasswordController {
                 limits.succeeded(user, ip);
                 throw new SealException(ErrorCode.PASSWORD_TOO_WEAK);
             }
+            case PasswordChangeOutcome.CompromisedPassword compromised -> {
+                limits.succeeded(user, ip);
+                throw new SealException(ErrorCode.PASSWORD_COMPROMISED);
+            }
+        }
+    }
+
+    /**
+     * ACC-04, ADR 0055 (décision 12) : sans mot de passe actuel, le compte en définit un, en mode sudo (vérifié par le
+     * handler). 204, la session regravée comme pour un changement ; 400 {@code VALIDATION_FAILED} si le compte a déjà
+     * un mot de passe ({@code currentPassword} manque) ; 422 {@code PASSWORD_TOO_WEAK} ou {@code PASSWORD_COMPROMISED}.
+     */
+    private void define(UserId user, String newPassword, HttpServletRequest request, HttpServletResponse response) {
+        switch (definition.define(user, newPassword)) {
+            case PasswordDefinition.Defined defined -> sessions.passwordChanged(defined.version(), request, response);
+            case PasswordDefinition.AlreadySet set ->
+                throw new SealException(ErrorCode.VALIDATION_FAILED, "currentPassword");
+            case PasswordDefinition.WeakPassword weak -> throw new SealException(ErrorCode.PASSWORD_TOO_WEAK);
+            case PasswordDefinition.CompromisedPassword compromised ->
+                throw new SealException(ErrorCode.PASSWORD_COMPROMISED);
         }
     }
 }

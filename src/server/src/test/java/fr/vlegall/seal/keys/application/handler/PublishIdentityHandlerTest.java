@@ -227,5 +227,10 @@ class PublishIdentityHandlerTest {
         public Optional<IdentityCertificate> current(UserId subject) {
             return Optional.empty();
         }
+
+        @Override
+        public void retire(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+        }
     }
 }

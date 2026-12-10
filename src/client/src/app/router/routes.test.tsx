@@ -23,6 +23,8 @@ const ACTIVE: Account = {
   email: 'valentin@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const PENDING: Account = {
   ...ACTIVE,
@@ -65,14 +67,25 @@ function fakeApis(account: Account | null): Apis {
       complete: never,
     },
     verifyEmail: { verify: never, resend: never, changeEmail: never },
+    totpLogin: { verify: never },
+    totpSetup: { setup: never, enable: never, disable: never, regenerateRecoveryCodes: never },
+    accountSessions: { sessions: never, revoke: never, revokeOthers: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: () => Promise.resolve() },
     loginMethods: {
-      loginMethods: () => Promise.resolve({ passwordSet: true, providers: [] }),
+      loginMethods: () => Promise.resolve({ passwordSet: true, providers: [], identities: [] }),
     },
-    reauth: { reauthenticate: never },
+    reauth: { reauthenticate: never, reauthenticateWithCode: never },
     profile: { changeDisplayName: never },
     passwordChange: { changePassword: never },
+    linkIdentity: { startLink: never, navigate: () => undefined, unlink: never },
+    deleteAccount: {
+      reauthenticate: never,
+      conversations: never,
+      leave: never,
+      deleteAccount: never,
+      leaveApp: () => undefined,
+    },
     emailChange: { request: never, confirm: never },
     friends: {
       friends: () => Promise.resolve({ items: [], next: null }),

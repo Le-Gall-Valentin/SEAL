@@ -53,6 +53,12 @@ public class AuthenticationJournalAdapter
     }
 
     @Override
+    public void oauthUnlinked(UserId user, OAuthProvider provider) {
+        journal.recordInTransaction(new SecurityEvent(
+                SecurityEventType.OAUTH_UNLINKED, user, Map.of("provider", provider.registrationId())));
+    }
+
+    @Override
     public void oauthLoginSucceeded(UserId user, OAuthProvider provider) {
         journal.recordStandalone(new SecurityEvent(
                 SecurityEventType.LOGIN_SUCCEEDED,

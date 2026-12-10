@@ -138,6 +138,7 @@ const member = (userId: string, username: string, displayName: string) => ({
   username,
   displayName,
   role: 'MEMBER' as const,
+  deleted: false,
 })
 const GROUP: Conversation = {
   id: 'g-1',
@@ -392,6 +393,22 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
+  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans identifiant', async () => {
+    const { screen } = await show({
+      ...DIRECT,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: 'u2', username: '', displayName: '', role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    await expect.element(screen.getByRole('heading', { name: 'Compte supprimé' })).toBeVisible()
+    expect(screen.getByText('@', { exact: true }).elements()).toHaveLength(0)
+    await expect
+      .element(screen.getByRole('textbox', { name: /Écrire à .*Compte supprimé.*…/ }))
+      .toBeVisible()
+  })
+
   it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {
     const reload = vi.fn()
     fake.reset(thread({ loading: true }))
@@ -430,6 +447,25 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(log.getByText('Mathis Bouchard').elements()).toHaveLength(1)
     await expect.element(log.getByText('Oui, et AES-256-GCM.')).toBeVisible()
     await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
+  })
+
+  it('ACC-07, ADR 0055 (décision 14) : le message d’un ancien membre supprimé est signé « Compte supprimé »', async () => {
+    fake.reset(
+      thread({
+        messages: [view(1, 'u9', 'Bonjour à tous.'), view(2, 'u8', 'Je pars bientôt.')],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [
+        { userId: 'u9', joinedSeq: 0, leftSeq: 1, deleted: true },
+        { userId: 'u8', joinedSeq: 0, leftSeq: 2, deleted: false },
+      ],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('Bonjour à tous.')).toBeVisible()
+    expect(log.getByText('Compte supprimé', { exact: true }).elements()).toHaveLength(1)
   })
 
   it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {

@@ -18,8 +18,14 @@ const VIEW = {
   type: 'GROUP',
   name: 'Été',
   members: [
-    { userId: ME, username: 'moi', displayName: 'Moi', role: 'ADMIN' },
-    { userId: FRIEND, username: 'camille.t', displayName: 'Camille', role: 'MEMBER' },
+    { userId: ME, username: 'moi', displayName: 'Moi', role: 'ADMIN', deleted: false },
+    {
+      userId: FRIEND,
+      username: 'camille.t',
+      displayName: 'Camille',
+      role: 'MEMBER',
+      deleted: false,
+    },
   ],
   createdAt: '2026-11-24T20:10:25.537696Z',
   lastServerSeq: 0,

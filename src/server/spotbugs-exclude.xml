@@ -114,6 +114,27 @@
         <Class name="fr.vlegall.seal.keys.infrastructure.web.CertificatesController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- /api/v1/account/totp : setup, enable, disable, recovery-codes (session complète ; sudo pour setup, disable et
+         recovery-codes, ADR 0055) : TotpIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.mfa.infrastructure.web.TotpController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+    <!-- POST /api/v1/auth/login/totp (session complète qui attend le TOTP, ADR 0055) : SecondFactorIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.mfa.infrastructure.web.SecondFactorController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+    <!-- /api/v1/account/sessions : liste et révocation par lignée (session complète, ADR 0055) : SessionsIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.authentication.infrastructure.web.SessionsController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+    <!-- DELETE /api/v1/account (session complète, sudo vérifié par le handler, ADR 0055) : DeleteAccountIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.identity.infrastructure.web.AccountDeletionController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- /api/v1/friends (session complète, ADR 0037) : FriendListsIT. -->
     <Match>
         <Class name="fr.vlegall.seal.friends.infrastructure.web.FriendsController"/>
@@ -225,6 +246,28 @@
     <Match>
         <Class name="fr.vlegall.seal.keys.infrastructure.security.KeysJournalAdapter"/>
         <Method name="signatureRejected"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
+      SERVLET_HEADER_USER_AGENT : le User-Agent ne sert qu'à afficher au titulaire du compte le navigateur et le système
+      de ses sessions (AUTH-54, ADR 0055) ; aucune décision de sécurité n'en dépend. Il est réduit à une liste fermée de
+      noms par UserAgentSummary, sans jamais être gardé ni journalisé tel quel. Exclusion limitée à cette méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.security.session.SessionLineage"/>
+        <Method name="start"/>
+        <Bug pattern="SERVLET_HEADER_USER_AGENT"/>
+    </Match>
+
+    <!--
+      CRLF_INJECTION_LOGS : un secret TOTP illisible avec SEAL_DATA_KEY ne journalise que l'UUID du compte, tiré de la
+      session (chiffres hexadécimaux et tirets) ; ni secret ni code (AUTH-41, SEC-21, ADR 0055). Exclusion limitée à cette
+      méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.mfa.infrastructure.crypto.DataKeySecretSealer"/>
+        <Method name="open"/>
         <Bug pattern="CRLF_INJECTION_LOGS"/>
     </Match>
 

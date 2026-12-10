@@ -33,7 +33,7 @@ public class LoginMethodsHandler implements LoginMethodsQuery {
     @Transactional(readOnly = true)
     public LoginMethods of(UserId user) {
         return switch (accounts.state(user)) {
-            case ACTIVE -> new LoginMethods(credentials.hasPassword(user), identities.linkedProviders(user));
+            case ACTIVE -> new LoginMethods(credentials.hasPassword(user), identities.linkedIdentities(user));
             // Compte supprimé ou inconnu : la session ne vaut plus rien, comme pour /me.
             case UNUSABLE -> throw new SealException(ErrorCode.UNAUTHENTICATED);
             case PENDING_EMAIL -> throw new SealException(ErrorCode.FORBIDDEN);

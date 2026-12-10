@@ -23,12 +23,17 @@ export function useCurrentAccount() {
  * gardes de route mènent alors à la connexion.
  */
 export function endSession(client: QueryClient): void {
+  forgetAccountData(client)
+  client.setQueryData(SESSION_QUERY_KEY, null)
+}
+
+/** Oublie tout ce qui a été lu ou envoyé sous le compte, sauf /me (AUTH-53). */
+export function forgetAccountData(client: QueryClient): void {
   // Les mutations gardent leurs variables, mots de passe compris : elles partent aussi.
   client.getMutationCache().clear()
   client.removeQueries({
     predicate: (query) => query.queryHash !== hashKey(SESSION_QUERY_KEY),
   })
-  client.setQueryData(SESSION_QUERY_KEY, null)
 }
 
 /** AUTH-16 : après une connexion ou une vérification, /me est relu ; les gardes de route mènent à l'écran suivant. */

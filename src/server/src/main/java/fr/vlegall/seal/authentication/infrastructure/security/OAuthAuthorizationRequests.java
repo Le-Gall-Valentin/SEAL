@@ -33,6 +33,12 @@ public final class OAuthAuthorizationRequests implements AuthorizationRequestRep
      */
     static final String REAUTHENTICATED_USER = OAuthAuthorizationRequests.class.getName() + ".REAUTHENTICATED_USER";
 
+    /**
+     * ACC-04, ADR 0055 : compte de la session complète qui a demandé une liaison, en attribut de la requête
+     * d'autorisation, puis, au retour accepté, en attribut de la requête HTTP.
+     */
+    static final String LINKING_USER = OAuthAuthorizationRequests.class.getName() + ".LINKING_USER";
+
     /** {@code registrationId} du départ dont le retour arrive, en attribut de requête. */
     static final String STARTED_WITH = OAuthAuthorizationRequests.class.getName() + ".STARTED_WITH";
 
@@ -79,11 +85,18 @@ public final class OAuthAuthorizationRequests implements AuthorizationRequestRep
         String startedWith = stored.getAttribute(OAuth2ParameterNames.REGISTRATION_ID);
         request.setAttribute(STARTED_WITH, startedWith);
         String reauthenticated = stored.getAttribute(REAUTHENTICATED_USER);
-        if (reauthenticated != null) {
-            // ADR 0034 : une ré-authentification ne revient qu'à la session complète du compte qui l'a demandée.
+        String linking = stored.getAttribute(LINKING_USER);
+        if (linking != null) {
+            request.setAttribute(LINKING_USER, linking);
+        } else if (reauthenticated != null) {
             request.setAttribute(REAUTHENTICATED_USER, reauthenticated);
+        }
+        String owner = linking != null ? linking : reauthenticated;
+        if (owner != null) {
+            // ADR 0034, ADR 0055 : une ré-authentification ou une liaison ne revient qu'à la session complète du compte
+            // qui l'a demandée.
             if (!OAuthRequests.fullSessionUser()
-                    .map(user -> user.value().toString().equals(reauthenticated))
+                    .map(user -> user.value().toString().equals(owner))
                     .orElse(false)) {
                 request.setAttribute(REJECTION, "reauth_session_mismatch");
                 return null;

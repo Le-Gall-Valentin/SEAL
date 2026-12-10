@@ -1,14 +1,17 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
+import fr.vlegall.seal.authentication.application.port.in.LinkIdentityUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthLoginUseCase;
 import fr.vlegall.seal.authentication.application.port.in.OAuthReauthenticateUseCase;
 import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
+import fr.vlegall.seal.authentication.domain.model.IdentityLink;
 import fr.vlegall.seal.authentication.domain.model.OAuthLoginOutcome;
 import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.session.FullSessions;
 import fr.vlegall.seal.security.session.SealAuthorities;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.TotpRequirement;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,16 +42,22 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final OAuthReauthenticateUseCase reauthentication;
     private final SessionEstablisher sessions;
     private final PendingOAuthSession pending;
+    private final TotpRequirement totp;
+    private final LinkIdentityUseCase linker;
 
     OAuthLoginSuccessHandler(
             OAuthLoginUseCase login,
             OAuthReauthenticateUseCase reauthentication,
             SessionEstablisher sessions,
-            PendingOAuthSession pending) {
+            PendingOAuthSession pending,
+            TotpRequirement totp,
+            LinkIdentityUseCase linker) {
         this.login = login;
         this.reauthentication = reauthentication;
         this.sessions = sessions;
         this.pending = pending;
+        this.totp = totp;
+        this.linker = linker;
     }
 
     @Override
@@ -57,7 +66,9 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
             throws IOException {
         // L'authentification de Spring ne survit pas à ce gestionnaire, quelle que soit l'issue.
         holder.clearContext();
-        boolean reauthenticating = request.getAttribute(OAuthAuthorizationRequests.REAUTHENTICATED_USER) != null;
+        boolean linking = request.getAttribute(OAuthAuthorizationRequests.LINKING_USER) != null;
+        boolean reauthenticating =
+                linking || request.getAttribute(OAuthAuthorizationRequests.REAUTHENTICATED_USER) != null;
         if (!(authentication instanceof OAuth2AuthenticationToken token)) {
             reject(response, null, reauthenticating);
             return;
@@ -77,6 +88,10 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
             identity = ExternalIdentities.from(provider.get(), user);
         } catch (OAuth2AuthenticationException e) {
             reject(response, provider.get(), reauthenticating);
+            return;
+        }
+        if (linking) {
+            link(request, response, identity);
             return;
         }
         if (reauthenticating) {
@@ -108,19 +123,42 @@ final class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
      * AUTH-55, ADR 0034 (point 2) : la session complète qui a demandé la ré-authentification, relue dans la session
      * puisque Spring a remplacé le contexte de la requête, ne gagne le facteur redaté que pour l'identité déjà liée à
      * son compte. Un refus la laisse telle quelle. Le dépôt des requêtes d'autorisation a déjà vérifié que c'est bien
-     * elle.
+     * elle. AUTH-24, ADR 0055 : une session qui attend le TOTP est refusée, en défense en profondeur du résolveur.
      */
     private void reauthenticate(HttpServletRequest request, HttpServletResponse response, ExternalIdentity identity)
             throws IOException {
         SecurityContext stored = FullSessions.stored(request);
         Optional<UserId> user = FullSessions.user(stored.getAuthentication());
-        if (user.isEmpty() || !reauthentication.reauthenticate(user.get(), identity)) {
+        if (user.isEmpty()
+                || totp.awaitsTotp(stored.getAuthentication())
+                || !reauthentication.reauthenticate(user.get(), identity)) {
             response.sendRedirect(ClientRoutesController.rejectedTo(true));
             return;
         }
         holder.setContext(stored);
         sessions.refreshFactor(SealAuthorities.FACTOR_AUTHORIZATION_CODE, request, response);
         response.sendRedirect(ClientRoutesController.SETTINGS);
+    }
+
+    /**
+     * ACC-04, ADR 0055 : la session complète qui a demandé la liaison, relue dans la session, lie l'identité revenue.
+     * Rien ne change dans la session (aucun renommage) ; une identité déjà liée ailleurs mène à {@code
+     * /parametres?erreur=OAUTH_ALREADY_LINKED} (point de vigilance 5). Une session qui attend le TOTP est refusée.
+     */
+    private void link(HttpServletRequest request, HttpServletResponse response, ExternalIdentity identity)
+            throws IOException {
+        SecurityContext stored = FullSessions.stored(request);
+        Optional<UserId> user = FullSessions.user(stored.getAuthentication());
+        if (user.isEmpty() || totp.awaitsTotp(stored.getAuthentication())) {
+            response.sendRedirect(ClientRoutesController.rejectedTo(true));
+            return;
+        }
+        switch (linker.link(user.get(), identity)) {
+            case IdentityLink.Linked linked -> response.sendRedirect(ClientRoutesController.SETTINGS);
+            case IdentityLink.AlreadyLinked taken ->
+                response.sendRedirect(ClientRoutesController.SETTINGS_OAUTH_ALREADY_LINKED);
+            case IdentityLink.Rejected rejected -> response.sendRedirect(ClientRoutesController.rejectedTo(true));
+        }
     }
 
     private void reject(HttpServletResponse response, @Nullable OAuthProvider provider, boolean reauthenticating)

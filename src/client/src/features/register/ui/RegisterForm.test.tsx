@@ -28,6 +28,8 @@ const PENDING: Account = {
   email: 'valentin.dupont@uqac.ca',
   status: 'PENDING_EMAIL',
   verification: { codeExpiresAt: null, resendsRemaining: 3 },
+  totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 const TAKEN = new Set(['valentin.dupont'])

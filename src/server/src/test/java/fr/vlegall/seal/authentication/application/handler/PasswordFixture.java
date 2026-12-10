@@ -1,6 +1,7 @@
 package fr.vlegall.seal.authentication.application.handler;
 
 import fr.vlegall.seal.authentication.domain.model.AccountContact;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.LiveReset;
 import fr.vlegall.seal.authentication.domain.model.Password;
 import fr.vlegall.seal.authentication.domain.model.ResetToken;
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -144,6 +146,11 @@ final class PasswordFixture {
         public void consumeAll(UserId user, Instant now) {
             rows.replaceAll(row -> row.user().equals(user) && row.isLive(now) ? row.consumed(now) : row);
         }
+
+        @Override
+        public void forgetAll(UserId user) {
+            throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+        }
     };
 
     final PasswordHasher hasher = new PasswordHasher() {
@@ -183,8 +190,8 @@ final class PasswordFixture {
         }
 
         @Override
-        public void revokeOthers(UserId user, String keptSession) {
-            calls.add("révocation-autres:" + user.value() + ":" + keptSession);
+        public void revokeOthers(UserId user, KeptSession kept) {
+            calls.add("révocation-autres:" + user.value() + ":" + kept.id());
         }
     };
 
@@ -223,7 +230,11 @@ final class PasswordFixture {
         };
     }
 
+    /** AUTH-12 : mots de passe que le faux service Pwned Passwords déclare compromis. */
+    final Set<String> leaked = new HashSet<>();
+
     PasswordPreparation preparation() {
-        return new PasswordPreparation(Set.of("correcthorsebatterystaple")::contains, hasher);
+        return new PasswordPreparation(
+                Set.of("correcthorsebatterystaple")::contains, hasher, password -> leaked.contains(password.value()));
     }
 }

@@ -18,4 +18,7 @@ public sealed interface PasswordChangeOutcome {
 
     /** Nouveau mot de passe refusé par AUTH-11 : rien n'a changé. */
     record WeakPassword() implements PasswordChangeOutcome {}
+
+    /** AUTH-12, ADR 0055 : le nouveau mot de passe a fuité ; le mot de passe actuel était le bon. */
+    record CompromisedPassword() implements PasswordChangeOutcome {}
 }

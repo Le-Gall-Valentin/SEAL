@@ -57,6 +57,23 @@ public final class FakeOAuthProvider implements AutoCloseable {
         }
     }
 
+    /**
+     * Un compte Microsoft (AUTH-34) : locataire {@code tid}, objet {@code oid} ; {@code sub} est propre à
+     * l'application, comme chez Microsoft.
+     */
+    public record MicrosoftAccount(
+            String tid, String oid, @Nullable String email, String name) {
+
+        public static MicrosoftAccount of(String tid, String oid, String email) {
+            return new MicrosoftAccount(tid, oid, email, "Valentin Dupont");
+        }
+
+        /** Émetteur des jetons de ce locataire. */
+        public String issuer() {
+            return "https://login.microsoftonline.com/" + tid + "/v2.0";
+        }
+    }
+
     /** Une adresse de {@code /user/emails} de GitHub. */
     public record GitHubEmail(String email, boolean primary, boolean verified) {}
 
@@ -107,7 +124,9 @@ public final class FakeOAuthProvider implements AutoCloseable {
         }
         server.createContext("/google/token", exchange -> token(exchange, true));
         server.createContext("/github/token", exchange -> token(exchange, false));
+        server.createContext("/microsoft/token", exchange -> token(exchange, true));
         server.createContext("/google/jwks", this::jwks);
+        server.createContext("/microsoft/jwks", this::jwks);
         server.createContext("/google/userinfo", this::googleUserInfo);
         server.createContext("/github/user", this::githubUser);
         server.createContext("/github/user/emails", this::githubEmails);
@@ -137,6 +156,14 @@ public final class FakeOAuthProvider implements AutoCloseable {
                 .userInfoUri(uri("/google/userinfo"))
                 .jwkSetUri(uri("/google/jwks"))
                 .issuerUri(uri("/google"));
+    }
+
+    /** L'inscription Microsoft de production, dont les points d'accès désignent ce faux fournisseur (AUTH-34). */
+    public ClientRegistration.Builder microsoft(ClientRegistration.Builder production) {
+        return production
+                .authorizationUri(uri("/microsoft/authorize"))
+                .tokenUri(uri("/microsoft/token"))
+                .jwkSetUri(uri("/microsoft/jwks"));
     }
 
     /** L'inscription GitHub de production, dont les points d'accès désignent ce faux fournisseur. */
@@ -234,6 +261,9 @@ public final class FakeOAuthProvider implements AutoCloseable {
             googleTokens.put(accessToken, account);
             response.put("scope", "openid email profile");
             response.put("id_token", idToken(account, grant));
+        } else if (google && grant.account() instanceof MicrosoftAccount account) {
+            response.put("scope", "openid email profile");
+            response.put("id_token", microsoftIdToken(account, grant));
         } else if (!google && grant.account() instanceof GitHubAccount account) {
             githubAccounts.put(accessToken, account);
             response.put("scope", "read:user,user:email");
@@ -262,6 +292,38 @@ public final class FakeOAuthProvider implements AutoCloseable {
                         .keyID(signingKey.getKeyID())
                         .build(),
                 idTokenTweak.apply(claims).build());
+        try {
+            jwt.sign(new RSASSASigner(signWithStranger ? strangerKey : signingKey));
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+        return jwt.serialize();
+    }
+
+    /** Jeton d'identité Microsoft v2.0 : émetteur propre au locataire, {@code tid} et {@code oid}. */
+    private String microsoftIdToken(MicrosoftAccount account, Grant grant) {
+        Instant now = Instant.now();
+        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
+                .issuer(account.issuer())
+                .subject("pairwise-" + account.oid())
+                .audience(grant.clientId())
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(300)))
+                .claim("nonce", grant.nonce())
+                .claim("tid", account.tid())
+                .claim("oid", account.oid())
+                .claim("email", account.email())
+                .claim("name", account.name())
+                .claim("preferred_username", account.email());
+        return sign(idTokenTweak.apply(claims).build());
+    }
+
+    private String sign(JWTClaimsSet claims) {
+        SignedJWT jwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256)
+                        .keyID(signingKey.getKeyID())
+                        .build(),
+                claims);
         try {
             jwt.sign(new RSASSASigner(signWithStranger ? strangerKey : signingKey));
         } catch (JOSEException e) {

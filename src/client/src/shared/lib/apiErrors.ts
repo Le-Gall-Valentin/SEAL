@@ -92,6 +92,11 @@ export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'UNAUTHENTICATED'
 }
 
+/** AUTH-24, ADR 0055 : la session attend encore le code TOTP. */
+export function isMfaRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'MFA_REQUIRED'
+}
+
 /** ADR 0015 : « Réessayez dans N minutes », N venant de Retry-After arrondi à la minute supérieure. */
 export function retryAfterMinutes(seconds: number): number {
   return Math.max(1, Math.ceil(seconds / 60))

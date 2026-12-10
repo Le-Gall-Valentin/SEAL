@@ -25,6 +25,7 @@ const member = (
   username,
   displayName,
   role,
+  deleted: false,
 })
 const CAMILLE = member('u1', 'camille.t', 'Camille Tremblay')
 const MATHIS = member('u2', 'mathis_b', 'Mathis Bouchard')

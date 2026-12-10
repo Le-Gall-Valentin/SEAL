@@ -6,6 +6,7 @@ import { useOwnIdentity } from '@/entities/keyring'
 import { type Account, useCurrentAccount } from '@/entities/session'
 import { ProfileCard } from '@/features/change-display-name'
 import { EmailCard } from '@/features/change-email'
+import { DeleteAccountCard } from '@/features/delete-account'
 import { PasswordCard } from '@/features/change-password'
 import { EraseKeysButton, LogoutButton } from '@/features/logout'
 import {
@@ -17,6 +18,7 @@ import {
 import {
   ROUTES,
   SETTINGS_ACCOUNT,
+  SETTINGS_DANGER,
   SETTINGS_SECTION_PARAM,
   SETTINGS_SECURITY,
   type SettingsSection,
@@ -24,10 +26,13 @@ import {
 } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
-import { Avatar, LockIcon } from '@/shared/ui'
+import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
-import { AccountIcon, ChevronLeft, ChevronRight, ShieldIcon } from './icons'
+import { AccountIcon, ChevronLeft, ChevronRight, DangerIcon, ShieldIcon } from './icons'
 import { KeysCard } from './KeysCard'
+import { LinkedAccountsCard } from './LinkedAccountsCard'
+import { SessionsCard } from './SessionsCard'
+import { TotpCard } from './TotpCard'
 
 /**
  * Paramètres (ACC-01 à ACC-03, ADR 0035). Ordinateur et tablette : navigation des sections à gauche, section choisie à
@@ -90,11 +95,19 @@ export function SettingsPage() {
           >
             <SectionTitle level={wide ? 2 : 1} section={section} />
             {returnError !== null && <ReauthReturnAlert error={returnError} />}
-            {section === 'securite' ? (
-              // ADR 0054 (décision 5) : « Mes clés » ; sessions, double authentification et verrouillage à la PR 4.
-              <KeysCard account={account} headingLevel={wide ? 3 : 2} />
-            ) : (
+            {section === 'securite' && (
+              // Parametres-Tablette : sessions, double authentification, puis « Mes clés » (ADR 0054, ADR 0055).
+              <div className="flex flex-col gap-4 lg:gap-5">
+                <SessionsCard headingLevel={wide ? 3 : 2} />
+                <TotpCard account={account} headingLevel={wide ? 3 : 2} />
+                <KeysCard account={account} headingLevel={wide ? 3 : 2} />
+              </div>
+            )}
+            {section === 'compte' && (
               <AccountContent account={account} headingLevel={wide ? 3 : 2} />
+            )}
+            {section === 'zone-dangereuse' && (
+              <DangerContent account={account} headingLevel={wide ? 3 : 2} />
             )}
           </div>
         </main>
@@ -103,9 +116,70 @@ export function SettingsPage() {
   )
 }
 
+/** ACC-07, ADR 0055 : section Zone dangereuse, la carte « Supprimer le compte » et sa ré-authentification. */
+function DangerContent({
+  account,
+  headingLevel,
+}: {
+  readonly account: Account
+  readonly headingLevel: 2 | 3
+}) {
+  const methods = useLoginMethods()
+  const [pendingRetry, setPendingRetry] = useState<{ readonly retry: () => void } | null>(null)
+  if (methods.data === undefined) {
+    return <MethodsLoadError methods={methods} headingLevel={headingLevel} />
+  }
+  return (
+    <>
+      <DeleteAccountCard
+        account={account}
+        passwordSet={methods.data.passwordSet}
+        headingLevel={headingLevel}
+        onReauthRequired={(retry) => {
+          setPendingRetry({ retry })
+        }}
+      />
+      <ReauthDialog
+        open={pendingRetry !== null}
+        onReauthenticated={() => {
+          pendingRetry?.retry()
+          setPendingRetry(null)
+        }}
+        onCancel={() => {
+          setPendingRetry(null)
+        }}
+      />
+    </>
+  )
+}
+
 /**
- * Section Compte : Profil, Courriel, Mot de passe (ADR 0035, point 4 : « Comptes liés » attend ACC-04 ; un compte
- * sans mot de passe, ou dont les méthodes ne sont pas encore lues, ne voit pas la carte Mot de passe).
+ * A10 : les méthodes du compte n'ont pu être lues (sans nouvel essai automatique) ; « Réessayer » les relit. Rien
+ * pendant la lecture.
+ */
+function MethodsLoadError({
+  methods,
+  headingLevel,
+}: {
+  readonly methods: Pick<ReturnType<typeof useLoginMethods>, 'data' | 'isError' | 'refetch'>
+  readonly headingLevel: 2 | 3
+}) {
+  if (!methods.isError || methods.data !== undefined) {
+    return null
+  }
+  return (
+    <LoadErrorState
+      heading={headingLevel === 2 ? 'h2' : 'h3'}
+      onRetry={() => {
+        void methods.refetch()
+      }}
+    />
+  )
+}
+
+/**
+ * Section Compte : Profil, Courriel, Mot de passe, Comptes liés (ACC-04, ADR 0055). Tant que les méthodes du compte ne
+ * sont pas lues, ni Mot de passe ni Comptes liés ne s'affichent ; un compte sans mot de passe en définit un.
  */
 function AccountContent({
   account,
@@ -127,8 +201,25 @@ function AccountContent({
           setPendingRetry({ retry })
         }}
       />
-      {methods.data?.passwordSet === true && (
-        <PasswordCard account={account} headingLevel={headingLevel} />
+      <MethodsLoadError methods={methods} headingLevel={headingLevel} />
+      {methods.data !== undefined && (
+        <PasswordCard
+          account={account}
+          passwordSet={methods.data.passwordSet}
+          headingLevel={headingLevel}
+          onReauthRequired={(retry) => {
+            setPendingRetry({ retry })
+          }}
+        />
+      )}
+      {methods.data !== undefined && (
+        <LinkedAccountsCard
+          methods={methods.data}
+          headingLevel={headingLevel}
+          onReauthRequired={(retry) => {
+            setPendingRetry({ retry })
+          }}
+        />
       )}
       <ReauthDialog
         open={pendingRetry !== null}
@@ -144,7 +235,11 @@ function AccountContent({
   )
 }
 
-const SECTION_TITLE = { compte: 'account', securite: 'security' } as const
+const SECTION_TITLE = {
+  compte: 'account',
+  securite: 'security',
+  'zone-dangereuse': 'danger',
+} as const
 
 function SectionTitle({
   level,
@@ -196,6 +291,15 @@ function SectionsNav({ section }: { readonly section: SettingsSection }) {
         >
           <ShieldIcon size={20} />
           {t('security')}
+        </Link>
+        {/* ACC-07 : Parametres-Ordinateur, en --danger. */}
+        <Link
+          to={SETTINGS_DANGER}
+          aria-current={section === 'zone-dangereuse' ? 'page' : undefined}
+          className={`${NAV_LINK} ${section === 'zone-dangereuse' ? 'bg-danger-soft text-danger' : 'text-danger'}`}
+        >
+          <DangerIcon size={20} />
+          {t('danger')}
         </Link>
       </div>
       <div className="mt-auto lg:pt-4">
@@ -262,6 +366,23 @@ function PhoneList({
             />
           </li>
         </ul>
+        {/* ACC-07 : Parametres-Telephone, carte à part en --danger. */}
+        <Link
+          to={SETTINGS_DANGER}
+          className="flex min-h-16 items-center gap-3 rounded-[18px] bg-surface py-2.5 pr-2.5 pl-3.5 text-danger no-underline inset-ring inset-ring-line"
+        >
+          <span
+            aria-hidden="true"
+            className="grid size-9 flex-none place-items-center rounded-[10px] bg-danger-soft text-danger"
+          >
+            <DangerIcon size={19} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15.5px] font-semibold">{t('danger')}</span>
+            <span className="text-[13px] leading-[1.3] text-ink-3">{t('dangerSummary')}</span>
+          </span>
+          <ChevronRight />
+        </Link>
       </nav>
       <LogoutButton />
       {/* KEY-42, ADR 0054 (décision 1). */}

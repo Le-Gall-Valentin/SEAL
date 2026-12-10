@@ -53,7 +53,9 @@ class WebAuthorizationConventionsIT {
             "GET /mot-de-passe/nouveau",
             "GET /inscription/identifiant",
             "GET /parametres",
-            "GET /amis");
+            "GET /amis",
+            // AUTH-24, ADR 0055 (décision 3) : Verification-2FA.
+            "GET /double-authentification");
 
     /** AUTH-53 : la déconnexion ferme la session ; essayée en dernier, elle ne fausse pas les autres routes. */
     private static final String LOGOUT = "POST /api/v1/auth/logout";

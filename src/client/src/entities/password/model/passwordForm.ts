@@ -34,3 +34,11 @@ export function confirmMismatch({
     confirm !== '' && confirm !== password && (confirmTouched || confirm.length >= password.length)
   )
 }
+
+/**
+ * AUTH-12 : le mot de passe que le serveur a refusé comme divulgué (PASSWORD_COMPROMISED) ne repart pas tel quel ;
+ * modifié, il peut repartir.
+ */
+export function stillCompromised(compromisedPassword: string | null, password: string): boolean {
+  return compromisedPassword !== null && compromisedPassword === password
+}

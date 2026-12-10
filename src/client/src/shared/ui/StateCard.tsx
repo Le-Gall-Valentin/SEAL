@@ -2,7 +2,7 @@ import { type ReactNode, useId } from 'react'
 
 interface StateCardProps {
   /** Niveau du titre, selon l'endroit où l'état s'affiche : h1 quand il remplace la page. */
-  readonly heading: 'h1' | 'h2' | 'h3'
+  readonly heading: 'h1' | 'h2' | 'h3' | 'h4'
   readonly title: string
   readonly text?: string
   readonly actions?: ReactNode

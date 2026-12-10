@@ -19,4 +19,7 @@ public interface CertificationPort {
 
     /** Certificat non révoqué et non expiré du compte, entier, avec la signature de la CA (KEY-05, KEY-33). */
     Optional<IdentityCertificate> current(UserId subject);
+
+    /** ACC-07 : révoque le certificat non révoqué du compte supprimé, motif 5 (ADR 0055). */
+    void retire(UserId subject);
 }

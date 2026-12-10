@@ -2,6 +2,7 @@ package fr.vlegall.seal.authentication.application.handler;
 
 import fr.vlegall.seal.authentication.application.port.in.ResetPasswordUseCase;
 import fr.vlegall.seal.authentication.domain.model.AccountContact;
+import fr.vlegall.seal.authentication.domain.model.CompromisedPasswordException;
 import fr.vlegall.seal.authentication.domain.model.LiveReset;
 import fr.vlegall.seal.authentication.domain.model.ResetOutcome;
 import fr.vlegall.seal.authentication.domain.model.ResetToken;
@@ -53,7 +54,13 @@ public class ResetPasswordHandler implements ResetPasswordUseCase {
         if (live.isEmpty() || contact.isEmpty()) {
             return new ResetOutcome.InvalidToken();
         }
-        Optional<String> hash = preparation.prepare(password, contact.get().personalWords());
+        Optional<String> hash;
+        try {
+            hash = preparation.prepare(password, contact.get().personalWords());
+        } catch (CompromisedPasswordException e) {
+            // AUTH-12 : même mécanisme que le changement et la définition ; le lien n'est pas consommé.
+            return new ResetOutcome.CompromisedPassword();
+        }
         if (hash.isEmpty()) {
             return new ResetOutcome.WeakPassword();
         }

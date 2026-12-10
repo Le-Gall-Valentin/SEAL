@@ -5,13 +5,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
-import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
+import { AccountSessionsApiProvider } from '@/entities/account-session'
+import { type OAuthProviderId, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
+import { GroupOpSignerProvider } from '@/entities/message'
 import { type Account, SessionApiProvider } from '@/entities/session'
 import { ProfileApiProvider } from '@/features/change-display-name'
+import { DeleteAccountApiProvider } from '@/features/delete-account'
 import { EmailChangeApiProvider } from '@/features/change-email'
 import { PasswordChangeApiProvider } from '@/features/change-password'
+import { type ILinkIdentityApi, LinkIdentityApiProvider } from '@/features/link-identity'
 import { LogoutApiProvider } from '@/features/logout'
 import { ReauthApiProvider } from '@/features/reauthenticate'
 import { ApiError } from '@/shared/lib'
@@ -53,6 +57,8 @@ const ACCOUNT: Account = {
   email: 'valentin.dupont@uqac.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 const never = () => Promise.reject(new Error('non attendu'))
 
@@ -114,9 +120,16 @@ const vaultAt = (recoveryKeyCreatedAt: number) => ({
 
 interface Fakes {
   readonly readVault?: KeysApi['readVault']
-  readonly methods?: LoginMethods
+  readonly methods?: LoginMethods | (() => Promise<LoginMethods>)
   readonly requestEmail?: (email: string) => Promise<void>
   readonly reauthenticate?: (password: string) => Promise<void>
+  readonly linkIdentity?: Partial<ILinkIdentityApi>
+  readonly providers?: readonly OAuthProviderId[]
+  readonly changePassword?: (change: {
+    readonly currentPassword: string | null
+    readonly newPassword: string
+    readonly signOutOtherSessions: boolean
+  }) => Promise<void>
 }
 
 function Providers({ fakes, children }: { readonly fakes: Fakes; readonly children: ReactNode }) {
@@ -131,36 +144,78 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
           <LoginMethodsApiProvider
             api={{
               loginMethods: () =>
-                Promise.resolve(fakes.methods ?? { passwordSet: true, providers: [] }),
+                typeof fakes.methods === 'function'
+                  ? fakes.methods()
+                  : Promise.resolve(
+                      fakes.methods ?? { passwordSet: true, providers: [], identities: [] },
+                    ),
             }}
           >
             <OAuthProvidersApiProvider
-              api={{ providers: () => Promise.resolve(['google', 'github']) }}
+              api={{ providers: () => Promise.resolve(fakes.providers ?? ['google', 'github']) }}
             >
-              <ReauthApiProvider api={{ reauthenticate: fakes.reauthenticate ?? never }}>
+              <ReauthApiProvider
+                api={{
+                  reauthenticate: fakes.reauthenticate ?? never,
+                  reauthenticateWithCode: never,
+                }}
+              >
                 <ProfileApiProvider api={{ changeDisplayName: never }}>
-                  <PasswordChangeApiProvider api={{ changePassword: never }}>
-                    <EmailChangeApiProvider
-                      api={{ request: fakes.requestEmail ?? never, confirm: never }}
+                  <PasswordChangeApiProvider
+                    api={{ changePassword: fakes.changePassword ?? never }}
+                  >
+                    <LinkIdentityApiProvider
+                      api={{
+                        startLink: never,
+                        navigate: () => undefined,
+                        unlink: never,
+                        ...fakes.linkIdentity,
+                      }}
                     >
-                      <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
-                        <KeysApiProvider
-                          api={{
-                            createChallenge: never,
-                            publishIdentity: never,
-                            resetIdentity: never,
-                            publishSubkey: never,
-                            readVault:
-                              fakes.readVault ?? (() => Promise.resolve(vaultAt(RECOVERY_AT))),
-                            saveVault: never,
-                            regenerateRecoveryKey: never,
-                            readOwnKeys: never,
-                          }}
-                        >
-                          <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
-                        </KeysApiProvider>
-                      </LogoutApiProvider>
-                    </EmailChangeApiProvider>
+                      <EmailChangeApiProvider
+                        api={{ request: fakes.requestEmail ?? never, confirm: never }}
+                      >
+                        <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
+                          <KeysApiProvider
+                            api={{
+                              createChallenge: never,
+                              publishIdentity: never,
+                              resetIdentity: never,
+                              publishSubkey: never,
+                              readVault:
+                                fakes.readVault ?? (() => Promise.resolve(vaultAt(RECOVERY_AT))),
+                              saveVault: never,
+                              regenerateRecoveryKey: never,
+                              readOwnKeys: never,
+                            }}
+                          >
+                            <KeyStoreProvider api={store}>
+                              <AccountSessionsApiProvider
+                                api={{
+                                  sessions: () => Promise.resolve([]),
+                                  revoke: never,
+                                  revokeOthers: never,
+                                }}
+                              >
+                                <GroupOpSignerProvider api={{ act: never, create: never }}>
+                                  <DeleteAccountApiProvider
+                                    api={{
+                                      reauthenticate: never,
+                                      conversations: never,
+                                      leave: never,
+                                      deleteAccount: never,
+                                      leaveApp: () => undefined,
+                                    }}
+                                  >
+                                    {children}
+                                  </DeleteAccountApiProvider>
+                                </GroupOpSignerProvider>
+                              </AccountSessionsApiProvider>
+                            </KeyStoreProvider>
+                          </KeysApiProvider>
+                        </LogoutApiProvider>
+                      </EmailChangeApiProvider>
+                    </LinkIdentityApiProvider>
                   </PasswordChangeApiProvider>
                 </ProfileApiProvider>
               </ReauthApiProvider>
@@ -190,7 +245,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-03, ADR 0054 (décision 5), Parametres-Ordinateur : navigation des sections (Compte et Sécurité), puis Profil, Courriel et Mot de passe', async () => {
+  it('ACC-03, ADR 0054 (décision 5), ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100)
 
     const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
@@ -200,7 +255,10 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(sections.getByRole('link', { name: 'Compte' }))
       .toHaveAttribute('aria-current', 'page')
-    expect(sections.getByRole('link').elements()).toHaveLength(2)
+    expect(sections.getByRole('link').elements()).toHaveLength(3)
+    await expect
+      .element(sections.getByRole('link', { name: 'Zone dangereuse' }))
+      .toHaveAttribute('href', '/parametres?section=zone-dangereuse')
     await expect
       .element(sections.getByRole('link', { name: 'Sécurité' }))
       .not.toHaveAttribute('aria-current')
@@ -211,7 +269,9 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(screen.getByRole('heading', { level: 3, name: 'Mot de passe' }))
       .toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Comptes liés' }).elements()).toHaveLength(0)
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Comptes liés' }))
+      .toBeVisible()
   })
 
   it('KEY-42, ADR 0054 (décision 1) : sous « Se déconnecter », « Se déconnecter et effacer les clés de cet appareil », sur ordinateur et téléphone', async () => {
@@ -235,13 +295,218 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     }
   })
 
-  it('ACC-01, ADR 0035 (point 4) : un compte sans mot de passe ne voit pas la carte Mot de passe', async () => {
+  it('ACC-04, ADR 0055 : un compte sans mot de passe voit « Définir un mot de passe »', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100, {
-      methods: { passwordSet: false, providers: ['google'] },
+      methods: { passwordSet: false, providers: ['google'], identities: [] },
     })
 
-    await expect.element(screen.getByRole('heading', { level: 3, name: 'Courriel' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Mot de passe' }).elements()).toHaveLength(0)
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Mot de passe' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByText('Ajoutez un mot de passe pour vous connecter sans fournisseur.'))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Définir un mot de passe' }))
+      .toBeVisible()
+  })
+
+  it('ACC-04, ADR 0055 : la définition réussie relit les méthodes ; la carte passe au changement', async () => {
+    let passwordSet = false
+    const strong = 'raquette-sous-la-neige'
+    const { screen } = await renderAt('/parametres', 1440, 1100, {
+      methods: () => Promise.resolve({ passwordSet, providers: ['google'], identities: [] }),
+      changePassword: () => {
+        passwordSet = true
+        return Promise.resolve()
+      },
+    })
+
+    await screen.getByRole('button', { name: 'Définir un mot de passe' }).click()
+    const dialog = screen.getByRole('dialog', { name: 'Définir un mot de passe' })
+    await dialog.getByLabelText('Nouveau mot de passe').fill(strong)
+    await dialog.getByLabelText('Confirmer le mot de passe').fill(strong)
+    await dialog.getByRole('button', { name: 'Définir un mot de passe' }).click()
+
+    await expect
+      .element(screen.getByRole('button', { name: 'Changer le mot de passe' }))
+      .toBeVisible()
+  })
+
+  describe('ACC-04 : « Comptes liés »', () => {
+    const LINKED_AT = new Date('2026-12-01T09:30:00Z')
+    const linkedToGoogle: LoginMethods = {
+      passwordSet: true,
+      providers: ['google'],
+      identities: [{ provider: 'google', email: 'valentin@gmail.com', linkedAt: LINKED_AT }],
+    }
+    const card = (screen: Awaited<ReturnType<typeof renderAt>>['screen']) =>
+      screen.getByRole('region', { name: 'Comptes liés' })
+
+    it('ACC-04 : « Lié · courriel » pour un fournisseur lié, « Non lié » pour un fournisseur configuré', async () => {
+      const { screen } = await renderAt('/parametres', 1440, 1100, { methods: linkedToGoogle })
+
+      const linked = card(screen)
+      await expect
+        .element(
+          linked.getByText(
+            'Connectez-vous avec un fournisseur d’identité en plus de votre mot de passe.',
+          ),
+        )
+        .toBeVisible()
+      const rows = linked.getByRole('listitem')
+      await expect
+        .element(rows.nth(0))
+        .toMatchTextContent(/^Google\s*Lié · valentin@gmail\.com\s*Délier$/)
+      await expect.element(rows.nth(1)).toMatchTextContent(/^GitHub\s*Non lié\s*Lier$/)
+      expect(rows.elements()).toHaveLength(2)
+    })
+
+    it('ACC-04 : sans fournisseur configuré ni lié, la carte ne s’affiche pas', async () => {
+      const { screen } = await renderAt('/parametres', 1440, 1100, { providers: [] })
+
+      await expect
+        .element(screen.getByRole('button', { name: 'Changer le mot de passe' }))
+        .toBeVisible()
+      expect(screen.getByRole('region', { name: 'Comptes liés' }).elements()).toHaveLength(0)
+    })
+
+    it('ACC-04 : un fournisseur lié reste affiché, pour être délié, même s’il n’est plus configuré', async () => {
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: {
+          passwordSet: true,
+          providers: ['microsoft'],
+          identities: [{ provider: 'microsoft', email: null, linkedAt: LINKED_AT }],
+        },
+      })
+
+      const first = card(screen).getByRole('listitem').nth(0)
+      await expect.element(first).toMatchTextContent(/^Microsoft\s*\(compte UQAC\)\s*Lié\s*Délier$/)
+    })
+
+    it('ACC-04 : « Délier » refusé pour la dernière méthode de connexion affiche LAST_LOGIN_METHOD traduit', async () => {
+      const unlink = vi.fn(() => Promise.reject(new ApiError(409, 'LAST_LOGIN_METHOD')))
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: { ...linkedToGoogle, passwordSet: false },
+        linkIdentity: { unlink },
+      })
+
+      await card(screen).getByRole('button', { name: 'Délier' }).click()
+
+      await expect
+        .element(
+          card(screen).getByText(
+            'Définissez d’abord un mot de passe : ce fournisseur est votre seule méthode de connexion.',
+          ),
+        )
+        .toBeVisible()
+      expect(unlink).toHaveBeenCalledWith('google')
+    })
+
+    it('ACC-04 : « Délier » réussi relit les méthodes ; le fournisseur repasse à « Non lié »', async () => {
+      let linked = true
+      const unlink = vi.fn(() => {
+        linked = false
+        return Promise.resolve()
+      })
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: () =>
+          Promise.resolve(
+            linked ? linkedToGoogle : { passwordSet: true, providers: [], identities: [] },
+          ),
+        linkIdentity: { unlink },
+      })
+
+      await card(screen).getByRole('button', { name: 'Délier' }).click()
+
+      await expect
+        .element(card(screen).getByRole('listitem').nth(0))
+        .toMatchTextContent(/^Google\s*Non lié\s*Lier$/)
+      expect(unlink).toHaveBeenCalledWith('google')
+    })
+
+    it('ACC-04 : « Lier » navigue vers le départ OAuth seulement après le 204', async () => {
+      const steps: string[] = []
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: linkedToGoogle,
+        linkIdentity: {
+          startLink: (provider) => {
+            steps.push(`start ${provider}`)
+            return Promise.resolve()
+          },
+          navigate: (path) => {
+            steps.push(`navigate ${path}`)
+          },
+        },
+      })
+
+      await card(screen).getByRole('button', { name: 'Lier' }).click()
+
+      await expect
+        .poll(() => steps)
+        .toEqual(['start github', 'navigate /oauth2/authorization/github'])
+    })
+
+    it('ACC-04, ADR 0055 : « Lier » refusé parce que le fournisseur est déjà lié à ce compte (autre onglet) relit les méthodes, sans alerte', async () => {
+      let linked = false
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: () =>
+          Promise.resolve(
+            linked ? linkedToGoogle : { passwordSet: true, providers: [], identities: [] },
+          ),
+        linkIdentity: {
+          startLink: () => {
+            linked = true
+            return Promise.reject(new ApiError(409, 'OAUTH_ALREADY_LINKED'))
+          },
+        },
+      })
+
+      await card(screen).getByRole('listitem').nth(0).getByRole('button', { name: 'Lier' }).click()
+
+      await expect
+        .element(card(screen).getByRole('listitem').nth(0))
+        .toMatchTextContent(/^Google\s*Lié · valentin@gmail\.com\s*Délier$/)
+      expect(card(screen).getByRole('alert').elements()).toHaveLength(0)
+    })
+
+    it('ACC-04, AUTH-55 : sans mode sudo, « Lier » ouvre la ré-authentification, puis repart', async () => {
+      let sudo = false
+      const steps: string[] = []
+      const { screen } = await renderAt('/parametres', 1440, 1100, {
+        methods: linkedToGoogle,
+        reauthenticate: () => {
+          sudo = true
+          return Promise.resolve()
+        },
+        linkIdentity: {
+          startLink: (provider) => {
+            steps.push(`start ${provider}`)
+            return sudo ? Promise.resolve() : Promise.reject(new ApiError(403, 'REAUTH_REQUIRED'))
+          },
+          navigate: (path) => {
+            steps.push(`navigate ${path}`)
+          },
+        },
+      })
+
+      await card(screen).getByRole('button', { name: 'Lier' }).click()
+      const reauth = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+      await reauth.getByLabelText('Mot de passe').fill('ma phrase de passe')
+      await reauth.getByRole('button', { name: 'Confirmer' }).click()
+
+      await expect
+        .poll(() => steps)
+        .toEqual(['start github', 'start github', 'navigate /oauth2/authorization/github'])
+    })
+
+    it('ACC-04, ADR 0055 : le retour d’une liaison refusée (OAUTH_ALREADY_LINKED) s’annonce', async () => {
+      const { screen } = await renderAt('/parametres?erreur=OAUTH_ALREADY_LINKED', 1440, 1100)
+
+      await expect
+        .element(screen.getByText('Ce compte est déjà lié à un autre compte SEAL.'))
+        .toBeVisible()
+    })
   })
 
   it('AUTH-55, ADR 0035 : sans mode sudo, « Confirmez votre identité » s’ouvre ; le mot de passe accepté relance la demande', async () => {
@@ -361,9 +626,52 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
 
     await expect.element(screen.getByRole('img', { name: 'Identifiant définitif' })).toBeVisible()
     await expect
-      .element(screen.getByText('Profil, courriel, mot de passe', { exact: true }))
+      .element(screen.getByText('Profil, courriel, mot de passe, comptes liés', { exact: true }))
       .toBeVisible()
   })
+
+  it('ACC-07, Parametres-Telephone : « Zone dangereuse », carte à part, ouvre la sous-page « Supprimer le compte »', async () => {
+    const { router, screen } = await renderAt('/parametres', 390, 844)
+
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect.element(list.getByText('Suppression du compte', { exact: true })).toBeVisible()
+    await list.getByRole('link', { name: /Zone dangereuse/ }).click()
+
+    expect(router.state.location.search).toBe('?section=zone-dangereuse')
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Zone dangereuse' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Supprimer le compte' }))
+      .toBeVisible()
+    await expect.element(screen.getByRole('button', { name: 'Supprimer le compte…' })).toBeVisible()
+  })
+
+  it.each([
+    ['/parametres', 'Changer le mot de passe'],
+    ['/parametres?section=zone-dangereuse', 'Supprimer le compte…'],
+  ])(
+    'A10 : les méthodes du compte illisibles, %s annonce « Impossible de charger » ; « Réessayer » les relit',
+    async (entry, action) => {
+      let calls = 0
+      const { screen } = await renderAt(entry, 1440, 1100, {
+        methods: () => {
+          calls += 1
+          return calls === 1
+            ? Promise.reject(new Error('réseau'))
+            : Promise.resolve({ passwordSet: true, providers: [], identities: [] })
+        },
+      })
+
+      const main = screen.getByRole('main')
+      await expect.element(main.getByText('Impossible de charger')).toBeVisible()
+      await main.getByRole('button', { name: 'Réessayer' }).click()
+
+      await expect.element(main.getByRole('button', { name: action })).toBeVisible()
+      expect(main.getByText('Impossible de charger').elements()).toHaveLength(0)
+      expect(calls).toBeGreaterThanOrEqual(2)
+    },
+  )
 
   it('ACC-03 : sur la sous-page du téléphone, les cartes sont des titres de niveau 2 sous « Compte »', async () => {
     const { screen } = await renderAt('/parametres?section=compte', 390, 844)
@@ -531,7 +839,9 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect.element(profile).toBeVisible()
     expect(profile.element().getBoundingClientRect().width).toBe(40)
     const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
-    await expect.element(list.getByText('Clés', { exact: true })).toBeVisible()
+    await expect
+      .element(list.getByText('Sessions, double authentification, clés', { exact: true }))
+      .toBeVisible()
     await list.getByRole('link', { name: /Sécurité/ }).click()
 
     expect(router.state.location.search).toBe('?section=securite')

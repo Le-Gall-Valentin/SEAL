@@ -148,6 +148,12 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("AUTH-41, ADR 0055 : seul mfa lit la clé serveur SEAL_DATA_KEY")
+    void onlyMfaReadsTheDataKey() {
+        ContextRules.onlyMfaReadsTheDataKey(ROOT).check(CLASSES);
+    }
+
+    @Test
     @DisplayName("ADR 0018, règle 12 : aucune classe n'importe Bouncy Castle")
     void noDirectBouncyCastle() {
         ContextRules.noDirectBouncyCastle(ROOT).check(CLASSES);

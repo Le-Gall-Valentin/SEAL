@@ -19,7 +19,7 @@ const friend = (n: number, displayName: string): Friend => ({
   lastInteractionAt: null,
   interactionCount30d: 0,
 })
-const member = (f: Friend): Member => ({ ...f, role: 'MEMBER' })
+const member = (f: Friend): Member => ({ ...f, role: 'MEMBER', deleted: false })
 const CAMILLE = friend(1, 'Camille Tremblay')
 const INES = friend(2, 'Inès Côté')
 const LEA = friend(3, 'Léa Roy')
@@ -27,7 +27,10 @@ const GROUP: Conversation = {
   id: 'g-1',
   type: 'GROUP',
   name: 'Ski',
-  members: [{ userId: 'me', username: 'moi', displayName: 'Moi', role: 'ADMIN' }, member(CAMILLE)],
+  members: [
+    { userId: 'me', username: 'moi', displayName: 'Moi', role: 'ADMIN', deleted: false },
+    member(CAMILLE),
+  ],
   createdAt: new Date(0),
   lastServerSeq: 0,
   lastSenderSeq: null,

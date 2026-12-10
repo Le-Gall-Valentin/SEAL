@@ -10,6 +10,8 @@
   ADR 0027) ;
 - vectors/hkdf-rfc5869.json et vectors/x25519-rfc7748.json : vecteurs officiels de HKDF-SHA256 (RFC 5869, annexe A,
   cas 1 à 3) et de X25519 (RFC 7748, section 6.1) (QA-01, ADR 0027) ;
+- vectors/totp-rfc6238.json : vecteurs officiels du TOTP à HMAC-SHA1 (RFC 6238, annexe B ; AUTH-40, QA-01,
+  ADR 0055), relus par le serveur seul ;
 - vectors/envelope.json : enveloppe d'un message, encapsulations HPKE et falsifications (PROTOCOL.md, section 6 ;
   CDC 7, QA-02 à QA-04, ADR 0030) ;
 - vectors/non-repudiation.json : jeton d'horodatage, liste de révocation et accusé signé (PROTOCOL.md, sections 8 à 10 ;
@@ -48,6 +50,7 @@ IDENTITY_OUTPUT = PROTOCOL_DIR / "vectors" / "identity.json"
 VAULT_OUTPUT = PROTOCOL_DIR / "vectors" / "vault.json"
 HKDF_OUTPUT = PROTOCOL_DIR / "vectors" / "hkdf-rfc5869.json"
 X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
+TOTP_OUTPUT = PROTOCOL_DIR / "vectors" / "totp-rfc6238.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
@@ -1039,6 +1042,47 @@ def build_hkdf() -> str:
         "format": "seal-hkdf-rfc5869-v1",
         "subject": "Vecteurs officiels de HKDF-SHA256 : RFC 5869, annexe A, cas 1 à 3 (QA-01), en hexadécimal",
         "generator": "src/protocol/tools/gen_vectors.py",
+        "tests": tests,
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
+# RFC 6238, annexe B, lignes SHA1 : secret ASCII « 12345678901234567890 » (20 octets), pas de 30 s, T0 = 0, 8 chiffres.
+TOTP_SECRET_ASCII = "12345678901234567890"
+TOTP_TESTS = [
+    (59, "94287082"),
+    (1111111109, "07081804"),
+    (1111111111, "14050471"),
+    (1234567890, "89005924"),
+    (2000000000, "69279037"),
+    (20000000000, "65353130"),
+]
+
+
+def totp_sha1(secret: bytes, step: int, digits: int) -> str:
+    # RFC 4226, 5.3 (troncature dynamique), sur le compteur de RFC 6238 ; hmac de la bibliothèque standard.
+    import hmac
+
+    mac = hmac.new(secret, step.to_bytes(8, "big"), "sha1").digest()
+    offset = mac[-1] & 0x0F
+    binary = int.from_bytes(mac[offset : offset + 4], "big") & 0x7FFFFFFF
+    return str(binary % 10**digits).zfill(digits)
+
+
+def build_totp() -> str:
+    secret = TOTP_SECRET_ASCII.encode("ascii")
+    tests = []
+    for unix_seconds, code in TOTP_TESTS:
+        step = unix_seconds // 30
+        if totp_sha1(secret, step, 8) != code:
+            raise AssertionError(f"le calcul ne reproduit pas la RFC 6238 pour T = {unix_seconds}")
+        tests.append({"unixSeconds": unix_seconds, "step": step, "digits": 8, "code": code})
+    document = {
+        "format": "seal-totp-rfc6238-v1",
+        "subject": "Vecteurs officiels du TOTP HMAC-SHA1 : RFC 6238, annexe B (QA-01, AUTH-40, ADR 0055)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "secret": secret.hex(),
+        "period": 30,
         "tests": tests,
     }
     return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
@@ -2576,6 +2620,7 @@ def main() -> int:
         (VAULT_OUTPUT, build_vault(), "clé de récupération, coffre et falsifications"),
         (HKDF_OUTPUT, build_hkdf(), f"{len(HKDF_TESTS)} cas"),
         (X25519_OUTPUT, build_x25519(), "Alice, Bob et leur secret partagé"),
+        (TOTP_OUTPUT, build_totp(), f"{len(TOTP_TESTS)} cas"),
         (ENVELOPE_OUTPUT, build_envelope(), "message, encapsulations et falsifications"),
         (NON_REPUDIATION_OUTPUT, build_non_repudiation(), "jeton, CRL, accusés et falsifications"),
         (PROOF_OUTPUT, build_proof(), "fichier de preuve du message de envelope.json"),

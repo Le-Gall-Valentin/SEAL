@@ -70,7 +70,7 @@ public class EmailVerificationController {
         EmailVerification result = verifyEmail.verify(user, body.toCode());
         return switch (result) {
             case EmailVerification.Verified verified -> {
-                revocation.revokeOthers(user, request.getSession().getId());
+                revocation.revokeOthers(user, request.getSession());
                 Authentication authentication = sessions.upgradeToFull(user, request, response);
                 yield MeResponse.of(currentAccount.current(user), sessions.factors(authentication));
             }

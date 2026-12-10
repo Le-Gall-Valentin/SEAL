@@ -10,7 +10,10 @@ import fr.vlegall.seal.identity.domain.model.Account;
 import fr.vlegall.seal.identity.domain.model.AccountStatus;
 import fr.vlegall.seal.identity.domain.model.AccountView;
 import fr.vlegall.seal.identity.domain.model.PendingVerification;
+import fr.vlegall.seal.identity.domain.model.SecondFactorStatus;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,8 +21,25 @@ import org.junit.jupiter.api.Test;
 class CurrentAccountHandlerTest {
 
     private final InMemoryIdentity identity = new InMemoryIdentity();
-    private final CurrentAccountHandler handler =
-            new CurrentAccountHandler(identity.users(), identity.emailCodes(), identity.allowance(), identity.clock);
+    private final Set<UserId> totpAccounts = new HashSet<>();
+    private final CurrentAccountHandler handler = new CurrentAccountHandler(
+            identity.users(),
+            identity.emailCodes(),
+            identity.allowance(),
+            identity.clock,
+            user -> totpAccounts.contains(user) ? new SecondFactorStatus(true, 7) : new SecondFactorStatus(false, 0));
+
+    @Test
+    @DisplayName(
+            "AUTH-40, AUTH-43, ADR 0055 : la vue du compte dit si son TOTP est actif et ses codes de secours restants")
+    void auth40ViewTellsWhetherTotpIsEnabled() {
+        Account account = identity.add("totp_vue", "t@exemple.ca", AccountStatus.ACTIVE);
+
+        assertThat(handler.current(account.id()).totpEnabled()).isFalse();
+        totpAccounts.add(account.id());
+        assertThat(handler.current(account.id()).totpEnabled()).isTrue();
+        assertThat(handler.current(account.id()).recoveryCodesLeft()).isEqualTo(7);
+    }
 
     @Test
     @DisplayName("AUTH-14 : un compte en attente reçoit l'expiration de son code vivant et ses renvois restants")

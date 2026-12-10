@@ -26,6 +26,8 @@ const PENDING: Account = {
   email: 'valentin@uqac.ca',
   status: 'PENDING_EMAIL',
   verification: { codeExpiresAt: new Date(NOW + 90_000), resendsRemaining: 2 },
+  totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 // Le panneau reçoit le compte relu par /me, comme dans la page.

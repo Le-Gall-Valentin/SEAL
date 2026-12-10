@@ -125,4 +125,11 @@ public class FriendRequestRepositoryAdapter implements FriendRequestRepository {
                 RequestStatus.valueOf(row.getString("status")),
                 row.getTimestamp("created_at").toInstant());
     }
+
+    @Override
+    public void forgetAllOf(UserId user) {
+        jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :user OR receiver_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

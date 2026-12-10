@@ -10,6 +10,7 @@ import fr.vlegall.seal.friends.domain.model.InvitationOutcome;
 import fr.vlegall.seal.friends.domain.model.Person;
 import fr.vlegall.seal.friends.domain.model.RequestStatus;
 import fr.vlegall.seal.friends.domain.model.UserPair;
+import fr.vlegall.seal.friends.domain.port.out.BlockRepository;
 import fr.vlegall.seal.friends.domain.port.out.DirectoryPort;
 import fr.vlegall.seal.friends.domain.port.out.FriendRequestRepository;
 import fr.vlegall.seal.friends.domain.port.out.FriendsEventPort;
@@ -93,6 +94,11 @@ class SendFriendRequestHandlerTest {
             public int countAmong(UserId user, Collection<UserId> others) {
                 throw new UnsupportedOperationException();
             }
+
+            @Override
+            public void forgetAllOf(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
         FriendRequestRepository requests = new FriendRequestRepository() {
             @Override
@@ -129,6 +135,11 @@ class SendFriendRequestHandlerTest {
             public List<FriendRequest> pending(UserId user, Direction direction, Optional<UUID> after, int limit) {
                 throw new UnsupportedOperationException();
             }
+
+            @Override
+            public void forgetAllOf(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
         FriendsEventPort events = new FriendsEventPort() {
             @Override
@@ -148,9 +159,17 @@ class SendFriendRequestHandlerTest {
         };
         return new SendFriendRequestHandler(
                 directory,
-                pair -> {
-                    calls.add("blocks");
-                    return blocked;
+                new BlockRepository() {
+                    @Override
+                    public boolean blockedEitherWay(UserPair pair) {
+                        calls.add("blocks");
+                        return blocked;
+                    }
+
+                    @Override
+                    public void forgetAllOf(UserId user) {
+                        throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+                    }
                 },
                 friendships,
                 requests,

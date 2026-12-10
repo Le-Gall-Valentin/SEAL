@@ -17,6 +17,8 @@ import { profileApi } from '@/features/change-display-name'
 import { createGroupApi } from '@/features/create-group'
 import { emailChangeApi } from '@/features/change-email'
 import { passwordChangeApi } from '@/features/change-password'
+import { deleteAccountApi } from '@/features/delete-account'
+import { linkIdentityApi } from '@/features/link-identity'
 import { loginApi } from '@/features/login'
 import { logoutApi } from '@/features/logout'
 import { oauthRegistrationApi } from '@/features/oauth-registration'
@@ -25,6 +27,9 @@ import { reauthApi } from '@/features/reauthenticate'
 import { registerApi } from '@/features/register'
 import { removeFriendApi } from '@/features/remove-friend'
 import { sendFriendRequestApi } from '@/features/send-friend-request'
+import { totpLoginApi } from '@/features/totp-login'
+import { totpSetupApi } from '@/features/totp-setup'
+import { accountSessionsApi } from '@/entities/account-session'
 import { verifyEmailApi } from '@/features/verify-email'
 import { startDirectApi } from '@/features/start-direct-conversation'
 import { leaveGroupApi } from '@/features/leave-group'
@@ -59,12 +64,22 @@ const apis: Apis = {
   register: registerApi,
   oauthRegistration: oauthRegistrationApi,
   verifyEmail: verifyEmailApi,
+  totpLogin: totpLoginApi,
+  totpSetup: totpSetupApi,
+  accountSessions: accountSessionsApi,
   passwordReset: passwordResetApi,
   logout: logoutApi,
   loginMethods: loginMethodsApi,
   reauth: reauthApi,
   profile: profileApi,
   passwordChange: passwordChangeApi,
+  linkIdentity: linkIdentityApi,
+  // ACC-07 : ré-authentification et départ d'un groupe des tranches reauthenticate et leave-group.
+  deleteAccount: {
+    ...deleteAccountApi,
+    reauthenticate: (password) => reauthApi.reauthenticate(password),
+    leave: (conversationId, op) => leaveGroupApi.leave(conversationId, op),
+  },
   emailChange: emailChangeApi,
   friends: friendsApi,
   sendFriendRequest: sendFriendRequestApi,

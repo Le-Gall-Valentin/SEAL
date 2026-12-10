@@ -38,6 +38,7 @@ describe('features/rename-group : adaptateur du renommage (GRP-03)', () => {
           username: 'moi',
           displayName: 'Moi',
           role: 'ADMIN',
+          deleted: false,
         },
       ],
       createdAt: '2026-11-24T10:00:00Z',

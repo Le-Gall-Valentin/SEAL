@@ -65,6 +65,7 @@ export function RegisterForm() {
           confirmMismatch={form.confirmMismatch}
           rules={form.rules}
           strength={form.strength}
+          compromised={form.compromised}
         >
           <CompositionNote />
         </NewPasswordFields>

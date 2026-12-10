@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLoginMethods } from '@/entities/account'
+import { useCurrentAccount } from '@/entities/session'
 import {
   type OAuthProviderId,
   useOAuthProviders,
@@ -14,6 +15,8 @@ export interface ReauthMethods {
   readonly failed: boolean
   readonly passwordSet: boolean
   readonly providers: readonly OAuthProviderId[]
+  /** AUTH-55, ADR 0055 (décision 14) : le compte a un TOTP actif, dont le code confirme aussi. */
+  readonly totp: boolean
 }
 
 /**
@@ -22,6 +25,7 @@ export interface ReauthMethods {
  */
 export function useReauthMethods(open: boolean): ReauthMethods {
   const methods = useLoginMethods()
+  const account = useCurrentAccount()
   const configured = useOAuthProviders()
   const retryProviders = useRetryFailedOAuthProviders()
   const { isError: methodsFailed, refetch: refetchMethods } = methods
@@ -38,5 +42,6 @@ export function useReauthMethods(open: boolean): ReauthMethods {
     failed: methods.isError && methods.data === undefined,
     passwordSet: methods.data?.passwordSet === true,
     providers: (methods.data?.providers ?? []).filter((provider) => configured.includes(provider)),
+    totp: account.data?.totpEnabled === true,
   }
 }

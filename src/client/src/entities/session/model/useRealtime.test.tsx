@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
+import { ApiError, isMfaRequired, NetworkError } from '@/shared/lib'
 import type { IRealtimeApi, RealtimeEvent, RealtimeListener } from '../api/IRealtimeApi'
 import type { Account } from '../api/ISessionApi'
 import { RealtimeApiProvider } from './realtimePort'
@@ -142,13 +143,59 @@ describe('entities/session : connexion temps réel liée à la session (TRN-12)'
       () => {
         useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately })
       },
-      { wrapper: wrapper(client, realtime.api) },
+      { wrapper: wrapper(client, realtime.api, () => Promise.resolve(null)) },
     )
 
     realtime.listeners[0]?.onEnd('session')
 
-    expect(client.getQueryData(SESSION_QUERY_KEY)).toBeNull()
+    // Échec fermé : les données lues sous le compte sont oubliées tout de suite, avant la réponse de /me.
     expect(client.getQueryData(['friends', 'list'])).toBeUndefined()
+    await vi.waitFor(() => {
+      expect(client.getQueryData(SESSION_QUERY_KEY)).toBeNull()
+    })
+  })
+
+  it('AUTH-24, ADR 0055 (décision 13) : fermée parce que la session attend le code TOTP, la garde mène à Verification-2FA', async () => {
+    const realtime = fakeRealtime()
+    const client = new QueryClient()
+    client.setQueryData(SESSION_QUERY_KEY, ACTIVE)
+    client.setQueryData(['friends', 'list'], ['ami'])
+    await renderHook(
+      () => {
+        useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately })
+      },
+      {
+        wrapper: wrapper(client, realtime.api, () =>
+          Promise.reject(new ApiError(403, 'MFA_REQUIRED')),
+        ),
+      },
+    )
+
+    realtime.listeners[0]?.onEnd('session')
+
+    expect(client.getQueryData(['friends', 'list'])).toBeUndefined()
+    await vi.waitFor(() => {
+      expect(isMfaRequired(client.getQueryState(SESSION_QUERY_KEY)?.error)).toBe(true)
+    })
+    expect(client.getQueryData(SESSION_QUERY_KEY)).not.toBeNull()
+  })
+
+  it('AUTH-53 : fermée, une relecture de /me en échec réseau termine quand même la session (échec fermé)', async () => {
+    const realtime = fakeRealtime()
+    const client = new QueryClient()
+    client.setQueryData(SESSION_QUERY_KEY, ACTIVE)
+    await renderHook(
+      () => {
+        useRealtime({ onEvent: vi.fn(), onOpen: vi.fn(), beforeReconnect: immediately })
+      },
+      { wrapper: wrapper(client, realtime.api, () => Promise.reject(new NetworkError())) },
+    )
+
+    realtime.listeners[0]?.onEnd('session')
+
+    await vi.waitFor(() => {
+      expect(client.getQueryData(SESSION_QUERY_KEY)).toBeNull()
+    })
   })
 
   it('TRN-13 : des connexions refusées laissent la session ouverte', async () => {

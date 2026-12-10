@@ -1,6 +1,8 @@
 package fr.vlegall.seal.authentication.application.handler;
 
 import fr.vlegall.seal.authentication.application.port.in.ChangePasswordUseCase;
+import fr.vlegall.seal.authentication.domain.model.CompromisedPasswordException;
+import fr.vlegall.seal.authentication.domain.model.KeptSession;
 import fr.vlegall.seal.authentication.domain.model.PasswordChangeOutcome;
 import fr.vlegall.seal.authentication.domain.port.out.SessionRevocationPort;
 import fr.vlegall.seal.common.ApplicationService;
@@ -46,13 +48,17 @@ public class ChangePasswordHandler implements ChangePasswordUseCase {
             String currentPassword,
             String newPassword,
             boolean signOutOtherSessions,
-            String currentSession) {
+            KeptSession currentSession) {
         Optional<CurrentPasswordCheck.Verified> verified = check.verify(user, currentPassword);
         if (verified.isEmpty()) {
             return new PasswordChangeOutcome.InvalidCurrentPassword();
         }
-        Optional<String> hash =
-                preparation.prepare(newPassword, verified.get().contact().personalWords());
+        Optional<String> hash;
+        try {
+            hash = preparation.prepare(newPassword, verified.get().contact().personalWords());
+        } catch (CompromisedPasswordException e) {
+            return new PasswordChangeOutcome.CompromisedPassword();
+        }
         if (hash.isEmpty()) {
             return new PasswordChangeOutcome.WeakPassword();
         }

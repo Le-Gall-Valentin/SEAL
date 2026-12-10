@@ -15,6 +15,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
 
 /**
  * AUTH-30, AUTH-35, OPS-03 : applications OAuth configurées, en clients confidentiels avec PKCE S256. Contrairement à
@@ -54,6 +57,10 @@ public final class OAuthClientRegistrations implements ClientRegistrationReposit
                 .github()
                 .ifPresent(client -> registrations.add(
                         registration(OAuthProvider.GITHUB, client, origin).build()));
+        properties
+                .microsoft()
+                .ifPresent(client -> registrations.add(
+                        registration(OAuthProvider.MICROSOFT, client, origin).build()));
         return new OAuthClientRegistrations(registrations);
     }
 
@@ -62,19 +69,34 @@ public final class OAuthClientRegistrations implements ClientRegistrationReposit
      * La redirection part de l'origine de SEAL, jamais de l'en-tête {@code Host} de la requête (AUTH-35).
      */
     public static ClientRegistration.Builder registration(OAuthProvider provider, Client client, URI origin) {
-        CommonOAuth2Provider common = switch (provider) {
-            case GOOGLE -> CommonOAuth2Provider.GOOGLE;
-            case GITHUB -> CommonOAuth2Provider.GITHUB;
-            case MICROSOFT -> throw new IllegalArgumentException("Microsoft arrive avec le P1 (AUTH-34)");
+        ClientRegistration.Builder builder = switch (provider) {
+            case GOOGLE -> CommonOAuth2Provider.GOOGLE.getBuilder(provider.registrationId());
+            case GITHUB -> CommonOAuth2Provider.GITHUB.getBuilder(provider.registrationId());
+            case MICROSOFT -> microsoft();
         };
-        return common.getBuilder(provider.registrationId())
-                .clientId(client.clientId())
+        return builder.clientId(client.clientId())
                 .clientSecret(client.clientSecret())
                 .scope(scopes(provider))
                 .redirectUri(origin + OAuthRoutes.CALLBACK_BASE + "/" + provider.registrationId())
                 .clientSettings(ClientRegistration.ClientSettings.builder()
                         .requireProofKey(true)
                         .build());
+    }
+
+    /**
+     * AUTH-34, section 5.4 : Microsoft Entra ID en OIDC, point d'accès {@code common} (multi-locataire). Sans émetteur
+     * fixe, que {@code MicrosoftIssuerValidator} juge jeton par jeton, et sans {@code userinfo} : le jeton d'identité
+     * porte {@code tid}, {@code oid}, le courriel et le nom.
+     */
+    private static ClientRegistration.Builder microsoft() {
+        return ClientRegistration.withRegistrationId(OAuthProvider.MICROSOFT.registrationId())
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .authorizationUri("https://login.microsoftonline.com/common/oauth2/v2.0/authorize")
+                .tokenUri("https://login.microsoftonline.com/common/oauth2/v2.0/token")
+                .jwkSetUri("https://login.microsoftonline.com/common/discovery/v2.0/keys")
+                .userNameAttributeName(IdTokenClaimNames.SUB)
+                .clientName("Microsoft");
     }
 
     /** Section 5.4 du CDC. */

@@ -17,14 +17,17 @@ public final class OAuthClientProperties {
 
     private final @Nullable Client google;
     private final @Nullable Client github;
+    private final @Nullable Client microsoft;
 
     /**
      * @param google {@code seal.oauth.google}, absent ou aux valeurs vides si l'application n'est pas configurée
      * @param github {@code seal.oauth.github}, de même
+     * @param microsoft {@code seal.oauth.microsoft}, de même (AUTH-34, ADR 0055)
      */
-    public OAuthClientProperties(@Nullable Pair google, @Nullable Pair github) {
+    public OAuthClientProperties(@Nullable Pair google, @Nullable Pair github, @Nullable Pair microsoft) {
         this.google = client("GOOGLE", google);
         this.github = client("GITHUB", github);
+        this.microsoft = client("MICROSOFT", microsoft);
     }
 
     public Optional<Client> google() {
@@ -33,6 +36,10 @@ public final class OAuthClientProperties {
 
     public Optional<Client> github() {
         return Optional.ofNullable(github);
+    }
+
+    public Optional<Client> microsoft() {
+        return Optional.ofNullable(microsoft);
     }
 
     /** Une valeur vide, celle d'une variable d'environnement non renseignée, vaut une valeur absente. */
@@ -65,7 +72,8 @@ public final class OAuthClientProperties {
     @Override
     public String toString() {
         return "OAuthClientProperties[google=" + (google == null ? "absent" : "configuré") + ", github="
-                + (github == null ? "absent" : "configuré") + "]";
+                + (github == null ? "absent" : "configuré") + ", microsoft="
+                + (microsoft == null ? "absent" : "configuré") + "]";
     }
 
     /** Valeurs telles que liées depuis la configuration, éventuellement vides. */

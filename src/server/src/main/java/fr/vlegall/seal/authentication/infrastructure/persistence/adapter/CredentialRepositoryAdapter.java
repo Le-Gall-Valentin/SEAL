@@ -74,4 +74,23 @@ public class CredentialRepositoryAdapter implements CredentialRepository {
                 .query((row, number) -> new StoredCredential(row.getString("password_hash"), row.getLong("version")))
                 .optional();
     }
+
+    @Override
+    public OptionalLong defineIfAbsent(UserId user, String passwordHash) {
+        return jdbc.sql("INSERT INTO user_credentials (user_id, password_hash) VALUES (:user, :hash)"
+                        + " ON CONFLICT (user_id) DO NOTHING RETURNING version")
+                .param("user", user.value())
+                .param("hash", passwordHash)
+                .query(Long.class)
+                .optional()
+                .map(OptionalLong::of)
+                .orElseGet(OptionalLong::empty);
+    }
+
+    @Override
+    public void forget(UserId user) {
+        jdbc.sql("DELETE FROM user_credentials WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
 }

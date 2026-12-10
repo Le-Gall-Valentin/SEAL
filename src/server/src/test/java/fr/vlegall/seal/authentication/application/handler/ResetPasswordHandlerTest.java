@@ -101,6 +101,20 @@ class ResetPasswordHandlerTest {
     }
 
     @Test
+    @DisplayName(
+            "AUTH-12, ADR 0055 (décision 11) : un mot de passe compromis ne consomme pas le lien, rien n'est écrit")
+    void auth12CompromisedPasswordKeepsTheLink() {
+        AccountContact valentin = fixture.active("valentin", true);
+        ResetToken token = fixture.issue(valentin.user());
+        fixture.leaked.add("glacier-orignal-fuite");
+
+        assertThat(handler.reset(token.value(), "glacier-orignal-fuite"))
+                .isEqualTo(new ResetOutcome.CompromisedPassword());
+        assertThat(fixture.calls).isEmpty();
+        assertThat(fixture.tokens.findLive(token.hash(), NOW)).isPresent();
+    }
+
+    @Test
     @DisplayName("AUTH-70 : un lien qui expire pendant le calcul Argon2id est refusé, sans écriture ni révocation")
     void auth70LinkExpiringDuringTheHashIsRefused() {
         AccountContact valentin = fixture.active("valentin", true);

@@ -38,6 +38,7 @@ describe('AUTH-70, ADR 0024 : refus de la réinitialisation', () => {
     [new ApiError(422, 'CODE_EXPIRED'), { kind: 'expired-link' }],
     [new ApiError(400, 'VALIDATION_FAILED', { fields: ['token'] }), { kind: 'expired-link' }],
     [new ApiError(422, 'PASSWORD_TOO_WEAK'), { kind: 'password' }],
+    [new ApiError(422, 'PASSWORD_COMPROMISED'), { kind: 'compromised' }],
     [new ApiError(400, 'VALIDATION_FAILED', { fields: ['email'] }), { kind: 'email' }],
     [
       new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 3600 }),

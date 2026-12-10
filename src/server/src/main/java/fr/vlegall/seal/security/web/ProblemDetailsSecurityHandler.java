@@ -1,5 +1,8 @@
 package fr.vlegall.seal.security.web;
 
+import fr.vlegall.seal.common.ErrorCode;
+import fr.vlegall.seal.common.SealException;
+import fr.vlegall.seal.security.session.TotpRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -33,10 +36,13 @@ public final class ProblemDetailsSecurityHandler implements AuthenticationEntryP
         resolve(request, response, exception, HttpServletResponse.SC_UNAUTHORIZED);
     }
 
+    /** AUTH-24, ADR 0055 : un refus faute du facteur TOTP répond 403 {@code MFA_REQUIRED}, tout autre refus 403. */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException exception)
             throws IOException {
-        resolve(request, response, exception, HttpServletResponse.SC_FORBIDDEN);
+        Exception refusal =
+                TotpRequirement.missingIn(exception) ? new SealException(ErrorCode.MFA_REQUIRED) : exception;
+        resolve(request, response, refusal, HttpServletResponse.SC_FORBIDDEN);
     }
 
     /** SEC-01 : corps trop grand, 413 {@code REQUEST_REJECTED} ({@link RequestBodyLimitFilter}). */

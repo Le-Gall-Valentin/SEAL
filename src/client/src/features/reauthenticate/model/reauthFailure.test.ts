@@ -5,6 +5,7 @@ import { reauthFailureOf } from './reauthFailure'
 describe('AUTH-55, ADR 0035 : refus de la ré-authentification', () => {
   it.each([
     [new ApiError(401, 'INVALID_CREDENTIALS'), { kind: 'invalid-password' }],
+    [new ApiError(422, 'INVALID_CODE'), { kind: 'invalid-code' }],
     [
       new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 120 }),
       { kind: 'rate-limited', minutes: 2 },

@@ -68,4 +68,7 @@ public interface ConversationRepository {
 
     /** ADR 0046 (point 4) : périodes d'appartenance de chaque conversation, anciens membres compris. */
     Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids);
+
+    /** ACC-07 : {@code user} est membre actif d'au moins un groupe. */
+    boolean activeInGroup(UserId user);
 }

@@ -8,6 +8,7 @@ describe('features/register : refus du serveur à l’inscription', () => {
     [new ApiError(400, 'USERNAME_INVALID'), { kind: 'username', reason: 'invalid' }],
     [new ApiError(422, 'USERNAME_RESERVED'), { kind: 'username', reason: 'reserved' }],
     [new ApiError(422, 'PASSWORD_TOO_WEAK'), { kind: 'password' }],
+    [new ApiError(422, 'PASSWORD_COMPROMISED'), { kind: 'compromised' }],
     [new ApiError(400, 'VALIDATION_FAILED', { fields: ['email'] }), { kind: 'email' }],
     [new ApiError(400, 'VALIDATION_FAILED', { fields: ['displayName'] }), { kind: 'displayName' }],
     [

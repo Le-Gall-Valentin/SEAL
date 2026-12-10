@@ -8,6 +8,7 @@ export {
   friendsTabOf,
   ROUTES,
   SETTINGS_ACCOUNT,
+  SETTINGS_DANGER,
   SETTINGS_SECTION_PARAM,
   SETTINGS_SECURITY,
   settingsSectionOf,

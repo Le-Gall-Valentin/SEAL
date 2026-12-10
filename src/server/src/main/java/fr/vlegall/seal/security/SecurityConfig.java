@@ -6,7 +6,12 @@ import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.AbsoluteSessionTimeoutFilter;
 import fr.vlegall.seal.security.session.CredentialVersionFilter;
 import fr.vlegall.seal.security.session.CredentialVersions;
+import fr.vlegall.seal.security.session.RevokedLineages;
 import fr.vlegall.seal.security.session.SealAuthorities;
+import fr.vlegall.seal.security.session.SessionLineageFilter;
+import fr.vlegall.seal.security.session.TotpRequirement;
+import fr.vlegall.seal.security.session.UnusableAccountFilter;
+import fr.vlegall.seal.security.session.UsableAccounts;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import fr.vlegall.seal.security.web.OAuthRoutes;
 import fr.vlegall.seal.security.web.ProblemDetailsSecurityHandler;
@@ -21,7 +26,9 @@ import org.springframework.core.Ordered;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagerFactory;
 import org.springframework.security.authorization.AuthorizationManagers;
+import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -32,6 +39,7 @@ import org.springframework.security.config.annotation.web.configurers.oauth2.cli
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
@@ -90,6 +98,20 @@ class SecurityConfig {
         return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
+    /**
+     * AUTH-24, ADR 0055 (décision 3) : MFA de Spring Security 7. Toute règle construite par la fabrique
+     * ({@code hasAuthority}, {@code authenticated}, {@code anonymous}) exige aussi le facteur TOTP d'un compte au TOTP
+     * actif ; {@code permitAll} n'est pas concerné. Les exceptions ({@code login/totp}, {@code logout}) sont écrites sans
+     * la fabrique, et les règles écrites à la main l'ajoutent par {@link TotpRequirement}.
+     */
+    @Bean
+    AuthorizationManagerFactory<RequestAuthorizationContext> authorizationManagerFactory(TotpRequirement totp) {
+        DefaultAuthorizationManagerFactory<RequestAuthorizationContext> factory =
+                new DefaultAuthorizationManagerFactory<>();
+        factory.setAdditionalAuthorization(totp);
+        return factory;
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -100,7 +122,10 @@ class SecurityConfig {
             CredentialVersions credentialVersions,
             Customizer<OAuth2LoginConfigurer<HttpSecurity>> oauthLogin,
             RateLimiter limiter,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            TotpRequirement totp,
+            RevokedLineages revokedLineages,
+            UsableAccounts usableAccounts) {
         http.authorizeHttpRequests(requests -> requests
                         // Le client React compilé, servi par Spring sur l'origine unique (TRN-02).
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg")
@@ -118,18 +143,22 @@ class SecurityConfig {
                         // AUTH-35, OPS-03 : fournisseurs OAuth configurés, pour l'anonyme (écrans de connexion) ou la
                         // session complète ; jamais la session restreinte (AUTH-16).
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers")
-                        .access(AuthorizationManagers.anyOf(
-                                AuthenticatedAuthorizationManager.anonymous(),
-                                AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)))
+                        .access(AuthorizationManagers.allOf(
+                                totp,
+                                AuthorizationManagers.anyOf(
+                                        AuthenticatedAuthorizationManager.anonymous(),
+                                        AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE))))
                         // AUTH-30 : départ et retour OAuth, pour l'anonyme (connexion, ADR 0032) ou la session complète
                         // (ré-authentification, AUTH-55, ADR 0034). Les filtres de Spring passent avant cette règle :
                         // le départ d'une session restreinte n'est pas résolu et tombe ici, et le dépôt des requêtes
                         // d'autorisation ne rend un retour qu'à la session qui l'a demandé (point 7).
                         .requestMatchers(
                                 HttpMethod.GET, OAuthRoutes.AUTHORIZATION_BASE + "/*", OAuthRoutes.CALLBACK_BASE + "/*")
-                        .access(AuthorizationManagers.anyOf(
-                                AuthenticatedAuthorizationManager.anonymous(),
-                                AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)))
+                        .access(AuthorizationManagers.allOf(
+                                totp,
+                                AuthorizationManagers.anyOf(
+                                        AuthenticatedAuthorizationManager.anonymous(),
+                                        AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE))))
                         // AUTH-32 : inscription OAuth en attente, dans une session non authentifiée (ADR 0032).
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/oauth/pending")
                         .anonymous()
@@ -148,15 +177,22 @@ class SecurityConfig {
                                 "/api/v1/auth/password-reset/inspect",
                                 "/api/v1/auth/password-reset/confirm")
                         .anonymous()
-                        // AUTH-53 : déconnexion ouverte à toute session, restreinte ou complète (AUTH-16).
+                        // AUTH-53 : déconnexion ouverte à toute session, restreinte ou complète (AUTH-16), même en
+                        // attente du TOTP (AUTH-24, ADR 0055) : écrite sans la fabrique.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout")
-                        .authenticated()
+                        .access(AuthenticatedAuthorizationManager.authenticated())
+                        // AUTH-24, ADR 0055 : second facteur, pour la session complète qui l'attend ; écrite sans la
+                        // fabrique, seule API qu'elle atteint encore (avec logout et GET /csrf).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login/totp")
+                        .access(AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE))
                         // AUTH-05 : anonyme (formulaire d'inscription) ou session complète ; jamais restreinte
                         // (AUTH-16).
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/username-availability")
-                        .access(AuthorizationManagers.anyOf(
-                                AuthenticatedAuthorizationManager.anonymous(),
-                                AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)))
+                        .access(AuthorizationManagers.allOf(
+                                totp,
+                                AuthorizationManagers.anyOf(
+                                        AuthenticatedAuthorizationManager.anonymous(),
+                                        AuthorityAuthorizationManager.hasAuthority(SealAuthorities.ACCOUNT_ACTIVE))))
                         // AUTH-16, AUTH-17 : vérification, renvoi et changement, pour la seule session restreinte.
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -173,6 +209,31 @@ class SecurityConfig {
                         // AUTH-55, ADR 0035 (point 2) : méthodes de connexion du compte, pour la seule session
                         // complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/identities")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-04, ADR 0055 : lier et délier, pour la seule session complète ; le mode sudo est vérifié
+                        // par les handlers (SEC-03).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/account/identities/*/link")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account/identities/*")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // AUTH-40 à AUTH-44, ADR 0055 : TOTP du compte, pour la seule session complète ; le mode sudo
+                        // est
+                        // vérifié par les handlers (SEC-03).
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/account/totp/setup",
+                                "/api/v1/account/totp/enable",
+                                "/api/v1/account/totp/disable",
+                                "/api/v1/account/totp/recovery-codes")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-07, ADR 0055 : suppression du compte, pour la seule session complète ; le mode sudo est
+                        // vérifié par le handler (SEC-03).
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account/sessions", "/api/v1/account/sessions/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // ACC-01, ADR 0034 : changement du mot de passe, pour la seule session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/account/password")
@@ -300,6 +361,10 @@ class SecurityConfig {
                 // le chargement du contexte de sécurité.
                 .addFilterAfter(
                         new CredentialVersionFilter(credentialVersions, events), SecurityContextHolderFilter.class)
+                // AUTH-54, ADR 0055 : une session d'une lignée révoquée ou déconnectée tombe de même, juste après.
+                .addFilterAfter(new SessionLineageFilter(revokedLineages, events), SecurityContextHolderFilter.class)
+                // ACC-07, ADR 0055 (décision 14) : une session d'un compte supprimé tombe de même.
+                .addFilterAfter(new UnusableAccountFilter(usableAccounts, events), SecurityContextHolderFilter.class)
                 // SEC-01 : corps borné avant toute lecture par la chaîne (jeton CSRF de formulaire compris), après les
                 // en-têtes, que le refus porte aussi. FormContentFilter, placé avant, est désactivé (application.yaml).
                 .addFilterAfter(

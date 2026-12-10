@@ -11,4 +11,7 @@ public sealed interface ResetOutcome {
 
     /** Mot de passe refusé par AUTH-11 : le lien reste utilisable. */
     record WeakPassword() implements ResetOutcome {}
+
+    /** Mot de passe compromis (AUTH-12, ADR 0055 décision 11) : le lien reste utilisable. */
+    record CompromisedPassword() implements ResetOutcome {}
 }

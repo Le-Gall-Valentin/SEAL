@@ -23,4 +23,7 @@ public interface VaultRepository {
      * récupération, datée de l'écriture. Faux sans coffre ou si la version ne suit pas, même sous concurrence.
      */
     boolean saveWithNewRecoveryKey(UserId user, Vault vault);
+
+    /** ACC-07 : efface le coffre du compte. */
+    void forget(UserId user);
 }

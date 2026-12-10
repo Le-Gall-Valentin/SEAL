@@ -9,6 +9,8 @@ const ACCOUNT: Account = {
   email: 'valentin@exemple.ca',
   status: 'ACTIVE',
   verification: null,
+  totpEnabled: false,
+  recoveryCodesLeft: 0,
 }
 
 describe('entities/session : orientation selon le compte courant', () => {
@@ -22,9 +24,16 @@ describe('entities/session : orientation selon le compte courant', () => {
     expect(destinationFor('anonymous')).toBe('/connexion')
     expect(destinationFor('pending')).toBe('/verification-courriel')
     expect(destinationFor('active')).toBe('/')
+    expect(destinationFor('mfa')).toBe('/double-authentification')
   })
 
-  it('AUTH-16 : trois états, trois écrans distincts, donc aucune boucle de redirection', () => {
+  it('AUTH-24 : une session qui attend le TOTP est « mfa », quel que soit le compte lu avant', () => {
+    expect(sessionStateOf(null, true)).toBe('mfa')
+    expect(sessionStateOf(ACCOUNT, true)).toBe('mfa')
+    expect(sessionStateOf(ACCOUNT, false)).toBe('active')
+  })
+
+  it('AUTH-16, AUTH-24 : quatre états, quatre écrans distincts, donc aucune boucle de redirection', () => {
     const destinations = SESSION_STATES.map(destinationFor)
 
     expect(new Set(destinations).size).toBe(SESSION_STATES.length)

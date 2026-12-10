@@ -29,4 +29,7 @@ public interface ConversationMembershipQuery {
 
     /** KEY-34, ADR 0046 : les membres actifs des conversations où {@code user} est actif, lui excepté. */
     Set<UserId> contactsOf(UserId user);
+
+    /** ACC-07, ADR 0055 (décision 10) : {@code user} est membre actif d'au moins un groupe. */
+    boolean activeInGroup(UserId user);
 }

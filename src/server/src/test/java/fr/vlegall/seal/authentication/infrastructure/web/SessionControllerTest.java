@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import fr.vlegall.seal.authentication.application.port.in.LogoutUseCase;
+import fr.vlegall.seal.authentication.application.port.in.SessionLineagesUseCase;
 import fr.vlegall.seal.authentication.infrastructure.web.dto.LoginRequest;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.journal.SecurityJournal;
@@ -22,6 +24,8 @@ import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimitExceededException;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.session.SessionEstablisher;
+import fr.vlegall.seal.security.session.SessionLineage;
+import fr.vlegall.seal.security.session.UserAgentSummary;
 import fr.vlegall.seal.support.MutableClock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -48,7 +53,9 @@ class SessionControllerTest {
             new RateLimiter(MutableClock.fixedAt(Instant.parse("2026-11-13T12:00:00Z")), mock(SecurityJournal.class)));
 
     private final SessionEstablisher sessions = mock(SessionEstablisher.class);
-    private final SessionController controller = new SessionController(authentication, logout, limiter, sessions);
+    private final SessionLineagesUseCase lineages = mock(SessionLineagesUseCase.class);
+    private final SessionController controller =
+            new SessionController(authentication, logout, limiter, sessions, lineages);
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -145,5 +152,22 @@ class SessionControllerTest {
 
     private static Authentication authenticated() {
         return UsernamePasswordAuthenticationToken.authenticated("valentin", null, List.of());
+    }
+
+    @Test
+    @DisplayName(
+            "AUTH-53, ADR 0055 (décision 14) : une lignée qui ne s'inscrit pas laisse quand même la session fermée")
+    void auth53SessionClosesEvenIfTheLineageIsNotRecorded() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(
+                SessionLineage.ATTRIBUTE, new SessionLineage(UUID.randomUUID(), UserAgentSummary.of(null), null));
+        request.setSession(session);
+        UserId user = new UserId(UUID.randomUUID());
+        doThrow(new IllegalStateException("base indisponible")).when(lineages).revoke(eq(user), any());
+
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(() -> controller.logout(user, request, response));
+
+        verify(sessions).close(request, response);
     }
 }

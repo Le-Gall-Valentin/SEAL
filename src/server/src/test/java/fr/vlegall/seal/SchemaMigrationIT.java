@@ -56,9 +56,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V9, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V11, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -111,7 +111,8 @@ class SchemaMigrationIT {
         assertThat(columnsOf("user_credentials")).containsExactly("user_id", "password_hash", "version");
         assertThat(columnsOf("password_reset_tokens"))
                 .containsExactly("id", "user_id", "token_hash", "expires_at", "consumed_at");
-        assertThat(columnsOf("totp_factors")).containsExactly("user_id", "secret_enc", "enabled_at", "last_step");
+        assertThat(columnsOf("totp_factors"))
+                .containsExactly("user_id", "secret_enc", "enabled_at", "last_step", "pending_lineage", "pending_at");
         assertThat(columnsOf("key_challenges"))
                 .containsExactly("id", "user_id", "challenge_hash", "expires_at", "consumed_at");
         assertThat(columnsOf("one_time_codes")).isEmpty();

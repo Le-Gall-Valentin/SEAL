@@ -4,7 +4,7 @@ import {
   ConversationAvatar,
   counterpartOf,
   otherFirstNames,
-  titleOf,
+  useConversationTitle,
 } from '@/entities/conversation'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
@@ -53,6 +53,7 @@ export function ConversationPanel({
   onBack,
   onNew,
 }: ConversationPanelProps) {
+  const conversationTitle = useConversationTitle()
   const t = useMessages(conversationPanelMessages)
   if (conversation === null) {
     return (
@@ -73,12 +74,15 @@ export function ConversationPanel({
       </section>
     )
   }
-  const title = titleOf(conversation, me) ?? ''
+  const title = conversationTitle(conversation, me) ?? ''
   const group = conversation.type === 'GROUP'
+  const counterpart = group ? undefined : counterpartOf(conversation, me)
   const subtitle = group
     ? // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
       NAMES.format([...otherFirstNames(conversation, me).map(isolate), t('you')])
-    : `@${counterpartOf(conversation, me)?.username ?? ''}`
+    : counterpart?.deleted === true
+      ? ''
+      : `@${counterpart?.username ?? ''}`
   return (
     <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
       <header

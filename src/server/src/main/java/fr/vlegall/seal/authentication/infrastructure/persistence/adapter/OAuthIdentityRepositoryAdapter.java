@@ -1,6 +1,7 @@
 package fr.vlegall.seal.authentication.infrastructure.persistence.adapter;
 
 import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
+import fr.vlegall.seal.authentication.domain.model.LinkedIdentity;
 import fr.vlegall.seal.authentication.domain.model.OAuthException;
 import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
 import fr.vlegall.seal.authentication.domain.port.out.OAuthIdentityRepository;
@@ -12,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -78,5 +80,54 @@ public class OAuthIdentityRepositoryAdapter implements OAuthIdentityRepository {
         if (rows == 0) {
             throw new OAuthException.AlreadyLinked();
         }
+    }
+
+    @Override
+    public List<LinkedIdentity> linkedIdentities(UserId user) {
+        return jdbc.sql("SELECT provider, email_seen, linked_at FROM oauth_identities WHERE user_id = :user")
+                .param("user", user.value())
+                .query((row, number) -> new LinkedIdentity(
+                        OAuthProvider.valueOf(row.getString("provider")),
+                        row.getString("email_seen"),
+                        row.getTimestamp("linked_at").toInstant()))
+                .list();
+    }
+
+    @Override
+    public List<OAuthProvider> lockLinked(UserId user) {
+        return jdbc
+                .sql("SELECT provider FROM oauth_identities WHERE user_id = :user FOR UPDATE")
+                .param("user", user.value())
+                .query(String.class)
+                .list()
+                .stream()
+                .map(OAuthProvider::valueOf)
+                .toList();
+    }
+
+    @Override
+    public boolean unlink(UserId user, OAuthProvider provider) {
+        return jdbc.sql("DELETE FROM oauth_identities WHERE user_id = :user AND provider = :provider")
+                        .param("user", user.value())
+                        .param("provider", provider.name())
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public void rememberEmail(OAuthProvider provider, String subject, @Nullable String email) {
+        jdbc.sql("UPDATE oauth_identities SET email_seen = :email"
+                        + " WHERE provider = :provider AND subject = :subject AND email_seen IS DISTINCT FROM :email")
+                .param("email", email)
+                .param("provider", provider.name())
+                .param("subject", subject)
+                .update();
+    }
+
+    @Override
+    public void forgetAll(UserId user) {
+        jdbc.sql("DELETE FROM oauth_identities WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
     }
 }

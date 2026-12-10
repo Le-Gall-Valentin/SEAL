@@ -23,6 +23,7 @@ const member = (userId: string, username: string, displayName: string, role = 'M
   username,
   displayName,
   role,
+  deleted: false,
 })
 
 const group = {
@@ -39,8 +40,8 @@ const group = {
   lastSenderSeq: null,
   lastEnvelope: null,
   memberships: [
-    { userId: ME, joinedSeq: 0, leftSeq: null },
-    { userId: FRIEND, joinedSeq: 0, leftSeq: null },
+    { userId: ME, joinedSeq: 0, leftSeq: null, deleted: false },
+    { userId: FRIEND, joinedSeq: 0, leftSeq: null, deleted: false },
   ],
 }
 
@@ -95,7 +96,8 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
   })
 
   it('CNV-04, ADR 0046 : la vue porte le dernier message et les périodes d’appartenance', async () => {
-    const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2 }
+    // ADR 0055 (décision 14) : un ancien membre supprimé est marqué dans sa période.
+    const left = { userId: FRIEND, joinedSeq: 0, leftSeq: 2, deleted: true }
     request.mockResolvedValue({
       ...group,
       lastServerSeq: 3,
@@ -136,15 +138,26 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     ['une vue sans périodes (ADR 0046, décision 6)', { ...group, memberships: undefined }],
     [
       'une période à champ inconnu',
-      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, role: 'ADMIN' }] },
+      {
+        ...group,
+        memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, deleted: false, role: 'ADMIN' }],
+      },
     ],
     [
       'une période close avant son ouverture',
-      { ...group, memberships: [{ userId: ME, joinedSeq: 4, leftSeq: 3 }] },
+      { ...group, memberships: [{ userId: ME, joinedSeq: 4, leftSeq: 3, deleted: false }] },
     ],
     [
       'une période d’identifiant mal formé',
-      { ...group, memberships: [{ userId: 'x', joinedSeq: 0, leftSeq: null }] },
+      { ...group, memberships: [{ userId: 'x', joinedSeq: 0, leftSeq: null, deleted: false }] },
+    ],
+    [
+      'une période sans deleted (ADR 0055, décision 14)',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null }] },
+    ],
+    [
+      'une période à deleted non booléen',
+      { ...group, memberships: [{ userId: ME, joinedSeq: 0, leftSeq: null, deleted: 'oui' }] },
     ],
     [
       'un nom de groupe invisible (ADR 0040)',
@@ -162,10 +175,47 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     ['une directe à trois', { ...direct, members: [...direct.members, member(ME, 'moi', 'Moi')] }],
     ['un champ inconnu', { ...group, createdBy: ME }],
     ['un identifiant mal formé', { ...group, members: [member(ME, 'Pas Bon', 'Moi')] }],
+    [
+      'un membre sans « deleted »',
+      { ...direct, members: [{ userId: ME, username: 'moi', displayName: 'Moi', role: 'MEMBER' }] },
+    ],
+    [
+      'un compte supprimé qui garde son nom (ACC-07)',
+      { ...direct, members: [{ ...member(FRIEND, 'camille.t', 'Camille'), deleted: true }] },
+    ],
+    [
+      'un compte actif sans nom',
+      {
+        ...direct,
+        members: [
+          { userId: FRIEND, username: null, displayName: null, role: 'MEMBER', deleted: false },
+        ],
+      },
+    ],
   ])('SEC-01, ADR 0038 (point 9) : refuse %s', async (_cas, body) => {
     request.mockResolvedValue(body)
 
     await expect(conversationsApi.get(CONVERSATION)).rejects.toThrow()
+  })
+
+  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé se lit, son membre marqué, sans nom', async () => {
+    request.mockResolvedValue({
+      ...direct,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: FRIEND, username: null, displayName: null, role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    const conversation = await conversationsApi.get(CONVERSATION)
+
+    expect(conversation.members[1]).toEqual({
+      userId: FRIEND,
+      username: '',
+      displayName: '',
+      role: 'MEMBER',
+      deleted: true,
+    })
   })
 
   it('SEC-01, ADR 0042 : un nom avec un caractère inconnu des tables du navigateur se lit quand même', async () => {

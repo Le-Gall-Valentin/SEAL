@@ -9,5 +9,7 @@ export const conversationMessages = defineMessages({
     groupFull: 'Le groupe compte déjà 50 membres.',
     forbidden: 'Vous n’êtes plus administrateur de ce groupe.',
     gone: 'Cette conversation n’est plus disponible.',
+    // ACC-07 : CDC (5.x, ACC-07) et Dialogue-Suppression.
+    deletedAccount: 'Compte supprimé',
   },
 })

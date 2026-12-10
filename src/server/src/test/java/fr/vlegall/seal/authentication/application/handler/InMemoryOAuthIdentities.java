@@ -1,6 +1,7 @@
 package fr.vlegall.seal.authentication.application.handler;
 
 import fr.vlegall.seal.authentication.domain.model.ExternalIdentity;
+import fr.vlegall.seal.authentication.domain.model.LinkedIdentity;
 import fr.vlegall.seal.authentication.domain.model.OAuthException;
 import fr.vlegall.seal.authentication.domain.model.OAuthProvider;
 import fr.vlegall.seal.authentication.domain.port.out.OAuthIdentityRepository;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@link OAuthIdentityRepository} en mémoire, partagé par les tests des cas d'usage d'{@code authentication}, comme
@@ -78,5 +80,36 @@ class InMemoryOAuthIdentities implements OAuthIdentityRepository {
         }
         bySubject.put(key, user);
         linkListener.accept("liaison:" + user.value() + ":" + identity.subject() + ":" + linkedAt);
+    }
+
+    /** Date de liaison commune des doubles : seul l'ordre des fournisseurs compte dans ces tests. */
+    static final Instant LINKED_AT = Instant.parse("2026-11-20T12:00:00Z");
+
+    @Override
+    public List<LinkedIdentity> linkedIdentities(UserId user) {
+        return linkedProviders(user).stream()
+                .map(provider -> new LinkedIdentity(provider, null, LINKED_AT))
+                .toList();
+    }
+
+    @Override
+    public List<OAuthProvider> lockLinked(UserId user) {
+        return linkedProviders(user);
+    }
+
+    @Override
+    public boolean unlink(UserId user, OAuthProvider provider) {
+        return bySubject
+                .entrySet()
+                .removeIf(entry -> entry.getKey().startsWith(provider + ":")
+                        && entry.getValue().equals(user));
+    }
+
+    @Override
+    public void rememberEmail(OAuthProvider provider, String subject, @Nullable String email) {}
+
+    @Override
+    public void forgetAll(UserId user) {
+        bySubject.values().removeIf(user::equals);
     }
 }

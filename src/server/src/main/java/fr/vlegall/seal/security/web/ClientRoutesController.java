@@ -23,6 +23,8 @@ public class ClientRoutesController {
 
     /** ADR 0034 (point 2) : écran Paramètres, où revient une ré-authentification OAuth (AUTH-55). */
     public static final String SETTINGS = "/parametres";
+    /** AUTH-24, ADR 0055 (décision 3) : Verification-2FA, pour la session qui attend le code TOTP. */
+    private static final String TWO_FACTOR = "/double-authentification";
     /** FRD-10, ADR 0038 (point 5) : écran Amis ; l'onglet Invitations est un paramètre de requête. */
     private static final String FRIENDS = "/amis";
     /** ADR 0032 (point 2) : retours vers l'écran de connexion, avec un code de la section 14.6 du CDC. */
@@ -36,9 +38,20 @@ public class ClientRoutesController {
 
     public static final String SETTINGS_RATE_LIMITED = SETTINGS + "?erreur=RATE_LIMITED";
 
+    /** ACC-04, ADR 0055 : le retour d'une liaison dont l'identité appartient déjà à un compte. */
+    public static final String SETTINGS_OAUTH_ALREADY_LINKED = SETTINGS + "?erreur=OAUTH_ALREADY_LINKED";
+
     /** Adresses ouvertes à tous par {@code SecurityConfig}, comme {@code /} : du HTML statique, sans donnée. */
-    public static final List<String> PATHS =
-            List.of(LOGIN, REGISTER, VERIFY_EMAIL, FORGOT_PASSWORD, RESET_PASSWORD, CHOOSE_USERNAME, SETTINGS, FRIENDS);
+    public static final List<String> PATHS = List.of(
+            LOGIN,
+            REGISTER,
+            VERIFY_EMAIL,
+            FORGOT_PASSWORD,
+            RESET_PASSWORD,
+            CHOOSE_USERNAME,
+            SETTINGS,
+            FRIENDS,
+            TWO_FACTOR);
 
     /**
      * ADR 0032 (point 2) et ADR 0034 (point 2) : adresse d'un départ ou d'un retour OAuth refusé, aux paramètres pour
@@ -53,7 +66,17 @@ public class ClientRoutesController {
         return reauthentication ? SETTINGS_RATE_LIMITED : LOGIN_RATE_LIMITED;
     }
 
-    @GetMapping({LOGIN, REGISTER, VERIFY_EMAIL, FORGOT_PASSWORD, RESET_PASSWORD, CHOOSE_USERNAME, SETTINGS, FRIENDS})
+    @GetMapping({
+        LOGIN,
+        REGISTER,
+        VERIFY_EMAIL,
+        FORGOT_PASSWORD,
+        RESET_PASSWORD,
+        CHOOSE_USERNAME,
+        SETTINGS,
+        FRIENDS,
+        TWO_FACTOR
+    })
     String client() {
         return "forward:/index.html";
     }

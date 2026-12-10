@@ -126,6 +126,11 @@ final class InMemoryFriends {
                         .limit(limit)
                         .toList();
             }
+
+            @Override
+            public void forgetAllOf(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
     }
 
@@ -174,11 +179,26 @@ final class InMemoryFriends {
                         .limit(limit)
                         .toList();
             }
+
+            @Override
+            public void forgetAllOf(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
         };
     }
 
     BlockRepository blocks() {
-        return blocks::contains;
+        return new BlockRepository() {
+            @Override
+            public boolean blockedEitherWay(UserPair pair) {
+                return blocks.contains(pair);
+            }
+
+            @Override
+            public void forgetAllOf(UserId user) {
+                throw new UnsupportedOperationException("ACC-07 : testé en intégration");
+            }
+        };
     }
 
     DirectoryPort directory() {

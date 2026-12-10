@@ -75,3 +75,24 @@ export function ShieldIcon({ size }: { readonly size: 19 | 20 }) {
     </svg>
   )
 }
+
+/** Triangle d'alerte de la section Zone dangereuse (navigation et liste du téléphone). */
+export function DangerIcon({ size }: { readonly size: 19 | 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      <path d="M10.3 4.6a2 2 0 0 1 3.4 0l7.3 12.6a2 2 0 0 1-1.7 3H4.7a2 2 0 0 1-1.7-3z" />
+      <path d="M12 9.5v4.2M12 16.8h.01" />
+    </svg>
+  )
+}
