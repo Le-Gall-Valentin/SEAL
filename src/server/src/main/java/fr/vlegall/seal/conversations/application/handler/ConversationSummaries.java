@@ -190,27 +190,28 @@ public class ConversationSummaries {
                         || period.joinedSeq() < ceiling
                         || period.joinedSeq() == ceiling
                                 && (period.user().equals(viewer) || atDeparture.contains(period.user())))
-                .map(period -> leftAfter(viewer, period, view, ceiling, atDeparture)
-                        ? new MembershipPeriod(period.user(), period.joinedSeq(), OptionalLong.empty())
-                        : period)
+                .map(period -> asSeenAtDeparture(viewer, period, view, ceiling, atDeparture))
                 .map(period -> new SeenMembership(period, closed.contains(period.user())))
                 .toList();
     }
 
     /**
-     * Une période close après le départ du lecteur est servie ouverte ; au numéro même de son départ, celle d'un membre
-     * que le journal compte encore à ce départ l'est aussi (parti après lui, sans message entre les deux).
+     * Rien d'après le départ du lecteur : une période close après lui est servie ouverte ; au numéro même de son départ,
+     * celle d'un membre que le journal compte encore à ce départ l'est aussi (parti après lui, sans message entre les
+     * deux). À l'inverse, une période ouverte d'un membre absent du groupe à son départ (parti avant lui puis revenu
+     * après, au même numéro : la même période rouverte) est servie close à ce numéro.
      */
-    private static boolean leftAfter(
+    private static MembershipPeriod asSeenAtDeparture(
             UserId viewer, MembershipPeriod period, View view, long ceiling, Set<UserId> atDeparture) {
+        boolean other = view.left() && !period.user().equals(viewer);
         if (period.leftSeq().isEmpty()) {
-            return false;
+            return other && !atDeparture.contains(period.user())
+                    ? new MembershipPeriod(period.user(), period.joinedSeq(), OptionalLong.of(ceiling))
+                    : period;
         }
         long left = period.leftSeq().getAsLong();
-        return left > ceiling
-                || view.left()
-                        && left == ceiling
-                        && !period.user().equals(viewer)
-                        && atDeparture.contains(period.user());
+        return left > ceiling || other && left == ceiling && atDeparture.contains(period.user())
+                ? new MembershipPeriod(period.user(), period.joinedSeq(), OptionalLong.empty())
+                : period;
     }
 }

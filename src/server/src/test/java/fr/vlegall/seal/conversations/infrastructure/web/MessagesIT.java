@@ -624,4 +624,45 @@ class MessagesIT {
                 .containsExactlyInAnyOrder(
                         alice.id + ":0:null", bob.id + ":0:1", carol.id + ":0:null", dave.id + ":1:null");
     }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 22) : parti avant le lecteur au même serverSeq puis revenu après lui, un"
+            + " membre est servi parti, comme à son départ")
+    void cnv07ReturnAfterTheReaderIsNotSeen() throws Exception {
+        TestAccount alice = account("cnv7ua");
+        TestAccount bob = account("cnv7ub");
+        TestAccount carol = account("cnv7uc");
+        TestRelations.befriend(jdbc, alice.id, carol.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(carol.id)).andExpect(status().isOk());
+
+        JsonNode view = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        assertThat(memberIds(view)).containsExactly(alice.id + ":ADMIN");
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:1", carol.id + ":0:1");
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 30) : deux groupes quittés de la même page, chacun tel qu'à son départ")
+    void cnv07TwoLeftGroupsAreEachServedAsAtDeparture() throws Exception {
+        TestAccount alice = account("cnv7ta");
+        TestAccount bob = account("cnv7tb");
+        TestAccount carol = account("cnv7tc");
+        UUID ski = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(ski, alice.id, bob.id, carol.id);
+        UUID raquette = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(raquette, alice.id, bob.id, carol.id);
+        groups.rename(alice, raquette, "Raquette").andExpect(status().isOk());
+        groups.leave(bob, ski).andExpect(status().isNoContent());
+        groups.leave(bob, raquette).andExpect(status().isNoContent());
+        groups.rename(alice, ski, "Après").andExpect(status().isOk());
+
+        assertThat(listed(bob, ski).get("name").asString()).isEqualTo("Ski");
+        assertThat(listed(bob, raquette).get("name").asString()).isEqualTo("Raquette");
+        assertThat(listed(bob, raquette).get("left").asBoolean()).isTrue();
+    }
 }

@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * Appartenances vues des autres contextes (ADR 0008, règle 7) ; la signature ne porte que {@link UserId}. API-02 et
  * ADR 0039 (point 7) pour {@link #shareGroup}, ADR 0046 pour l'historique ({@link #everShared}) et les annonces
- * ({@link #contactsOf}). Demandé par le contexte {@code keys}.
+ * ({@link #contactsOf}). Demandé par les contextes {@code keys}, {@code identity} et {@code messaging}.
  */
 public interface ConversationMembershipQuery {
 

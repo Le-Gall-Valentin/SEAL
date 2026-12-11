@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * CNV-09, ADR 0056 (décision 7) : au plus une trame {@code typing} par 3 secondes, par compte et par conversation. Les
- * fenêtres échues sont oubliées au plus tard 3 secondes après : la mémoire reste bornée par les auteurs récents, eux-mêmes
- * bornés par la limite de trames de chaque connexion (TRN-13). La
- * fenêtre est fixée par le CDC : une constante, comme les limites de {@code RateLimit}, et non un réglage.
+ * CNV-09, CDC 12.2, ADR 0056 (décision 7) : au plus une trame {@code typing} par 3 secondes, par compte et par
+ * conversation. Les fenêtres échues sont oubliées au plus tard 3 secondes après : la mémoire reste bornée par les auteurs
+ * récents, eux-mêmes bornés par la limite de trames de chaque connexion (TRN-13). La fenêtre est fixée par le CDC : une
+ * constante, comme les limites de {@code RateLimit}, et non un réglage.
  */
 final class TypingThrottle {
 

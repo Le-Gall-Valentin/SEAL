@@ -789,7 +789,8 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   - `at` à 5 minutes ou plus de son horloge (borne stricte de MSG-25, ADR 0053) ou antérieur à l'arrivée du message,
     accusé de son propre message, même message et type accusés deux fois dans le lot, champ mal formé :
     `VALIDATION_FAILED` ;
-  - message inconnu, d'une autre conversation, ou dont le compte n'est pas destinataire de l'enveloppe : `NOT_FOUND` ;
+  - message inconnu, d'une autre conversation, dont le compte n'est pas destinataire de l'enveloppe, ou dont le compte
+    n'est plus membre actif de la conversation, ancien membre compris (CNV-07, ADR 0056 décision 24) : `NOT_FOUND` ;
   - READ d'un compte qui a désactivé les accusés de lecture (ACC-06) : `FORBIDDEN` ;
   - certificat qui n'est pas un certificat courant du compte : `KEY_NOT_FOUND`, ou `CERTIFICATE_REVOKED` s'il est
     révoqué ;

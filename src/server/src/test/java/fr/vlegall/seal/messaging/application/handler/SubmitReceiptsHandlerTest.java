@@ -177,6 +177,14 @@ class SubmitReceiptsHandlerTest {
         members.left.add(BOB);
 
         refused(List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.READ)), ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 24) : l'appartenance se lit une fois par conversation et par lot")
+    void cnv07MembershipIsReadOncePerConversation() {
+        handler.submit(new UserId(BOB), List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.READ)));
+
+        assertThat(receipts.stored).hasSize(2);
         assertThat(members.lookups).isEqualTo(1);
     }
 
