@@ -34,7 +34,8 @@ public class ConversationActivityHandler implements ConversationActivityQuery {
                 .map(window -> new ActivityWindow(
                         window.conversationId(),
                         window.joinedSeq(),
-                        Math.max(window.joinedSeq(), window.lastReadSeq())))
+                        Math.max(window.joinedSeq(), window.lastReadSeq()),
+                        window.ceilingSeq()))
                 .toList();
         Map<UUID, MessageActivity> activities = new HashMap<>();
         messages.activity(member.value(), read)

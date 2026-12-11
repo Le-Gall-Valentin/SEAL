@@ -151,6 +151,33 @@ describe('shared/ws : lecture stricte des trames du serveur (TRN-14)', () => {
     })
   })
 
+  it('CNV-09, ADR 0056 (décision 7) : typing porte la conversation et l’auteur ; un champ en plus la fait ignorer', () => {
+    const OTHER = '0192f7a1-0000-7000-8000-000000000002'
+    expect(
+      parseServerFrame(
+        JSON.stringify({
+          type: 'typing',
+          id: 's9',
+          payload: { conversationId: UUID, userId: OTHER },
+        }),
+      ),
+    ).toEqual({ kind: 'event', event: { type: 'typing', conversationId: UUID, userId: OTHER } })
+    expect(
+      parseServerFrame(
+        JSON.stringify({
+          type: 'typing',
+          id: 's9',
+          payload: { conversationId: UUID, userId: OTHER, text: 'Bonjour' },
+        }),
+      ),
+    ).toBeNull()
+    expect(
+      parseServerFrame(
+        JSON.stringify({ type: 'typing', id: 's9', payload: { conversationId: UUID } }),
+      ),
+    ).toBeNull()
+  })
+
   it('KEY-34, ADR 0046 : key.changed porte le titulaire', () => {
     expect(
       parseServerFrame(

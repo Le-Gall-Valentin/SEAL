@@ -76,6 +76,7 @@ const SKI: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 const RAQUETTE: Conversation = {
   ...SKI,
@@ -163,7 +164,9 @@ async function renderAt(
                           <AuthorityApiProvider
                             api={{ fetchAuthority: never, fetchRevocationList: never }}
                           >
-                            <SendMessageApiProvider api={{ transmit: never }}>
+                            <SendMessageApiProvider
+                              api={{ transmit: never, typing: () => Promise.resolve() }}
+                            >
                               <ReadPointerApiProvider api={{ markRead: never }}>
                                 <SendReceiptsApiProvider api={{ send: never }}>
                                   <GroupOpSignerProvider api={SIGNER}>

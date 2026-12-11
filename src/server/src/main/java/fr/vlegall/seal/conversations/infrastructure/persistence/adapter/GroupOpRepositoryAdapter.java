@@ -5,7 +5,12 @@ import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -29,12 +34,29 @@ public class GroupOpRepositoryAdapter implements GroupOpRepository {
     }
 
     @Override
+    public Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<ConversationId, List<SignedGroupOp>> chains = new LinkedHashMap<>();
+        jdbc.sql("SELECT conversation_id, op_bytes, signature FROM group_ops WHERE conversation_id IN (:ids)"
+                        + " ORDER BY conversation_id, seq")
+                .param("ids", ids.stream().map(ConversationId::value).toList())
+                .query(rs -> {
+                    chains.computeIfAbsent(
+                                    new ConversationId(rs.getObject(1, UUID.class)), ignored -> new ArrayList<>())
+                            .add(new SignedGroupOp(GroupOp.decode(rs.getBytes(2)), rs.getBytes(3)));
+                });
+        return chains;
+    }
+
+    @Override
     public List<ConversationId> actedIn(UserId actor, UserId reader) {
         return jdbc.sql("SELECT DISTINCT o.conversation_id FROM group_ops o JOIN conversation_members m"
                         + " ON m.conversation_id = o.conversation_id WHERE o.actor_id = ? AND m.user_id = ?")
                 .param(actor.value())
                 .param(reader.value())
-                .query((rs, row) -> new ConversationId(rs.getObject(1, java.util.UUID.class)))
+                .query((rs, row) -> new ConversationId(rs.getObject(1, UUID.class)))
                 .list();
     }
 

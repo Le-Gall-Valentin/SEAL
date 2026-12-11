@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import {
+  clearTyping,
   markConversationsStale,
   recordIncomingMessage,
+  recordTyping,
   refetchConversations,
 } from '@/entities/conversation'
 import { markFriendsStale, refetchFriends } from '@/entities/friend'
@@ -92,7 +94,12 @@ export function useRealtimeUpdates(locked = false): RealtimeStatus {
           receiveRealtime(client, message)
           // CNV-04 : le serveur n'envoie pas conv.update pour un message ; la liste se met à jour d'elle-même. Les
           // non-lus comptent les messages annoncés par un autre, comme le serveur.
-          const mine = claimedSenderOf(event.envelope) === ownerId?.toLowerCase()
+          const claimed = claimedSenderOf(event.envelope)
+          const mine = claimed === ownerId?.toLowerCase()
+          // CNV-09 : le message de l'auteur annoncé efface sa bulle « écrit » ; rien n'est montré de plus.
+          if (claimed !== null && !mine) {
+            clearTyping(client, event.conversationId, claimed)
+          }
           if (!recordIncomingMessage(client, message, !mine)) {
             conversations()
           }
@@ -107,6 +114,10 @@ export function useRealtimeUpdates(locked = false): RealtimeStatus {
           // la liste se relit sous la garde d'activité, comme pour conv.update qu'elle remplace.
           receiveGroupOp(client, event.op)
           conversations()
+          break
+        case 'typing':
+          // CNV-09, ADR 0056 (décision 7) : éphémère, en mémoire seulement, sans requête (AUTH-52).
+          recordTyping(client, event.conversationId, event.userId, clock.now())
           break
         case 'receipt.new':
           // NR-05 : accusés relayés, vérifiés à l'affichage de ses messages (ADR 0049, décision 13).

@@ -1,5 +1,6 @@
-import type { Conversation } from '@/entities/conversation'
+import { type Conversation, memberFirstName, useTypists } from '@/entities/conversation'
 import { type ConversationMessages, type ReceiptMark, threadItems } from '@/entities/message'
+import { QueuedMessages, useQueuedIn } from '@/features/send-message'
 import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate, useNow } from '@/shared/lib'
 import { LoadErrorState } from '@/shared/ui'
@@ -7,6 +8,7 @@ import { conversationPanelMessages } from '../i18n'
 import { useThreadScroll } from '../model/useThreadScroll'
 import { MessageGroup } from './MessageGroup'
 import { ThreadSkeleton } from './ThreadSkeleton'
+import { TypingBubbles } from './TypingBubbles'
 
 interface MessageThreadProps {
   readonly me: string
@@ -33,7 +35,8 @@ const DAY_MARGIN = { large: 'mt-4.5', medium: 'mt-4.5', small: 'mt-4' } as const
 /**
  * CNV-05, CDC 7.7, maquette Conv-Ordinateur : le fil chiffré de la conversation ouverte, en journal (`role="log"`),
  * par jour et par auteur. Dans un groupe, l'avatar et le nom de l'autre en tête de son groupe de messages ; GRP-05,
- * l'annonce de l'arrivée en tête du fil. Maquette Etats : squelette pendant la lecture, « Réessayer » en échec.
+ * l'annonce de l'arrivée en tête du fil. Maquette Etats : squelette pendant la lecture, « Réessayer » en échec. Au
+ * bas du fil, les messages en attente d'envoi (MSG-10), puis les bulles « X écrit » (CNV-09).
  */
 export function MessageThread({
   me,
@@ -51,6 +54,8 @@ export function MessageThread({
   const now = useNow(MINUTE_MS)
   const { messages, hasOlder, loadOlder } = thread
   const { ref, onScroll, loadingOlder } = useThreadScroll(messages, hasOlder, loadOlder, me)
+  const queued = useQueuedIn(conversation.id)
+  const typists = useTypists(conversation.id)
   const group = conversation.type === 'GROUP'
   const arrival = group && !hasOlder && (
     <p className="m-0 max-w-96 self-center rounded-full bg-sunken px-3 py-1.5 text-center text-[12.5px] text-ink-2">
@@ -68,7 +73,7 @@ export function MessageThread({
       </div>
     )
   }
-  if (messages.length === 0 && !hasOlder) {
+  if (messages.length === 0 && !hasOlder && queued.length === 0 && typists.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 py-8 text-center">
         {arrival}
@@ -132,6 +137,12 @@ export function MessageThread({
             />
           ),
         )}
+        <QueuedMessages
+          items={queued}
+          firstNameOf={(userId) => memberFirstName(conversation, userId)}
+          variant={variant}
+        />
+        <TypingBubbles conversation={conversation} typists={typists} variant={variant} />
       </ol>
     </div>
   )

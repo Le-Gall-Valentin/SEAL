@@ -37,6 +37,7 @@ const group = {
   createdAt: '2026-11-24T20:10:25.537696Z',
   lastServerSeq: 0,
   unreadCount: 0,
+  left: false,
   lastSenderSeq: null,
   lastEnvelope: null,
   memberships: [
@@ -82,6 +83,7 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
       memberships: group.memberships,
       lastEnvelope: null,
       unreadCount: 0,
+      left: false,
     })
     expect(page.items[1]?.name).toBeNull()
   })
@@ -104,11 +106,13 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
       lastEnvelope,
       memberships: [left],
       unreadCount: 2,
+      left: false,
     })
 
     await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({
       lastServerSeq: 3,
       unreadCount: 2,
+      left: false,
       memberships: [left],
       lastEnvelope: {
         serverSeq: 3,
@@ -116,6 +120,16 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
         envelope: lastEnvelope.envelope,
       },
     })
+  })
+
+  it('CNV-07, ADR 0056 (décision 22) : un groupe quitté arrive marqué left ; sans left, la vue est refusée', async () => {
+    request.mockResolvedValueOnce({ ...group, left: true })
+    await expect(conversationsApi.get(CONVERSATION)).resolves.toMatchObject({ left: true })
+
+    request.mockResolvedValueOnce(
+      Object.fromEntries(Object.entries(group).filter(([field]) => field !== 'left')),
+    )
+    await expect(conversationsApi.get(CONVERSATION)).rejects.toThrow()
   })
 
   it.each([

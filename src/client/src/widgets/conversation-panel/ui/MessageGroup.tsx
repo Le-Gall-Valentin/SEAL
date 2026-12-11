@@ -12,19 +12,13 @@ import {
   MessageEntry,
   type MessageView,
   type ReceiptMark,
+  THREAD_COLUMN_WIDTH,
+  THREAD_GROUP_MARGIN,
   type ThreadItem,
 } from '@/entities/message'
 import { ExportProofButton } from '@/features/export-proof'
 import { KeyChangeBanner } from '@/features/accept-key-change'
 import { Avatar } from '@/shared/ui'
-
-/** Maquettes Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Fil : marge des groupes (14, 12, 10 px), largeur des bulles. */
-const GROUP_MARGIN = { large: 'mt-3.5', medium: 'mt-3', small: 'mt-2.5' } as const
-const COLUMN_WIDTH = {
-  large: 'max-w-[min(80%,544px)]',
-  medium: 'max-w-[82%]',
-  small: 'max-w-[82%]',
-} as const
 
 /**
  * CNV-05, maquette Conv-Ordinateur : un groupe de messages consécutifs d'un auteur ; dans un groupe, son avatar et son
@@ -72,7 +66,7 @@ export function MessageGroup({
     userId === null ? undefined : memberOf(conversation, userId)?.username
   return (
     <li
-      className={`${GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
+      className={`${THREAD_GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
     >
       {showAvatar &&
         (author === undefined ? (
@@ -85,7 +79,7 @@ export function MessageGroup({
           />
         ))}
       <div
-        className={`flex ${refused && variant === 'small' ? 'max-w-[88%]' : COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
+        className={`flex ${refused && variant === 'small' ? 'max-w-[88%]' : THREAD_COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
       >
         {item.messages.map((view, index) => {
           const entry = (

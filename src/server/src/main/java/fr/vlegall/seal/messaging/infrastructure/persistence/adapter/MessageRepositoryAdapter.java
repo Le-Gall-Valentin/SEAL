@@ -104,11 +104,12 @@ public class MessageRepositoryAdapter implements MessageRepository {
     }
 
     @Override
-    public List<Message> oldestAfter(UUID conversationId, long low, int limit) {
+    public List<Message> oldestAfter(UUID conversationId, long low, long ceiling, int limit) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM messages WHERE conversation_id = :conversation"
-                        + " AND server_seq > :low ORDER BY server_seq LIMIT :limit")
+                        + " AND server_seq > :low AND server_seq <= :ceiling ORDER BY server_seq LIMIT :limit")
                 .param("conversation", conversationId)
                 .param("low", low)
+                .param("ceiling", ceiling)
                 .param("limit", limit)
                 .query(MessageRepositoryAdapter::message)
                 .list();
@@ -123,13 +124,15 @@ public class MessageRepositoryAdapter implements MessageRepository {
         Map<UUID, ConversationActivity> activities = new HashMap<>();
         jdbc.sql("SELECT w.cid,"
                         + " (SELECT count(*) FROM messages u WHERE u.conversation_id = w.cid"
-                        + " AND u.server_seq > w.unread_floor AND u.sender_id <> :member) AS unread,"
+                        + " AND u.server_seq > w.unread_floor AND u.server_seq <= w.ceiling_seq"
+                        + " AND u.sender_id <> :member) AS unread,"
                         + " (SELECT max(s.sender_seq) FROM messages s WHERE s.conversation_id = w.cid"
                         + " AND s.sender_id = :member) AS last_sender_seq, l.*"
-                        + " FROM unnest(CAST(:ids AS uuid[]), CAST(:joined AS bigint[]), CAST(:floors AS bigint[]))"
-                        + " AS w(cid, joined_seq, unread_floor)"
+                        + " FROM unnest(CAST(:ids AS uuid[]), CAST(:joined AS bigint[]), CAST(:floors AS bigint[]),"
+                        + " CAST(:ceilings AS bigint[])) AS w(cid, joined_seq, unread_floor, ceiling_seq)"
                         + " LEFT JOIN LATERAL (SELECT " + COLUMNS + " FROM messages m WHERE m.conversation_id = w.cid"
-                        + " AND m.server_seq > w.joined_seq ORDER BY m.server_seq DESC LIMIT 1) l ON true")
+                        + " AND m.server_seq > w.joined_seq AND m.server_seq <= w.ceiling_seq"
+                        + " ORDER BY m.server_seq DESC LIMIT 1) l ON true")
                 .param("member", member)
                 .param(
                         "ids",
@@ -144,6 +147,12 @@ public class MessageRepositoryAdapter implements MessageRepository {
                         "floors",
                         windows.stream()
                                 .mapToLong(ActivityWindow::unreadFloor)
+                                .boxed()
+                                .toArray(Long[]::new))
+                .param(
+                        "ceilings",
+                        windows.stream()
+                                .mapToLong(ActivityWindow::ceilingSeq)
                                 .boxed()
                                 .toArray(Long[]::new))
                 .query((row, number) -> {

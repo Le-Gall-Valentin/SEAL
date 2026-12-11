@@ -22,6 +22,10 @@ export const conversationPanelMessages = defineMessages({
     groupCompromisedText:
       'La liste des membres ne correspond pas au journal signé du groupe. L’envoi est bloqué pour protéger vos messages.',
     groupCompromisedComposer: 'Envoi bloqué : intégrité du groupe compromise',
+    // CNV-09, maquettes Conv-Ordinateur et Signes : la bulle de frappe, nommée par le prénom.
+    typing: '{name} écrit',
+    // CNV-07, ADR 0056 (décision 9) : le composeur d'un groupe quitté ; texte à ajouter à la maquette.
+    leftGroup: 'Vous avez quitté ce groupe. Vous pouvez relire les messages d’avant votre départ.',
     // Maquette Conv-Ordinateur, KEY-51 (ADR 0048, décision 11).
     // Maquettes Conv-Ordinateur, Etats-Securite et Conv-Telephone-Fil (KEY-52, ADR 0054 décision 6).
     compare: 'Comparer les empreintes',
@@ -52,6 +56,8 @@ export const conversationPanelMessages = defineMessages({
     groupCompromisedText:
       'The member list does not match the group’s signed log. Sending is blocked to protect your messages.',
     groupCompromisedComposer: 'Sending blocked: group integrity compromised',
+    typing: '{name} is typing',
+    leftGroup: 'You left this group. You can reread the messages from before you left.',
     compare: 'Compare fingerprints',
     keyVerified: 'Key verified',
     keyUnverified: 'Key not verified',

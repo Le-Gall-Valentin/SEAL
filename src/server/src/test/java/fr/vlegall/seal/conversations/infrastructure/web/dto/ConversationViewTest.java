@@ -34,7 +34,8 @@ class ConversationViewTest {
                 AT,
                 12,
                 activity,
-                List.of());
+                List.of(),
+                false);
     }
 
     @Test

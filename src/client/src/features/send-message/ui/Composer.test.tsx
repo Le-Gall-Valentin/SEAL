@@ -91,6 +91,26 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
       )
   })
 
+  it('CNV-09 : chaque saisie d’un texte signale la frappe ; vider le champ ne la signale pas', async () => {
+    const onTyping = vi.fn()
+    const screen = await render(
+      <Composer
+        placeholder="Écrire à Camille…"
+        onSend={() => Promise.resolve(OK)}
+        onTyping={onTyping}
+        firstNameOf={firstNameOf}
+        variant="large"
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire à Camille…' })
+
+    await userEvent.type(field, 'Sa')
+    expect(onTyping).toHaveBeenCalledTimes(2)
+    await userEvent.clear(field)
+    await userEvent.type(field, '   ')
+    expect(onTyping).toHaveBeenCalledTimes(2)
+  })
+
   it('7.5 : Entrée envoie, Maj+Entrée va à la ligne ; le champ se vide à l’accusé', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const { field } = await show(onSend)
@@ -221,6 +241,90 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
 
     const alert = screen.getByRole('alert').element()
     expect(field.element().compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('ADR 0056 (décision 27) : un message refusé à la reprise revient dans le composeur vide, avec sa raison', async () => {
+    const onRestored = vi.fn()
+    const screen = await render(
+      <Composer
+        placeholder="Écrire à Camille…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={firstNameOf}
+        variant="large"
+        restore={{
+          localId: 'q1',
+          body: 'Écrit hors ligne',
+          failure: { ok: false, reason: 'refused', code: 'NOT_FOUND' },
+        }}
+        onRestored={onRestored}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire à Camille…' })
+
+    await expect.element(field).toHaveValue('Écrit hors ligne')
+    await expect.element(screen.getByRole('alert')).toBeVisible()
+    await vi.waitFor(() => {
+      expect(onRestored).toHaveBeenCalledExactlyOnceWith('q1')
+    })
+  })
+
+  it('ADR 0056 (décision 27) : un brouillon en cours n’est pas écrasé ; le texte refusé attend que le champ se vide', async () => {
+    const onRestored = vi.fn()
+    const restore = {
+      localId: 'q1',
+      body: 'Écrit hors ligne',
+      failure: { ok: false, reason: 'refused', code: 'NOT_FOUND' },
+    } as const
+    const view = (withRestore: boolean) => (
+      <Composer
+        placeholder="Écrire à Camille…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={firstNameOf}
+        variant="large"
+        restore={withRestore ? restore : undefined}
+        onRestored={onRestored}
+      />
+    )
+    const screen = await render(view(false))
+    const field = screen.getByRole('textbox', { name: 'Écrire à Camille…' })
+    await userEvent.fill(field, 'Autre chose')
+
+    await screen.rerender(view(true))
+    await expect.element(field).toHaveValue('Autre chose')
+    expect(onRestored).not.toHaveBeenCalled()
+
+    await userEvent.clear(field)
+    await expect.element(field).toHaveValue('Écrit hors ligne')
+    await vi.waitFor(() => {
+      expect(onRestored).toHaveBeenCalledExactlyOnceWith('q1')
+    })
+  })
+
+  it('ADR 0056 (décision 27) : un composeur bloqué ne reprend rien ; sa raison reste lisible et la bulle garde la sienne', async () => {
+    const onRestored = vi.fn()
+    const screen = await render(
+      <Composer
+        placeholder="Écrire dans Ski…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={firstNameOf}
+        variant="large"
+        blocked="Envoi bloqué : intégrité du groupe compromise"
+        restore={{
+          localId: 'q1',
+          body: 'Écrit hors ligne',
+          failure: { ok: false, reason: 'refused', code: 'GROUP_UNVERIFIED' },
+        }}
+        onRestored={onRestored}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire dans Ski…' })
+
+    await expect.element(field).toHaveValue('')
+    await expect
+      .element(field)
+      .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(onRestored).not.toHaveBeenCalled()
   })
 
   it('Maquette Conv-Ordinateur : le cadenas du pied fait 12 px', async () => {

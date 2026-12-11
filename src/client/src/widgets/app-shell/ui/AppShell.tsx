@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { initialsOf } from '@/entities/account'
 import { useConversations } from '@/entities/conversation'
@@ -6,6 +6,7 @@ import { useReceivedRequests } from '@/entities/friend'
 import { useCurrentAccount } from '@/entities/session'
 import { LockedScreen, LockProvider, useLock } from '@/features/lock-screen'
 import { ReauthDialog } from '@/features/reauthenticate'
+import { OfflineQueueProvider, QueuedSenders, useOfflineQueue } from '@/features/send-message'
 import { conversationIdOf, ROUTES, settingsSectionOf } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { Avatar, PhoqueHead } from '@/shared/ui'
@@ -42,18 +43,52 @@ function LockableShell() {
   const unlockButton = useRef<HTMLButtonElement>(null)
   // TRN-10, ADR 0043 : une seule connexion temps réel, pour tous les écrans du compte actif.
   const realtime = useRealtimeUpdates(locked)
+  const me = useCurrentAccount().data?.id
   useEffect(() => {
     if (locked && !reauthOpen) {
       unlockButton.current?.focus()
     }
   }, [locked, reauthOpen])
-  if (!locked) {
-    return <Shell realtime={realtime} focusTitle={reopened} />
-  }
+  // MSG-10, ADR 0056 (décision 8) : la file hors ligne vit avec la connexion temps réel ; ses messages partent à la
+  // reconnexion, conversation ouverte ou non.
+  return (
+    <OfflineQueueProvider connection={realtime}>
+      {me !== undefined && <QueuedSenders me={me} />}
+      {locked ? (
+        <LockedApp
+          unlockRef={unlockButton}
+          reauthOpen={reauthOpen}
+          setReauthOpen={setReauthOpen}
+          onUnlocked={() => {
+            setReopened(true)
+            unlock()
+          }}
+          leaveForProvider={leaveForProvider}
+        />
+      ) : (
+        <Shell realtime={realtime} focusTitle={reopened} />
+      )}
+    </OfflineQueueProvider>
+  )
+}
+
+function LockedApp({
+  unlockRef,
+  reauthOpen,
+  setReauthOpen,
+  onUnlocked,
+  leaveForProvider,
+}: {
+  readonly unlockRef: RefObject<HTMLButtonElement | null>
+  readonly reauthOpen: boolean
+  readonly setReauthOpen: (open: boolean) => void
+  readonly onUnlocked: () => void
+  readonly leaveForProvider: () => void
+}) {
   return (
     <>
       <LockedScreen
-        unlockRef={unlockButton}
+        unlockRef={unlockRef}
         onUnlock={() => {
           setReauthOpen(true)
         }}
@@ -64,8 +99,7 @@ function LockableShell() {
         onProviderFollow={leaveForProvider}
         onReauthenticated={() => {
           setReauthOpen(true)
-          setReopened(true)
-          unlock()
+          onUnlocked()
         }}
         onCancel={() => {
           setReauthOpen(false)
@@ -83,6 +117,7 @@ interface ShellProps {
 
 function Shell({ realtime, focusTitle }: ShellProps) {
   const location = useLocation()
+  const { offlineNotice } = useOfflineQueue()
   const content = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!focusTitle) {
@@ -106,7 +141,7 @@ function Shell({ realtime, focusTitle }: ShellProps) {
     <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
       <Rail />
       <div ref={content} className="flex min-w-0 flex-1 flex-col outline-none">
-        <RealtimeBanner status={realtime} />
+        <RealtimeBanner status={realtime} offline={offlineNotice} />
         <Outlet />
       </div>
       {!fullScreen && <BottomBar />}

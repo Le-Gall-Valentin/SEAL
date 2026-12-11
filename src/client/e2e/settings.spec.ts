@@ -229,9 +229,16 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   await desktop.reload()
   await expect(desktop.getByRole('heading', { level: 2, name: 'Raquette au fjord' })).toBeVisible()
 
+  // CNV-07 : un message avant le départ du membre.
+  const groupField = desktop.getByRole('textbox', { name: /Écrire dans/u })
+  await groupField.fill('Avant le départ')
+  await groupField.press('Enter')
+  await expect(desktop.getByRole('log').getByText('Avant le départ')).toBeVisible()
+
   // GRP-03 : le membre ouvre le groupe sur téléphone, puis le quitte depuis le tiroir.
   await phone.goto('/')
-  await phone.getByRole('link', { name: 'Raquette au fjord' }).click()
+  await phone.getByRole('link', { name: /Raquette au fjord/u }).click()
+  await expect(phone.getByRole('log').getByText('Avant le départ')).toBeVisible()
   await phone.getByRole('button', { name: 'Infos du groupe' }).click()
   await phone
     .getByRole('dialog', { name: 'Infos du groupe' })
@@ -239,8 +246,33 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
     .click()
   await phone.getByRole('alertdialog').getByRole('button', { name: 'Quitter le groupe' }).click()
   await expect(phone.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
-  await expect(phone.getByRole('link', { name: 'Raquette au fjord' })).toHaveCount(0)
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+  // CNV-07, ADR 0056 (décision 9) : Léa écrit après le départ ; l'ancien membre relit seulement l'avant-départ. Elle
+  // attend que sa vue et le journal signé aient suivi le départ (GRP-12, ADR 0053 décision 8).
+  await desktop.mouse.move(50, 50)
+  await expect(info.getByText('Essai Téléphone')).toHaveCount(0)
+  await groupField.fill('Après le départ')
+  await groupField.press('Enter')
+  await expect(desktop.getByRole('log').getByText('Après le départ')).toBeVisible()
+  await phone.reload()
+  await phone.getByRole('link', { name: /Raquette au fjord/u }).click()
+  const leftLog = phone.getByRole('log')
+  await expect(leftLog.getByText('Avant le départ')).toBeVisible()
+  await expect(leftLog.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
+  await expect(
+    phone.getByText(
+      'Vous avez quitté ce groupe. Vous pouvez relire les messages d’avant votre départ.',
+    ),
+  ).toBeVisible()
+  await expect(leftLog.getByText('Après le départ')).toHaveCount(0)
+  await expect(phone.getByRole('textbox')).toHaveCount(0)
+  await phone.getByRole('button', { name: 'Infos du groupe' }).click()
+  await expect(
+    phone
+      .getByRole('dialog', { name: 'Infos du groupe' })
+      .getByRole('button', { name: 'Quitter le groupe' }),
+  ).toHaveCount(0)
 })
 
 /**
@@ -270,7 +302,7 @@ function sql(statement: string): void {
 }
 
 test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opération signée rend le groupe compromis et bloque l’envoi', async () => {
-  // Le parcours précédent laisse Valentin seul dans « Raquette au fjord », Léa l'ayant quitté par LEAVE signé.
+  // Le parcours précédent laisse Léa seule dans « Raquette au fjord », Essai l'ayant quitté par LEAVE signé.
   await desktop.goto('/')
   await desktop.getByRole('link', { name: 'Raquette au fjord' }).click()
   await expect(desktop).toHaveURL(/\/\?conversation=[0-9a-f-]{36}$/u)
@@ -278,7 +310,9 @@ test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opérati
   await expect(desktop.getByRole('textbox', { name: /Écrire dans/u })).toBeEnabled()
 
   sql(
-    `UPDATE conversation_members SET left_at = NULL, left_seq = NULL, last_read_seq = 0
+    // Le pointeur suit le dernier message : seule la liste des membres est faussée, pas le compte des non-lus.
+    `UPDATE conversation_members SET left_at = NULL, left_seq = NULL,
+         last_read_seq = (SELECT coalesce(max(server_seq), 0) FROM messages WHERE conversation_id = '${group}')
        WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');
      UPDATE membership_periods SET left_seq = NULL
        WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');`,
@@ -491,6 +525,79 @@ async function theirBlocks(page: Page): Promise<string> {
   await expect(grid).toBeVisible()
   return blocksOf(grid)
 }
+
+test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que le téléphone écrit, sans rien envoyer', async () => {
+  await desktop.goto('/')
+  await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
+  await desktop.mouse.move(30, 30)
+  // L'écoute précède le chargement : la socket naît avec la page.
+  const frames: string[] = []
+  phone.on('websocket', (socket) => {
+    socket.on('framesent', (frame) => {
+      frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
+    })
+  })
+  await phone.goto('/')
+  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
+
+  await phone.getByRole('textbox', { name: /^Écrire à .Léa.…$/u }).pressSequentially('En route')
+
+  // ADR 0017 : le prénom est isolé (U+2068, U+2069) dans le libellé de la bulle.
+  await expect(
+    desktop.getByRole('log').getByRole('img', { name: /^.Essai. écrit$/u }),
+  ).toBeVisible()
+  await expect(
+    desktop.getByRole('link', { name: /Essai Téléphone/u }).getByText('écrit…'),
+  ).toBeVisible()
+  // QA-07 : la trame ne porte que la conversation, jamais le texte.
+  const typings = frames
+    .map((frame) => JSON.parse(frame) as { type: string; payload: Record<string, unknown> })
+    .filter((frame) => frame.type === 'typing')
+  expect(typings.length).toBeGreaterThan(0)
+  expect(typings.every((frame) => Object.keys(frame.payload).join() === 'conversationId')).toBe(
+    true,
+  )
+  expect(frames.filter((frame) => frame.includes('route'))).toEqual([])
+  // CNV-09 : la bulle s'efface 6 secondes après la dernière trame.
+  await expect(desktop.getByRole('log').getByRole('img', { name: /écrit$/u })).toHaveCount(0, {
+    timeout: 12_000,
+  })
+  await phone.getByRole('textbox', { name: /^Écrire à .Léa.…$/u }).fill('')
+})
+
+test('MSG-10, ADR 0056 (décision 8) : hors ligne, le message attend « En attente » sous le bandeau, puis part au retour', async () => {
+  await desktop.goto('/')
+  await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
+  const field = desktop.getByRole('textbox', { name: /^Écrire à .Essai.…$/u })
+  await expect(field).toBeEnabled()
+
+  await desktop.context().setOffline(true)
+  await expect(
+    desktop.getByText(
+      'Hors ligne — vos messages partiront à la reconnexion. Gardez cet onglet ouvert.',
+    ),
+  ).toBeVisible()
+  await field.fill('Écrit sans réseau')
+  await field.press('Enter')
+  await expect(field).toHaveValue('')
+  const log = desktop.getByRole('log')
+  await expect(log.getByText('Écrit sans réseau')).toBeVisible()
+  await expect(log.getByText('En attente')).toBeVisible()
+
+  await desktop.context().setOffline(false)
+  // AUTH-52, ADR 0044 (décision 2) : la connexion tombée ne rouvre qu'après une action.
+  await desktop.mouse.move(40, 40)
+  await expect(log.getByText('En attente')).toHaveCount(0, { timeout: 20_000 })
+  await expect(log.getByText('Écrit sans réseau')).toBeVisible()
+  await expect(
+    desktop.getByText(
+      'Hors ligne — vos messages partiront à la reconnexion. Gardez cet onglet ouvert.',
+    ),
+  ).toHaveCount(0)
+  await phone.goto('/')
+  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
+  await expect(phone.getByRole('log').getByText('Écrit sans réseau')).toBeVisible()
+})
 
 test('KEY-52, ADR 0054 (décision 6) : Léa compare l’empreinte d’Essai, écran contre écran, puis marque sa clé vérifiée', async () => {
   const shown = await ownBlocks(phone)

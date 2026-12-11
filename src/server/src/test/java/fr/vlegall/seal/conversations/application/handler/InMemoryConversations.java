@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -157,6 +158,13 @@ final class InMemoryConversations {
             }
 
             @Override
+            public Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids) {
+                Map<ConversationId, List<SignedGroupOp>> chains = new HashMap<>();
+                ids.stream().filter(journals::containsKey).forEach(id -> chains.put(id, journal(id)));
+                return chains;
+            }
+
+            @Override
             public List<ConversationId> actedIn(UserId actor, UserId reader) {
                 return journals.entrySet().stream()
                         .filter(entry -> entry.getValue().stream()
@@ -248,19 +256,35 @@ final class InMemoryConversations {
             }
 
             @Override
+            public Optional<Conversation> findForReader(ConversationId id, UserId reader) {
+                return Optional.ofNullable(byId.get(id)).filter(c -> isReader(c, reader));
+            }
+
+            @Override
             public Optional<Conversation> lockForMember(ConversationId id, UserId member) {
                 return findForMember(id, member);
             }
 
+            /** Comme la base : un départ note son {@code leftSeq} ; une arrivée ou un retour ouvre une appartenance. */
             @Override
             public void save(Conversation before, Conversation after, Instant at) {
+                before.activeMembers().stream()
+                        .filter(member -> !after.isActiveMember(member.user()))
+                        .forEach(member -> leftSeqs.put(List.of(after.id(), member.user()), after.lastServerSeq()));
+                // Un nouveau venu ou un retour arrive au numéro courant.
+                after.activeMembers().stream()
+                        .filter(member -> !before.isActiveMember(member.user()))
+                        .forEach(member -> {
+                            leftSeqs.remove(List.of(after.id(), member.user()));
+                            joinedSeqs.put(List.of(after.id(), member.user()), after.lastServerSeq());
+                        });
                 byId.put(after.id(), after);
             }
 
             @Override
             public List<Conversation> pageForMember(UserId member, Optional<ConversationId> after, int limit) {
                 return byId.values().stream()
-                        .filter(c -> c.isActiveMember(member))
+                        .filter(c -> isReader(c, member))
                         .filter(c -> after.map(a -> UUID_ORDER.compare(c.id().value(), a.value()) > 0)
                                 .orElse(true))
                         .sorted(Comparator.comparing(c -> c.id().value(), UUID_ORDER))
@@ -316,14 +340,17 @@ final class InMemoryConversations {
             @Override
             public Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids) {
                 Map<ConversationId, ReadState> states = new HashMap<>();
-                // Comme la base : un état pour les seules conversations où le membre est actif.
+                // Comme la base : un état par conversation où le membre est actif, ou groupe qu'il a quitté (CNV-07).
                 ids.stream()
-                        .filter(id -> findForMember(id, member).isPresent())
+                        .filter(id -> findForReader(id, member).isPresent())
                         .forEach(id -> states.put(
                                 id,
                                 new ReadState(
                                         joinedSeqs.getOrDefault(List.of(id, member), 0L),
-                                        readPointers.getOrDefault(List.of(id, member), 0L))));
+                                        readPointers.getOrDefault(List.of(id, member), 0L),
+                                        byId.get(id).isActiveMember(member)
+                                                ? OptionalLong.empty()
+                                                : OptionalLong.of(leftSeqs.get(List.of(id, member))))));
                 return states;
             }
 
@@ -337,7 +364,26 @@ final class InMemoryConversations {
 
             @Override
             public Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids) {
-                return Map.of();
+                // Comme la base, pour la dernière appartenance de chacun : membres actifs et anciens membres.
+                Map<ConversationId, List<MembershipPeriod>> periods = new HashMap<>();
+                ids.stream().filter(byId::containsKey).forEach(id -> {
+                    List<MembershipPeriod> list = new ArrayList<>();
+                    byId.get(id)
+                            .activeMembers()
+                            .forEach(member -> list.add(new MembershipPeriod(
+                                    member.user(),
+                                    joinedSeqs.getOrDefault(List.of(id, member.user()), 0L),
+                                    OptionalLong.empty())));
+                    leftSeqs.forEach((key, left) -> {
+                        if (key.getFirst().equals(id)) {
+                            UserId user = (UserId) key.get(1);
+                            list.add(new MembershipPeriod(
+                                    user, joinedSeqs.getOrDefault(List.of(id, user), 0L), OptionalLong.of(left)));
+                        }
+                    });
+                    periods.put(id, list);
+                });
+                return periods;
             }
 
             @Override
@@ -346,6 +392,16 @@ final class InMemoryConversations {
             }
         };
     }
+
+    /** CNV-07 : membre actif, ou ancien membre d'un groupe. */
+    private boolean isReader(Conversation conversation, UserId user) {
+        return conversation.isActiveMember(user)
+                || conversation.type() == ConversationType.GROUP
+                        && leftSeqs.containsKey(List.of(conversation.id(), user));
+    }
+
+    /** CNV-07 : {@code serverSeq} du départ, par conversation et ancien membre. */
+    final Map<List<Object>, Long> leftSeqs = new HashMap<>();
 
     /** GRP-05 : {@code serverSeq} d'arrivée, par conversation et membre (0 par défaut). */
     final Map<List<Object>, Long> joinedSeqs = new HashMap<>();
@@ -389,6 +445,6 @@ final class InMemoryConversations {
     }
 
     ConversationSummaries summaries() {
-        return new ConversationSummaries(directory(), activity(), repository());
+        return new ConversationSummaries(directory(), activity(), repository(), journalRepository());
     }
 }

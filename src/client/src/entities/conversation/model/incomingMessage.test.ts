@@ -22,6 +22,7 @@ function conversation(n: number, overrides: Partial<Conversation> = {}): Convers
     memberships: [],
     lastEnvelope: null,
     unreadCount: 1,
+    left: false,
     ...overrides,
   }
 }
@@ -45,6 +46,7 @@ describe('entities/conversation : message reçu en temps réel (CNV-04, MSG-27, 
     expect(list?.map((c) => c.id)).toEqual([id(1), id(2)])
     expect(list?.[0]).toMatchObject({
       unreadCount: 2,
+      left: false,
       lastEnvelope: { serverSeq: 5, envelope: { messageId: 'm5' } },
     })
     expect(client.getQueryData<Conversation>(conversationKey(id(1)))?.unreadCount).toBe(2)
@@ -72,6 +74,7 @@ describe('entities/conversation : message reçu en temps réel (CNV-04, MSG-27, 
 
     expect(client.getQueryData<Conversation[]>(CONVERSATIONS_KEY)?.[0]).toMatchObject({
       unreadCount: 1,
+      left: false,
       lastEnvelope: { serverSeq: 6 },
     })
   })

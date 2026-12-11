@@ -21,6 +21,7 @@ function conversation(n: number, day: number): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
   }
 }
 

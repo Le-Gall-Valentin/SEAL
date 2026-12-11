@@ -33,6 +33,9 @@ export type SendFailure =
   | 'refused'
   | 'network'
 
+/** SEC-10, ADR 0048 (décision 16) : un 429 sans Retry-After lisible vaut une minute, comme ailleurs. */
+export const DEFAULT_RETRY_SECONDS = 60
+
 export type SendResult =
   | ({ readonly ok: true; readonly senderSeq: number } & SendAck)
   | {

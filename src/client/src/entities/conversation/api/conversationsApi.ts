@@ -61,6 +61,8 @@ const COMMON = {
     .nullable(),
   // ADR 0046 (décisions 6 et 7), 7.7 étape 8 : les périodes d'appartenance que le lecteur voit.
   memberships: z.array(MEMBERSHIP),
+  // CNV-07, ADR 0056 (décision 22) : groupe quitté, servi tel qu'au départ du lecteur.
+  left: z.boolean(),
 }
 
 /** SEC-01 : vue d'une conversation (14.5, ADR 0039 point 6), champs inconnus refusés. */
@@ -97,6 +99,7 @@ export function conversationOf(dto: z.infer<typeof CONVERSATION_RESPONSE>): Conv
         ? null
         : { ...dto.lastEnvelope, serverReceivedAt: Date.parse(dto.lastEnvelope.serverReceivedAt) },
     unreadCount: dto.unreadCount,
+    left: dto.left,
   }
 }
 

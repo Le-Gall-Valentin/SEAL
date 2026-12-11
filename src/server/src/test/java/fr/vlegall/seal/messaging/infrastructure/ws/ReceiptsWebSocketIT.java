@@ -177,6 +177,38 @@ class ReceiptsWebSocketIT {
     }
 
     @Test
+    @DisplayName("CNV-07, ADR 0056 (décisions 9 et 24) : un ancien membre ne peut plus accuser un message d'avant son"
+            + " départ ; NOT_FOUND, rien de stocké ni de relayé")
+    void cnv07FormerMemberCannotSendReceipts() throws Exception {
+        Member alice = member("rla");
+        Member bob = member("rlb");
+        UUID group = TestRelations.group(jdbc, alice.account().id, bob.account().id);
+        TestWebSocketClient.Connection aliceWatches = connect(alice);
+        ObjectNode envelope = posted(alice, bob, group);
+        TestRelations.leave(jdbc, group, bob.account().id);
+        TestWebSocketClient.Connection bobSends = connect(bob);
+        Instant at = now();
+
+        bobSends.send(send(
+                "l-1",
+                receipt(bob, ReceiptKind.DELIVERED, envelope, at),
+                receipt(bob, ReceiptKind.READ, envelope, at)));
+
+        assertThat(await(bobSends, "error", "l-1").get("payload").get("code").asString())
+                .isEqualTo("NOT_FOUND");
+        assertThat(jdbc.sql("SELECT count(*) FROM receipts WHERE recipient_id = :bob")
+                        .param("bob", bob.account().id)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        for (String frame = aliceWatches.next(Duration.ofMillis(500));
+                frame != null;
+                frame = aliceWatches.next(Duration.ofMillis(500))) {
+            assertThat(JSON.readTree(frame).get("type").asString()).isNotEqualTo("receipt.new");
+        }
+    }
+
+    @Test
     @DisplayName("NR-05, 16.1 : un accusé signé par une autre clé reçoit INVALID_SIGNATURE ; Mallory, NOT_FOUND")
     void nr05ForgedOrForeignReceiptIsRefused() throws Exception {
         Member alice = member("rfa");

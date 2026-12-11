@@ -27,8 +27,11 @@ public interface MessageRepository {
     /** CNV-05 : jusqu'à {@code limit} messages de {@code serverSeq} dans ]low, high[, les plus récents, triés croissants. */
     List<Message> newestBetween(UUID conversationId, long low, long high, int limit);
 
-    /** CNV-05 : jusqu'à {@code limit} messages de {@code serverSeq} supérieur à {@code low}, les plus anciens, croissants. */
-    List<Message> oldestAfter(UUID conversationId, long low, int limit);
+    /**
+     * CNV-05, CNV-07 : jusqu'à {@code limit} messages de {@code serverSeq} dans ]low, ceiling], les plus anciens, triés
+     * croissants.
+     */
+    List<Message> oldestAfter(UUID conversationId, long low, long ceiling, int limit);
 
     /**
      * CNV-04 : l'activité de chaque fenêtre, en une lecture : non-lus des autres que {@code member}, dernier

@@ -18,6 +18,8 @@ export const appShellMessages = defineMessages({
     // Maquette Etats, « Connexion temps réel » (ADR 0044 décision 6, ADR 0048 décision 3).
     reconnecting: 'Reconnexion…',
     restored: 'Connexion rétablie',
+    // MSG-10, maquette Etats « Hors ligne ».
+    offline: 'Hors ligne — vos messages partiront à la reconnexion. Gardez cet onglet ouvert.',
   },
   en: {
     mainNav: 'Main navigation',
@@ -32,5 +34,6 @@ export const appShellMessages = defineMessages({
     profile: 'My profile',
     reconnecting: 'Reconnecting…',
     restored: 'Connection restored',
+    offline: 'Offline — your messages will be sent when you reconnect. Keep this tab open.',
   },
 })

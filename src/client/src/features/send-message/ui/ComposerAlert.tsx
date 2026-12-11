@@ -1,10 +1,7 @@
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { sendMessageMessages } from '../i18n'
-import type { SendResult } from '../model/sendMessage'
-
-/** SEC-10 : un 429 sans Retry-After lisible vaut une minute, comme ailleurs. */
-export const DEFAULT_RETRY_SECONDS = 60
+import { DEFAULT_RETRY_SECONDS, type SendResult } from '../model/sendMessage'
 
 /** Ce qui empêche un envoi : un refus de l'envoi, ou un texte trop long (7.3). */
 export type Failure = Exclude<SendResult, { readonly ok: true }> | { readonly reason: 'too_long' }

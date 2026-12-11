@@ -1,12 +1,14 @@
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useCurrentPreferences } from '@/entities/preferences'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
-import type { SendResult } from '../model/sendMessage'
-import { ComposerAlert, DEFAULT_RETRY_SECONDS, type Failure } from './ComposerAlert'
+import type { QueuedMessage } from '../model/offlineQueue'
+import type { ComposeOutcome } from '../model/useConversationSend'
+import { DEFAULT_RETRY_SECONDS } from '../model/sendMessage'
+import { ComposerAlert, type Failure } from './ComposerAlert'
 
 /** SEC-01 : la saisie est bornée ; 4 000 points de code tiennent en 8 000 unités UTF-16 au plus, NFD compris. */
 const DRAFT_MAX_LENGTH = 16_000
@@ -14,8 +16,10 @@ const DRAFT_MAX_LENGTH = 16_000
 interface ComposerProps {
   /** Maquette : « Écrire dans {groupe}… » ou « Écrire à {prénom}… » ; aussi le nom du champ. */
   readonly placeholder: string
-  /** CDC 7.5 : scelle et envoie ; rend l'accusé ou la raison du refus. */
-  readonly onSend: (body: string) => Promise<SendResult>
+  /** CDC 7.5 : scelle et envoie, ou met en file hors ligne (MSG-10) ; rend l'accusé, la file ou la raison du refus. */
+  readonly onSend: (body: string) => Promise<ComposeOutcome>
+  /** CNV-09 : appelé à chaque saisie d'un texte non vide ; le signal se limite lui-même (3 s). */
+  readonly onTyping?: (() => void) | undefined
   /** KEY-51 : le prénom du contact dont la clé a changé. */
   readonly firstNameOf: (userId: string) => string | undefined
   /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est montrée que sur ordinateur (maquettes). */
@@ -26,6 +30,12 @@ interface ComposerProps {
    * la raison à la place de l'invite.
    */
   readonly blocked?: string | { readonly keyChangedFor: string } | undefined
+  /**
+   * MSG-10, ADR 0056 (décision 27) : un message de la file refusé à la reprise ; dès que le champ est vide, son texte y
+   * revient avec la raison du refus, puis `onRestored` le retire de la file.
+   */
+  readonly restore?: Pick<QueuedMessage, 'localId' | 'body' | 'failure'> | undefined
+  readonly onRestored?: ((localId: string) => void) | undefined
 }
 
 /** Maquettes Conv-Ordinateur (12, 24, 10 px), Conv-Tablette et Conv-Telephone-Fil (10, 12, 8 px). */
@@ -37,13 +47,41 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
  * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance.
  * Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
  */
-export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }: ComposerProps) {
+export function Composer({
+  placeholder,
+  onSend,
+  onTyping,
+  firstNameOf,
+  variant,
+  blocked,
+  restore,
+  onRestored,
+}: ComposerProps) {
   const t = useMessages(sendMessageMessages)
   const { sendWith } = useCurrentPreferences()
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
+  // ADR 0056 (décision 27) : ajusté au rendu ; un brouillon en cours n'est jamais écrasé, et un composeur bloqué ne
+  // reprend rien : sa raison reste lisible, et la bulle garde la sienne.
+  const [adopted, setAdopted] = useState<string | null>(null)
+  if (
+    restore?.failure != null &&
+    restore.localId !== adopted &&
+    blocked === undefined &&
+    draft === '' &&
+    !sending
+  ) {
+    setAdopted(restore.localId)
+    setDraft(restore.body)
+    setFailure(restore.failure)
+  }
+  useEffect(() => {
+    if (adopted !== null) {
+      onRestored?.(adopted)
+    }
+  }, [adopted, onRestored])
   // SEC-10, ADR 0048 décision 16 : après rate_limited, l'envoi reste verrouillé jusqu'à l'échéance, puis l'alerte part.
   const [lockSeconds, setLockSeconds] = useState<number | null>(null)
   useTimedRelease(lockSeconds, () => {
@@ -128,6 +166,9 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
             autoComplete="off"
             onChange={(event) => {
               setDraft(event.target.value)
+              if (event.target.value.trim() !== '') {
+                onTyping?.()
+              }
               // CNV-02 : un refus définitif reste ; SEC-10 : l'explication reste tant que le verrou court.
               if (
                 failure !== null &&

@@ -13,6 +13,8 @@ import type {
 } from '@/entities/message'
 import type { SendResult, SendTarget } from '@/features/send-message'
 import { ClockProvider, isolate } from '@/shared/lib'
+import { recordTyping, clearTyping } from '@/entities/conversation'
+import { OfflineQueueProvider } from '@/features/send-message'
 import { ConversationPanel } from './ConversationPanel'
 
 // Le moteur des messages, l'envoi, l'acceptation d'une clé et le pointeur sont éprouvés dans leurs tranches ; ici, le
@@ -56,6 +58,7 @@ const fake = vi.hoisted(() => {
     journal,
     receiptSender: [] as unknown[][],
     observed: [] as [string, string | undefined][],
+    typings: 0,
     get: () => state,
     set(next: Record<string, unknown>) {
       state = { ...state, ...next }
@@ -96,13 +99,27 @@ vi.mock('@/features/send-receipts', async (original) => ({
     fake.receiptSender.push(args)
   },
 }))
-vi.mock('@/features/send-message', async (original) => ({
-  ...(await original<typeof import('@/features/send-message')>()),
-  useSendMessage: () => (target: unknown, body: string) =>
-    new Promise((resolve) => {
-      fake.sends.push({ target, body, resolve })
-    }),
-}))
+vi.mock('@/features/send-message', async (original) => {
+  const real = await original<typeof import('@/features/send-message')>()
+  return {
+    ...real,
+    // La cible reste calculée par la tranche, du journal de la doublure ; seul l'envoi est retenu.
+    useConversationTarget: (_me: string, conversation: Conversation) => {
+      const journal: GroupVerdict = fake.journal
+      return {
+        journal,
+        ready: real.targetReady(conversation.type, journal),
+        send: (body: string) =>
+          new Promise((resolve) => {
+            fake.sends.push({ target: real.targetOf(conversation, journal), body, resolve })
+          }),
+      }
+    },
+    useTypingSignal: () => () => {
+      fake.typings += 1
+    },
+  }
+})
 vi.mock('@/features/accept-key-change', async (original) => ({
   ...(await original<typeof import('@/features/accept-key-change')>()),
   useAcceptKeyChange: () => (senderId: string, ik: Uint8Array) => {
@@ -157,6 +174,7 @@ const GROUP: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 const DIRECT: Conversation = {
   ...GROUP,
@@ -287,6 +305,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     fake.sends.length = 0
     fake.accepts.length = 0
     fake.pointer.length = 0
+    fake.typings = 0
+    fake.receiptSender.length = 0
     fake.pendingKeys = new Map()
     fake.contactKeys = new Map()
     fake.compares.length = 0
@@ -911,6 +931,77 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       lastSenderSeq: 4,
       groupSeq: 3,
     } satisfies SendTarget)
+  })
+
+  it('CNV-09, maquette Conv-Ordinateur : « Inès écrit » au bas du fil, avec son avatar ; son message efface la bulle', async () => {
+    fake.set(thread({ messages: [view(1, 'u1', 'Salut')] }))
+    const { screen, client } = await show(GROUP)
+    await expect.element(screen.getByText('Salut')).toBeVisible()
+
+    recordTyping(client, GROUP.id, 'u3', clock.now())
+    recordTyping(client, GROUP.id, 'inconnu', clock.now())
+    const bubble = screen.getByRole('img', { name: `${isolate('Inès')} écrit` })
+    await expect.element(bubble).toBeVisible()
+    expect(
+      screen.getByRole('log').element().querySelectorAll('[role="img"][aria-label$="écrit"]'),
+    ).toHaveLength(1)
+    await expect.element(screen.getByText('IC')).toBeVisible()
+
+    clearTyping(client, GROUP.id, 'u3')
+    await expect.element(bubble).not.toBeInTheDocument()
+  })
+
+  it('CNV-09 : dans une directe, la bulle sans avatar ; une conversation vide la montre aussi', async () => {
+    const { screen, client } = await show(DIRECT)
+    recordTyping(client, DIRECT.id, 'u2', clock.now())
+    const bubble = screen.getByRole('img', { name: `${isolate('Mathis')} écrit` })
+    await expect.element(bubble).toBeVisible()
+    // Pas d'avatar devant la bulle : la rangée ne porte qu'elle.
+    expect(bubble.element().closest('li')?.children).toHaveLength(1)
+  })
+
+  it('CNV-09 : saisir dans le composeur signale la frappe', async () => {
+    const { screen } = await show(DIRECT)
+    await userEvent.type(screen.getByRole('textbox'), 'Sa')
+    expect(fake.typings).toBe(2)
+  })
+
+  it('MSG-10, maquette Etats-Securite : hors ligne, le message attend « En attente » au bas du fil, le champ vidé, rien d’envoyé', async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <ClockProvider clock={clock}>
+          <OfflineQueueProvider connection="cut">{children}</OfflineQueueProvider>
+        </ClockProvider>
+      </QueryClientProvider>
+    )
+    const screen = await render(<Panel conversation={DIRECT} />, { wrapper })
+
+    await userEvent.fill(screen.getByRole('textbox'), 'J’arrive dans dix minutes.')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(screen.getByText('J’arrive dans dix minutes.')).toBeVisible()
+    await expect.element(screen.getByText('En attente')).toBeVisible()
+    await expect.element(screen.getByRole('textbox')).toHaveValue('')
+    expect(fake.sends).toEqual([])
+  })
+
+  it('CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit, sans composeur, ni pointeur de lecture, ni accusé', async () => {
+    fake.set(thread({ messages: [view(1, 'u1', 'Avant le départ')] }))
+    const { screen } = await show({ ...GROUP, left: true, unreadCount: 2 })
+
+    await expect.element(screen.getByText('Avant le départ')).toBeVisible()
+    await expect
+      .element(
+        screen.getByText(
+          'Vous avez quitté ce groupe. Vous pouvez relire les messages d’avant votre départ.',
+        ),
+      )
+      .toBeVisible()
+    expect(screen.getByRole('textbox').query()).toBeNull()
+    expect(fake.pointer.every(([conversation]) => conversation === null)).toBe(true)
+    expect(
+      fake.receiptSender.every((args) => (args[1] as unknown[]).length === 0 && args[3] === null),
+    ).toBe(true)
   })
 
   it('Review Focus 4 : changer de conversation pendant un envoi n’affiche ni le texte ni l’erreur dans l’autre', async () => {

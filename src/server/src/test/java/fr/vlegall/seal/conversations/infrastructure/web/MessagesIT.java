@@ -472,4 +472,197 @@ class MessagesIT {
             assertThat(lastServerSeq(group)).isZero();
         }
     }
+
+    private List<Long> serverSeqs(TestAccount reader, UUID conversation, String query) throws Exception {
+        return body(history(reader, conversation, query))
+                .get("items")
+                .valueStream()
+                .map(item -> item.get("serverSeq").asLong())
+                .toList();
+    }
+
+    private JsonNode listed(TestAccount viewer, UUID conversation) throws Exception {
+        return body(mvc.perform(viewer.safe(get("/api/v1/conversations"))))
+                .get("items")
+                .valueStream()
+                .filter(item -> item.get("id").asString().equals(conversation.toString()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static List<String> memberIds(JsonNode view) {
+        return view.get("members")
+                .valueStream()
+                .map(member -> member.get("userId").asString() + ":"
+                        + member.get("role").asString())
+                .toList();
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décisions 9, 22 et 23) : un ancien membre relit jusqu'à son départ, rien après, et"
+            + " voit le groupe tel qu'à son départ, left: true, sans non-lu ; envoi et pointeur refusés")
+    void cnv07FormerMemberRereadsUpToDeparture() throws Exception {
+        TestAccount alice = account("cnv7a");
+        TestAccount bob = account("cnv7b");
+        TestAccount carol = account("cnv7c");
+        TestAccount dave = account("cnv7d");
+        TestRelations.befriend(jdbc, alice.id, dave.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        send(carol, group, 1, Set.of(alice.id, bob.id, carol.id));
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.rename(alice, group, "Après").andExpect(status().isOk());
+        groups.add(alice, group, List.of(dave.id)).andExpect(status().isOk());
+        send(alice, group, 2, Set.of(alice.id, carol.id, dave.id));
+        groups.remove(alice, group, carol.id).andExpect(status().isNoContent());
+
+        assertThat(serverSeqs(bob, group, "")).containsExactly(1L, 2L);
+        assertThat(serverSeqs(bob, group, "?before=99")).containsExactly(1L, 2L);
+        assertThat(serverSeqs(bob, group, "?after=1")).containsExactly(2L);
+        assertThat(serverSeqs(bob, group, "?after=2")).isEmpty();
+        assertThat(body(history(bob, group, "?limit=1")).get("next").asLong()).isEqualTo(2);
+
+        JsonNode detail = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        for (JsonNode view : List.of(listed(bob, group), detail)) {
+            assertThat(view.get("left").asBoolean()).isTrue();
+            assertThat(view.get("name").asString()).isEqualTo("Ski");
+            assertThat(view.get("lastServerSeq").asLong()).isEqualTo(2);
+            // Décision 23 : deux messages jamais lus avant le départ, mais aucun non-lu à vider.
+            assertThat(view.get("unreadCount").asLong()).isZero();
+            assertThat(view.get("lastEnvelope").get("serverSeq").asLong()).isEqualTo(2);
+            assertThat(memberIds(view)).containsExactlyInAnyOrder(alice.id + ":ADMIN", carol.id + ":MEMBER");
+        }
+        // Périodes : la sienne close à son départ ; celle de Carol, close après, servie ouverte ; Dave, arrivé après,
+        // absent.
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:2", carol.id + ":0:null");
+
+        refused(() -> send(bob, group, 1, Set.of(alice.id, dave.id)), ErrorCode.NOT_FOUND);
+        mvc.perform(bob.unsafe(post("/api/v1/conversations/" + group + "/read"), Map.of("upToServerSeq", 2)))
+                .andExpect(status().isNotFound());
+
+        JsonNode alices = listed(alice, group);
+        assertThat(alices.get("left").asBoolean()).isFalse();
+        assertThat(alices.get("name").asString()).isEqualTo("Après");
+        assertThat(alices.get("lastServerSeq").asLong()).isEqualTo(3);
+        // Exclue après le troisième message, Carol le relit, avec le nom et les membres de son départ.
+        assertThat(serverSeqs(carol, group, "")).containsExactly(1L, 2L, 3L);
+        JsonNode carols = listed(carol, group);
+        assertThat(carols.get("left").asBoolean()).isTrue();
+        assertThat(carols.get("name").asString()).isEqualTo("Après");
+        assertThat(memberIds(carols)).containsExactlyInAnyOrder(alice.id + ":ADMIN", dave.id + ":MEMBER");
+    }
+
+    @Test
+    @DisplayName("CNV-07, GRP-05 : un membre revenu relit depuis sa nouvelle arrivée, pas l'intervalle de son absence")
+    void cnv07ReturningMemberReadsFromTheNewArrival() throws Exception {
+        TestAccount alice = account("cnv7ra");
+        TestAccount bob = account("cnv7rb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id));
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        send(alice, group, 2, Set.of(alice.id));
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
+        send(alice, group, 3, Set.of(alice.id, bob.id));
+
+        assertThat(serverSeqs(bob, group, "")).containsExactly(3L);
+        JsonNode view = listed(bob, group);
+        assertThat(view.get("left").asBoolean()).isFalse();
+        assertThat(view.get("lastServerSeq").asLong()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 22) : sans journal lisible, le groupe quitté n'est ni listé ni servi")
+    void cnv07FormerMemberWithoutJournalSeesNothing() throws Exception {
+        TestAccount alice = account("cnv7na");
+        TestAccount bob = account("cnv7nb");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        TestRelations.leave(jdbc, group, bob.id);
+
+        assertThat(body(mvc.perform(bob.safe(get("/api/v1/conversations"))))
+                        .get("items")
+                        .valueStream()
+                        .map(item -> item.get("id").asString()))
+                .doesNotContain(group.toString());
+        mvc.perform(bob.safe(get("/api/v1/conversations/" + group)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        // Décision 29 : l'historique échoue fermé comme la vue.
+        history(bob, group, "")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName(
+            "CNV-07, ADR 0056 (décision 22) : au même numéro que le départ du lecteur, un membre parti après lui est"
+                    + " servi ouvert, un membre arrivé avant lui est servi, un membre arrivé après lui est omis")
+    void cnv07DepartureViewAtTheSameServerSeq() throws Exception {
+        TestAccount alice = account("cnv7sa");
+        TestAccount bob = account("cnv7sb");
+        TestAccount carol = account("cnv7sc");
+        TestAccount dave = account("cnv7sd");
+        TestAccount erin = account("cnv7se");
+        TestRelations.befriend(jdbc, alice.id, dave.id);
+        TestRelations.befriend(jdbc, alice.id, erin.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        // Sans message entre eux, tout se passe au serverSeq 1.
+        groups.add(alice, group, List.of(dave.id)).andExpect(status().isOk());
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(erin.id)).andExpect(status().isOk());
+
+        JsonNode view = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        assertThat(memberIds(view))
+                .containsExactlyInAnyOrder(alice.id + ":ADMIN", carol.id + ":MEMBER", dave.id + ":MEMBER");
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(
+                        alice.id + ":0:null", bob.id + ":0:1", carol.id + ":0:null", dave.id + ":1:null");
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 22) : parti avant le lecteur au même serverSeq puis revenu après lui, un"
+            + " membre est servi parti, comme à son départ")
+    void cnv07ReturnAfterTheReaderIsNotSeen() throws Exception {
+        TestAccount alice = account("cnv7ua");
+        TestAccount bob = account("cnv7ub");
+        TestAccount carol = account("cnv7uc");
+        TestRelations.befriend(jdbc, alice.id, carol.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(carol.id)).andExpect(status().isOk());
+
+        JsonNode view = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        assertThat(memberIds(view)).containsExactly(alice.id + ":ADMIN");
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:1", carol.id + ":0:1");
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 30) : deux groupes quittés de la même page, chacun tel qu'à son départ")
+    void cnv07TwoLeftGroupsAreEachServedAsAtDeparture() throws Exception {
+        TestAccount alice = account("cnv7ta");
+        TestAccount bob = account("cnv7tb");
+        TestAccount carol = account("cnv7tc");
+        UUID ski = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(ski, alice.id, bob.id, carol.id);
+        UUID raquette = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(raquette, alice.id, bob.id, carol.id);
+        groups.rename(alice, raquette, "Raquette").andExpect(status().isOk());
+        groups.leave(bob, ski).andExpect(status().isNoContent());
+        groups.leave(bob, raquette).andExpect(status().isNoContent());
+        groups.rename(alice, ski, "Après").andExpect(status().isOk());
+
+        assertThat(listed(bob, ski).get("name").asString()).isEqualTo("Ski");
+        assertThat(listed(bob, raquette).get("name").asString()).isEqualTo("Raquette");
+        assertThat(listed(bob, raquette).get("left").asBoolean()).isTrue();
+    }
 }

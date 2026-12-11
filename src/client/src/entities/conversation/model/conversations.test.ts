@@ -3,6 +3,7 @@ import type { Conversation, Member } from '../api/IConversationsApi'
 import {
   canAdd,
   canLeave,
+  sendsReadState,
   canRemove,
   canRename,
   counterpartOf,
@@ -42,6 +43,7 @@ function conversation(overrides: Partial<Conversation>): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
     ...overrides,
   }
 }
@@ -166,6 +168,20 @@ describe('entities/conversation : règles de la liste et des groupes (CNV-04, CN
     expect(canRemove(direct, ME, 'mathis')).toBe(false)
     expect(canAdd(direct)).toBe(false)
     expect(canLeave(direct)).toBe(false)
+  })
+
+  it('CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit seulement ; il ne se gère plus, même par son ancien administrateur', () => {
+    const left = conversation({ left: true })
+    expect(isAdmin(left, ME)).toBe(true)
+    expect(canRename(left, ME)).toBe(false)
+    expect(canRemove(left, ME, 'camille')).toBe(false)
+    expect(canAdd(left)).toBe(false)
+    expect(canLeave(left)).toBe(false)
+  })
+
+  it('CNV-07, ADR 0056 (décisions 9 et 24) : ni pointeur ni accusé dans un groupe quitté ; partout ailleurs, oui', () => {
+    expect(sendsReadState(conversation({ left: true }))).toBe(false)
+    expect(sendsReadState(conversation({}))).toBe(true)
   })
 
   it('GRP-01 : 50 membres au plus ; un groupe plein n’accepte plus d’ajout', () => {

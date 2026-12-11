@@ -16,6 +16,8 @@ export const sendMessageMessages = defineMessages({
     rateLimited: 'Trop de messages. Réessayez dans {seconds} s.',
     network: 'Envoi impossible : la connexion est coupée. Votre message est gardé ici.',
     refused: 'Envoi refusé. Réessayez.',
+    // MSG-10, maquette Etats-Securite « En attente d’envoi ».
+    queued: 'En attente',
   },
   en: {
     send: 'Send',
@@ -30,5 +32,6 @@ export const sendMessageMessages = defineMessages({
     rateLimited: 'Too many messages. Try again in {seconds} s.',
     network: 'Unable to send: the connection is down. Your message is kept here.',
     refused: 'Sending refused. Try again.',
+    queued: 'Pending',
   },
 })

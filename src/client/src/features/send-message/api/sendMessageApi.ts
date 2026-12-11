@@ -23,6 +23,8 @@ export type SendAck = z.infer<typeof ACK>
 export interface ISendMessageApi {
   /** `envelope` : l'enveloppe scellée (CDC 7.3), objet JSON qui porte son `messageId`. */
   transmit(envelope: { readonly messageId: string }, senderSeq: number): Promise<SendAck>
+  /** CNV-09, ADR 0056 (décision 7) : trame `typing` éphémère, accusée par `ack`. */
+  typing(conversationId: string): Promise<void>
 }
 
 export function createSendMessageApi(realtime: IRealtimeApi): ISendMessageApi {
@@ -38,6 +40,9 @@ export function createSendMessageApi(realtime: IRealtimeApi): ISendMessageApi {
         'msg.ack',
       )
       return ACK.parse(reply)
+    },
+    async typing(conversationId) {
+      await realtime.send('typing', { conversationId })
     },
   }
 }

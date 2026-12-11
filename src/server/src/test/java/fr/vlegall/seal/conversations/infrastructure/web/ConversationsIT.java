@@ -358,7 +358,12 @@ class ConversationsIT {
         JsonNode after = read(member, path);
         assertThat(after.get("members")).hasSize(1);
         assertThat(after.get("members").get(0).get("role").asString()).isEqualTo("ADMIN");
+        // CNV-07, ADR 0056 (décision 22) : l'ancien membre relit le groupe tel qu'à son départ, sans plus y agir.
         mvc.perform(admin.safe(get(path)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.left").value(true))
+                .andExpect(jsonPath("$.name").value("Autre nom"));
+        groups.rename(admin, id(path), "Encore")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }

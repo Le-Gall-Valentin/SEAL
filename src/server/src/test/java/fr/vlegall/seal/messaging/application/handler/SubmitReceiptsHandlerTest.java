@@ -12,6 +12,7 @@ import fr.vlegall.seal.messaging.domain.model.MessageTimestamp;
 import fr.vlegall.seal.messaging.domain.model.Receipt;
 import fr.vlegall.seal.messaging.domain.model.ReceiptKind;
 import fr.vlegall.seal.messaging.domain.model.SignedReceipt;
+import fr.vlegall.seal.messaging.domain.port.out.ConversationMemberPort;
 import fr.vlegall.seal.messaging.domain.port.out.ReadReceiptPolicyPort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptCertificatePort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptNotificationPort;
@@ -54,6 +55,7 @@ class SubmitReceiptsHandlerTest {
     private final Certificates certificates = new Certificates();
     private final Policy policy = new Policy();
     private final Notifications notifications = new Notifications();
+    private final Members members = new Members();
     private final Ed25519.GeneratedKey bobIk = Ed25519.generate();
     private final SubmitReceiptsHandler handler = new SubmitReceiptsHandler(
             messages,
@@ -61,6 +63,7 @@ class SubmitReceiptsHandlerTest {
             certificates,
             policy,
             notifications,
+            members,
             JsonMapper.builder().build(),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -98,6 +101,18 @@ class SubmitReceiptsHandlerTest {
         @Override
         public boolean sendsReadReceipts(UserId user) {
             return !silent.contains(user.value());
+        }
+    }
+
+    /** Membres actifs de {@link #CONVERSATION} : tous, sauf les anciens membres ; compte les lectures. */
+    private static final class Members implements ConversationMemberPort {
+        final Set<UUID> left = new HashSet<>();
+        int lookups;
+
+        @Override
+        public boolean activeMember(UserId user, UUID conversationId) {
+            lookups++;
+            return conversationId.equals(CONVERSATION) && !left.contains(user.value());
         }
     }
 
@@ -153,6 +168,24 @@ class SubmitReceiptsHandlerTest {
 
         assertThat(receipts.stored).containsExactly(delivered, read);
         assertThat(notifications.sent).containsExactly(Map.entry(new UserId(ALICE), List.of(delivered, read)));
+    }
+
+    @Test
+    @DisplayName(
+            "CNV-07, ADR 0056 (décision 24) : un ancien membre n'accuse plus ; NOT_FOUND, rien de stocké ni relayé")
+    void cnv07FormerMemberCannotAccuse() {
+        members.left.add(BOB);
+
+        refused(List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.READ)), ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 24) : l'appartenance se lit une fois par conversation et par lot")
+    void cnv07MembershipIsReadOncePerConversation() {
+        handler.submit(new UserId(BOB), List.of(bobs(ReceiptKind.DELIVERED), bobs(ReceiptKind.READ)));
+
+        assertThat(receipts.stored).hasSize(2);
+        assertThat(members.lookups).isEqualTo(1);
     }
 
     @Test

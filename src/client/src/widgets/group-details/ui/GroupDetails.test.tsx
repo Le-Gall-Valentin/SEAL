@@ -112,6 +112,7 @@ function group(role: Member['role']): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
   }
 }
 
@@ -263,6 +264,16 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
       )
       .toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Fermer', exact: true })).toBeVisible()
+  })
+
+  it('CNV-07, ADR 0056 (décision 9) : un groupe quitté montre ses membres au départ, sans aucune action', async () => {
+    const { screen } = await show({ ...group('ADMIN'), left: true }, 'aside')
+
+    await expect.element(screen.getByText('Inès Côté')).toBeVisible()
+    for (const name of ['Renommer le groupe', 'Ajouter des membres', 'Quitter le groupe']) {
+      expect(screen.getByRole('button', { name }).query()).toBeNull()
+    }
+    expect(screen.getByRole('button', { name: /^Retirer/u }).query()).toBeNull()
   })
 
   it('GRP-03 : « Quitter le groupe », confirmé, ramène à la liste', async () => {

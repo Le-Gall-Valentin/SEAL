@@ -30,6 +30,7 @@ const VIEW = {
   createdAt: '2026-11-24T20:10:25.537696Z',
   lastServerSeq: 0,
   unreadCount: 0,
+  left: false,
   lastSenderSeq: null,
   lastEnvelope: null,
   memberships: [],

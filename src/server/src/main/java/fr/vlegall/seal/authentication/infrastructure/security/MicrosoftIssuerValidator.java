@@ -1,6 +1,6 @@
 package fr.vlegall.seal.authentication.infrastructure.security;
 
-import java.util.UUID;
+import fr.vlegall.seal.common.web.CanonicalUuid;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -30,12 +30,8 @@ final class MicrosoftIssuerValidator implements OAuth2TokenValidator<Jwt> {
         return (PREFIX + tenant + SUFFIX).equals(issued) ? OAuth2TokenValidatorResult.success() : INVALID;
     }
 
-    /** UUID sous sa forme canonique, en minuscules : {@link UUID#fromString} accepte aussi d'autres formes. */
+    /** UUID sous sa forme canonique, en minuscules (ADR 0006, {@link CanonicalUuid}). */
     static boolean isCanonicalUuid(String value) {
-        try {
-            return UUID.fromString(value).toString().equals(value);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
+        return CanonicalUuid.parse(value).isPresent();
     }
 }

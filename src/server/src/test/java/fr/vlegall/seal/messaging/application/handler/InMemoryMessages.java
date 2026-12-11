@@ -70,9 +70,9 @@ final class InMemoryMessages implements MessageRepository {
     }
 
     @Override
-    public List<Message> oldestAfter(UUID conversationId, long low, int limit) {
+    public List<Message> oldestAfter(UUID conversationId, long low, long ceiling, int limit) {
         return of(conversationId).stream()
-                .filter(message -> message.serverSeq() > low)
+                .filter(message -> message.serverSeq() > low && message.serverSeq() <= ceiling)
                 .limit(limit)
                 .toList();
     }
@@ -87,11 +87,13 @@ final class InMemoryMessages implements MessageRepository {
                     new ConversationActivity(
                             messages.stream()
                                     .filter(message -> message.serverSeq() > window.unreadFloor()
+                                            && message.serverSeq() <= window.ceilingSeq()
                                             && !message.senderId().equals(member))
                                     .count(),
                             lastSenderSeq(window.conversationId(), member),
                             messages.stream()
-                                    .filter(message -> message.serverSeq() > window.joinedSeq())
+                                    .filter(message -> message.serverSeq() > window.joinedSeq()
+                                            && message.serverSeq() <= window.ceilingSeq())
                                     .reduce((first, second) -> second)));
         }
         return activities;

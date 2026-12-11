@@ -281,19 +281,30 @@ class ConversationsPersistenceIT {
     }
 
     @Test
-    @DisplayName("CNV-04 : la page d'un membre suit les identifiants, sans les conversations qu'il a quittées")
-    void cnv04PageFollowsIdentifiersWithoutDepartedConversations() {
+    @DisplayName(
+            "CNV-04, CNV-07 : la page d'un membre suit les identifiants, groupes quittés compris, avec leur départ")
+    void cnv04PageFollowsIdentifiersWithDepartedGroups() {
         UserId member = user();
         UserId other = user();
+        UserId stranger = user();
         Conversation first = group(member, other);
         Conversation second = group(other, member);
         Conversation third = group(member, other);
         conversations.save(second, second.depart(member, Optional.empty()), T1);
 
         List<Conversation> page = conversations.pageForMember(member, Optional.empty(), 10);
-        assertThat(page).extracting(Conversation::id).containsExactly(first.id(), third.id());
-        List<Conversation> next = conversations.pageForMember(member, Optional.of(first.id()), 10);
+        assertThat(page).extracting(Conversation::id).containsExactly(first.id(), second.id(), third.id());
+        List<Conversation> next = conversations.pageForMember(member, Optional.of(second.id()), 10);
         assertThat(next).extracting(Conversation::id).containsExactly(third.id());
+        assertThat(conversations.readStates(member, List.of(first.id(), second.id())))
+                .hasEntrySatisfying(
+                        first.id(), state -> assertThat(state.left()).isFalse())
+                .hasEntrySatisfying(
+                        second.id(), state -> assertThat(state.leftSeq()).hasValue(0));
+        assertThat(conversations.findForReader(second.id(), member)).isPresent();
+        assertThat(conversations.findForMember(second.id(), member)).isEmpty();
+        assertThat(conversations.findForReader(second.id(), stranger)).isEmpty();
+        assertThat(conversations.readStates(stranger, List.of(second.id()))).isEmpty();
         assertThat(conversations.pageForMember(member, Optional.empty(), 1)).hasSize(1);
     }
 

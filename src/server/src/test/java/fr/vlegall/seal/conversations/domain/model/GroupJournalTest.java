@@ -188,6 +188,39 @@ class GroupJournalTest {
         assertThatThrownBy(() -> GroupJournal.create(create)).isInstanceOf(ConversationException.InvalidOp.class);
     }
 
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décisions 22 et 29) : le groupe à la sortie du lecteur ; rien pour un membre ou un"
+            + " étranger")
+    void cnv07StateAtDeparture() {
+        UserId alice = new UserId(UUID.randomUUID());
+        UserId bob = new UserId(UUID.randomUUID());
+        UserId carol = new UserId(UUID.randomUUID());
+        GroupOp create = new GroupOp(
+                new ConversationId(UUID.randomUUID()),
+                1,
+                new byte[32],
+                alice,
+                new byte[16],
+                GroupOpType.CREATE,
+                Stream.of(alice, bob, carol).sorted(UserId.POSTGRES_ORDER).toList(),
+                "Ski",
+                AT);
+        GroupState created = GroupJournal.create(create);
+        GroupOp leave = next(created, bob, GroupOpType.LEAVE, List.of(), "");
+        GroupState left = GroupJournal.apply(created, leave);
+        GroupOp rename = next(left, alice, GroupOpType.RENAME, List.of(), "Après");
+        List<GroupOp> chain = List.of(create, leave, rename);
+
+        assertThat(GroupJournal.atDeparture(bob, chain)).hasValueSatisfying(state -> {
+            assertThat(state.name()).isEqualTo("Ski");
+            assertThat(state.arrivals()).containsOnlyKeys(alice, carol);
+        });
+        assertThat(GroupJournal.atDeparture(alice, chain)).isEmpty();
+        assertThat(GroupJournal.atDeparture(new UserId(UUID.randomUUID()), chain))
+                .isEmpty();
+        assertThat(GroupJournal.atDeparture(bob, List.of())).isEmpty();
+    }
+
     /** L'opération suivante de {@code state}, bien chaînée. */
     private static GroupOp next(GroupState state, UserId actor, GroupOpType type, List<UserId> targets, String name) {
         return new GroupOp(

@@ -1,10 +1,10 @@
 package fr.vlegall.seal.messaging.application;
 
 import fr.vlegall.seal.common.web.Base64Url;
+import fr.vlegall.seal.common.web.CanonicalUuid;
 import fr.vlegall.seal.messaging.domain.model.MessageException;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -12,9 +12,6 @@ import tools.jackson.databind.JsonNode;
  * canonique. Tout écart lève {@link MessageException.Invalid} (MSG-21, ADR 0049).
  */
 public final class JsonFields {
-
-    private static final Pattern LOWERCASE_UUID =
-            Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
     private JsonFields() {}
 
@@ -35,11 +32,7 @@ public final class JsonFields {
     }
 
     public static UUID uuid(JsonNode node, String field) {
-        String value = string(node, field);
-        if (!LOWERCASE_UUID.matcher(value).matches()) {
-            throw new MessageException.Invalid();
-        }
-        return UUID.fromString(value);
+        return CanonicalUuid.parse(string(node, field)).orElseThrow(MessageException.Invalid::new);
     }
 
     public static byte[] bytes(JsonNode node, String field) {

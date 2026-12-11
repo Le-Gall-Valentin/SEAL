@@ -45,6 +45,9 @@ public interface UserDirectoryQuery {
     /** NR-04, ACC-06 : faux si le compte a désactivé ses accusés de lecture (ADR 0049, décision 12). */
     boolean sendsReadReceipts(UserId user);
 
+    /** CNV-09, ACC-06 : faux si le compte a coupé son indicateur de frappe (ADR 0056, décision 7). */
+    boolean sendsTypingIndicators(UserId user);
+
     /** ACC-07, ADR 0055 (décision 9) : les comptes supprimés parmi ceux demandés, pour marquer les vues. */
     Set<UserId> closedAmong(Collection<UserId> users);
 }
