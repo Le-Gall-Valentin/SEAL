@@ -11,6 +11,7 @@ interface InvitationsPanelProps {
   readonly onAccept: (requestId: string) => void
   readonly onDecline: (requestId: string) => void
   readonly onRevoke: (requestId: string) => void
+  readonly onBlock: (request: ReceivedRequest) => void
 }
 
 const CARD = 'm-0 list-none rounded-[18px] bg-surface p-0 inset-ring inset-ring-line'
@@ -27,6 +28,7 @@ export function InvitationsPanel({
   onAccept,
   onDecline,
   onRevoke,
+  onBlock,
 }: InvitationsPanelProps) {
   const t = useMessages(friendsPageMessages)
   const receivedId = useId()
@@ -53,6 +55,7 @@ export function InvitationsPanel({
                 busy={busyId !== null}
                 onAccept={onAccept}
                 onDecline={onDecline}
+                onBlock={onBlock}
               />
             ))}
           </ul>

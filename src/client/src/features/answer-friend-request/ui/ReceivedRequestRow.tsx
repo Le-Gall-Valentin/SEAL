@@ -10,14 +10,20 @@ interface ReceivedRequestRowProps {
   readonly busy: boolean
   readonly onAccept: (requestId: string) => void
   readonly onDecline: (requestId: string) => void
+  /** FRD-12, ADR 0056 (décision 12) : la page ouvre la confirmation du blocage de l'émetteur. */
+  readonly onBlock: (request: ReceivedRequest) => void
 }
 
-/** Invitation reçue (Amis-Tablette) : l'émetteur, son identifiant et la date, « Refuser » et « Accepter ». */
+/**
+ * Invitation reçue (Amis-Tablette) : l'émetteur, son identifiant et la date ; « Bloquer » (ADR 0056, décision 12),
+ * « Refuser » et « Accepter ».
+ */
 export function ReceivedRequestRow({
   request,
   busy,
   onAccept,
   onDecline,
+  onBlock,
 }: ReceivedRequestRowProps) {
   const t = useMessages(answerFriendRequestMessages)
   const name = request.displayName
@@ -34,6 +40,18 @@ export function ReceivedRequestRow({
       }
       actions={
         <>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={t('blockLabel', { name })}
+            aria-haspopup="dialog"
+            onClick={() => {
+              onBlock(request)
+            }}
+            className="min-h-11 rounded-lg bg-transparent px-2.5 text-[14px] font-semibold text-danger disabled:opacity-60"
+          >
+            {t('block')}
+          </button>
           <button
             type="button"
             disabled={busy}

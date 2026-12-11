@@ -82,12 +82,14 @@ export function FriendMenu({ friend, onMessage, onRemove, onBlock }: FriendMenuP
                 ...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
               ]
               const at = items.findIndex((item) => item === document.activeElement)
+              const last = items.length - 1
               const step = event.key === 'ArrowDown' ? 1 : -1
+              // Focus sur le menu lui-même (at = -1) : Flèche bas va à la première entrée, Flèche haut à la dernière.
               const next =
-                event.key === 'Home'
+                event.key === 'Home' || (at === -1 && step === 1)
                   ? 0
-                  : event.key === 'End'
-                    ? items.length - 1
+                  : event.key === 'End' || at === -1
+                    ? last
                     : (at + step + items.length) % items.length
               items[next]?.focus()
             }
@@ -106,6 +108,8 @@ export function FriendMenu({ friend, onMessage, onRemove, onBlock }: FriendMenuP
             <MessageIcon />
             {t('message')}
           </button>
+          {/* Amis-Ordinateur : un trait sépare les actions qui touchent à l'amitié. */}
+          <span role="separator" className="mx-2 my-1 block h-px bg-line" />
           <button
             type="button"
             role="menuitem"

@@ -448,6 +448,56 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     expect(block).toHaveBeenCalledExactlyOnceWith(FRIENDS[1]?.userId)
   })
 
+  it('FRD-12, ADR 0056 (décision 12) : « Bloquer » sur une invitation reçue confirme, bloque l’émetteur et retire l’invitation', async () => {
+    let blocked = false
+    const block = vi.fn(() => {
+      blocked = true
+      return Promise.resolve()
+    })
+    const { screen } = await renderAt('/amis?onglet=invitations', 390, 844, {
+      receivedApi: () =>
+        Promise.resolve({ items: blocked ? RECEIVED.slice(1) : RECEIVED, next: null }),
+      block,
+    })
+
+    await screen.getByRole('button', { name: 'Bloquer — Sarah Bélanger' }).click()
+    await expect
+      .element(screen.getByRole('alertdialog', { name: `Bloquer @${isolate('sarah.belanger')} ?` }))
+      .toBeVisible()
+    await screen.getByRole('button', { name: 'Bloquer', exact: true }).click()
+
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Amis' })).toHaveFocus()
+    expect(screen.getByText('Sarah Bélanger').elements()).toHaveLength(0)
+    expect(block).toHaveBeenCalledExactlyOnceWith(RECEIVED[0]?.userId)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
+  })
+
+  it('FRD-11, Amis-Ordinateur : un séparateur précède « Retirer des amis »', async () => {
+    const { screen } = await renderAt('/amis', 1440, 900)
+
+    await screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' }).click()
+
+    const menu = screen.getByRole('menu').element()
+    const children = Array.from(menu.children).map((child) =>
+      child.getAttribute('role') === 'separator' ? '—' : child.textContent,
+    )
+    expect(children).toEqual(['Envoyer un message', '—', 'Retirer des amis', 'Bloquer'])
+  })
+
+  it('FRD-11, WCAG 2.1.1 : le focus sur le menu lui-même, Flèche haut va à la dernière entrée, Flèche bas à la première', async () => {
+    const { screen } = await renderAt('/amis', 1440, 900)
+    await screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' }).click()
+    const menu = screen.getByRole('menu')
+
+    menu.element().focus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(screen.getByRole('menuitem', { name: 'Bloquer' })).toHaveFocus()
+
+    menu.element().focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(screen.getByRole('menuitem', { name: 'Envoyer un message' })).toHaveFocus()
+  })
+
   it('FRD-11, WCAG 2.1.1 : le menu d’un ami se ferme au clic hors de lui et à Tab', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
     const more = screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' })

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { invalidateFriends } from '@/entities/friend'
 import { failureOf, type FormFailure, isFormFailure, useSubmitGuard } from '@/shared/lib'
 import { useBlocksApi } from './blocksPort'
@@ -50,19 +50,34 @@ export function useBlockUser(onDone: () => void) {
   }
 }
 
-/** FRD-12 : débloquer retire la ligne ; rien d'autre ne revient (ni amitié, ni invitation). */
-export function useUnblockUser() {
+const UNBLOCK_KEY = ['account', 'blocks', 'unblock'] as const
+
+/**
+ * FRD-12 : débloquer retire la ligne ; rien d'autre ne revient (ni amitié, ni invitation). `onDone` suit la relecture
+ * de la liste. Chaque déblocage en cours reste désactivé, même si un autre part entre-temps.
+ */
+export function useUnblockUser(onDone: () => void) {
   const client = useQueryClient()
   const api = useBlocksApi()
   const mutation = useMutation({
+    mutationKey: UNBLOCK_KEY,
     mutationFn: (userId: string) => api.unblock(userId),
-    onSuccess: () => client.invalidateQueries({ queryKey: BLOCKED_QUERY_KEY }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: BLOCKED_QUERY_KEY })
+      onDone()
+    },
+  })
+  const pending = useMutationState({
+    filters: { mutationKey: UNBLOCK_KEY, status: 'pending' },
+    select: (pendingMutation) => pendingMutation.state.variables,
   })
   return {
-    pendingId: mutation.isPending ? mutation.variables : null,
+    isPending: (userId: string) => pending.includes(userId),
     formFailure: formFailureOf(mutation.error),
     unblock: (userId: string) => {
-      mutation.mutate(userId)
+      if (!pending.includes(userId)) {
+        mutation.mutate(userId)
+      }
     },
   }
 }

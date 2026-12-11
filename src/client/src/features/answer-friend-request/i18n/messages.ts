@@ -5,6 +5,9 @@ export const answerFriendRequestMessages = defineMessages({
   fr: {
     accept: 'Accepter',
     decline: 'Refuser',
+    // FRD-12, ADR 0056 (décision 12) : bloquer l'émetteur d'une invitation reçue.
+    block: 'Bloquer',
+    blockLabel: 'Bloquer — {name}',
     revoke: 'Révoquer',
     pending: 'En attente',
     acceptLabel: 'Accepter — {name}',
@@ -15,6 +18,8 @@ export const answerFriendRequestMessages = defineMessages({
   en: {
     accept: 'Accept',
     decline: 'Decline',
+    block: 'Block',
+    blockLabel: 'Block — {name}',
     revoke: 'Revoke',
     pending: 'Pending',
     acceptLabel: 'Accept — {name}',

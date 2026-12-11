@@ -37,7 +37,11 @@ export function FriendsPage() {
   const [messagingId, setMessagingId] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [removing, setRemoving] = useState<Friend | null>(null)
-  const [blocking, setBlocking] = useState<Friend | null>(null)
+  // FRD-12 : un ami (menu) ou l'émetteur d'une invitation reçue (ADR 0056, décision 12).
+  const [blocking, setBlocking] = useState<{
+    readonly userId: string
+    readonly username: string
+  } | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   // WCAG 2.4.3 : la ligne retirée avait le focus ; il passe au titre une fois la confirmation fermée, car la page
@@ -116,6 +120,10 @@ export function FriendsPage() {
                   onAccept={answers.accept}
                   onDecline={answers.decline}
                   onRevoke={answers.revoke}
+                  onBlock={(request) => {
+                    startAction()
+                    setBlocking(request)
+                  }}
                 />
               )
             )

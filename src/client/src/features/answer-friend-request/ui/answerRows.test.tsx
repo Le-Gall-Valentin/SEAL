@@ -26,6 +26,8 @@ const sent: SentRequest = {
 
 type Api = Parameters<typeof AnswerFriendRequestApiProvider>[0]['api']
 
+const blocked = vi.fn<(request: ReceivedRequest) => void>()
+
 function Harness() {
   const answers = useAnswerFriendRequest()
   return (
@@ -37,6 +39,7 @@ function Harness() {
           busy={answers.busyId === received.id}
           onAccept={answers.accept}
           onDecline={answers.decline}
+          onBlock={blocked}
         />
         <SentRequestRow
           request={sent}
@@ -124,5 +127,20 @@ describe('features/answer-friend-request : invitations reçues et envoyées (Ami
       .element(screen.getByRole('alert'))
       .toHaveTextContent('Cette invitation n’existe plus.')
     await expect.poll(() => invalidate.mock.calls).toContainEqual([{ queryKey: ['friends'] }])
+  })
+
+  it('FRD-12, ADR 0056 (décision 12) : « Bloquer », avant « Refuser », confie l’émetteur au blocage', async () => {
+    const { screen } = await mount({})
+    const block = screen.getByRole('button', { name: 'Bloquer — Sarah Bélanger' })
+
+    await expect.element(block).toHaveTextContent('Bloquer')
+    const buttons = screen
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent)
+    expect(buttons.indexOf('Bloquer')).toBe(buttons.indexOf('Refuser') - 1)
+    await block.click()
+
+    expect(blocked).toHaveBeenCalledExactlyOnceWith(received)
   })
 })

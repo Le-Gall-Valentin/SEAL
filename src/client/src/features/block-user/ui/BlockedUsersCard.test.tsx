@@ -56,4 +56,39 @@ describe('FRD-12 : carte « Utilisateurs bloqués » (ADR 0056, point 5)', () =>
     await expect.element(screen.getByText('Aucun utilisateur bloqué.')).toBeVisible()
     expect(unblock).toHaveBeenCalledExactlyOnceWith(CAMILLE.userId)
   })
+
+  it('FRD-12, WCAG 2.4.3 : la ligne débloquée disparaît ; le focus passe au titre de la carte', async () => {
+    let blocked = [CAMILLE]
+    const screen = await show({
+      blocked: () => Promise.resolve(blocked),
+      unblock: () => {
+        blocked = []
+        return Promise.resolve()
+      },
+    })
+
+    await screen.getByRole('button', { name: 'Débloquer @camille' }).click()
+
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Utilisateurs bloqués' }))
+      .toHaveFocus()
+  })
+
+  it('FRD-12 : deux déblocages en cours gardent leurs deux boutons désactivés', async () => {
+    const SACHA: BlockedUser = {
+      ...CAMILLE,
+      userId: `${CAMILLE.userId.slice(0, -1)}d`,
+      username: 'sacha',
+    }
+    const screen = await show({
+      blocked: () => Promise.resolve([CAMILLE, SACHA]),
+      unblock: () => new Promise<void>(() => undefined),
+    })
+
+    await screen.getByRole('button', { name: 'Débloquer @camille' }).click()
+    await screen.getByRole('button', { name: 'Débloquer @sacha' }).click()
+
+    await expect.element(screen.getByRole('button', { name: 'Débloquer @camille' })).toBeDisabled()
+    await expect.element(screen.getByRole('button', { name: 'Débloquer @sacha' })).toBeDisabled()
+  })
 })

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { useDateStyle, useMessages } from '@/shared/i18n'
 import { FormAlert, LoadErrorState } from '@/shared/ui'
 import { blockUserMessages } from '../i18n'
@@ -13,7 +13,11 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
   const t = useMessages(blockUserMessages)
   const id = useId()
   const blocked = useBlockedUsers()
-  const unblocking = useUnblockUser()
+  const title = useRef<HTMLHeadingElement>(null)
+  // WCAG 2.4.3 : la ligne débloquée, qui avait le focus, disparaît ; il passe au titre de la carte.
+  const unblocking = useUnblockUser(() => {
+    title.current?.focus()
+  })
   const date = new Intl.DateTimeFormat(useDateStyle().language, {
     day: 'numeric',
     month: 'short',
@@ -26,7 +30,12 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
       className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <Heading id={id} className="m-0 text-[16px] font-bold">
+        <Heading
+          ref={title}
+          id={id}
+          tabIndex={-1}
+          className="m-0 text-[16px] font-bold outline-none"
+        >
           {t('blockedTitle')}
         </Heading>
         <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('blockedText')}</p>
@@ -57,7 +66,7 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
               <button
                 type="button"
                 aria-label={t('unblockNamed', { username: user.username })}
-                disabled={unblocking.pendingId === user.userId}
+                disabled={unblocking.isPending(user.userId)}
                 onClick={() => {
                   unblocking.unblock(user.userId)
                 }}
