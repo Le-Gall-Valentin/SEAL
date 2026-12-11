@@ -3,6 +3,7 @@ package fr.vlegall.seal.conversations.infrastructure.ws;
 import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.common.web.CanonicalUuid;
 import fr.vlegall.seal.conversations.application.port.in.TypingUseCase;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.ws.application.port.in.InboundFrameHandler;
@@ -45,12 +46,9 @@ public class TypingFrame implements InboundFrameHandler {
             throw new SealException(ErrorCode.VALIDATION_FAILED);
         }
         JsonNode id = payload.get("conversationId");
-        UUID conversation;
-        try {
-            conversation = UUID.fromString(id.isString() ? id.asString() : "");
-        } catch (IllegalArgumentException malformed) {
-            throw new SealException(ErrorCode.VALIDATION_FAILED, "conversationId");
-        }
+        // ADR 0006 : la seule forme canonique, comme les autres trames.
+        UUID conversation = CanonicalUuid.parse(id.isString() ? id.asString() : "")
+                .orElseThrow(() -> new SealException(ErrorCode.VALIDATION_FAILED, "conversationId"));
         typing.typing(user, new ConversationId(conversation));
         return JsonNodeFactory.instance.objectNode();
     }

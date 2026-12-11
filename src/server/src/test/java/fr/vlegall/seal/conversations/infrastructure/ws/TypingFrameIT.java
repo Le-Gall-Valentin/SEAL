@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -147,42 +148,62 @@ class TypingFrameIT {
     }
 
     @Test
-    @DisplayName("CNV-09, FRD-12 : dans une directe sans amitié (blocage, retrait), accusée mais jamais relayée")
-    void cnv09DirectWithoutFriendshipIsNotRelayed() throws Exception {
+    @DisplayName("CNV-09, FRD-12 : relayée dans une directe entre amis ; sans amitié (blocage, retrait), accusée mais"
+            + " jamais relayée")
+    void cnv09DirectRelaysOnlyBetweenFriends() throws Exception {
         TestAccount alice = account("tyda");
         TestAccount bob = account("tydb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
         UUID direct = TestRelations.direct(jdbc, alice.id, bob.id);
-        TestRelations.unfriend(jdbc, alice.id, bob.id);
         TestWebSocketClient.Connection alices = connect(alice);
         TestWebSocketClient.Connection bobs = connect(bob);
 
         alices.send(typing("d-1", direct));
         await(alices, "ack", "d-1");
+        assertThat(typingsWithin(bobs))
+                .singleElement()
+                .satisfies(frame -> assertThat(frame.get("userId").asString()).isEqualTo(alice.id.toString()));
 
-        assertThat(typingsWithin(bobs)).isEmpty();
+        TestRelations.unfriend(jdbc, alice.id, bob.id);
+        bobs.send(typing("d-2", direct));
+        await(bobs, "ack", "d-2");
+        assertThat(typingsWithin(alices)).isEmpty();
     }
 
     @Test
-    @DisplayName("CNV-09, SEC-01, CNV-06 : champ inconnu ou identifiant mal formé VALIDATION_FAILED ; non-membre"
-            + " NOT_FOUND")
+    @DisplayName("CNV-09, SEC-01, CNV-06, CNV-07 : champ inconnu ou identifiant mal formé VALIDATION_FAILED ;"
+            + " non-membre et ancien membre NOT_FOUND")
     void cnv09RefusedFrames() throws Exception {
         TestAccount alice = account("tyra");
         TestAccount bob = account("tyrb");
         TestAccount mallory = account("tyrm");
-        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        TestAccount carol = account("tyrc");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        TestRelations.leave(jdbc, group, carol.id);
         TestWebSocketClient.Connection alices = connect(alice);
         TestWebSocketClient.Connection mallorys = connect(mallory);
+        TestWebSocketClient.Connection carols = connect(carol);
 
         alices.send(typing("r-1", Map.of("conversationId", group.toString(), "extra", 1)));
         alices.send(typing("r-2", Map.of("conversationId", "pas-un-uuid")));
         alices.send(typing("r-3", Map.of()));
+        // ADR 0006 : l'identifiant n'a qu'une forme, 8-4-4-4-12 en minuscules ; ni forme courte, ni majuscules, ni
+        // nombre.
+        alices.send(typing("r-5", Map.of("conversationId", "1-2-3-4-5")));
+        alices.send(typing("r-6", Map.of("conversationId", group.toString().toUpperCase(Locale.ROOT))));
+        alices.send(typing("r-7", Map.of("conversationId", 5)));
         mallorys.send(typing("r-4", group));
+        carols.send(typing("r-8", group));
 
-        for (String id : List.of("r-1", "r-2", "r-3")) {
+        for (String id : List.of("r-1", "r-2", "r-3", "r-5", "r-6", "r-7")) {
             assertThat(await(alices, "error", id).get("payload").get("code").asString())
+                    .as(id)
                     .isEqualTo("VALIDATION_FAILED");
         }
         assertThat(await(mallorys, "error", "r-4").get("payload").get("code").asString())
+                .isEqualTo("NOT_FOUND");
+        // CNV-07 : un ancien membre reçoit la même réponse qu'un compte qui n'a jamais été membre.
+        assertThat(await(carols, "error", "r-8").get("payload").get("code").asString())
                 .isEqualTo("NOT_FOUND");
     }
 

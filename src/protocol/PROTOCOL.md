@@ -702,8 +702,9 @@ Le client envoie `typing`, que le serveur accuse par `ack` (`{}`) au même `id`,
 - Accusée sans être relayée : si l'auteur a coupé son indicateur de frappe (revérifié par le serveur, ACC-06), dans une
   directe sans amitié (blocage ou retrait, FRD-12), ou au-delà d'une trame par 3 secondes par compte et par
   conversation. La préférence ne coupe que l'envoi : on voit toujours la frappe des autres.
-- Refus : un champ en plus ou en moins, ou un `conversationId` qui n'est pas un UUID, `VALIDATION_FAILED` ; un compte
-  qui n'est pas membre actif, ancien membre compris, `NOT_FOUND` (CNV-06).
+- Refus : un champ en plus ou en moins, ou un `conversationId` qui n'est pas un UUID sous forme canonique (8-4-4-4-12
+  en minuscules, ADR 0006), `VALIDATION_FAILED` ; un compte qui n'est pas membre actif, ancien membre compris,
+  `NOT_FOUND` (CNV-06).
 - `typing` ne prolonge jamais la session (AUTH-52). Le client l'envoie au plus toutes les 3 secondes pendant la saisie,
   si sa préférence l'autorise ; il efface la bulle « X écrit » 6 secondes après la dernière trame de X, ou à l'arrivée
   d'un message de X.

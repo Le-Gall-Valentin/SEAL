@@ -87,6 +87,27 @@ class TypingHandlerTest {
     }
 
     @Test
+    @DisplayName("CNV-09 : dans une directe entre amis, relayée à l'autre")
+    void cnv09DirectBetweenFriendsIsRelayed() {
+        ConversationId direct = direct();
+
+        handler.typing(alice, direct);
+
+        assertThat(relayed).containsExactly(new Relayed(direct, alice, Set.of(bob)));
+    }
+
+    @Test
+    @DisplayName("CNV-09 : seul membre restant d'un groupe, rien n'est relayé, sans erreur")
+    void cnv09LoneMemberRelaysNothing() {
+        ConversationId group = groups.create(alice, "Ski", Set.of(bob)).id();
+        groups.leave(bob, group);
+
+        handler.typing(alice, group);
+
+        assertThat(relayed).isEmpty();
+    }
+
+    @Test
     @DisplayName("CNV-09, FRD-12 : dans une directe bloquée ou sans amitié, rien n'est relayé, sans erreur")
     void cnv09DirectWithoutFriendshipRelaysNothing() {
         ConversationId direct = direct();
