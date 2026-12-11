@@ -1,0 +1,8 @@
+# SEC-23, ADR 0057 (décision 3) : règles par défaut de gitleaks ; seuls les vecteurs du protocole et leur générateur
+# sont exemptés, car ils portent les clés publiques et secrets de test des RFC (8032, 7748, 5869, 6238).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vecteurs de test du protocole (RFC 8032, 7748, 5869, 6238) et leur générateur"
+paths = ['''^src/protocol/vectors/''', '''^src/protocol/tools/gen_vectors\.py$''']

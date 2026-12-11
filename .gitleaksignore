@@ -1,0 +1,12 @@
+# SEC-23, ADR 0057 (décision 3) : signalements de l'historique vérifiés un à un le 2026-12-11 ; aucun n'est un vrai
+# secret. Secrets factices des tests (TOTP, clé de récupération), et commentaires qui citent l'exemple de clé TOTP de la
+# maquette Dialogue-2FA. Tout nouveau signalement fait échouer la CI : l'ajouter ici exige la même vérification.
+66c7fc8c70be350373f08803cfd69414fdd252d6:src/client/e2e/settings.spec.ts:generic-api-key:686
+74d2098b42c45f60d65ee6e856c4a3958ba590c5:src/client/src/features/key-restore/model/useKeyRestore.test.tsx:generic-api-key:24
+1161ddc5ef47de48e0c5effc2115e26e36d55196:src/client/src/features/totp-setup/api/totpSetupApi.test.ts:generic-api-key:25
+d7de9280fda3076d9b68bc14aa845924d4611d10:src/client/src/features/totp-setup/model/secretGroups.ts:generic-api-key:1
+d7de9280fda3076d9b68bc14aa845924d4611d10:src/client/src/features/totp-setup/ui/RecoveryCodes.tsx:generic-api-key:7
+d7de9280fda3076d9b68bc14aa845924d4611d10:src/client/src/features/totp-setup/ui/TotpDialogs.test.tsx:generic-api-key:15
+8d95b30b4eef3674bc54a717e256f9cf29922503:src/client/src/features/totp-setup/ui/TotpDialogs.test.tsx:generic-api-key:173
+d7de9280fda3076d9b68bc14aa845924d4611d10:src/client/src/features/totp-setup/ui/TotpEnableDialog.tsx:generic-api-key:35
+a04f6465521920008ff708712c1e0904bedcf20b:src/server/src/test/resources/application-test.yaml:generic-api-key:9
