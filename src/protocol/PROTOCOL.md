@@ -614,7 +614,7 @@ JSON :
   compte (ré-authentification, AUTH-23, AUTH-55) ; elle se ferme quand la session finit, ne porte plus la session
   complète de ce compte, ou garde une version du mot de passe qui n'est plus la courante (ADR 0023, ADR 0044).
 - Une trame née d'une action de l'utilisateur (`msg.send`) prolonge la session HTTP si son dernier accès date d'une
-  minute au moins ; `ping`, `receipt.send` et les autres trames ne la prolongent jamais (AUTH-52, ADR 0043, ADR 0049
+  minute au moins ; `ping`, `receipt.send`, `typing` et les autres trames ne la prolongent jamais (AUTH-52, ADR 0043, ADR 0049
   décision 11 : la trame `read` est retirée, le pointeur de lecture passe par `POST /conversations/{id}/read`). Sur une
   session finie, aucune trame autre que `ping` n'est traitée ni refusée pour son type : le serveur envoie
   `session.revoked`, puis ferme en 4401.
@@ -688,6 +688,25 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | 1011 | Envoi impossible : client trop lent (plus de 10 secondes ou de 512 Kio en attente) (ADR 0044) |
 | 1009 | Trame de plus de 64 Kio |
 | 1008 | Trame illisible, à champ inconnu ou binaire |
+
+### 7.2 Frappe (CDC 11 et 12.2 ; CNV-09, ADR 0056 décision 7)
+
+Le client envoie `typing`, que le serveur accuse par `ack` (`{}`) au même `id`, ou refuse par `error` :
+
+```json
+{ "type": "typing", "id": "t-1", "payload": { "conversationId": "…" } }
+```
+
+- Le serveur relaie `{ "type": "typing", "id": "…", "payload": { "conversationId": "…", "userId": "…" } }` aux
+  autres membres actifs, jamais à l'auteur. La trame est éphémère : ni stockée, ni signée.
+- Accusée sans être relayée : si l'auteur a coupé son indicateur de frappe (revérifié par le serveur, ACC-06), dans une
+  directe sans amitié (blocage ou retrait, FRD-12), ou au-delà d'une trame par 3 secondes par compte et par
+  conversation. La préférence ne coupe que l'envoi : on voit toujours la frappe des autres.
+- Refus : un champ en plus ou en moins, ou un `conversationId` qui n'est pas un UUID, `VALIDATION_FAILED` ; un compte
+  qui n'est pas membre actif, ancien membre compris, `NOT_FOUND` (CNV-06).
+- `typing` ne prolonge jamais la session (AUTH-52). Le client l'envoie au plus toutes les 3 secondes pendant la saisie,
+  si sa préférence l'autorise ; il efface la bulle « X écrit » 6 secondes après la dernière trame de X, ou à l'arrivée
+  d'un message de X.
 
 ## 8. Jeton d'horodatage (CDC 9 ; NR-03, KEY-14, ADR 0049)
 

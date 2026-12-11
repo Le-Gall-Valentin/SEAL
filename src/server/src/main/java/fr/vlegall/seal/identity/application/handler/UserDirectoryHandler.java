@@ -69,6 +69,12 @@ public class UserDirectoryHandler implements UserDirectoryQuery {
         return privacy.privacy(user).readReceipts();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean sendsTypingIndicators(UserId user) {
+        return privacy.privacy(user).typingIndicators();
+    }
+
     private static Profile profileOf(Account account) {
         return new ActiveProfile(
                 account.id(), account.username().value(), account.displayName().value());
