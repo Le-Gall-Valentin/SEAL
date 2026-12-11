@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './support/csp'
 
 // Écrans OAuth (ADR 0033) contre SEAL lancé par docker compose. Le parcours réel avec Google et GitHub se teste à la
 // main, avec les applications de démonstration (ADR 0033, point 4) : ces tests ne supposent aucun fournisseur.

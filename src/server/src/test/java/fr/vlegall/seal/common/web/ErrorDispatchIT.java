@@ -41,6 +41,9 @@ class ErrorDispatchIT {
     private static void expectSecurityHeaders(HttpResponse<String> response) {
         assertThat(response.headers().firstValue("Content-Security-Policy"))
                 .hasValueSatisfying(csp -> assertThat(csp).startsWith("default-src 'none'"));
+        // TRN-22, ADR 0057 (décision 2) : Trusted Types en mode rapport, même sur le dispatch d'erreur.
+        assertThat(response.headers().firstValue("Content-Security-Policy-Report-Only"))
+                .contains("require-trusted-types-for 'script'");
         assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         assertThat(response.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(response.headers().firstValue("Referrer-Policy")).contains("no-referrer");

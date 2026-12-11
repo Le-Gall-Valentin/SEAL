@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './support/csp'
 
 // Valeur exacte de la section 12.3 du CDC.
 const CSP =

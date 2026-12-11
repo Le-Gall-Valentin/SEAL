@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './support/csp'
 import { mailMatch, registerAccount } from './support/account'
 
 // Parcours du lot 1 contre SEAL lancé par docker compose ; les courriels sont lus dans Mailpit (compose.yaml).

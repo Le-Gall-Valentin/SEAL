@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './support/csp'
 import { confirmRecoveryKey, registerAccount } from './support/account'
 
 // KEY-34, ADR 0036 contre SEAL lancé par docker compose. Chaque test a son contexte, donc son appareil : IndexedDB y

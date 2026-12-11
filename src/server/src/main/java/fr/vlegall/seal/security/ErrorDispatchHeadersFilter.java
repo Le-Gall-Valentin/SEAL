@@ -34,6 +34,7 @@ final class ErrorDispatchHeadersFilter implements Filter {
                 && response instanceof HttpServletResponse httpResponse
                 && !httpResponse.containsHeader(CONTENT_SECURITY_POLICY)) {
             httpResponse.setHeader(CONTENT_SECURITY_POLICY, contentSecurityPolicy);
+            httpResponse.setHeader(SecurityConfig.CONTENT_SECURITY_POLICY_REPORT_ONLY, SecurityConfig.TRUSTED_TYPES);
             httpResponse.setHeader("X-Content-Type-Options", "nosniff");
             httpResponse.setHeader("Referrer-Policy", "no-referrer");
             httpResponse.setHeader("Permissions-Policy", SecurityConfig.PERMISSIONS_POLICY);
