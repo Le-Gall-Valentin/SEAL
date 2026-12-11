@@ -726,6 +726,81 @@ test('AUTH-24, AUTH-40, AUTH-43 : Essai active le TOTP, puis se reconnecte avec 
   await expect(essai.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
 })
 
+/** Clique, puis attend la fin de l'enregistrement remplacé par PUT (ACC-05, ACC-06, ADR 0056 décision 3). */
+async function saveBy(page: Page, path: string, click: () => Promise<void>): Promise<void> {
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith(path) && response.request().method() === 'PUT',
+  )
+  await click()
+  expect((await saved).status()).toBe(200)
+}
+
+test('ACC-05, ACC-06, ADR 0056 (décision 3) : le thème sombre et « Personne » survivent au rechargement', async () => {
+  await desktop.goto('/parametres?section=preferences')
+  await saveBy(desktop, '/api/v1/account/preferences', () =>
+    desktop.getByRole('radio', { name: 'Sombre' }).click(),
+  )
+  await desktop.goto('/parametres?section=confidentialite')
+  await saveBy(desktop, '/api/v1/account/privacy', () =>
+    desktop.getByRole('radio', { name: 'Personne' }).click(),
+  )
+
+  await desktop.reload()
+
+  await expect(desktop.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(desktop.getByRole('radio', { name: 'Personne' })).toBeChecked()
+  // Retour aux valeurs par défaut pour les parcours suivants.
+  await saveBy(desktop, '/api/v1/account/privacy', () =>
+    desktop.getByRole('radio', { name: 'Tout le monde' }).click(),
+  )
+  await desktop.goto('/parametres?section=preferences')
+  await saveBy(desktop, '/api/v1/account/preferences', () =>
+    desktop.getByRole('radio', { name: 'Système' }).click(),
+  )
+})
+
+test('FRD-12, ADR 0056 (décision 6) : Léa bloque Essai ; l’invitation d’Essai est refusée ; débloquer ne rend pas l’amitié', async () => {
+  const username = await desktop.evaluate(async () => {
+    const response = await fetch('/api/v1/auth/me')
+    return ((await response.json()) as { readonly username: string }).username
+  })
+
+  await desktop.goto('/amis')
+  await desktop.getByRole('button', { name: 'Plus d’actions — Essai Téléphone' }).click()
+  await desktop.getByRole('menuitem', { name: 'Bloquer' }).click()
+  await desktop
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Bloquer', exact: true })
+    .click()
+  await expect(desktop.getByRole('heading', { name: 'Pas encore d’amis' })).toBeVisible()
+
+  // FRD-03 : Essai ne peut plus inviter Léa, et la réponse ne lui apprend pas qu'il est bloqué.
+  await essai.goto('/amis')
+  const aside = essai.getByRole('complementary', { name: 'Ajouter un ami' })
+  await aside.getByLabel('Identifiant').fill(username)
+  await aside.getByRole('button', { name: 'Envoyer l’invitation' }).click()
+  await expect(aside.getByRole('alert')).toContainText('Impossible d’inviter cet utilisateur')
+
+  // Léa le retrouve dans « Utilisateurs bloqués » et le débloque : l'amitié ne revient pas.
+  await desktop.goto('/parametres?section=confidentialite')
+  const blocked = desktop.getByRole('region', { name: 'Utilisateurs bloqués' })
+  await expect(blocked.getByText(`@${PHONE_USERNAME}`)).toBeVisible()
+  await blocked.getByRole('button', { name: `Débloquer @${PHONE_USERNAME}` }).click()
+  await expect(blocked.getByText('Aucun utilisateur bloqué.')).toBeVisible()
+  await desktop.goto('/amis')
+  await expect(desktop.getByRole('heading', { name: 'Pas encore d’amis' })).toBeVisible()
+
+  // L'amitié est refaite par une invitation, pour le parcours suivant.
+  await desktop.getByLabel('Identifiant').fill(PHONE_USERNAME)
+  await desktop.getByRole('button', { name: 'Envoyer l’invitation' }).click()
+  await expect(desktop.getByRole('status')).toContainText(
+    `Invitation envoyée à @${PHONE_USERNAME}.`,
+  )
+  await essai.goto('/amis?onglet=invitations')
+  await essai.getByRole('button', { name: 'Accepter — Léa Tremblay-Roy' }).click()
+  await expect(essai.getByText('Aucune invitation reçue.')).toBeVisible()
+})
+
 test('ACC-07, ADR 0055 (décision 10) : Essai, membre d’un groupe, supprime son compte ; Léa ne le voit plus', async () => {
   // Le « Membre fantôme » (GRP-13) a remis Essai en base dans « Raquette au fjord », sans opération signée : son
   // départ signé y est impossible, le journal ne le comptant pas, et le serveur refuserait la suppression (409). Le
