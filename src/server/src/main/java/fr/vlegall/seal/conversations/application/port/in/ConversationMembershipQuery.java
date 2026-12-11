@@ -2,6 +2,7 @@ package fr.vlegall.seal.conversations.application.port.in;
 
 import fr.vlegall.seal.common.UserId;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Appartenances vues des autres contextes (ADR 0008, règle 7) ; la signature ne porte que {@link UserId}. API-02 et
@@ -32,4 +33,11 @@ public interface ConversationMembershipQuery {
 
     /** ACC-07, ADR 0055 (décision 10) : {@code user} est membre actif d'au moins un groupe. */
     boolean activeInGroup(UserId user);
+
+    /**
+     * CNV-07, ADR 0056 (décision 24) : {@code user} est membre actif de la conversation {@code conversationId}, directe ou
+     * groupe ; faux pour un ancien membre et pour une conversation inconnue. Demandé par le contexte {@code messaging}
+     * (accusés).
+     */
+    boolean activeMember(UserId user, UUID conversationId);
 }

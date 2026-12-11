@@ -3,6 +3,7 @@ package fr.vlegall.seal.conversations.application.handler;
 import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.ConversationMembershipQuery;
+import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.GroupJournal;
 import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
@@ -12,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
 @ApplicationService
@@ -68,5 +70,14 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
     @Transactional(readOnly = true)
     public boolean activeInGroup(UserId user) {
         return conversations.activeInGroup(user);
+    }
+
+    /** CNV-07, ADR 0056 (décision 24) : la même appartenance que l'envoi ({@code findForMember}). */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean activeMember(UserId user, UUID conversationId) {
+        return conversations
+                .findForMember(new ConversationId(conversationId), user)
+                .isPresent();
     }
 }

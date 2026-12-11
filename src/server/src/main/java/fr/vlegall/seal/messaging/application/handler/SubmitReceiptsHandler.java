@@ -10,6 +10,7 @@ import fr.vlegall.seal.messaging.domain.model.MessageException;
 import fr.vlegall.seal.messaging.domain.model.Receipt;
 import fr.vlegall.seal.messaging.domain.model.ReceiptKind;
 import fr.vlegall.seal.messaging.domain.model.SignedReceipt;
+import fr.vlegall.seal.messaging.domain.port.out.ConversationMemberPort;
 import fr.vlegall.seal.messaging.domain.port.out.MessageRepository;
 import fr.vlegall.seal.messaging.domain.port.out.ReadReceiptPolicyPort;
 import fr.vlegall.seal.messaging.domain.port.out.ReceiptCertificatePort;
@@ -41,6 +42,7 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
     private final ReceiptCertificatePort certificates;
     private final ReadReceiptPolicyPort policy;
     private final ReceiptNotificationPort notifications;
+    private final ConversationMemberPort members;
     private final JsonMapper json;
     private final Clock clock;
 
@@ -50,6 +52,7 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
             ReceiptCertificatePort certificates,
             ReadReceiptPolicyPort policy,
             ReceiptNotificationPort notifications,
+            ConversationMemberPort members,
             JsonMapper json,
             Clock clock) {
         this.messages = messages;
@@ -57,6 +60,7 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
         this.certificates = certificates;
         this.policy = policy;
         this.notifications = notifications;
+        this.members = members;
         this.json = EnvelopeReader.strict(json);
         this.clock = clock;
     }
@@ -99,6 +103,7 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
         private final Instant now;
         private final Map<UUID, Accused> messagesRead = new HashMap<>();
         private final Map<String, byte[]> keysRead = new HashMap<>();
+        private final Map<UUID, Boolean> membershipsRead = new HashMap<>();
 
         Batch(UserId recipient, Instant now) {
             this.recipient = recipient;
@@ -118,7 +123,10 @@ public class SubmitReceiptsHandler implements SubmitReceiptsUseCase {
             if (accused.senderId().equals(recipient.value())) {
                 throw new MessageException.Invalid(); // ADR 0049, décision 9 : jamais pour ses propres messages
             }
-            if (!accused.recipientIds().contains(recipient.value())) {
+            // CNV-07, ADR 0056 (décision 24) : un ancien membre n'accuse plus, même un message d'avant son départ.
+            if (!accused.recipientIds().contains(recipient.value())
+                    || !membershipsRead.computeIfAbsent(
+                            accused.conversationId(), conversation -> members.activeMember(recipient, conversation))) {
                 throw new MessageException.NotFound();
             }
             // ADR 0049, décision 19 : un accusé ne précède jamais l'arrivée du message, signée en millisecondes.
