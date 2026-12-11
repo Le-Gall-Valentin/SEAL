@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react'
-import { useDateStyle, useMessages } from '@/shared/i18n'
+import { useDateFormat, useMessages } from '@/shared/i18n'
 import { FormAlert, LoadErrorState } from '@/shared/ui'
 import { blockUserMessages } from '../i18n'
 import { useBlockedUsers, useUnblockUser } from '../model/useBlocks'
@@ -7,6 +7,8 @@ import { useBlockedUsers, useUnblockUser } from '../model/useBlocks'
 interface BlockedUsersCardProps {
   readonly headingLevel: 2 | 3
 }
+
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
 
 /** FRD-12, ADR 0056 (point 5) : « Utilisateurs bloqués », une ligne par compte avec sa date et « Débloquer ». */
 export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
@@ -18,11 +20,8 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
   const unblocking = useUnblockUser(() => {
     title.current?.focus()
   })
-  const date = new Intl.DateTimeFormat(useDateStyle().language, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+  // ACC-05 : dates dans la langue de l'interface.
+  const date = useDateFormat(DATE_OPTIONS)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <section

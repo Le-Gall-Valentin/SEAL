@@ -34,8 +34,19 @@ function formats(language: Language) {
 
 const FORMATS = { fr: formats('fr'), en: formats('en') } as const
 
-const TODAY = { fr: 'Aujourd’hui', en: 'Today' } as const
-const YESTERDAY = { fr: 'Hier', en: 'Yesterday' } as const
+/** « Aujourd’hui », « Hier », « Today », « Yesterday » : les mots du jour viennent d'Intl, jamais du code (ADR 0017). */
+const RELATIVE = {
+  fr: new Intl.RelativeTimeFormat('fr', { numeric: 'auto' }),
+  en: new Intl.RelativeTimeFormat('en', { numeric: 'auto' }),
+} as const
+
+function relativeDay(daysAgo: 0 | 1, language: Language): string {
+  const word = RELATIVE[language].format(-daysAgo, 'day')
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
+/** AM et PM de la maquette, dans les deux langues (Parametres-Telephone-Preferences). */
+const DAY_PERIOD = new Intl.DateTimeFormat('en', { hour: 'numeric', hour12: true })
 
 const two = (value: number) => String(value).padStart(2, '0')
 
@@ -43,7 +54,8 @@ const two = (value: number) => String(value).padStart(2, '0')
 function twelveHour(date: Date, seconds: boolean): string {
   const hours = date.getHours()
   const tail = seconds ? `:${two(date.getSeconds())}` : ''
-  return `${String(hours % 12 === 0 ? 12 : hours % 12)}:${two(date.getMinutes())}${tail} ${hours < 12 ? 'AM' : 'PM'}`
+  const period = DAY_PERIOD.formatToParts(date).find((part) => part.type === 'dayPeriod')?.value
+  return `${String(hours % 12 === 0 ? 12 : hours % 12)}:${two(date.getMinutes())}${tail} ${period ?? ''}`
 }
 
 /** Jours de calendrier, à l'heure locale, entre `at` et `now` (0 : le même jour). */
@@ -59,8 +71,8 @@ const sameYear = (at: number, now: number) =>
   new Date(at).getFullYear() === new Date(now).getFullYear()
 
 /**
- * Maquette Conv-Ordinateur : « 13 h 02 », « 9 h 25 », à l'heure locale du navigateur ; « 13:02 » en anglais, « 1:02 PM »
- * en 12 h (ACC-05).
+ * Maquette Conv-Ordinateur : « 13 h 02 », « 9 h 25 », à l'heure locale du navigateur ; « 09:25 » en anglais, comme la
+ * date du sceau ; « 1:02 PM » en 12 h (ACC-05).
  */
 export function clockLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const date = new Date(at)
@@ -69,7 +81,7 @@ export function clockLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE): s
   }
   return style.language === 'fr'
     ? `${String(date.getHours())} h ${two(date.getMinutes())}`
-    : `${String(date.getHours())}:${two(date.getMinutes())}`
+    : `${two(date.getHours())}:${two(date.getMinutes())}`
 }
 
 /** Maquette Signes : mois abrégés de la date du sceau. */
@@ -106,10 +118,10 @@ export function sealDateLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE)
 export function dayLabel(at: number, now: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const days = daysBetween(at, now)
   if (days <= 0) {
-    return TODAY[style.language]
+    return relativeDay(0, style.language)
   }
   if (days === 1) {
-    return YESTERDAY[style.language]
+    return relativeDay(1, style.language)
   }
   const format = FORMATS[style.language]
   return (sameYear(at, now) ? format.weekdayLong : format.weekdayLongYear).format(at)
@@ -129,7 +141,7 @@ export function listTime(at: number, now: number, style: DateStyle = DEFAULT_DAT
     return clockLabel(at, style)
   }
   if (days === 1) {
-    return YESTERDAY[style.language]
+    return relativeDay(1, style.language)
   }
   const format = FORMATS[style.language]
   if (days < WEEK_DAYS) {

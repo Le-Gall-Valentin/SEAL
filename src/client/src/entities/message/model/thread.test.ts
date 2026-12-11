@@ -171,6 +171,8 @@ describe('entities/message : langue et format de l’heure (ACC-05, ADR 0056)', 
 
   it('ACC-05 : 24 h en anglais « 13:02 », 12 h « 2:32 PM » dans les deux langues', () => {
     expect(clockLabel(at(30, 13, 2), EN_24)).toBe('13:02')
+    // Même forme que la date du sceau, « 09:25:41 » : deux chiffres pour l'heure (ACC-05).
+    expect(clockLabel(at(30, 9, 25), EN_24)).toBe('09:25')
     expect(clockLabel(at(30, 14, 32), FR_12)).toBe('2:32 PM')
     expect(clockLabel(at(30, 0, 5), EN_12)).toBe('12:05 AM')
     expect(clockLabel(at(30, 12, 0), EN_12)).toBe('12:00 PM')

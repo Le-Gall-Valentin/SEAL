@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { type Ref, useMemo } from 'react'
 import {
   type Conversation,
   ConversationAvatar,
@@ -6,7 +6,7 @@ import {
   otherFirstNames,
   useConversationTitle,
 } from '@/entities/conversation'
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Phoque, PlusIcon } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
@@ -34,8 +34,6 @@ interface ConversationPanelProps {
   readonly onNew: () => void
 }
 
-const NAMES = new Intl.ListFormat('fr', { style: 'long', type: 'conjunction' })
-
 /**
  * CNV-04, CNV-05 : en-tête d'une conversation (Conv-Ordinateur, Conv-Telephone-Fil), avec sa pastille de clé (KEY-52),
  * son fil chiffré et le composeur (ADR 0048). Sans conversation choisie, l'état « Vos conversations sont scellées » d'Etats.
@@ -55,6 +53,12 @@ export function ConversationPanel({
 }: ConversationPanelProps) {
   const conversationTitle = useConversationTitle()
   const t = useMessages(conversationPanelMessages)
+  // ADR 0056 (décision 2) : « …, Inès et vous », « …, Inès, and you » selon la langue.
+  const { language } = useDateStyle()
+  const names = useMemo(
+    () => new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }),
+    [language],
+  )
   if (conversation === null) {
     return (
       <section className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -79,7 +83,7 @@ export function ConversationPanel({
   const counterpart = group ? undefined : counterpartOf(conversation, me)
   const subtitle = group
     ? // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
-      NAMES.format([...otherFirstNames(conversation, me).map(isolate), t('you')])
+      names.format([...otherFirstNames(conversation, me).map(isolate), t('you')])
     : counterpart?.deleted === true
       ? ''
       : `@${counterpart?.username ?? ''}`
