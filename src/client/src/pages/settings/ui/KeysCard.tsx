@@ -5,12 +5,10 @@ import { useOwnIdentity, useRecoveryKeyCreatedAt } from '@/entities/keyring'
 import type { Account } from '@/entities/session'
 import { KeySetupDialog } from '@/features/key-setup'
 import { ReauthDialog } from '@/features/reauthenticate'
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { KeyIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import { ShieldIcon } from './icons'
-
-const DATE = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /**
  * KEY-10, KEY-35, KEY-52, ADR 0054 (décisions 3 à 5), Parametres-Tablette : carte « Mes clés ». Votre empreinte (motif
@@ -27,6 +25,12 @@ export function KeysCard({
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const t = useMessages(settingsMessages)
+  // ACC-05 : dates dans la langue de l'interface.
+  const DATE = new Intl.DateTimeFormat(useDateStyle().language, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
   const id = useId()
   const own = useOwnIdentity(account.id)
   const fingerprint = useFingerprint(own?.ikPublic)

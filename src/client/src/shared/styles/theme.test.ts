@@ -81,8 +81,8 @@ describe('ADR 0016 : thème Tailwind sur les jetons de la maquette', () => {
 })
 
 describe('ADR 0024 : thème sombre de la maquette', () => {
-  it('ADR 0024 : chaque couleur et chaque ombre du thème clair a sa valeur sombre, sous prefers-color-scheme', () => {
-    const [light = '', dark = ''] = TOKENS_CSS.split('@media (prefers-color-scheme: dark)')
+  it('ADR 0024 : chaque couleur et chaque ombre du thème clair a sa valeur sombre, sous data-theme="dark" (ACC-05)', () => {
+    const [light = '', dark = ''] = TOKENS_CSS.split(":root[data-theme='dark']")
     const themed = names(light).filter((name) => name !== 'sans' && name !== 'mono')
 
     expect(themed.length).toBeGreaterThan(0)
@@ -90,7 +90,7 @@ describe('ADR 0024 : thème sombre de la maquette', () => {
   })
 
   it('Dialogue-Cle-Recuperation : ombre des dialogues (--shadow-3) et anneau de focus (--focus-ring), clairs et sombres', async () => {
-    const [light = '', dark = ''] = TOKENS_CSS.split('@media (prefers-color-scheme: dark)')
+    const [light = '', dark = ''] = TOKENS_CSS.split(":root[data-theme='dark']")
 
     expect(await rule('shadow-dialog')).toContain('var(--shadow-3)')
     expect(await rule('outline-focus-ring')).toContain('var(--focus-ring)')
@@ -105,9 +105,23 @@ describe('ADR 0024 : thème sombre de la maquette', () => {
   })
 
   it('ADR 0029, point 14 : halo du champ actif à 0,24 en clair, la valeur majoritaire de la maquette', () => {
-    const [light = '', dark = ''] = TOKENS_CSS.split('@media (prefers-color-scheme: dark)')
+    const [light = '', dark = ''] = TOKENS_CSS.split(":root[data-theme='dark']")
 
     expect(light).toContain('--focus-glow: rgba(102, 116, 28, 0.24);')
     expect(dark).toContain('--focus-glow: rgba(180, 198, 90, 0.28);')
+  })
+})
+
+describe('ACC-05 : taille du texte et densité (ADR 0056)', () => {
+  const GLOBAL_CSS = readFileSync(resolve(STYLES, '../../app/styles/global.css'), 'utf-8')
+
+  it('ACC-05 : « Petite » et « Grande » mettent l’interface à l’échelle ; « Normale » ne change rien', () => {
+    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='small'\] body\s*\{\s*zoom: 0\.9;/)
+    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='large'\] body\s*\{\s*zoom: 1\.15;/)
+    expect(GLOBAL_CSS).not.toContain("data-text-size='normal'")
+  })
+
+  it('ACC-05 : « Compacte » resserre le fil des messages', () => {
+    expect(GLOBAL_CSS).toMatch(/:root\[data-density='compact'\] \[data-thread\] > li\s*\{/)
   })
 })

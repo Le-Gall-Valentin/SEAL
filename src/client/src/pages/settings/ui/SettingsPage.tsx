@@ -9,6 +9,7 @@ import { EmailCard } from '@/features/change-email'
 import { DeleteAccountCard } from '@/features/delete-account'
 import { PasswordCard } from '@/features/change-password'
 import { EraseKeysButton, LogoutButton } from '@/features/logout'
+import { PreferencesCards } from '@/features/update-preferences'
 import {
   ReauthDialog,
   type ReauthReturnError,
@@ -19,6 +20,7 @@ import {
   ROUTES,
   SETTINGS_ACCOUNT,
   SETTINGS_DANGER,
+  SETTINGS_PREFERENCES,
   SETTINGS_SECTION_PARAM,
   SETTINGS_SECURITY,
   type SettingsSection,
@@ -28,7 +30,14 @@ import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
-import { AccountIcon, ChevronLeft, ChevronRight, DangerIcon, ShieldIcon } from './icons'
+import {
+  AccountIcon,
+  ChevronLeft,
+  ChevronRight,
+  DangerIcon,
+  ShieldIcon,
+  SlidersIcon,
+} from './icons'
 import { KeysCard } from './KeysCard'
 import { LinkedAccountsCard } from './LinkedAccountsCard'
 import { SessionsCard } from './SessionsCard'
@@ -106,6 +115,7 @@ export function SettingsPage() {
             {section === 'compte' && (
               <AccountContent account={account} headingLevel={wide ? 3 : 2} />
             )}
+            {section === 'preferences' && <PreferencesCards headingLevel={wide ? 3 : 2} />}
             {section === 'zone-dangereuse' && (
               <DangerContent account={account} headingLevel={wide ? 3 : 2} />
             )}
@@ -238,6 +248,7 @@ function AccountContent({
 const SECTION_TITLE = {
   compte: 'account',
   securite: 'security',
+  preferences: 'preferences',
   'zone-dangereuse': 'danger',
 } as const
 
@@ -291,6 +302,14 @@ function SectionsNav({ section }: { readonly section: SettingsSection }) {
         >
           <ShieldIcon size={20} />
           {t('security')}
+        </Link>
+        <Link
+          to={SETTINGS_PREFERENCES}
+          aria-current={section === 'preferences' ? 'page' : undefined}
+          className={`${NAV_LINK} ${section === 'preferences' ? NAV_CURRENT : NAV_OTHER}`}
+        >
+          <SlidersIcon size={20} />
+          {t('preferences')}
         </Link>
         {/* ACC-07 : Parametres-Ordinateur, en --danger. */}
         <Link
@@ -357,12 +376,20 @@ function PhoneList({
               summary={t('accountSummary')}
             />
           </li>
-          <li>
+          <li className="border-b border-line">
             <PhoneSection
               to={SETTINGS_SECURITY}
               icon={<ShieldIcon size={19} />}
               title={t('security')}
               summary={t('securitySummary')}
+            />
+          </li>
+          <li>
+            <PhoneSection
+              to={SETTINGS_PREFERENCES}
+              icon={<SlidersIcon size={19} />}
+              title={t('preferences')}
+              summary={t('preferencesSummary')}
             />
           </li>
         </ul>

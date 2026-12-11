@@ -9,7 +9,13 @@ import {
   SessionApiProvider,
 } from '@/entities/session'
 import { type IMessagesApi, MessagesApiProvider, messagesKey } from '@/entities/message'
+import { AuthorityApiProvider } from '@/entities/authority'
 import { KeyStoreProvider } from '@/entities/keyring'
+import {
+  CurrentPreferencesProvider,
+  DEFAULT_PREFERENCES,
+  type Preferences,
+} from '@/entities/preferences'
 import type { KeyStore } from '@/shared/crypto'
 import { ClockProvider } from '@/shared/lib'
 import { useRealtimeUpdates } from './useRealtimeUpdates'
@@ -45,7 +51,7 @@ const STORE: KeyStore = {
   close: () => undefined,
 }
 
-async function mount() {
+async function mount(preferences: Preferences = DEFAULT_PREFERENCES) {
   const realtime = fakeRealtime()
   const client = new QueryClient()
   client.setQueryData(['session', 'me'], {
@@ -83,9 +89,15 @@ async function mount() {
             api={{ me: () => Promise.resolve(null), reloadCsrf: () => Promise.resolve() }}
           >
             <RealtimeApiProvider api={realtime.api}>
-              <MessagesApiProvider api={messages}>
-                <KeyStoreProvider api={STORE}>{children}</KeyStoreProvider>
-              </MessagesApiProvider>
+              <AuthorityApiProvider api={{ fetchAuthority: never, fetchRevocationList: never }}>
+                <MessagesApiProvider api={messages}>
+                  <KeyStoreProvider api={STORE}>
+                    <CurrentPreferencesProvider value={preferences}>
+                      {children}
+                    </CurrentPreferencesProvider>
+                  </KeyStoreProvider>
+                </MessagesApiProvider>
+              </AuthorityApiProvider>
             </RealtimeApiProvider>
           </SessionApiProvider>
         </ClockProvider>
@@ -224,6 +236,51 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
       { id: 'c1', unreadCount: 1, lastEnvelope: { serverSeq: 5 } },
     ])
     expect(client.getQueryState(['conversations', 'list'])?.isInvalidated).toBe(false)
+  })
+
+  it('ACC-05 : msg.new d’un autre, onglet caché, notifie « Nouveau message » ; le sien, rien', async () => {
+    const shown = vi.fn()
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(
+        function FakeNotification(title: string, options: NotificationOptions) {
+          shown(title, options)
+        },
+        { permission: 'granted' },
+      ),
+    )
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const OTHER = '0192f7a1-0000-7000-8000-0000000000b1'
+    try {
+      const { realtime } = await mount({
+        ...DEFAULT_PREFERENCES,
+        notifications: { desktop: true, sound: false, preview: false },
+      })
+
+      realtime.listener()?.onEvent({
+        type: 'msg.new',
+        conversationId: 'c1',
+        ...ENVELOPE,
+        envelope: { messageId: 'm5', senderId: ME },
+      })
+      realtime.listener()?.onEvent({
+        type: 'msg.new',
+        conversationId: 'c1',
+        ...ENVELOPE,
+        envelope: { messageId: 'm4', senderId: OTHER },
+      })
+
+      await vi.waitFor(() => {
+        expect(shown).toHaveBeenCalledExactlyOnceWith('SEAL', {
+          body: 'Nouveau message',
+          tag: 'c1',
+          icon: '/favicon.svg',
+        })
+      })
+    } finally {
+      visibility.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('CNV-04 : msg.new d’une conversation absente de la liste la rend périmée', async () => {

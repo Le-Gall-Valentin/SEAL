@@ -1,3 +1,4 @@
+import { DEFAULT_DATE_STYLE, type DateStyle, type Language } from '@/shared/i18n'
 import type { MessageStatus } from './receptionRules'
 import type { MessageView } from './verifyIncoming'
 
@@ -7,24 +8,43 @@ export type SealState = 'verifie' | 'attente' | 'modifiee' | 'echec'
 const HOUR_MS = 60 * 60 * 1000
 const WEEK_DAYS = 7
 
-const WEEKDAY_LONG = new Intl.DateTimeFormat('fr', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-})
-const WEEKDAY_LONG_YEAR = new Intl.DateTimeFormat('fr', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-const WEEKDAY_SHORT = new Intl.DateTimeFormat('fr', { weekday: 'short' })
-const DATE_SHORT = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' })
-const DATE_SHORT_YEAR = new Intl.DateTimeFormat('fr', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
+/** Formats de date d'une langue, créés une fois (ACC-05). */
+function formats(language: Language) {
+  return {
+    weekdayLong: new Intl.DateTimeFormat(language, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+    weekdayLongYear: new Intl.DateTimeFormat(language, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+    weekdayShort: new Intl.DateTimeFormat(language, { weekday: 'short' }),
+    dateShort: new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' }),
+    dateShortYear: new Intl.DateTimeFormat(language, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+  }
+}
+
+const FORMATS = { fr: formats('fr'), en: formats('en') } as const
+
+const TODAY = { fr: 'Aujourd’hui', en: 'Today' } as const
+const YESTERDAY = { fr: 'Hier', en: 'Yesterday' } as const
+
+const two = (value: number) => String(value).padStart(2, '0')
+
+/** ACC-05 : heure en 12 h, « 2:32 PM » dans les deux langues (Parametres-Telephone-Preferences). */
+function twelveHour(date: Date, seconds: boolean): string {
+  const hours = date.getHours()
+  const tail = seconds ? `:${two(date.getSeconds())}` : ''
+  return `${String(hours % 12 === 0 ? 12 : hours % 12)}:${two(date.getMinutes())}${tail} ${hours < 12 ? 'AM' : 'PM'}`
+}
 
 /** Jours de calendrier, à l'heure locale, entre `at` et `now` (0 : le même jour). */
 function daysBetween(at: number, now: number): number {
@@ -38,10 +58,18 @@ function daysBetween(at: number, now: number): number {
 const sameYear = (at: number, now: number) =>
   new Date(at).getFullYear() === new Date(now).getFullYear()
 
-/** Maquette Conv-Ordinateur : « 13 h 02 », « 9 h 25 », à l'heure locale du navigateur. */
-export function clockLabel(at: number): string {
+/**
+ * Maquette Conv-Ordinateur : « 13 h 02 », « 9 h 25 », à l'heure locale du navigateur ; « 13:02 » en anglais, « 1:02 PM »
+ * en 12 h (ACC-05).
+ */
+export function clockLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const date = new Date(at)
-  return `${String(date.getHours())} h ${String(date.getMinutes()).padStart(2, '0')}`
+  if (style.timeFormat === 'h12') {
+    return twelveHour(date, false)
+  }
+  return style.language === 'fr'
+    ? `${String(date.getHours())} h ${two(date.getMinutes())}`
+    : `${String(date.getHours())}:${two(date.getMinutes())}`
 }
 
 /** Maquette Signes : mois abrégés de la date du sceau. */
@@ -61,45 +89,53 @@ const SHORT_MONTHS = [
 ] as const
 
 /** Maquette Signes : date du sceau, « 5 nov. 2026 · 13:02:41 », à l'heure locale ; `at` est le serverReceivedAt signé. */
-export function sealDateLabel(at: number): string {
+export function sealDateLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const date = new Date(at)
-  const two = (value: number) => String(value).padStart(2, '0')
-  const month = SHORT_MONTHS[date.getMonth()] ?? ''
-  return `${String(date.getDate())} ${month} ${String(date.getFullYear())} · ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+  const day =
+    style.language === 'fr'
+      ? `${String(date.getDate())} ${SHORT_MONTHS[date.getMonth()] ?? ''} ${String(date.getFullYear())}`
+      : FORMATS.en.dateShortYear.format(date)
+  const time =
+    style.timeFormat === 'h12'
+      ? twelveHour(date, true)
+      : `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+  return `${day} · ${time}`
 }
 
 /** Maquette Conv-Ordinateur : séparateur de jour du fil, « Aujourd’hui », « Hier », puis « lundi 23 novembre ». */
-export function dayLabel(at: number, now: number): string {
+export function dayLabel(at: number, now: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const days = daysBetween(at, now)
   if (days <= 0) {
-    return 'Aujourd’hui'
+    return TODAY[style.language]
   }
   if (days === 1) {
-    return 'Hier'
+    return YESTERDAY[style.language]
   }
-  return (sameYear(at, now) ? WEEKDAY_LONG : WEEKDAY_LONG_YEAR).format(at)
+  const format = FORMATS[style.language]
+  return (sameYear(at, now) ? format.weekdayLong : format.weekdayLongYear).format(at)
 }
 
 /**
  * CNV-04, maquette Conv-Ordinateur : heure d'une ligne de la liste, « 25 min » sous une heure, « 13 h 02 » le jour
  * même, « Hier », le jour abrégé (« dim. ») dans la semaine, puis « 23 nov. ». Une date à venir se lit comme maintenant.
  */
-export function listTime(at: number, now: number): string {
+export function listTime(at: number, now: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const elapsed = Math.max(0, now - at)
   if (elapsed < HOUR_MS) {
     return `${String(Math.max(1, Math.floor(elapsed / 60_000)))} min`
   }
   const days = daysBetween(at, now)
   if (days <= 0) {
-    return clockLabel(at)
+    return clockLabel(at, style)
   }
   if (days === 1) {
-    return 'Hier'
+    return YESTERDAY[style.language]
   }
+  const format = FORMATS[style.language]
   if (days < WEEK_DAYS) {
-    return WEEKDAY_SHORT.format(at)
+    return format.weekdayShort.format(at)
   }
-  return (sameYear(at, now) ? DATE_SHORT : DATE_SHORT_YEAR).format(at)
+  return (sameYear(at, now) ? format.dateShort : format.dateShortYear).format(at)
 }
 
 /**
@@ -147,6 +183,7 @@ export function threadItems(
   messages: readonly MessageView[],
   me: string,
   now: number,
+  style: DateStyle = DEFAULT_DATE_STYLE,
 ): ThreadItem[] {
   const own = me.toLowerCase()
   const items: ThreadItem[] = []
@@ -154,7 +191,7 @@ export function threadItems(
   let group: { senderId: string | null; mine: boolean; messages: MessageView[] } | null = null
   let groupOpen = false
   for (const message of messages) {
-    const label = dayLabel(message.serverReceivedAt, now)
+    const label = dayLabel(message.serverReceivedAt, now, style)
     if (label !== day) {
       day = label
       groupOpen = false

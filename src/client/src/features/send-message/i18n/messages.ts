@@ -6,6 +6,8 @@ export const sendMessageMessages = defineMessages({
     send: 'Envoyer',
     encrypted: 'Chiffré de bout en bout',
     keyboardHint: 'Entrée pour envoyer · Maj+Entrée pour aller à la ligne',
+    // ACC-05, ADR 0056 : aide du mode Ctrl+Entrée, à ajouter à la maquette.
+    keyboardHintCtrl: 'Ctrl+Entrée pour envoyer · Entrée pour aller à la ligne',
     tooLong: '4 000 caractères au plus.',
     keyUnavailable: 'Clé indisponible : un membre n’a pas de clé utilisable pour l’instant.',
     keyChangeUnaccepted: 'La clé de {name} a changé : acceptez-la avant d’écrire.',
@@ -19,6 +21,7 @@ export const sendMessageMessages = defineMessages({
     send: 'Send',
     encrypted: 'End-to-end encrypted',
     keyboardHint: 'Enter to send · Shift+Enter for a new line',
+    keyboardHintCtrl: 'Ctrl+Enter to send · Enter for a new line',
     tooLong: '4,000 characters at most.',
     keyUnavailable: 'Key unavailable: a member has no usable key for now.',
     keyChangeUnaccepted: '{name}’s key has changed: accept it before writing.',

@@ -96,3 +96,25 @@ export function DangerIcon({ size }: { readonly size: 19 | 20 }) {
     </svg>
   )
 }
+
+/** Curseurs de la section Préférences (Parametres-Tablette, Parametres-Telephone). */
+export function SlidersIcon({ size }: { readonly size: 19 | 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      <path d="M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20" />
+      <circle cx="16" cy="7" r="2.3" />
+      <circle cx="8" cy="17" r="2.3" />
+    </svg>
+  )
+}

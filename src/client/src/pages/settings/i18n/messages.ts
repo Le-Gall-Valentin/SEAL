@@ -22,6 +22,8 @@ export const settingsMessages = defineMessages({
     danger: 'Zone dangereuse',
     dangerSummary: 'Suppression du compte',
     securitySummary: 'Sessions, double authentification, clés',
+    preferences: 'Préférences',
+    preferencesSummary: 'Thème, langue, affichage, notifications',
     // Parametres-Tablette, carte « Sessions actives » ; appareil non reconnu : Etats-Compte (ADR 0055).
     sessionsTitle: 'Sessions actives',
     sessionsText:
@@ -71,6 +73,8 @@ export const settingsMessages = defineMessages({
     danger: 'Danger zone',
     dangerSummary: 'Account deletion',
     securitySummary: 'Sessions, two-factor authentication, keys',
+    preferences: 'Preferences',
+    preferencesSummary: 'Theme, language, display, notifications',
     sessionsTitle: 'Active sessions',
     sessionsText:
       'Sessions open on your account. They expire after 30 minutes of inactivity or 12 hours in total; IP addresses are truncated.',

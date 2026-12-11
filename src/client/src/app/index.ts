@@ -2,4 +2,4 @@
 import './styles/global.css'
 
 export { App } from './App'
-export { rootErrorOptions } from './providers'
+export { applySystemTheme, rootErrorOptions } from './providers'

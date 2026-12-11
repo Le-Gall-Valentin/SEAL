@@ -8,6 +8,7 @@ import { friendsApi } from '@/entities/friend'
 import { keysApi } from '@/entities/keyring'
 import { oauthProvidersApi } from '@/entities/oauth-provider'
 import { passwordBlocklist } from '@/entities/password'
+import { preferencesApi } from '@/entities/preferences'
 import { messagesApi } from '@/entities/message'
 import { createSendMessageApi } from '@/features/send-message'
 import { createSendReceiptsApi } from '@/features/send-receipts'
@@ -45,6 +46,7 @@ import {
   createQueryClient,
   CryptoGate,
   ErrorBoundary,
+  PreferencesProvider,
   routerErrorHandler,
 } from './providers'
 import { routes } from './router'
@@ -97,6 +99,7 @@ const apis: Apis = {
   messages: messagesApi,
   sendMessage: createSendMessageApi(realtimeApi),
   sendReceipts: createSendReceiptsApi(realtimeApi),
+  preferences: preferencesApi,
 }
 // KEY-01, KEY-40 : Ed25519 et X25519 éprouvés, puis le jeton CSRF rechargé et le trousseau de l'appareil ouvert ; un
 // navigateur refusé n'envoie aucune requête (ADR 0027, point 8).
@@ -108,13 +111,18 @@ const startCrypto = createCryptoStartup({
 
 export function App() {
   return (
-    // ACC-05 : le français, seule langue tant que la préférence de langue n'est pas livrée (ADR 0017).
+    // ACC-05 : le français avant la lecture du compte ; PreferencesProvider applique ensuite ses préférences.
     <LanguageProvider language="fr">
       <ErrorBoundary>
         <CryptoGate start={startCrypto}>
           <QueryClientProvider client={queryClient}>
             <ApiProviders apis={apis}>
-              <RouterProvider router={router} onError={routerErrorHandler(import.meta.env.PROD)} />
+              <PreferencesProvider>
+                <RouterProvider
+                  router={router}
+                  onError={routerErrorHandler(import.meta.env.PROD)}
+                />
+              </PreferencesProvider>
             </ApiProviders>
           </QueryClientProvider>
         </CryptoGate>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { Sceau } from '@/shared/ui'
 import { messageMessages } from '../i18n'
 import { sealDateLabel } from '../model/thread'
@@ -40,6 +40,7 @@ export function SealDetails({
   actions,
 }: SealDetailsProps) {
   const t = useMessages(messageMessages)
+  const style = useDateStyle()
   // Maquette Signes : la flèche sous la carte désigne le sceau, en bas à droite de la bulle.
   const arrow = mine
     ? receiptShown
@@ -88,7 +89,7 @@ export function SealDetails({
             <circle cx="8" cy="8" r="5.8" />
             <path d="M8 4.8V8l2.2 1.5" />
           </svg>
-          <span className="font-mono text-[12.5px]">{sealDateLabel(receivedAt)}</span>
+          <span className="font-mono text-[12.5px]">{sealDateLabel(receivedAt, style)}</span>
         </div>
         {actions}
       </div>

@@ -17,6 +17,7 @@ import { type IKeysApi, KeysApiProvider } from '@/entities/keyring'
 import { GroupOpSigning, type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { type IOAuthProvidersApi, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { type IPasswordBlocklist, PasswordBlocklistProvider } from '@/entities/password'
+import { type IPreferencesApi, PreferencesApiProvider } from '@/entities/preferences'
 import {
   type IRealtimeApi,
   type ISessionApi,
@@ -99,6 +100,7 @@ export interface Apis {
   readonly messages: IMessagesApi
   readonly sendMessage: ISendMessageApi
   readonly sendReceipts: ISendReceiptsApi
+  readonly preferences: IPreferencesApi
 }
 
 interface ApiProvidersProps {
@@ -112,6 +114,7 @@ type Layer = (children: ReactNode) => ReactNode
 export function ApiProviders({ apis, children }: ApiProvidersProps) {
   const layers: readonly Layer[] = [
     (inner) => <SessionApiProvider api={apis.session}>{inner}</SessionApiProvider>,
+    (inner) => <PreferencesApiProvider api={apis.preferences}>{inner}</PreferencesApiProvider>,
     (inner) => <RealtimeApiProvider api={apis.realtime}>{inner}</RealtimeApiProvider>,
     (inner) => <MessagesApiProvider api={apis.messages}>{inner}</MessagesApiProvider>,
     (inner) => <SendMessageApiProvider api={apis.sendMessage}>{inner}</SendMessageApiProvider>,

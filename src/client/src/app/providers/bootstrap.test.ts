@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DEFAULT_PREFERENCES } from '@/entities/preferences'
 import type { Apis } from './ApiProviders'
 import { bootstrap } from './bootstrap'
 
@@ -56,6 +57,10 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     leaveGroup: { leave: never },
     sendMessage: { transmit: () => Promise.reject(new Error('non attendu')) },
     sendReceipts: { send: () => Promise.resolve() },
+    preferences: {
+      preferences: () => Promise.resolve(DEFAULT_PREFERENCES),
+      save: (preferences) => Promise.resolve(preferences),
+    },
     messages: {
       history: () => Promise.resolve({ items: [], next: null }),
       certificate: () => Promise.resolve(undefined),

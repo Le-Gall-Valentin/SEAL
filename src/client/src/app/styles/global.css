@@ -36,3 +36,17 @@
     color: var(--accent-hover);
   }
 }
+
+/* ACC-05, ADR 0056 : taille du texte, l'interface entière à l'échelle (Parametres-Telephone-Preferences). */
+:root[data-text-size='small'] body {
+  zoom: 0.9;
+}
+
+:root[data-text-size='large'] body {
+  zoom: 1.15;
+}
+
+/* ACC-05, ADR 0056 : densité compacte, le fil des messages resserré. */
+:root[data-density='compact'] [data-thread] > li {
+  margin-top: 0.375rem;
+}

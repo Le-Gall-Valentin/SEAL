@@ -25,6 +25,7 @@ import {
   useRealtime,
 } from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
+import { useMessageNotifier } from '@/features/notify-messages'
 import { observeKeyChange } from '@/features/verify-key'
 
 /**
@@ -39,6 +40,7 @@ export function useRealtimeUpdates(): RealtimeStatus {
   const store = useKeyStore()
   const ownerId = useCurrentAccount().data?.id
   const contacts = useContactRegistry(ownerId ?? '')
+  const notify = useMessageNotifier(ownerId ?? '')
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)
@@ -87,6 +89,10 @@ export function useRealtimeUpdates(): RealtimeStatus {
           const mine = claimedSenderOf(event.envelope) === ownerId?.toLowerCase()
           if (!recordIncomingMessage(client, message, !mine)) {
             conversations()
+          }
+          // ACC-05 : après le rangement, pour que l'aperçu lise la dernière enveloppe.
+          if (!mine) {
+            notify(event.conversationId)
           }
           break
         }

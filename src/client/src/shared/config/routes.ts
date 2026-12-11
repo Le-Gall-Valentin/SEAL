@@ -24,14 +24,19 @@ export const ROUTES = {
  */
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSection = 'compte' | 'securite' | 'zone-dangereuse'
+export type SettingsSection = 'compte' | 'securite' | 'preferences' | 'zone-dangereuse'
+
+const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  'compte',
+  'securite',
+  'preferences',
+  'zone-dangereuse',
+]
 
 /** La sous-page de l'adresse, une règle pour la coque et pour la page : toute autre valeur, ou aucune, n'en est pas. */
 export function settingsSectionOf(params: URLSearchParams): SettingsSection | null {
   const section = params.get(SETTINGS_SECTION_PARAM)
-  return section === 'compte' || section === 'securite' || section === 'zone-dangereuse'
-    ? section
-    : null
+  return SETTINGS_SECTIONS.find((known) => known === section) ?? null
 }
 
 /** L'adresse de la sous-page Compte. */
@@ -39,6 +44,9 @@ export const SETTINGS_ACCOUNT = `/parametres?${SETTINGS_SECTION_PARAM}=compte`
 
 /** L'adresse de la section Sécurité (ADR 0054, décision 5). */
 export const SETTINGS_SECURITY = `/parametres?${SETTINGS_SECTION_PARAM}=securite`
+
+/** L'adresse de la section Préférences (ACC-05, ADR 0056). */
+export const SETTINGS_PREFERENCES = `/parametres?${SETTINGS_SECTION_PARAM}=preferences`
 
 /** L'adresse de la section Zone dangereuse (ACC-07, ADR 0055). */
 export const SETTINGS_DANGER = `/parametres?${SETTINGS_SECTION_PARAM}=zone-dangereuse`

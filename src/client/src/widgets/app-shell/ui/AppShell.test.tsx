@@ -1,3 +1,4 @@
+import { AuthorityApiProvider } from '@/entities/authority'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -132,11 +133,13 @@ async function renderAt(
             }}
           >
             <RealtimeApiProvider api={realtime}>
-              <MessagesApiProvider api={messages}>
-                <KeyStoreProvider api={store}>
-                  <RouterProvider router={router} />
-                </KeyStoreProvider>
-              </MessagesApiProvider>
+              <AuthorityApiProvider api={{ fetchAuthority: never, fetchRevocationList: never }}>
+                <MessagesApiProvider api={messages}>
+                  <KeyStoreProvider api={store}>
+                    <RouterProvider router={router} />
+                  </KeyStoreProvider>
+                </MessagesApiProvider>
+              </AuthorityApiProvider>
             </RealtimeApiProvider>
           </ConversationsApiProvider>
         </FriendsApiProvider>

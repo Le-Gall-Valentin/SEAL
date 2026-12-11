@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { DEFAULT_PREFERENCES, PreferencesApiProvider } from '@/entities/preferences'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Locator, page } from 'vitest/browser'
@@ -207,7 +208,14 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                       leaveApp: () => undefined,
                                     }}
                                   >
-                                    {children}
+                                    <PreferencesApiProvider
+                                      api={{
+                                        preferences: () => Promise.resolve(DEFAULT_PREFERENCES),
+                                        save: (next) => Promise.resolve(next),
+                                      }}
+                                    >
+                                      {children}
+                                    </PreferencesApiProvider>
                                   </DeleteAccountApiProvider>
                                 </GroupOpSignerProvider>
                               </AccountSessionsApiProvider>
@@ -245,7 +253,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-03, ADR 0054 (décision 5), ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
+  it('ACC-03, ADR 0054 (décision 5), ACC-05, ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Préférences, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100)
 
     const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
@@ -255,7 +263,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(sections.getByRole('link', { name: 'Compte' }))
       .toHaveAttribute('aria-current', 'page')
-    expect(sections.getByRole('link').elements()).toHaveLength(3)
+    expect(sections.getByRole('link').elements()).toHaveLength(4)
     await expect
       .element(sections.getByRole('link', { name: 'Zone dangereuse' }))
       .toHaveAttribute('href', '/parametres?section=zone-dangereuse')
@@ -672,6 +680,47 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       expect(calls).toBeGreaterThanOrEqual(2)
     },
   )
+
+  it('ACC-05, Parametres-Tablette : « Préférences » entre Sécurité et Zone dangereuse, ses cartes en niveau 3', async () => {
+    const { router, screen } = await renderAt('/parametres', 1440, 1100)
+
+    const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect.element(sections.getByRole('link', { name: 'Préférences' })).toBeVisible()
+    const names = sections
+      .getByRole('link')
+      .elements()
+      .map((link) => link.textContent)
+    expect(names).toEqual(['Compte', 'Sécurité', 'Préférences', 'Zone dangereuse'])
+    await sections.getByRole('link', { name: 'Préférences' }).click()
+
+    expect(router.state.location.search).toBe('?section=preferences')
+    await expect
+      .element(sections.getByRole('link', { name: 'Préférences' }))
+      .toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Préférences' }))
+      .toBeVisible()
+    await expect.element(screen.getByRole('heading', { level: 3, name: 'Apparence' })).toBeVisible()
+    await expect.element(screen.getByRole('radio', { name: 'Système' })).toBeChecked()
+  })
+
+  it('ACC-05, Parametres-Telephone : « Préférences » et son résumé ouvrent la sous-page', async () => {
+    const { router, screen } = await renderAt('/parametres', 390, 844)
+
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect
+      .element(list.getByText('Thème, langue, affichage, notifications', { exact: true }))
+      .toBeVisible()
+    await list.getByRole('link', { name: /Préférences/ }).click()
+
+    expect(router.state.location.search).toBe('?section=preferences')
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Préférences' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Notifications' }))
+      .toBeVisible()
+  })
 
   it('ACC-03 : sur la sous-page du téléphone, les cartes sont des titres de niveau 2 sous « Compte »', async () => {
     const { screen } = await renderAt('/parametres?section=compte', 390, 844)
