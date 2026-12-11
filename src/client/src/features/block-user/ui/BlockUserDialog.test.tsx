@@ -48,7 +48,7 @@ describe('FRD-12 : dialogue « Bloquer @x ? » (ADR 0056, point 5)', () => {
     expect(block).toHaveBeenCalledExactlyOnceWith(CAMILLE.userId)
   })
 
-  it('A10 : un échec s’affiche, le dialogue reste ouvert', async () => {
+  it('FRD-12, A10 : un échec s’affiche, le dialogue reste ouvert', async () => {
     const { screen, onClose } = await show(() =>
       Promise.reject(new ApiError(500, 'INTERNAL_ERROR')),
     )

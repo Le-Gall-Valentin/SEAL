@@ -29,7 +29,7 @@ describe('entities/message : ouverture d’un aperçu isolé (ACC-05, CNV-04, 7.
     expect(view).toMatchObject({ status: 'verified', body: 'texte secret 3' })
   })
 
-  it('7.7 étape 5, échec fermé : une enveloppe d’une autre conversation est refusée, sans texte', async () => {
+  it('ACC-05, 7.7 étape 5, échec fermé : une enveloppe d’une autre conversation est refusée, sans texte', async () => {
     const { wrapper } = setup([])
     const { result } = await renderHook(() => useOpenPreview(ME), { wrapper })
 

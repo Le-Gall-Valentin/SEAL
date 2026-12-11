@@ -5,8 +5,9 @@ import { usePreferencesApi } from './preferencesPort'
 export const PREFERENCES_QUERY_KEY = ['account', 'preferences'] as const
 
 /**
- * ACC-05 : préférences du compte, relues au retour du focus (comportement par défaut de TanStack Query) : un onglet
- * ne réécrit jamais une copie que l'autre a déjà remplacée (ADR 0056, Review Focus 1).
+ * ACC-05 : préférences du compte, relues au retour du focus et après un enregistrement dans un autre onglet
+ * (`useSettingsSync`) : un onglet ne réécrit jamais une copie que l'autre a déjà remplacée (plan de la PR 5, Review
+ * Focus 1).
  */
 export function usePreferences(enabled = true) {
   const api = usePreferencesApi()

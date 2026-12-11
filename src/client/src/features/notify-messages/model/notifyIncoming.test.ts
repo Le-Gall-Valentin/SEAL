@@ -43,7 +43,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     expect(d.show).toHaveBeenCalledWith('SEAL', expect.objectContaining({ body: 'Salut !' }))
   })
 
-  it('7.7, échec fermé : un message non vérifié ne montre que « Nouveau message »', async () => {
+  it('ACC-05, 7.7, échec fermé : un message non vérifié ne montre que « Nouveau message »', async () => {
     const d = deps({ previewText: () => Promise.resolve(null) })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
@@ -54,7 +54,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     )
   })
 
-  it('A10 : une ouverture en échec ne montre que « Nouveau message »', async () => {
+  it('ACC-05, A10 : une ouverture en échec ne montre que « Nouveau message »', async () => {
     const d = deps({ previewText: () => Promise.reject(new Error('trousseau')) })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
