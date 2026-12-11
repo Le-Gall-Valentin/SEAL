@@ -759,6 +759,31 @@ test('ACC-05, ACC-06, ADR 0056 (décision 3) : le thème sombre et « Personne �
   )
 })
 
+test('ACC-05, ADR 0056 (décision 10) : « Verrouiller maintenant », puis un rechargement, laisse SEAL verrouillé', async () => {
+  await desktop.goto('/parametres?section=securite')
+  await desktop.getByRole('button', { name: 'Verrouiller maintenant' }).click()
+  const dialog = desktop.getByRole('dialog', { name: 'Confirmez votre identité' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('SEAL est verrouillé.')).toBeVisible()
+
+  await desktop.reload()
+
+  await expect(dialog).toBeVisible()
+  await expect(desktop.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0)
+  await desktop.keyboard.press('Escape')
+  await expect(
+    desktop.getByRole('heading', { level: 1, name: 'SEAL est verrouillé' }),
+  ).toBeVisible()
+  await expect(desktop.getByRole('button', { name: 'Déverrouiller' })).toBeFocused()
+  // La ré-authentification exige un facteur de plus de 10 minutes (voir l'en-tête) : la limite assumée de la
+  // décision 10, une main sur le navigateur, lève ici le verrou pour les parcours suivants.
+  await desktop.evaluate(() => {
+    globalThis.sessionStorage.clear()
+  })
+  await desktop.reload()
+  await expect(desktop.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
+})
+
 test('FRD-12, ADR 0056 (décision 6) : Léa bloque Essai ; l’invitation d’Essai est refusée ; débloquer ne rend pas l’amitié', async () => {
   const username = await desktop.evaluate(async () => {
     const response = await fetch('/api/v1/auth/me')
