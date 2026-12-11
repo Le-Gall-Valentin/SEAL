@@ -19,9 +19,13 @@ const browser: Pick<NotifierDeps, 'visible' | 'permission' | 'show' | 'chime'> =
 
 /**
  * ACC-05, ADR 0056 : notifie un message d'un autre, SEAL en arrière-plan, selon les préférences. L'aperçu ouvre la
- * dernière enveloppe de la conversation en cache aux règles de la liste ; seul un message vérifié donne son texte.
+ * dernière enveloppe de la conversation en cache aux règles de la liste ; seul un message vérifié donne son texte, et
+ * jamais SEAL verrouillé.
  */
-export function useMessageNotifier(userId: string): (conversationId: string) => void {
+export function useMessageNotifier(
+  userId: string,
+  locked: boolean,
+): (conversationId: string) => void {
   const client = useQueryClient()
   const { notifications } = useCurrentPreferences()
   const openPreview = useOpenPreview(userId)
@@ -34,11 +38,11 @@ export function useMessageNotifier(userId: string): (conversationId: string) => 
         return view?.status === 'verified' ? view.body : null
       }
       void notifyIncoming(
-        { ...browser, previewText, newMessage: t('newMessage') },
+        { ...browser, previewText, newMessage: t('newMessage'), locked },
         notifications,
         conversationId,
       ).catch(() => undefined)
     },
-    [client, notifications, openPreview, t],
+    [client, notifications, openPreview, t, locked],
   )
 }

@@ -22,6 +22,8 @@ export const settingsMessages = defineMessages({
     danger: 'Zone dangereuse',
     dangerSummary: 'Suppression du compte',
     securitySummary: 'Sessions, double authentification, clés',
+    privacy: 'Confidentialité',
+    privacySummary: 'Invitations, accusés de lecture, blocages',
     preferences: 'Préférences',
     preferencesSummary: 'Thème, langue, affichage, notifications',
     // Parametres-Tablette, carte « Sessions actives » ; appareil non reconnu : Etats-Compte (ADR 0055).
@@ -73,6 +75,8 @@ export const settingsMessages = defineMessages({
     danger: 'Danger zone',
     dangerSummary: 'Account deletion',
     securitySummary: 'Sessions, two-factor authentication, keys',
+    privacy: 'Privacy',
+    privacySummary: 'Invitations, read receipts, blocks',
     preferences: 'Preferences',
     preferencesSummary: 'Theme, language, display, notifications',
     sessionsTitle: 'Active sessions',

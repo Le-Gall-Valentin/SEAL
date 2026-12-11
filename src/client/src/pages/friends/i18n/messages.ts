@@ -16,6 +16,7 @@ export const friendsPageMessages = defineMessages({
     moreActions: 'Plus d’actions — {name}',
     actions: 'Actions — {name}',
     remove: 'Retirer des amis',
+    block: 'Bloquer',
     // CNV-01, ADR 0038 (point 3) : arrive avec les conversations (ADR 0041).
     message: 'Envoyer un message',
     messageTo: 'Envoyer un message — {name}',
@@ -43,6 +44,7 @@ export const friendsPageMessages = defineMessages({
     moreActions: 'More actions — {name}',
     actions: 'Actions — {name}',
     remove: 'Remove from friends',
+    block: 'Block',
     message: 'Send a message',
     messageTo: 'Send a message — {name}',
     addFriend: 'Add a friend',

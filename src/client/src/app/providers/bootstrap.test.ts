@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PREFERENCES } from '@/entities/preferences'
+import { DEFAULT_PREFERENCES, DEFAULT_PRIVACY } from '@/entities/preferences'
 import type { Apis } from './ApiProviders'
 import { bootstrap } from './bootstrap'
 
@@ -61,6 +61,11 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
       preferences: () => Promise.resolve(DEFAULT_PREFERENCES),
       save: (preferences) => Promise.resolve(preferences),
     },
+    privacy: {
+      privacy: () => Promise.resolve(DEFAULT_PRIVACY),
+      save: (privacy) => Promise.resolve(privacy),
+    },
+    blocks: { block: never, unblock: never, blocked: () => Promise.resolve([]) },
     messages: {
       history: () => Promise.resolve({ items: [], next: null }),
       certificate: () => Promise.resolve(undefined),

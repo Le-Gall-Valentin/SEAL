@@ -12,6 +12,7 @@ function deps(overrides: Partial<NotifierDeps> = {}) {
     chime: vi.fn<NotifierDeps['chime']>(),
     previewText: vi.fn<NotifierDeps['previewText']>(() => Promise.resolve('Salut !')),
     newMessage: 'Nouveau message',
+    locked: false,
     ...overrides,
   }
 }
@@ -96,5 +97,17 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
 
     expect(d.chime).not.toHaveBeenCalled()
     expect(d.show).toHaveBeenCalledTimes(1)
+  })
+
+  it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, l’aperçu affiché ne montre que « Nouveau message »', async () => {
+    const d = deps({ locked: true })
+
+    await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
+
+    expect(d.previewText).not.toHaveBeenCalled()
+    expect(d.show).toHaveBeenCalledWith(
+      'SEAL',
+      expect.objectContaining({ body: 'Nouveau message' }),
+    )
   })
 })

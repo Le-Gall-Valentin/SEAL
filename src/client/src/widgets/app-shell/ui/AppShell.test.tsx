@@ -1,9 +1,15 @@
+import { LoginMethodsApiProvider } from '@/entities/account'
 import { AuthorityApiProvider } from '@/entities/authority'
+import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
+import { PasswordBlocklistProvider } from '@/entities/password'
+import { useLock } from '@/features/lock-screen'
+import { ReauthApiProvider } from '@/features/reauthenticate'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
+import { ApiError } from '@/shared/lib'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type Conversation, ConversationsApiProvider } from '@/entities/conversation'
@@ -88,6 +94,21 @@ function conversationWith(unreadCount: number, index: number): Conversation {
   }
 }
 
+/** Écran des paramètres de substitution : « Verrouiller maintenant » (ACC-05, ADR 0056 décision 4). */
+function SettingsStandIn() {
+  const { lock } = useLock()
+  return (
+    <>
+      <p>Écran des paramètres</p>
+      <button type="button" onClick={lock}>
+        Verrouiller maintenant
+      </button>
+    </>
+  )
+}
+
+let reauthenticate: (password: string) => Promise<void> = () => Promise.resolve()
+
 async function renderAt(
   path: string,
   width: number,
@@ -103,7 +124,7 @@ async function renderAt(
         element: <AppShell />,
         children: [
           { path: '/', element: <p>Accueil</p> },
-          { path: '/parametres', element: <p>Écran des paramètres</p> },
+          { path: '/parametres', element: <SettingsStandIn /> },
           { path: '/amis', element: <p>Écran des amis</p> },
         ],
       },
@@ -136,7 +157,25 @@ async function renderAt(
               <AuthorityApiProvider api={{ fetchAuthority: never, fetchRevocationList: never }}>
                 <MessagesApiProvider api={messages}>
                   <KeyStoreProvider api={store}>
-                    <RouterProvider router={router} />
+                    <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>
+                      <LoginMethodsApiProvider
+                        api={{
+                          loginMethods: () =>
+                            Promise.resolve({ passwordSet: true, providers: [], identities: [] }),
+                        }}
+                      >
+                        <OAuthProvidersApiProvider api={{ providers: () => Promise.resolve([]) }}>
+                          <ReauthApiProvider
+                            api={{
+                              reauthenticate: (password) => reauthenticate(password),
+                              reauthenticateWithCode: never,
+                            }}
+                          >
+                            <RouterProvider router={router} />
+                          </ReauthApiProvider>
+                        </OAuthProvidersApiProvider>
+                      </LoginMethodsApiProvider>
+                    </PasswordBlocklistProvider>
                   </KeyStoreProvider>
                 </MessagesApiProvider>
               </AuthorityApiProvider>
@@ -336,6 +375,60 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
   it('CNV-04, ADR 0041 (point 1) : un identifiant de conversation mal formé n’ouvre rien ; la barre du bas reste', async () => {
     const { screen } = await renderAt('/?conversation=pas-un-uuid', 390, 844)
 
+    await expect
+      .element(screen.getByRole('navigation', { name: 'Navigation principale' }))
+      .toBeVisible()
+  })
+})
+
+describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
+  afterEach(async () => {
+    reauthenticate = () => Promise.resolve()
+    await page.viewport(1280, 800)
+  })
+
+  it('ACC-05 : verrouillé, la page quitte le DOM et la ré-authentification s’ouvre ; « Annuler » laisse verrouillé', async () => {
+    const { screen } = await renderAt('/parametres', 1440, 900)
+
+    await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
+
+    await expect
+      .element(screen.getByRole('dialog', { name: 'Confirmez votre identité' }))
+      .toBeVisible()
+    expect(document.body.textContent).not.toContain('Écran des paramètres')
+    expect(
+      screen.getByRole('navigation', { name: 'Navigation principale' }).elements(),
+    ).toHaveLength(0)
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'SEAL est verrouillé' }))
+      .toBeVisible()
+    await expect.element(screen.getByText('Confirmez votre identité pour reprendre.')).toBeVisible()
+    expect(document.body.textContent).not.toContain('Écran des paramètres')
+    await screen.getByRole('button', { name: 'Déverrouiller' }).click()
+    await expect
+      .element(screen.getByRole('dialog', { name: 'Confirmez votre identité' }))
+      .toBeVisible()
+  })
+
+  it('ACC-05 : un mot de passe refusé laisse verrouillé ; seule une ré-authentification réussie rouvre la page', async () => {
+    reauthenticate = (password) =>
+      password === 'bonne phrase'
+        ? Promise.resolve()
+        : Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS'))
+    const { screen } = await renderAt('/parametres', 1440, 900)
+    await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
+    const dialog = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+
+    await dialog.getByLabelText('Mot de passe', { exact: true }).fill('mauvaise phrase')
+    await dialog.getByRole('button', { name: 'Confirmer' }).click()
+    await expect.element(dialog.getByText('Mot de passe incorrect.')).toBeVisible()
+    expect(document.body.textContent).not.toContain('Écran des paramètres')
+    await dialog.getByLabelText('Mot de passe', { exact: true }).fill('bonne phrase')
+    await dialog.getByRole('button', { name: 'Confirmer' }).click()
+
+    await expect.element(screen.getByText('Écran des paramètres')).toBeVisible()
     await expect
       .element(screen.getByRole('navigation', { name: 'Navigation principale' }))
       .toBeVisible()

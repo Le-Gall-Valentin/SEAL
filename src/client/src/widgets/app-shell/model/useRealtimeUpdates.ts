@@ -34,13 +34,13 @@ import { observeKeyChange } from '@/features/verify-key'
  * l'onglet. Une connexion tombée ne rouvre qu'aux mêmes conditions. Une page laissée ouverte expire donc même quand
  * ses amis agissent (AUTH-52, ADR 0043 point 4, ADR 0044 décisions 1 et 2).
  */
-export function useRealtimeUpdates(): RealtimeStatus {
+export function useRealtimeUpdates(locked = false): RealtimeStatus {
   const client = useQueryClient()
   const messages = useMessagesApi()
   const store = useKeyStore()
   const ownerId = useCurrentAccount().data?.id
   const contacts = useContactRegistry(ownerId ?? '')
-  const notify = useMessageNotifier(ownerId ?? '')
+  const notify = useMessageNotifier(ownerId ?? '', locked)
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)

@@ -51,3 +51,43 @@ export function CompactIcon() {
     </svg>
   )
 }
+
+/** Cadenas de « Verrouiller maintenant » (Parametres-Tablette). */
+export function LockIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5v-3a4 4 0 0 1 8 0v3" />
+    </svg>
+  )
+}
+
+/** Chevron du sélecteur « Verrouiller après » (Parametres-Tablette). */
+export function ChevronDownIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="pointer-events-none absolute top-3.25 right-3 text-ink-3"
+    >
+      <path d="M6.5 9.5l5.5 5.5 5.5-5.5" />
+    </svg>
+  )
+}

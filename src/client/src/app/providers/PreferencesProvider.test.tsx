@@ -5,8 +5,11 @@ import { render } from 'vitest-browser-react'
 import {
   DEFAULT_PREFERENCES,
   type IPreferencesApi,
+  type IPrivacyApi,
   type Preferences,
   PreferencesApiProvider,
+  PrivacyApiProvider,
+  useCurrentPrivacy,
 } from '@/entities/preferences'
 import { type Account, type ISessionApi, SessionApiProvider } from '@/entities/session'
 import { defineMessages, useDateStyle, useMessages } from '@/shared/i18n'
@@ -37,10 +40,25 @@ const labels = defineMessages({ fr: { hello: 'Bonjour' }, en: { hello: 'Hello' }
 function Probe() {
   const t = useMessages(labels)
   const style = useDateStyle()
-  return <p>{`${t('hello')} ${style.timeFormat}`}</p>
+  const privacy = useCurrentPrivacy()
+  return (
+    <>
+      <p>{`${t('hello')} ${style.timeFormat}`}</p>
+      <p>
+        {privacy === null
+          ? 'confidentialité en lecture'
+          : `accusés ${String(privacy.readReceipts)}`}
+      </p>
+    </>
+  )
 }
 
-function setup(account: Account | null, preferences: IPreferencesApi['preferences']) {
+function setup(
+  account: Account | null,
+  preferences: IPreferencesApi['preferences'],
+  privacy: IPrivacyApi['privacy'] = () =>
+    Promise.resolve({ invitationPolicy: 'EVERYONE', readReceipts: false, typingIndicators: true }),
+) {
   const session: ISessionApi = {
     me: () => Promise.resolve(account),
     reloadCsrf: () => Promise.resolve(),
@@ -51,7 +69,9 @@ function setup(account: Account | null, preferences: IPreferencesApi['preference
     <QueryClientProvider client={client}>
       <SessionApiProvider api={session}>
         <PreferencesApiProvider api={api}>
-          <PreferencesProvider>{children}</PreferencesProvider>
+          <PrivacyApiProvider api={{ privacy, save: (p) => Promise.resolve(p) }}>
+            <PreferencesProvider>{children}</PreferencesProvider>
+          </PrivacyApiProvider>
         </PreferencesApiProvider>
       </SessionApiProvider>
     </QueryClientProvider>
@@ -85,6 +105,21 @@ describe('app : préférences appliquées à l’interface (ACC-05, ADR 0056)', 
     expect(preferences).not.toHaveBeenCalled()
     expect(root.dataset).toMatchObject({ textSize: 'normal', density: 'comfortable' })
     expect(root.lang).toBe('fr')
+  })
+
+  it('ACC-06, NR-04 : la confidentialité du compte est fournie ; tant qu’elle se lit, rien n’est supposé', async () => {
+    let release: () => void = () => undefined
+    const privacy = () =>
+      new Promise<Awaited<ReturnType<IPrivacyApi['privacy']>>>((resolve) => {
+        release = () => {
+          resolve({ invitationPolicy: 'EVERYONE', readReceipts: false, typingIndicators: true })
+        }
+      })
+    const screen = await render(setup(ACCOUNT, () => Promise.resolve(DEFAULT_PREFERENCES), privacy))
+
+    await expect.element(screen.getByText('confidentialité en lecture')).toBeVisible()
+    release()
+    await expect.element(screen.getByText('accusés false')).toBeVisible()
   })
 
   it('ACC-05 : « Système » suit prefers-color-scheme', async () => {

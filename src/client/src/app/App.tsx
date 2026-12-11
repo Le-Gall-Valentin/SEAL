@@ -8,7 +8,7 @@ import { friendsApi } from '@/entities/friend'
 import { keysApi } from '@/entities/keyring'
 import { oauthProvidersApi } from '@/entities/oauth-provider'
 import { passwordBlocklist } from '@/entities/password'
-import { preferencesApi } from '@/entities/preferences'
+import { preferencesApi, privacyApi } from '@/entities/preferences'
 import { messagesApi } from '@/entities/message'
 import { createSendMessageApi } from '@/features/send-message'
 import { createSendReceiptsApi } from '@/features/send-receipts'
@@ -26,6 +26,7 @@ import { oauthRegistrationApi } from '@/features/oauth-registration'
 import { passwordResetApi } from '@/features/password-reset'
 import { reauthApi } from '@/features/reauthenticate'
 import { registerApi } from '@/features/register'
+import { blocksApi } from '@/features/block-user'
 import { removeFriendApi } from '@/features/remove-friend'
 import { sendFriendRequestApi } from '@/features/send-friend-request'
 import { totpLoginApi } from '@/features/totp-login'
@@ -100,6 +101,8 @@ const apis: Apis = {
   sendMessage: createSendMessageApi(realtimeApi),
   sendReceipts: createSendReceiptsApi(realtimeApi),
   preferences: preferencesApi,
+  privacy: privacyApi,
+  blocks: blocksApi,
 }
 // KEY-01, KEY-40 : Ed25519 et X25519 éprouvés, puis le jeton CSRF rechargé et le trousseau de l'appareil ouvert ; un
 // navigateur refusé n'envoie aucune requête (ADR 0027, point 8).

@@ -9,6 +9,8 @@ export interface NotifierDeps {
   /** Texte du dernier message de la conversation, seulement s'il est vérifié (7.7) ; `null` sinon. */
   readonly previewText: (conversationId: string) => Promise<string | null>
   readonly newMessage: string
+  /** ADR 0056 (décision 4) : SEAL verrouillé, aucun texte ne sort, même aperçu affiché. */
+  readonly locked: boolean
 }
 
 /**
@@ -30,6 +32,9 @@ export async function notifyIncoming(
   if (!preferences.desktop || deps.permission() !== 'granted') {
     return
   }
-  const text = preferences.preview ? await deps.previewText(conversationId).catch(() => null) : null
+  const text =
+    preferences.preview && !deps.locked
+      ? await deps.previewText(conversationId).catch(() => null)
+      : null
   deps.show('SEAL', { body: text ?? deps.newMessage, tag: conversationId, icon: '/favicon.svg' })
 }

@@ -1,3 +1,4 @@
+import { useCurrentPrivacy } from '@/entities/preferences'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useKeyStore } from '@/entities/keyring'
@@ -52,9 +53,12 @@ export function useReceiptSender(
   me: string,
   upTo: number | null,
 ): void {
+  // ACC-06, NR-04 : READ seulement si les accusés de lecture sont activés, et lus (échec fermé) ; DELIVERED toujours.
+  const readReceipts = useCurrentPrivacy()?.readReceipts === true
+  const readUpTo = readReceipts ? upTo : null
   const sources = useMemo(
-    () => [{ conversationId, messages, upTo }],
-    [conversationId, messages, upTo],
+    () => [{ conversationId, messages, upTo: readUpTo }],
+    [conversationId, messages, readUpTo],
   )
   useReceiptBatches(sources, me)
 }

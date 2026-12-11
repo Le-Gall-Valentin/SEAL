@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { initialsOf } from '@/entities/account'
 import { useConversations } from '@/entities/conversation'
 import { useReceivedRequests } from '@/entities/friend'
 import { useCurrentAccount } from '@/entities/session'
+import { LockedScreen, LockProvider, useLock } from '@/features/lock-screen'
+import { ReauthDialog } from '@/features/reauthenticate'
 import { conversationIdOf, ROUTES, settingsSectionOf } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { Avatar, PhoqueHead } from '@/shared/ui'
@@ -18,9 +20,48 @@ import { RealtimeBanner } from './RealtimeBanner'
  * reçues (FRD-04, ADR 0038) ; Conversations, celle des non-lus (CNV-04, ADR 0048).
  */
 export function AppShell() {
-  const location = useLocation()
+  return (
+    <LockProvider>
+      <LockableShell />
+    </LockProvider>
+  )
+}
+
+/**
+ * ACC-05, ADR 0056 (décision 4) : verrouillé, conversations, paramètres et navigation quittent le DOM ; la
+ * ré-authentification s'ouvre, et seule sa réussite rouvre l'application. La connexion temps réel reste ouverte.
+ */
+function LockableShell() {
+  const { locked, unlock } = useLock()
+  const [reauthOpen, setReauthOpen] = useState(true)
   // TRN-10, ADR 0043 : une seule connexion temps réel, pour tous les écrans du compte actif.
-  const realtime = useRealtimeUpdates()
+  const realtime = useRealtimeUpdates(locked)
+  if (!locked) {
+    return <Shell realtime={realtime} />
+  }
+  return (
+    <>
+      <LockedScreen
+        onUnlock={() => {
+          setReauthOpen(true)
+        }}
+      />
+      <ReauthDialog
+        open={reauthOpen}
+        onReauthenticated={() => {
+          setReauthOpen(true)
+          unlock()
+        }}
+        onCancel={() => {
+          setReauthOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
+function Shell({ realtime }: { readonly realtime: ReturnType<typeof useRealtimeUpdates> }) {
+  const location = useLocation()
   const params = new URLSearchParams(location.search)
   // Parametres-Telephone-Preferences : une sous-page des paramètres occupe tout l'écran, sans la barre du bas ;
   // Conv-Telephone-Fil de même pour un fil ouvert (ADR 0041, point 1).

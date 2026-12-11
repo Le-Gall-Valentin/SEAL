@@ -24,11 +24,13 @@ export const ROUTES = {
  */
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSection = 'compte' | 'securite' | 'preferences' | 'zone-dangereuse'
+export type SettingsSection =
+  'compte' | 'securite' | 'confidentialite' | 'preferences' | 'zone-dangereuse'
 
 const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   'compte',
   'securite',
+  'confidentialite',
   'preferences',
   'zone-dangereuse',
 ]
@@ -44,6 +46,9 @@ export const SETTINGS_ACCOUNT = `/parametres?${SETTINGS_SECTION_PARAM}=compte`
 
 /** L'adresse de la section Sécurité (ADR 0054, décision 5). */
 export const SETTINGS_SECURITY = `/parametres?${SETTINGS_SECTION_PARAM}=securite`
+
+/** L'adresse de la section Confidentialité (ACC-06, FRD-12, ADR 0056). */
+export const SETTINGS_PRIVACY = `/parametres?${SETTINGS_SECTION_PARAM}=confidentialite`
 
 /** L'adresse de la section Préférences (ACC-05, ADR 0056). */
 export const SETTINGS_PREFERENCES = `/parametres?${SETTINGS_SECTION_PARAM}=preferences`

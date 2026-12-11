@@ -3,6 +3,14 @@ import { defineMessages } from '@/shared/i18n'
 // ACC-05 : textes de Parametres-Telephone-Preferences, mot pour mot.
 export const preferencesMessages = defineMessages({
   fr: {
+    // Parametres-Tablette : carte « Verrouillage automatique ».
+    autoLock: 'Verrouillage automatique',
+    autoLockText:
+      'Après une période d’inactivité, SEAL masque vos conversations et vous demande de vous authentifier à nouveau : mot de passe, code TOTP ou fournisseur.',
+    lockAfter: 'Verrouiller après',
+    oneMinute: '1 minute',
+    minutes: '{count} minutes',
+    lockNow: 'Verrouiller maintenant',
     appearance: 'Apparence',
     theme: 'Thème',
     light: 'Clair',
@@ -37,6 +45,13 @@ export const preferencesMessages = defineMessages({
     newMessage: 'Nouveau message',
   },
   en: {
+    autoLock: 'Automatic lock',
+    autoLockText:
+      'After a period of inactivity, SEAL hides your conversations and asks you to authenticate again: password, TOTP code or provider.',
+    lockAfter: 'Lock after',
+    oneMinute: '1 minute',
+    minutes: '{count} minutes',
+    lockNow: 'Lock now',
     appearance: 'Appearance',
     theme: 'Theme',
     light: 'Light',
