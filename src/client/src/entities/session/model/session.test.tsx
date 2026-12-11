@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { render, renderHook } from 'vitest-browser-react'
 import type { Account, ISessionApi } from '../api/ISessionApi'
 import { SessionApiProvider, useSessionApi } from './sessionApiPort'
+import { isScreenLocked, rememberScreenLock } from '@/shared/lib'
 import { endSession, SESSION_QUERY_KEY, useCurrentAccount } from './useCurrentAccount'
 
 const ACCOUNT: Account = {
@@ -59,6 +60,15 @@ describe('entities/session : compte courant', () => {
 
     expect(client.getQueryData(SESSION_QUERY_KEY)).toBeNull()
     expect(client.getQueryData(['conversations'])).toBeUndefined()
+  })
+
+  it('ACC-05, ADR 0056 (décision 10) : la fin de session lève le verrou de l’écran ; la connexion suivante vaut ré-authentification', () => {
+    const client = new QueryClient()
+    rememberScreenLock(true)
+
+    endSession(client)
+
+    expect(isScreenLocked()).toBe(false)
   })
 
   it('AUTH-53 : la fin de session oublie aussi les mutations, et les mots de passe qu’elles portaient', async () => {

@@ -41,3 +41,10 @@ export { CODE_LENGTH, EMPTY_CODE, enterDigits, isCodeComplete } from './codeDigi
 export { LARGE_SCREEN, useMediaQuery, WIDE_SCREEN } from './useMediaQuery'
 export { useMountedActivityGate } from './useMountedActivityGate'
 export { type Listened, WINDOW_EVENTS } from './windowEvents'
+export {
+  expectReauthReturn,
+  forgetReauthReturn,
+  isReauthReturnPending,
+  isScreenLocked,
+  rememberScreenLock,
+} from './screen-lock/screenLock'

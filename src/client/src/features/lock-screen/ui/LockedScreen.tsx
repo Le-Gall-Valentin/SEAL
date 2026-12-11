@@ -1,10 +1,17 @@
-import { useId } from 'react'
+import { type Ref, useId } from 'react'
 import { useMessages } from '@/shared/i18n'
 import { Phoque } from '@/shared/ui'
 import { lockScreenMessages } from '../i18n'
 
 /** ACC-05, ADR 0056 (décision 4) : le Phoque, « SEAL est verrouillé » et « Déverrouiller », seuls à l'écran. */
-export function LockedScreen({ onUnlock }: { readonly onUnlock: () => void }) {
+export function LockedScreen({
+  onUnlock,
+  unlockRef,
+}: {
+  readonly onUnlock: () => void
+  /** Le bouton « Déverrouiller », pour y rendre le focus quand la ré-authentification se ferme. */
+  readonly unlockRef?: Ref<HTMLButtonElement>
+}) {
   const t = useMessages(lockScreenMessages)
   const titleId = useId()
   return (
@@ -21,6 +28,7 @@ export function LockedScreen({ onUnlock }: { readonly onUnlock: () => void }) {
           {t('text')}
         </p>
         <button
+          ref={unlockRef}
           type="button"
           onClick={onUnlock}
           className="mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-[14.5px] font-semibold text-on-accent hover:bg-accent-hover"

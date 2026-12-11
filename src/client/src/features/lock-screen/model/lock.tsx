@@ -1,5 +1,13 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { useCurrentPreferences } from '@/entities/preferences'
+import {
+  expectReauthReturn,
+  forgetReauthReturn,
+  isReauthReturnPending,
+  isScreenLocked,
+  rememberScreenLock,
+} from '@/shared/lib'
+import { currentDocumentLoad, type DocumentLoad, staysLocked } from './resumeLock'
 import { watchInactivity } from './watchInactivity'
 
 /** ACC-05, ADR 0056 (décision 4) : état du verrou de l'écran. */
@@ -8,17 +16,39 @@ export interface Lock {
   readonly lock: () => void
   /** À n'appeler qu'après une ré-authentification réussie. */
   readonly unlock: () => void
+  /** Départ vers un fournisseur pour se ré-authentifier : son retour réussi lèvera le verrou (décision 10). */
+  readonly leaveForProvider: () => void
 }
 
 const LockContext = createContext<Lock | null>(null)
 
+interface LockProviderProps {
+  readonly children: ReactNode
+  /** Adresse et type de navigation du document chargé ; remplaçables dans un test. */
+  readonly documentLoad?: () => DocumentLoad
+}
+
 /**
- * ACC-05, ADR 0056 (décision 4) : verrouille après `lockAfterMinutes` sans saisie, clic ni touche, ou à la demande.
- * L'état vit en mémoire : la limite assumée par l'ADR (un regard, pas une main sur le navigateur ouvert).
+ * ACC-05, ADR 0056 (décisions 4 et 10) : verrouille après `lockAfterMinutes` d'inactivité, ou à la demande. Le verrou
+ * survit au rechargement de l'onglet (`sessionStorage`) ; seul un `reauth` réussi le lève, ou le retour réussi d'une
+ * ré-authentification par fournisseur. Limite assumée : une main sur le navigateur ouvert peut effacer le drapeau.
  */
-export function LockProvider({ children }: { readonly children: ReactNode }) {
-  const [locked, setLocked] = useState(false)
+export function LockProvider({ children, documentLoad = currentDocumentLoad }: LockProviderProps) {
+  // Lu une fois, sans effet de bord : StrictMode peut appeler l'initialiseur deux fois. L'adresse est celle du
+  // document chargé, pas celle du routeur : seul le chargement dit d'où l'onglet revient.
+  const [locked, setLocked] = useState(() =>
+    staysLocked({
+      stored: isScreenLocked(),
+      reauthPending: isReauthReturnPending(),
+      ...documentLoad(),
+    }),
+  )
   const { lockAfterMinutes } = useCurrentPreferences()
+  useEffect(() => {
+    // Le retour du fournisseur a été examiné au chargement ; un départ suivant le notera à nouveau.
+    forgetReauthReturn()
+    rememberScreenLock(locked)
+  }, [locked])
   useEffect(() => {
     if (locked) {
       return undefined
@@ -39,6 +69,7 @@ export function LockProvider({ children }: { readonly children: ReactNode }) {
       unlock: () => {
         setLocked(false)
       },
+      leaveForProvider: expectReauthReturn,
     }),
     [locked],
   )

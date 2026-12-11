@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import {
   markConversationsStale,
   recordIncomingMessage,
@@ -40,7 +40,13 @@ export function useRealtimeUpdates(locked = false): RealtimeStatus {
   const store = useKeyStore()
   const ownerId = useCurrentAccount().data?.id
   const contacts = useContactRegistry(ownerId ?? '')
-  const notify = useMessageNotifier(ownerId ?? '', locked)
+  // ADR 0056 (décision 4) : le verrou est relu au moment de montrer l'aperçu, pas figé à la réception.
+  const lockedNow = useRef(locked)
+  useEffect(() => {
+    lockedNow.current = locked
+  }, [locked])
+  const isLocked = useCallback(() => lockedNow.current, [])
+  const notify = useMessageNotifier(ownerId ?? '', isLocked)
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)
@@ -90,9 +96,9 @@ export function useRealtimeUpdates(locked = false): RealtimeStatus {
           if (!recordIncomingMessage(client, message, !mine)) {
             conversations()
           }
-          // ACC-05 : après le rangement, pour que l'aperçu lise la dernière enveloppe.
+          // ACC-05 : l'aperçu ouvre l'enveloppe de cette trame, aux règles de la conversation rangée.
           if (!mine) {
-            notify(event.conversationId)
+            notify(event.conversationId, message)
           }
           break
         }

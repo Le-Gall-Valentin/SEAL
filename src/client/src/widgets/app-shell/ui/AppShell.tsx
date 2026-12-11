@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { initialsOf } from '@/entities/account'
 import { useConversations } from '@/entities/conversation'
@@ -28,28 +28,43 @@ export function AppShell() {
 }
 
 /**
- * ACC-05, ADR 0056 (décision 4) : verrouillé, conversations, paramètres et navigation quittent le DOM ; la
- * ré-authentification s'ouvre, et seule sa réussite rouvre l'application. La connexion temps réel reste ouverte.
+ * ACC-05, ADR 0056 (décisions 4, 10 et 17) : verrouillé, conversations, paramètres et navigation quittent le DOM ; la
+ * ré-authentification s'ouvre, et seule sa réussite rouvre l'application. La connexion temps réel reste ouverte. WCAG
+ * 2.4.3 : fermer le dialogue rend le focus à « Déverrouiller » ; rouvrir l'application le porte au titre de la page.
  */
+/** La ré-authentification lève le verrou : ses textes parlent de reprendre (ADR 0056, décision 17). */
+const UNLOCK = 'unlock'
+
 function LockableShell() {
-  const { locked, unlock } = useLock()
+  const { locked, unlock, leaveForProvider } = useLock()
   const [reauthOpen, setReauthOpen] = useState(true)
+  const [reopened, setReopened] = useState(false)
+  const unlockButton = useRef<HTMLButtonElement>(null)
   // TRN-10, ADR 0043 : une seule connexion temps réel, pour tous les écrans du compte actif.
   const realtime = useRealtimeUpdates(locked)
+  useEffect(() => {
+    if (locked && !reauthOpen) {
+      unlockButton.current?.focus()
+    }
+  }, [locked, reauthOpen])
   if (!locked) {
-    return <Shell realtime={realtime} />
+    return <Shell realtime={realtime} focusTitle={reopened} />
   }
   return (
     <>
       <LockedScreen
+        unlockRef={unlockButton}
         onUnlock={() => {
           setReauthOpen(true)
         }}
       />
       <ReauthDialog
         open={reauthOpen}
+        purpose={UNLOCK}
+        onProviderFollow={leaveForProvider}
         onReauthenticated={() => {
           setReauthOpen(true)
+          setReopened(true)
           unlock()
         }}
         onCancel={() => {
@@ -60,8 +75,27 @@ function LockableShell() {
   )
 }
 
-function Shell({ realtime }: { readonly realtime: ReturnType<typeof useRealtimeUpdates> }) {
+interface ShellProps {
+  readonly realtime: ReturnType<typeof useRealtimeUpdates>
+  /** Après un déverrouillage : le focus va au titre de la page, sinon au contenu. */
+  readonly focusTitle: boolean
+}
+
+function Shell({ realtime, focusTitle }: ShellProps) {
   const location = useLocation()
+  const content = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!focusTitle) {
+      return
+    }
+    const target = content.current?.querySelector('h1') ?? content.current
+    if (target !== null) {
+      if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1')
+      }
+      target.focus()
+    }
+  }, [focusTitle])
   const params = new URLSearchParams(location.search)
   // Parametres-Telephone-Preferences : une sous-page des paramètres occupe tout l'écran, sans la barre du bas ;
   // Conv-Telephone-Fil de même pour un fil ouvert (ADR 0041, point 1).
@@ -71,7 +105,7 @@ function Shell({ realtime }: { readonly realtime: ReturnType<typeof useRealtimeU
   return (
     <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
       <Rail />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div ref={content} className="flex min-w-0 flex-1 flex-col outline-none">
         <RealtimeBanner status={realtime} />
         <Outlet />
       </div>

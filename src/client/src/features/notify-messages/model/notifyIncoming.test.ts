@@ -12,7 +12,7 @@ function deps(overrides: Partial<NotifierDeps> = {}) {
     chime: vi.fn<NotifierDeps['chime']>(),
     previewText: vi.fn<NotifierDeps['previewText']>(() => Promise.resolve('Salut !')),
     newMessage: 'Nouveau message',
-    locked: false,
+    isLocked: () => false,
     ...overrides,
   }
 }
@@ -100,11 +100,29 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
   })
 
   it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, l’aperçu affiché ne montre que « Nouveau message »', async () => {
-    const d = deps({ locked: true })
+    const d = deps({ isLocked: () => true })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
 
     expect(d.previewText).not.toHaveBeenCalled()
+    expect(d.show).toHaveBeenCalledWith(
+      'SEAL',
+      expect.objectContaining({ body: 'Nouveau message' }),
+    )
+  })
+
+  it('ACC-05, ADR 0056 (décision 4) : un verrou posé pendant l’ouverture de l’aperçu ne laisse sortir aucun texte', async () => {
+    let locked = false
+    const d = deps({
+      isLocked: () => locked,
+      previewText: vi.fn<NotifierDeps['previewText']>(() => {
+        locked = true
+        return Promise.resolve('texte secret')
+      }),
+    })
+
+    await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
+
     expect(d.show).toHaveBeenCalledWith(
       'SEAL',
       expect.objectContaining({ body: 'Nouveau message' }),

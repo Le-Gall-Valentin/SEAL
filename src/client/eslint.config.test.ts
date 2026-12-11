@@ -623,6 +623,20 @@ describe('ADR 0012, point 2 : puits XSS, styles en ligne et fuites, interdits pa
     }
   })
 
+  it('KEY-41, ADR 0056 (décision 10) : sessionStorage ne sert qu’aux drapeaux du verrou, dans shared/lib/screen-lock', async () => {
+    const LOCK = 'src/shared/lib/screen-lock/screenLock.ts'
+    await expectPermitted(
+      LOCK,
+      "sessionStorage.setItem('seal.screen-locked', '1')\nexport const v = 1\n",
+    )
+    await expectForbidden(LOCK, "localStorage.setItem('k', 'v')\nexport const v = 1\n")
+    await expectForbidden(LOCK, "export const r = caches.open('seal')\n")
+    for (const file of ['src/shared/lib/other.ts', FEATURE_MODEL, SHARED_UI, SHARED_CRYPTO]) {
+      await expectForbidden(file, "sessionStorage.setItem('k', 'v')\nexport const v = 1\n")
+      await expectForbidden(file, "globalThis.sessionStorage.getItem('k')\nexport const v = 1\n")
+    }
+  })
+
   it('KEY-40 : IndexedDB, coffre des clés, ne s’ouvre que depuis shared/crypto', async () => {
     for (const file of [FEATURE_MODEL, SHARED_API, SHARED_UI]) {
       await expectForbidden(file, "export const r = indexedDB.open('seal')\n")
