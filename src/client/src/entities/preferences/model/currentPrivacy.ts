@@ -8,7 +8,7 @@ export const DEFAULT_PRIVACY: Privacy = {
   typingIndicators: true,
 }
 
-const CurrentPrivacy = createContext<Privacy | null>(DEFAULT_PRIVACY)
+const CurrentPrivacy = createContext<Privacy | null>(null)
 
 /** ACC-06 : confidentialité appliquée, fournie par app ; `null` tant qu'elle n'est pas lue. */
 export const CurrentPrivacyProvider = CurrentPrivacy

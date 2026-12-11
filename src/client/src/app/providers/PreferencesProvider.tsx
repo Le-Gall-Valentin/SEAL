@@ -10,7 +10,7 @@ import {
 } from '@/entities/preferences'
 import { useCurrentAccount } from '@/entities/session'
 import { LanguageProvider } from '@/shared/i18n'
-import { useMediaQuery } from '@/shared/lib'
+import { useMediaQuery, useSettingsSync } from '@/shared/lib'
 
 const DARK_SCHEME = '(prefers-color-scheme: dark)'
 
@@ -26,9 +26,11 @@ function useResolvedTheme(theme: Theme): 'light' | 'dark' {
 /**
  * ACC-05, ADR 0056 : applique les préférences du compte actif à toute l'interface : thème, taille du texte et densité
  * sur <html>, langue et format de l'heure par LanguageProvider ; ACC-06, la confidentialité par son contexte. Un anonyme, ou un compte en attente, garde les
- * défauts sans requête ; les préférences sont relues au retour du focus.
+ * défauts sans requête ; les préférences sont relues au retour du focus et après un enregistrement dans un autre onglet.
  */
 export function PreferencesProvider({ children }: { readonly children: ReactNode }) {
+  // ADR 0056 (décision 20) : un réglage enregistré dans un autre onglet est relu ici.
+  useSettingsSync()
   const active = useCurrentAccount().data?.status === 'ACTIVE'
   const { data } = usePreferences(active)
   const preferences = active ? (data ?? DEFAULT_PREFERENCES) : DEFAULT_PREFERENCES

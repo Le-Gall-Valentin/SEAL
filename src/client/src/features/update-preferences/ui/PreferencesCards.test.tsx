@@ -173,4 +173,15 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
       notifications: { ...DEFAULT_PREFERENCES.notifications, desktop: true },
     })
   })
+
+  it('ACC-05 : une lecture en échec affiche « Impossible de charger », sans carte réglable', async () => {
+    const save = vi.fn<Save>(echo)
+    const screen = await renderCards(save, DEFAULT_PREFERENCES, () =>
+      Promise.reject(new Error('réseau')),
+    )
+
+    await expect.element(screen.getByText('Impossible de charger')).toBeVisible()
+    await expect.element(screen.getByRole('radiogroup', { name: 'Thème' })).not.toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
 })

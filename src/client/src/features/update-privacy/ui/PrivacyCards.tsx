@@ -1,6 +1,8 @@
 import { useId } from 'react'
+import type { Privacy } from '@/entities/preferences'
 import { useMessages } from '@/shared/i18n'
-import { FailureAlert, SegmentedControl, Switch } from '@/shared/ui'
+import type { SettingsFailure } from '@/shared/lib'
+import { FailureAlert, LoadErrorState, SegmentedControl, Switch } from '@/shared/ui'
 import { privacyMessages } from '../i18n'
 import { useUpdatePrivacy } from '../model/useUpdatePrivacy'
 
@@ -15,8 +17,31 @@ const CARD = 'flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring ins
  * Chaque choix s'applique et s'enregistre aussitôt.
  */
 export function PrivacyCards({ headingLevel }: PrivacyCardsProps) {
+  const { privacy, loadFailed, retry, change, failure } = useUpdatePrivacy()
+  // Échec fermé (NR-04) : tant que la confidentialité n'est pas lue, rien n'est réglable ni enregistré.
+  if (privacy === undefined) {
+    return loadFailed ? (
+      <LoadErrorState heading={headingLevel === 2 ? 'h2' : 'h3'} onRetry={retry} />
+    ) : null
+  }
+  return (
+    <LoadedPrivacyCards
+      headingLevel={headingLevel}
+      privacy={privacy}
+      change={change}
+      failure={failure}
+    />
+  )
+}
+
+interface LoadedPrivacyCardsProps extends PrivacyCardsProps {
+  readonly privacy: Privacy
+  readonly change: (patch: Partial<Privacy>) => void
+  readonly failure: SettingsFailure | null
+}
+
+function LoadedPrivacyCards({ headingLevel, privacy, change, failure }: LoadedPrivacyCardsProps) {
   const t = useMessages(privacyMessages)
-  const { privacy, change, failure } = useUpdatePrivacy()
   const id = useId()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (

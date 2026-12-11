@@ -1,7 +1,8 @@
 import { type ReactNode, useId } from 'react'
 import { useMessages } from '@/shared/i18n'
-import { requestNotificationPermission } from '@/shared/lib'
-import { FailureAlert, SegmentedControl, Switch } from '@/shared/ui'
+import type { Preferences } from '@/entities/preferences'
+import { requestNotificationPermission, type SettingsFailure } from '@/shared/lib'
+import { FailureAlert, LoadErrorState, SegmentedControl, Switch } from '@/shared/ui'
 import { preferencesMessages } from '../i18n'
 import { useUpdatePreferences } from '../model/useUpdatePreferences'
 import { ComfortableIcon, CompactIcon, MonitorIcon, MoonIcon, SunIcon } from './icons'
@@ -15,8 +16,36 @@ interface PreferencesCardsProps {
  * s'enregistre aussitôt (ADR 0056, décision 3).
  */
 export function PreferencesCards({ headingLevel }: PreferencesCardsProps) {
+  const { preferences, loadFailed, retry, change, failure } = useUpdatePreferences()
+  // Échec fermé : tant que les préférences ne sont pas lues, rien n'est réglable (aucun défaut n'est enregistré).
+  if (preferences === undefined) {
+    return loadFailed ? (
+      <LoadErrorState heading={headingLevel === 2 ? 'h2' : 'h3'} onRetry={retry} />
+    ) : null
+  }
+  return (
+    <LoadedPreferencesCards
+      headingLevel={headingLevel}
+      preferences={preferences}
+      change={change}
+      failure={failure}
+    />
+  )
+}
+
+interface LoadedPreferencesCardsProps extends PreferencesCardsProps {
+  readonly preferences: Preferences
+  readonly change: (patch: Partial<Preferences>) => void
+  readonly failure: SettingsFailure | null
+}
+
+function LoadedPreferencesCards({
+  headingLevel,
+  preferences,
+  change,
+  failure,
+}: LoadedPreferencesCardsProps) {
   const t = useMessages(preferencesMessages)
-  const { preferences, change, failure } = useUpdatePreferences()
   const sendHelpId = useId()
   const previewHelpId = useId()
   const { notifications } = preferences

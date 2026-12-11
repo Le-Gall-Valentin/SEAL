@@ -69,13 +69,12 @@ function setup(
       <ClockProvider clock={clock}>
         <KeyStoreProvider api={store}>
           <SendReceiptsApiProvider api={api}>
-            {'privacy' in options ? (
-              <CurrentPrivacyProvider value={options.privacy ?? null}>
-                {children}
-              </CurrentPrivacyProvider>
-            ) : (
-              children
-            )}
+            {/* Sans précision, la confidentialité est lue et permet les READ (défauts du serveur). */}
+            <CurrentPrivacyProvider
+              value={'privacy' in options ? (options.privacy ?? null) : DEFAULT_PRIVACY}
+            >
+              {children}
+            </CurrentPrivacyProvider>
           </SendReceiptsApiProvider>
         </KeyStoreProvider>
       </ClockProvider>

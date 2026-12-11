@@ -1,20 +1,4 @@
-import { ACTIVITY_EVENTS } from '@/shared/lib'
-
-/** Ce qui est écouté : la fenêtre, le document, ou une doublure. */
-interface Listened {
-  addEventListener(type: string, listener: () => void, options?: AddEventListenerOptions): void
-  removeEventListener(type: string, listener: () => void, options?: EventListenerOptions): void
-}
-
-/** La fenêtre, par accès nommé (ADR 0012). */
-const WINDOW: Listened = {
-  addEventListener: (type, listener, options) => {
-    globalThis.addEventListener(type, listener, options)
-  },
-  removeEventListener: (type, listener, options) => {
-    globalThis.removeEventListener(type, listener, options)
-  },
-}
+import { ACTIVITY_EVENTS, type Listened, WINDOW_EVENTS } from '@/shared/lib'
 
 interface WatchInactivityOptions {
   readonly delayMs: number
@@ -34,7 +18,7 @@ interface WatchInactivityOptions {
 export function watchInactivity({
   delayMs,
   onIdle,
-  events = WINDOW,
+  events = WINDOW_EVENTS,
   visibility = document,
   now = () => Date.now(),
 }: WatchInactivityOptions): () => void {

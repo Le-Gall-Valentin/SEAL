@@ -6,10 +6,15 @@ import { PrivacyCards } from './PrivacyCards'
 
 type Save = IPrivacyApi['save']
 
-async function show(save: Save) {
+async function show(
+  save: Save,
+  privacy: IPrivacyApi['privacy'] = () => Promise.resolve(DEFAULT_PRIVACY),
+) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <PrivacyApiProvider api={{ privacy: () => Promise.resolve(DEFAULT_PRIVACY), save }}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <PrivacyApiProvider api={{ privacy, save }}>
         <PrivacyCards headingLevel={2} />
       </PrivacyApiProvider>
     </QueryClientProvider>,
@@ -63,5 +68,44 @@ describe('ACC-06 : section Confidentialité (ADR 0056, point 5)', () => {
       .element(screen.getByText('Une erreur inattendue est survenue. Réessayez.'))
       .toBeVisible()
     await expect.element(screen.getByRole('switch', { name: 'Indicateur de frappe' })).toBeChecked()
+  })
+
+  it('ACC-06, NR-04 : tant que la confidentialité n’est pas lue, rien n’est réglable ni enregistré', async () => {
+    const save = vi.fn<Save>((next) => Promise.resolve(next))
+    const screen = await show(save, () => new Promise(() => undefined))
+
+    await expect
+      .element(screen.getByRole('switch', { name: 'Accusés de lecture' }))
+      .not.toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('ACC-06, NR-04 : une lecture en échec affiche « Impossible de charger » et « Réessayer », jamais les défauts', async () => {
+    const save = vi.fn<Save>((next) => Promise.resolve(next))
+    let fail = true
+    const privacy = vi.fn<IPrivacyApi['privacy']>(() =>
+      fail
+        ? Promise.reject(new Error('réseau'))
+        : Promise.resolve({
+            invitationPolicy: 'NOBODY',
+            readReceipts: false,
+            typingIndicators: true,
+          }),
+    )
+    const screen = await show(save, privacy)
+
+    await expect.element(screen.getByText('Impossible de charger')).toBeVisible()
+    await expect
+      .element(screen.getByRole('switch', { name: 'Accusés de lecture' }))
+      .not.toBeInTheDocument()
+
+    fail = false
+    await screen.getByRole('button', { name: 'Réessayer' }).click()
+
+    await expect
+      .element(screen.getByRole('switch', { name: 'Accusés de lecture' }))
+      .not.toBeChecked()
+    await expect.element(screen.getByRole('radio', { name: 'Personne' })).toBeChecked()
+    expect(save).not.toHaveBeenCalled()
   })
 })
