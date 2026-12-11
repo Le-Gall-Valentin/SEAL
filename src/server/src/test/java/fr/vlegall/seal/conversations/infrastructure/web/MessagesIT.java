@@ -590,5 +590,38 @@ class MessagesIT {
         mvc.perform(bob.safe(get("/api/v1/conversations/" + group)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        // Décision 29 : l'historique échoue fermé comme la vue.
+        history(bob, group, "")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName(
+            "CNV-07, ADR 0056 (décision 22) : au même numéro que le départ du lecteur, un membre parti après lui est"
+                    + " servi ouvert, un membre arrivé avant lui est servi, un membre arrivé après lui est omis")
+    void cnv07DepartureViewAtTheSameServerSeq() throws Exception {
+        TestAccount alice = account("cnv7sa");
+        TestAccount bob = account("cnv7sb");
+        TestAccount carol = account("cnv7sc");
+        TestAccount dave = account("cnv7sd");
+        TestAccount erin = account("cnv7se");
+        TestRelations.befriend(jdbc, alice.id, dave.id);
+        TestRelations.befriend(jdbc, alice.id, erin.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        // Sans message entre eux, tout se passe au serverSeq 1.
+        groups.add(alice, group, List.of(dave.id)).andExpect(status().isOk());
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.leave(carol, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(erin.id)).andExpect(status().isOk());
+
+        JsonNode view = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        assertThat(memberIds(view))
+                .containsExactlyInAnyOrder(alice.id + ":ADMIN", carol.id + ":MEMBER", dave.id + ":MEMBER");
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(
+                        alice.id + ":0:null", bob.id + ":0:1", carol.id + ":0:null", dave.id + ":1:null");
     }
 }

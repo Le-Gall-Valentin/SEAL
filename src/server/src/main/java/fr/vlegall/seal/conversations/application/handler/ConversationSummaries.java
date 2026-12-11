@@ -10,8 +10,6 @@ import fr.vlegall.seal.conversations.domain.model.ConversationSummary;
 import fr.vlegall.seal.conversations.domain.model.ConversationType;
 import fr.vlegall.seal.conversations.domain.model.GroupJournal;
 import fr.vlegall.seal.conversations.domain.model.GroupName;
-import fr.vlegall.seal.conversations.domain.model.GroupOp;
-import fr.vlegall.seal.conversations.domain.model.GroupState;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
 import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
@@ -80,8 +78,13 @@ public class ConversationSummaries {
         List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
         // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur, jusqu'à son départ (CNV-07).
         Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
+        // ADR 0056 (décision 30) : les journaux des groupes quittés de la page, en une lecture.
+        Map<ConversationId, List<SignedGroupOp>> chains = journal.chains(states.entrySet().stream()
+                .filter(entry -> entry.getValue().left())
+                .map(Map.Entry::getKey)
+                .toList());
         List<View> views = conversations.stream()
-                .map(c -> view(viewer, c, states.get(c.id())))
+                .map(c -> view(viewer, c, states.get(c.id()), chains.getOrDefault(c.id(), List.of())))
                 .flatMap(Optional::stream)
                 .toList();
         List<UserId> users = views.stream()
@@ -131,7 +134,8 @@ public class ConversationSummaries {
      * journal signé déduit à son départ ({@link GroupJournal#readableUpTo}). Un journal qui ne dit pas ce départ ne
      * sert rien (échec fermé).
      */
-    private Optional<View> view(UserId viewer, Conversation conversation, @Nullable ReadState state) {
+    private Optional<View> view(
+            UserId viewer, Conversation conversation, @Nullable ReadState state, List<SignedGroupOp> chain) {
         if (state == null || !state.left()) {
             return Optional.of(new View(
                     conversation,
@@ -142,26 +146,20 @@ public class ConversationSummaries {
                     conversation.lastServerSeq(),
                     false));
         }
-        List<GroupOp> chain =
-                journal.chain(conversation.id()).stream().map(SignedGroupOp::op).toList();
-        OptionalLong upTo = GroupJournal.readableUpTo(viewer, chain);
-        if (upTo.isEmpty()) {
-            return Optional.empty();
-        }
-        GroupState atDeparture = GroupJournal.replay(
-                chain.stream().filter(op -> op.seq() <= upTo.getAsLong()).toList());
-        if (atDeparture.isMember(viewer)) {
-            return Optional.empty();
-        }
-        return Optional.of(new View(
-                conversation,
-                Optional.of(new GroupName(atDeparture.name())),
-                atDeparture.arrivals().keySet().stream()
-                        .map(user -> new Seat(
-                                user, atDeparture.admin().filter(user::equals).isPresent() ? Role.ADMIN : Role.MEMBER))
-                        .toList(),
-                state.ceilingSeq(),
-                true));
+        return GroupJournal.atDeparture(
+                        viewer, chain.stream().map(SignedGroupOp::op).toList())
+                .map(atDeparture -> new View(
+                        conversation,
+                        Optional.of(new GroupName(atDeparture.name())),
+                        atDeparture.arrivals().keySet().stream()
+                                .map(user -> new Seat(
+                                        user,
+                                        atDeparture.admin().filter(user::equals).isPresent()
+                                                ? Role.ADMIN
+                                                : Role.MEMBER))
+                                .toList(),
+                        state.ceilingSeq(),
+                        true));
     }
 
     private static boolean counterpartActive(UserId viewer, View direct, Map<UserId, MemberProfile> profiles) {
@@ -192,10 +190,27 @@ public class ConversationSummaries {
                         || period.joinedSeq() < ceiling
                         || period.joinedSeq() == ceiling
                                 && (period.user().equals(viewer) || atDeparture.contains(period.user())))
-                .map(period -> period.leftSeq().isPresent() && period.leftSeq().getAsLong() > ceiling
+                .map(period -> leftAfter(viewer, period, view, ceiling, atDeparture)
                         ? new MembershipPeriod(period.user(), period.joinedSeq(), OptionalLong.empty())
                         : period)
                 .map(period -> new SeenMembership(period, closed.contains(period.user())))
                 .toList();
+    }
+
+    /**
+     * Une période close après le départ du lecteur est servie ouverte ; au numéro même de son départ, celle d'un membre
+     * que le journal compte encore à ce départ l'est aussi (parti après lui, sans message entre les deux).
+     */
+    private static boolean leftAfter(
+            UserId viewer, MembershipPeriod period, View view, long ceiling, Set<UserId> atDeparture) {
+        if (period.leftSeq().isEmpty()) {
+            return false;
+        }
+        long left = period.leftSeq().getAsLong();
+        return left > ceiling
+                || view.left()
+                        && left == ceiling
+                        && !period.user().equals(viewer)
+                        && atDeparture.contains(period.user());
     }
 }

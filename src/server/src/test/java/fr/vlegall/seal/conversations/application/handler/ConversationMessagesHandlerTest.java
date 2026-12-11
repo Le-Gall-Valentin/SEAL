@@ -26,8 +26,9 @@ class ConversationMessagesHandlerTest {
 
     private final InMemoryConversations store = new InMemoryConversations();
     private final List<String> calls = new ArrayList<>();
-    private final ConversationMessagesHandler handler =
-            new ConversationMessagesHandler(store.repository(), new MessageHistoryPort() {
+    private final ConversationMessagesHandler handler = new ConversationMessagesHandler(
+            store.repository(),
+            new MessageHistoryPort() {
                 @Override
                 public MessagesPage latest(ConversationId id, long floorSeq, long ceilingSeq, int limit) {
                     calls.add("latest/" + floorSeq + "/" + ceiling(ceilingSeq) + "/" + limit);
@@ -45,7 +46,8 @@ class ConversationMessagesHandlerTest {
                     calls.add("after/" + floorSeq + "/" + ceiling(ceilingSeq) + "/" + after + "/" + limit);
                     return EMPTY;
                 }
-            });
+            },
+            store.journalRepository());
     private final GroupActions groups = new GroupActions(store);
     private final UserId alice = store.person("alice");
     private final UserId bob = store.person("bob");
@@ -117,5 +119,19 @@ class ConversationMessagesHandlerTest {
         handler.page(alice, group, OptionalLong.empty(), OptionalLong.empty(), 50);
 
         assertThat(calls).containsExactly("latest/0/2/50", "after/0/2/2/10", "latest/0/∞/50");
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 29) : sans journal qui dise son départ, un ancien membre ne lit rien")
+    void cnv07FormerMemberWithoutJournalReadsNothing() {
+        store.befriend(alice, bob);
+        ConversationId group = groups.create(alice, "Ski", Set.of(bob)).id();
+        groups.leave(bob, group);
+        store.dropJournal(group);
+
+        assertThatThrownBy(() -> handler.page(bob, group, OptionalLong.empty(), OptionalLong.empty(), 50))
+                .isInstanceOf(ConversationException.NotFound.class);
+        handler.page(alice, group, OptionalLong.empty(), OptionalLong.empty(), 50);
+        assertThat(calls).containsExactly("latest/0/∞/50");
     }
 }

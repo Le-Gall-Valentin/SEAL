@@ -158,6 +158,13 @@ final class InMemoryConversations {
             }
 
             @Override
+            public Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids) {
+                Map<ConversationId, List<SignedGroupOp>> chains = new HashMap<>();
+                ids.stream().filter(journals::containsKey).forEach(id -> chains.put(id, journal(id)));
+                return chains;
+            }
+
+            @Override
             public List<ConversationId> actedIn(UserId actor, UserId reader) {
                 return journals.entrySet().stream()
                         .filter(entry -> entry.getValue().stream()
@@ -258,15 +265,19 @@ final class InMemoryConversations {
                 return findForMember(id, member);
             }
 
-            /** Comme la base : un départ note son {@code leftSeq} ; un retour ouvre une appartenance à l'arrivée. */
+            /** Comme la base : un départ note son {@code leftSeq} ; une arrivée ou un retour ouvre une appartenance. */
             @Override
             public void save(Conversation before, Conversation after, Instant at) {
                 before.activeMembers().stream()
                         .filter(member -> !after.isActiveMember(member.user()))
                         .forEach(member -> leftSeqs.put(List.of(after.id(), member.user()), after.lastServerSeq()));
+                // Un nouveau venu ou un retour arrive au numéro courant.
                 after.activeMembers().stream()
-                        .filter(member -> leftSeqs.remove(List.of(after.id(), member.user())) != null)
-                        .forEach(member -> joinedSeqs.put(List.of(after.id(), member.user()), after.lastServerSeq()));
+                        .filter(member -> !before.isActiveMember(member.user()))
+                        .forEach(member -> {
+                            leftSeqs.remove(List.of(after.id(), member.user()));
+                            joinedSeqs.put(List.of(after.id(), member.user()), after.lastServerSeq());
+                        });
                 byId.put(after.id(), after);
             }
 
@@ -353,7 +364,26 @@ final class InMemoryConversations {
 
             @Override
             public Map<ConversationId, List<MembershipPeriod>> periods(Collection<ConversationId> ids) {
-                return Map.of();
+                // Comme la base, pour la dernière appartenance de chacun : membres actifs et anciens membres.
+                Map<ConversationId, List<MembershipPeriod>> periods = new HashMap<>();
+                ids.stream().filter(byId::containsKey).forEach(id -> {
+                    List<MembershipPeriod> list = new ArrayList<>();
+                    byId.get(id)
+                            .activeMembers()
+                            .forEach(member -> list.add(new MembershipPeriod(
+                                    member.user(),
+                                    joinedSeqs.getOrDefault(List.of(id, member.user()), 0L),
+                                    OptionalLong.empty())));
+                    leftSeqs.forEach((key, left) -> {
+                        if (key.getFirst().equals(id)) {
+                            UserId user = (UserId) key.get(1);
+                            list.add(new MembershipPeriod(
+                                    user, joinedSeqs.getOrDefault(List.of(id, user), 0L), OptionalLong.of(left)));
+                        }
+                    });
+                    periods.put(id, list);
+                });
+                return periods;
             }
 
             @Override

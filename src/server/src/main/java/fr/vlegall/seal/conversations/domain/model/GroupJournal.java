@@ -129,6 +129,21 @@ public final class GroupJournal {
         return departure == 0 ? OptionalLong.empty() : OptionalLong.of(departure);
     }
 
+    /**
+     * CNV-07, ADR 0056 (décisions 22 et 29) : le groupe tel qu'à la sortie de {@code reader}, rejoué jusqu'à l'opération
+     * qui l'a fait partir ; vide si le journal ne dit pas ce départ (jamais membre, ou encore membre selon le journal) :
+     * échec fermé.
+     */
+    public static Optional<GroupState> atDeparture(UserId reader, List<GroupOp> chain) {
+        OptionalLong upTo = readableUpTo(reader, chain);
+        if (upTo.isEmpty()) {
+            return Optional.empty();
+        }
+        GroupState state =
+                replay(chain.stream().filter(op -> op.seq() <= upTo.getAsLong()).toList());
+        return state.isMember(reader) ? Optional.empty() : Optional.of(state);
+    }
+
     /** CNV-06 : un non-membre ne doit pas apprendre que le groupe existe. */
     private static void requireMember(GroupState state, UserId actor) {
         if (!state.isMember(actor)) {
