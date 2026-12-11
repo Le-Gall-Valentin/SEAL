@@ -8,7 +8,7 @@ import {
   markConversationsStale,
   memberFirstName,
   refetchConversations,
-  useConversationReader,
+  sendsReadState,
   useReadPointer,
 } from '@/entities/conversation'
 import {
@@ -16,14 +16,14 @@ import {
   readUpTo,
   receptionHistory,
   useConversationMessages,
-  useGroupJournal,
   useReceiptMarks,
 } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
 import {
   Composer,
   useComposeSend,
-  useConversationSend,
+  useConversationTarget,
+  useRestoredDraft,
   useTypingSignal,
 } from '@/features/send-message'
 import { useObservedContactKey } from '@/features/verify-key'
@@ -67,15 +67,10 @@ export function OpenConversation({
   const t = useMessages(conversationPanelMessages)
   const client = useQueryClient()
   const gate = useMountedActivityGate()
-  const reader = useConversationReader()
-  const { id, lastServerSeq, memberships, type, name, members, left } = conversation
-  // GRP-12, GRP-13 (ADR 0051) : le journal signé d'un groupe, vérifié et confronté à sa vue.
-  const groupView = useMemo(
-    () => (type === 'GROUP' ? { id, name, members } : null),
-    [type, id, name, members],
-  )
-  const refreshView = useCallback(() => reader(id), [reader, id])
-  const journal = useGroupJournal(groupView, me, refreshView)
+  const { id, lastServerSeq, memberships, type } = conversation
+  // GRP-12, GRP-13 (ADR 0051) : le journal signé d'un groupe, vérifié et confronté à sa vue ; l'envoi le suit.
+  const target = useConversationTarget(me, conversation)
+  const { journal } = target
   // ADR 0053 (décision 2) : le journal cru juge l'étape 8, même pendant une relecture.
   const history = receptionHistory(journal)
   const view = useMemo(
@@ -96,14 +91,17 @@ export function OpenConversation({
   }, [client, gate, type, id])
   const thread = useConversationMessages(view, me, onPeriodsStale)
   const accept = useAcceptKeyChange(me, thread.rejudgeSender)
-  const send = useComposeSend(id, useConversationSend(me, conversation, journal))
+  // ADR 0056 (décision 31) : pendant la vérification du journal, le texte attend dans la file.
+  const send = useComposeSend(id, target.send, target.ready)
+  const { restore, onRestored } = useRestoredDraft(id)
   const typing = useTypingSignal(id)
 
   const upTo = readUpTo(thread.messages)
   // CNV-07 : le serveur refuse pointeur et accusés d'un ancien membre ; rien n'est tenté.
-  useReadPointer(left ? null : conversation, left ? null : upTo)
+  const reads = sendsReadState(conversation)
+  useReadPointer(reads ? conversation : null, reads ? upTo : null)
   // NR-04 : le lecteur accuse ce qu'il reçoit et lit ; l'émetteur voit « Distribué » et « Lu » (ADR 0049).
-  useReceiptSender(id, left ? NOTHING_TO_ACKNOWLEDGE : thread.messages, me, left ? null : upTo)
+  useReceiptSender(id, reads ? thread.messages : NOTHING_TO_ACKNOWLEDGE, me, reads ? upTo : null)
   const receipts = useReceiptMarks(thread.messages, me)
 
   // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11), et pour l'acteur
@@ -160,7 +158,7 @@ export function OpenConversation({
         onCompare={onCompare}
         variant={variant}
       />
-      {left ? (
+      {conversation.left ? (
         <p
           className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
         >
@@ -171,6 +169,8 @@ export function OpenConversation({
           placeholder={placeholder}
           onSend={send}
           onTyping={typing}
+          restore={restore}
+          onRestored={onRestored}
           firstNameOf={(userId) => memberFirstName(conversation, userId)}
           variant={variant}
           blocked={

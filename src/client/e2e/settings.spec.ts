@@ -530,14 +530,15 @@ test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que 
   await desktop.goto('/')
   await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
   await desktop.mouse.move(30, 30)
-  await phone.goto('/')
-  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
+  // L'écoute précède le chargement : la socket naît avec la page.
   const frames: string[] = []
   phone.on('websocket', (socket) => {
     socket.on('framesent', (frame) => {
       frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
     })
   })
+  await phone.goto('/')
+  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
 
   await phone.getByRole('textbox', { name: /^Écrire à .Léa.…$/u }).pressSequentially('En route')
 
@@ -549,6 +550,13 @@ test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que 
     desktop.getByRole('link', { name: /Essai Téléphone/u }).getByText('écrit…'),
   ).toBeVisible()
   // QA-07 : la trame ne porte que la conversation, jamais le texte.
+  const typings = frames
+    .map((frame) => JSON.parse(frame) as { type: string; payload: Record<string, unknown> })
+    .filter((frame) => frame.type === 'typing')
+  expect(typings.length).toBeGreaterThan(0)
+  expect(typings.every((frame) => Object.keys(frame.payload).join() === 'conversationId')).toBe(
+    true,
+  )
   expect(frames.filter((frame) => frame.includes('route'))).toEqual([])
   // CNV-09 : la bulle s'efface 6 secondes après la dernière trame.
   await expect(desktop.getByRole('log').getByRole('img', { name: /écrit$/u })).toHaveCount(0, {

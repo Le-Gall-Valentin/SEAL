@@ -178,6 +178,14 @@ export function canLeave(conversation: Conversation): boolean {
   return conversation.type === 'GROUP' && !conversation.left
 }
 
+/**
+ * CNV-07, ADR 0056 (décisions 9 et 24) : le pointeur de lecture et les accusés (DELIVERED, READ) partent d'un membre
+ * actif ; le serveur les refuse à un ancien membre, et rien n'est tenté.
+ */
+export function sendsReadState(conversation: Conversation): boolean {
+  return !conversation.left
+}
+
 /** GRP-01, ADR 0040 : nom d'un groupe, 1 à 64 points de code après NFC, sous la règle du nom affiché. */
 export function isGroupNameValid(raw: string): boolean {
   return isNameValid(raw, GROUP_NAME_MAX_LENGTH)

@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type { RealtimeStatus } from '@/entities/session'
 import {
+  discard,
   enqueue,
   failQueued,
   hasWaiting,
@@ -18,6 +19,7 @@ import {
   type QueuedFailure,
   type QueuedMessage,
   settle,
+  showsOfflineNotice,
 } from './offlineQueue'
 
 /** MSG-10 : la file d'envoi hors ligne du compte, partagée par la coque, le fil et la reprise. */
@@ -25,16 +27,18 @@ export interface OfflineQueue {
   readonly items: readonly QueuedMessage[]
   /** ADR 0056 (décision 8) : navigateur hors ligne, ou connexion temps réel tombée. */
   readonly offline: boolean
-  /**
-   * Maquette Etats : le bandeau « Hors ligne » plutôt que « Reconnexion… », navigateur hors ligne ou message en attente
-   * (il reste tant que la file n'est pas vide).
-   */
+  /** ADR 0056 (décision 26) : le bandeau « Hors ligne » plutôt que « Reconnexion… » ou rien. */
   readonly offlineNotice: boolean
   /** Avance à chaque retour en ligne : une reprise coupée repart à la reconnexion suivante (TRN-15). */
   readonly epoch: number
   readonly enqueue: (conversationId: string, body: string) => void
   readonly settle: (localId: string) => void
   readonly fail: (localId: string, failure: QueuedFailure) => void
+  /** ADR 0056 (décision 27) : le texte refusé, repris dans le composeur, quitte la file. */
+  readonly discard: (localId: string) => void
+  /** Réserve l'envoi d'un message ; faux s'il est déjà en cours (une reprise remontée ne le double pas). */
+  readonly claim: (localId: string) => boolean
+  readonly release: (localId: string) => void
 }
 
 const ignore = () => undefined
@@ -48,6 +52,9 @@ const DIRECT: OfflineQueue = {
   enqueue: ignore,
   settle: ignore,
   fail: ignore,
+  discard: ignore,
+  claim: () => false,
+  release: ignore,
 }
 
 const Context = createContext<OfflineQueue>(DIRECT)
@@ -112,10 +119,35 @@ export function OfflineQueueProvider({
   const fail = useCallback((localId: string, failure: QueuedFailure) => {
     setItems((queue) => failQueued(queue, localId, failure))
   }, [])
-  const offlineNotice = !online || waiting
+  const drop = useCallback((localId: string) => {
+    setItems((queue) => discard(queue, localId))
+  }, [])
+  const inFlight = useRef(new Set<string>())
+  const claim = useCallback((localId: string) => {
+    if (inFlight.current.has(localId)) {
+      return false
+    }
+    inFlight.current.add(localId)
+    return true
+  }, [])
+  const release = useCallback((localId: string) => {
+    inFlight.current.delete(localId)
+  }, [])
+  const offlineNotice = showsOfflineNotice(online, connection, waiting)
   const value = useMemo(
-    () => ({ items, offline, offlineNotice, epoch, enqueue: add, settle: done, fail }),
-    [items, offline, offlineNotice, epoch, add, done, fail],
+    () => ({
+      items,
+      offline,
+      offlineNotice,
+      epoch,
+      enqueue: add,
+      settle: done,
+      fail,
+      discard: drop,
+      claim,
+      release,
+    }),
+    [items, offline, offlineNotice, epoch, add, done, fail, drop, claim, release],
   )
   return <Context value={value}>{children}</Context>
 }

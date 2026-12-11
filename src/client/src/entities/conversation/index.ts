@@ -23,6 +23,7 @@ export type { ConversationFailure } from './model/conversationFailure'
 export {
   canAdd,
   canLeave,
+  sendsReadState,
   canRemove,
   canRename,
   counterpartOf,

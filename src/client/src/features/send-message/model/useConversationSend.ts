@@ -39,23 +39,25 @@ export function useConversationSend(
 }
 
 /**
- * MSG-10, ADR 0056 (décision 8) : hors ligne, ou derrière des messages qui attendent déjà dans cette conversation (pour
- * garder l'ordre), le texte rejoint la file ; sinon il part tout de suite.
+ * MSG-10, ADR 0056 (décisions 8 et 31) : hors ligne, derrière des messages qui attendent déjà dans cette conversation
+ * (pour garder l'ordre), ou tant que la cible n'est pas lisible (journal du groupe en vérification), le texte rejoint la
+ * file ; sinon il part tout de suite.
  */
 export function useComposeSend(
   conversationId: string,
   send: (body: string) => Promise<SendResult>,
+  ready = true,
 ): (body: string) => Promise<ComposeOutcome> {
   const { offline, items, enqueue } = useOfflineQueue()
   const behind = waitingIn(items, conversationId).length > 0
   return useCallback(
     (body: string) => {
-      if (offline || behind) {
+      if (offline || behind || !ready) {
         enqueue(conversationId, body)
         return Promise.resolve(QUEUED)
       }
       return send(body)
     },
-    [offline, behind, enqueue, conversationId, send],
+    [offline, behind, ready, enqueue, conversationId, send],
   )
 }

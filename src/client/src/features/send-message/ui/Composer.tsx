@@ -1,12 +1,14 @@
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { useCurrentPreferences } from '@/entities/preferences'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
+import type { QueuedMessage } from '../model/offlineQueue'
 import type { ComposeOutcome } from '../model/useConversationSend'
-import { ComposerAlert, DEFAULT_RETRY_SECONDS, type Failure } from './ComposerAlert'
+import { DEFAULT_RETRY_SECONDS } from '../model/sendMessage'
+import { ComposerAlert, type Failure } from './ComposerAlert'
 
 /** SEC-01 : la saisie est bornée ; 4 000 points de code tiennent en 8 000 unités UTF-16 au plus, NFD compris. */
 const DRAFT_MAX_LENGTH = 16_000
@@ -28,6 +30,12 @@ interface ComposerProps {
    * la raison à la place de l'invite.
    */
   readonly blocked?: string | { readonly keyChangedFor: string } | undefined
+  /**
+   * MSG-10, ADR 0056 (décision 27) : un message de la file refusé à la reprise ; dès que le champ est vide, son texte y
+   * revient avec la raison du refus, puis `onRestored` le retire de la file.
+   */
+  readonly restore?: Pick<QueuedMessage, 'localId' | 'body' | 'failure'> | undefined
+  readonly onRestored?: ((localId: string) => void) | undefined
 }
 
 /** Maquettes Conv-Ordinateur (12, 24, 10 px), Conv-Tablette et Conv-Telephone-Fil (10, 12, 8 px). */
@@ -46,6 +54,8 @@ export function Composer({
   firstNameOf,
   variant,
   blocked,
+  restore,
+  onRestored,
 }: ComposerProps) {
   const t = useMessages(sendMessageMessages)
   const { sendWith } = useCurrentPreferences()
@@ -53,6 +63,18 @@ export function Composer({
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
+  // ADR 0056 (décision 27) : ajusté au rendu ; un brouillon en cours n'est jamais écrasé.
+  const [adopted, setAdopted] = useState<string | null>(null)
+  if (restore?.failure != null && restore.localId !== adopted && draft === '' && !sending) {
+    setAdopted(restore.localId)
+    setDraft(restore.body)
+    setFailure(restore.failure)
+  }
+  useEffect(() => {
+    if (adopted !== null) {
+      onRestored?.(adopted)
+    }
+  }, [adopted, onRestored])
   // SEC-10, ADR 0048 décision 16 : après rate_limited, l'envoi reste verrouillé jusqu'à l'échéance, puis l'alerte part.
   const [lockSeconds, setLockSeconds] = useState<number | null>(null)
   useTimedRelease(lockSeconds, () => {

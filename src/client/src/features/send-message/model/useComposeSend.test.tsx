@@ -16,13 +16,13 @@ const OK: SendResult = {
   serverReceivedAt: 0,
 }
 
-async function mount(connection: RealtimeStatus, conversationId = A) {
+async function mount(connection: RealtimeStatus, conversationId = A, ready = true) {
   const send = vi.fn<(body: string) => Promise<SendResult>>(() => Promise.resolve(OK))
   const wrapper = ({ children }: { children: ReactNode }) => (
     <OfflineQueueProvider connection={connection}>{children}</OfflineQueueProvider>
   )
   const hook = await renderHook(
-    () => ({ compose: useComposeSend(conversationId, send), queue: useOfflineQueue() }),
+    () => ({ compose: useComposeSend(conversationId, send, ready), queue: useOfflineQueue() }),
     { wrapper },
   )
   return { ...hook, send }
@@ -45,6 +45,17 @@ describe('features/send-message : envoi ou file (MSG-10, ADR 0056 décision 8)',
     await expect(result.current.compose('Bonjour')).resolves.toEqual(OK)
     expect(send).toHaveBeenCalledExactlyOnceWith('Bonjour')
     expect(result.current.queue.items).toEqual([])
+  })
+
+  it('GRP-12, ADR 0056 (décision 31) : pendant la vérification du journal du groupe, le texte attend dans la file', async () => {
+    const { result, act, send } = await mount('live', A, false)
+    let outcome: unknown
+    await act(async () => {
+      outcome = await result.current.compose('Premier')
+    })
+    expect(outcome).toEqual({ ok: true, queued: true })
+    expect(send).not.toHaveBeenCalled()
+    expect(result.current.queue.items.map((item) => item.body)).toEqual(['Premier'])
   })
 
   it('MSG-10 : en ligne mais derrière un message qui attend dans la conversation, il le suit dans la file', async () => {

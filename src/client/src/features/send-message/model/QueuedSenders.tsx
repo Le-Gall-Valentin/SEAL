@@ -1,14 +1,17 @@
-import { useCallback, useMemo } from 'react'
-import { type Conversation, useConversationReader, useConversations } from '@/entities/conversation'
-import { useGroupJournal } from '@/entities/message'
-import { waitingConversations } from '../model/offlineQueue'
-import { useOfflineQueue } from '../model/offlineQueueStore'
-import { useConversationSend } from '../model/useConversationSend'
-import { useQueueFlush } from '../model/useQueueFlush'
+import { type Conversation, useConversations } from '@/entities/conversation'
+import { waitingConversations } from './offlineQueue'
+import { useOfflineQueue } from './offlineQueueStore'
+import type { SendResult } from './sendMessage'
+import { useConversationTarget } from './useConversationTarget'
+import { useQueueFlush } from './useQueueFlush'
+
+/** CNV-07, ADR 0056 (décision 27) : le serveur refuserait l'envoi d'un ancien membre ; rien ne part. */
+const LEFT: SendResult = { ok: false, reason: 'refused', code: 'NOT_FOUND' }
+const refuseLeft = () => Promise.resolve(LEFT)
 
 /**
- * MSG-10, ADR 0056 (décision 8) : à la reconnexion, les messages en attente partent, même si leur conversation n'est
- * plus ouverte. Une reprise par conversation qui a un message en attente ; rien n'est affiché.
+ * MSG-10, ADR 0056 (décisions 8 et 25) : les messages en attente partent dès que possible, même si leur conversation
+ * n'est plus ouverte. Une reprise par conversation qui a un message en attente ; rien n'est affiché.
  */
 export function QueuedSenders({ me }: { readonly me: string }) {
   const { items } = useOfflineQueue()
@@ -30,15 +33,8 @@ function QueuedSender({
   readonly me: string
   readonly conversation: Conversation
 }) {
-  const reader = useConversationReader()
-  const { id, type, name, members } = conversation
-  const groupView = useMemo(
-    () => (type === 'GROUP' ? { id, name, members } : null),
-    [type, id, name, members],
-  )
-  const refreshView = useCallback(() => reader(id), [reader, id])
-  const journal = useGroupJournal(groupView, me, refreshView)
-  const send = useConversationSend(me, conversation, journal)
-  useQueueFlush(id, type === 'DIRECT' || journal.state !== 'pending', send)
+  const { send, ready } = useConversationTarget(me, conversation)
+  // Un message mis en file avant le départ du groupe échoue sans être envoyé (ADR 0056, décision 27).
+  useQueueFlush(conversation.id, conversation.left || ready, conversation.left ? refuseLeft : send)
   return null
 }

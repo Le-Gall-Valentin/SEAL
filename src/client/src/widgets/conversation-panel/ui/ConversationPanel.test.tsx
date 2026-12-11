@@ -103,12 +103,18 @@ vi.mock('@/features/send-message', async (original) => {
   const real = await original<typeof import('@/features/send-message')>()
   return {
     ...real,
-    // La cible reste calculée par la tranche ; seul l'envoi est retenu.
-    useConversationSend:
-      (_me: string, conversation: Conversation, journal: GroupVerdict) => (body: string) =>
-        new Promise((resolve) => {
-          fake.sends.push({ target: real.targetOf(conversation, journal), body, resolve })
-        }),
+    // La cible reste calculée par la tranche, du journal de la doublure ; seul l'envoi est retenu.
+    useConversationTarget: (_me: string, conversation: Conversation) => {
+      const journal: GroupVerdict = fake.journal
+      return {
+        journal,
+        ready: conversation.type === 'DIRECT' || journal.state !== 'pending',
+        send: (body: string) =>
+          new Promise((resolve) => {
+            fake.sends.push({ target: real.targetOf(conversation, journal), body, resolve })
+          }),
+      }
+    },
     useTypingSignal: () => () => {
       fake.typings += 1
     },

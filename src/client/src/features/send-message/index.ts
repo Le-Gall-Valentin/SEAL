@@ -6,11 +6,9 @@ export { targetOf } from './model/sendTarget'
 export { useSendMessage } from './model/useSendMessage'
 export { useTypingSignal } from './model/useTypingSignal'
 export { OfflineQueueProvider, useOfflineQueue } from './model/offlineQueueStore'
-export {
-  type ComposeOutcome,
-  useComposeSend,
-  useConversationSend,
-} from './model/useConversationSend'
-export { QueuedMessages, useQueuedIn } from './ui/QueuedMessages'
-export { QueuedSenders } from './ui/QueuedSenders'
+export { type ComposeOutcome, useComposeSend } from './model/useConversationSend'
+export { type ConversationTarget, useConversationTarget } from './model/useConversationTarget'
+export { useQueuedIn, useRestoredDraft } from './model/useQueuedIn'
+export { QueuedSenders } from './model/QueuedSenders'
+export { QueuedMessages } from './ui/QueuedMessages'
 export { Composer } from './ui/Composer'

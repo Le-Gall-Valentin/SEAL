@@ -20,3 +20,11 @@ export function targetOf(conversation: Conversation, journal: GroupVerdict): Sen
     ? { ...base, memberIds: [...journal.group.arrivals.keys()], groupSeq: journal.group.seq }
     : { ...base, memberIds: [], groupSeq: 0 }
 }
+
+/**
+ * GRP-12, ADR 0056 (décision 31) : la cible se lit dès que le journal d'un groupe n'est plus en vérification ; avant,
+ * un envoi échouerait avant sa trame, et le texte attend dans la file. Une directe n'a pas de journal.
+ */
+export function targetReady(type: Conversation['type'], journal: GroupVerdict): boolean {
+  return type === 'DIRECT' || journal.state !== 'pending'
+}
