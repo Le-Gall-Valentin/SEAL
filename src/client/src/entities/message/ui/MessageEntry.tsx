@@ -3,6 +3,7 @@ import { messageMessages } from '../i18n'
 import { Sceau, type SceauVariant } from '@/shared/ui'
 import { clockLabel, type SealState, sealOf } from '../model/thread'
 import { AnomalyWarning } from './AnomalyWarning'
+import { BubbleShell } from './BubbleShell'
 import { RefusedMessage, UnreadableMessage } from './HiddenMessage'
 import { SealDetails } from './SealDetails'
 import { SealTrigger, useSealCard } from './SealTrigger'
@@ -45,22 +46,6 @@ export function MessageEntry(props: MessageEntryProps) {
   }
 }
 
-/** Forme de la bulle (maquette Conv-Ordinateur) : coin replié sur le premier message d'un groupe. */
-const RADIUS = {
-  mine: {
-    firstLast: 'rounded-[16px_0_16px_16px]',
-    first: 'rounded-[16px_0_4px_16px]',
-    last: 'rounded-[16px_4px_16px_16px]',
-    middle: 'rounded-[16px_4px_4px_16px]',
-  },
-  theirs: {
-    firstLast: 'rounded-[0_16px_16px_16px]',
-    first: 'rounded-[0_16px_16px_4px]',
-    last: 'rounded-[4px_16px_16px_16px]',
-    middle: 'rounded-[4px_16px_16px_4px]',
-  },
-} as const
-
 /** Maquette Conv-Ordinateur : l'œil de « Lu », à la teinte d'accent. */
 function ReadIcon({ label }: { readonly label: string }) {
   return (
@@ -102,10 +87,6 @@ function DeliveredIcon({ label }: { readonly label: string }) {
   )
 }
 
-function shapeOf(first: boolean, last: boolean): keyof (typeof RADIUS)['mine'] {
-  return first ? (last ? 'firstLast' : 'first') : last ? 'last' : 'middle'
-}
-
 function Bubble({
   view,
   mine,
@@ -123,70 +104,63 @@ function Bubble({
   const { open, toggle, detailsId, trigger } = useSealCard()
   // Maquette Signes, NR-06 : seul un message vérifié ouvre la carte du sceau (ADR 0049, décision 14).
   const detailed = view.status === 'verified'
-  const side = mine ? 'mine' : 'theirs'
-  const clip = first ? (mine ? 'bubble-clip-out' : 'bubble-clip-in') : ''
   return (
-    <div className={`relative max-w-full bubble-edge ${mine ? 'self-end' : 'self-start'}`}>
-      <div
-        className={`relative box-border max-w-full px-3 pb-1.5 text-[15px] leading-[1.42] ${body === null ? 'pt-2.5' : 'pt-2'} ${mine ? 'bg-bubble-out' : 'bg-bubble-in'} ${RADIUS[side][shapeOf(first, last)]} ${clip}`}
-      >
-        {first && (
+    <BubbleShell
+      mine={mine}
+      first={first}
+      last={last}
+      placeholder={body === null}
+      outside={
+        // WCAG 2.4.3 : la carte suit le sceau dans l'ordre du clavier ; hors de la bulle, que son découpage tronquerait.
+        open && (
+          <SealDetails
+            id={detailsId}
+            mine={mine}
+            receiptShown={mine && receipt !== undefined}
+            authorUsername={authorUsername}
+            receivedAt={view.serverReceivedAt}
+            actions={sealActions}
+          />
+        )
+      }
+    >
+      {author !== undefined && body !== null && (
+        <span className="mb-px block text-[12px] font-bold text-accent-text">{author}</span>
+      )}
+      {body === null ? (
+        <>
           <span
             aria-hidden="true"
-            className={`absolute top-0 size-2.75 ${
-              mine ? 'right-0 bubble-fold-out' : 'left-0 bubble-fold-in'
-            }`}
+            className="block h-2.5 w-42 max-w-full rounded-[5px] bg-sunken"
           />
-        )}
-        {author !== undefined && body !== null && (
-          <span className="mb-px block text-[12px] font-bold text-accent-text">{author}</span>
-        )}
-        {body === null ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="block h-2.5 w-42 max-w-full rounded-[5px] bg-sunken"
-            />
-            <span
-              aria-hidden="true"
-              className="mt-1.75 block h-2.5 w-28 max-w-full rounded-[5px] bg-sunken"
-            />
-          </>
-        ) : (
-          <span dir="auto" className="break-words whitespace-pre-wrap">
-            {body}
-          </span>
-        )}
-        <span
-          className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${body === null ? 'mt-1.5' : 'mt-0.5'}`}
-        >
-          {clockLabel(view.serverReceivedAt, style)}
-          {detailed ? (
-            <SealTrigger
-              ref={trigger}
-              open={open}
-              detailsId={detailsId}
-              onToggle={toggle}
-              mine={mine}
-            />
-          ) : (
-            seal !== null && <Sceau variant={SCEAU[seal]} size={13} />
-          )}
-          {mine && receipt === 'read' && <ReadIcon label={t('receiptRead')} />}
-          {mine && receipt === 'delivered' && <DeliveredIcon label={t('receiptDelivered')} />}
+          <span
+            aria-hidden="true"
+            className="mt-1.75 block h-2.5 w-28 max-w-full rounded-[5px] bg-sunken"
+          />
+        </>
+      ) : (
+        <span dir="auto" className="break-words whitespace-pre-wrap">
+          {body}
         </span>
-      </div>
-      {/* WCAG 2.4.3 : la carte suit le sceau dans l'ordre du clavier ; hors de la bulle, que son découpage tronquerait. */}
-      {open && (
-        <SealDetails
-          id={detailsId}
-          mine={mine}
-          receiptShown={mine && receipt !== undefined}
-          authorUsername={authorUsername}
-          receivedAt={view.serverReceivedAt}
-          actions={sealActions}
-        />
       )}
-    </div>
+      <span
+        className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${body === null ? 'mt-1.5' : 'mt-0.5'}`}
+      >
+        {clockLabel(view.serverReceivedAt, style)}
+        {detailed ? (
+          <SealTrigger
+            ref={trigger}
+            open={open}
+            detailsId={detailsId}
+            onToggle={toggle}
+            mine={mine}
+          />
+        ) : (
+          seal !== null && <Sceau variant={SCEAU[seal]} size={13} />
+        )}
+        {mine && receipt === 'read' && <ReadIcon label={t('receiptRead')} />}
+        {mine && receipt === 'delivered' && <DeliveredIcon label={t('receiptDelivered')} />}
+      </span>
+    </BubbleShell>
   )
 }

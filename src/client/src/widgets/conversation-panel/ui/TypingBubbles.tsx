@@ -1,13 +1,11 @@
 import { initialsOf } from '@/entities/account'
 import { type Conversation, memberFirstName, memberOf } from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
+import { THREAD_GROUP_MARGIN } from '@/entities/message'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Avatar } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
-
-/** Maquettes Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Fil : marge des groupes (14, 12, 10 px). */
-const MARGIN = { large: 'mt-3.5', medium: 'mt-3', small: 'mt-2.5' } as const
 
 /**
  * CNV-09, ADR 0056 (décision 7), maquettes Conv-Ordinateur et Signes : une bulle « X écrit » par membre qui écrit, au
@@ -32,7 +30,7 @@ export function TypingBubbles({
       return null
     }
     return (
-      <li key={userId} className={`${MARGIN[variant]} flex items-end gap-2`}>
+      <li key={userId} className={`${THREAD_GROUP_MARGIN[variant]} flex items-end gap-2`}>
         {group && (
           <Avatar
             initials={initialsOf(member.displayName)}
