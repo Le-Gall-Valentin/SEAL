@@ -7,8 +7,8 @@ import fr.vlegall.seal.identity.domain.model.Account;
 import fr.vlegall.seal.identity.domain.model.AccountStatus;
 import fr.vlegall.seal.identity.domain.model.InvitationPolicy;
 import fr.vlegall.seal.identity.domain.model.Username;
+import fr.vlegall.seal.identity.domain.port.out.PrivacyRepository;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -17,17 +17,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @ApplicationService
 public class UserDirectoryHandler implements UserDirectoryQuery {
 
     private final UserRepository users;
-    private final UserSettingsRepository settings;
+    private final PrivacyRepository privacy;
 
-    public UserDirectoryHandler(UserRepository users, UserSettingsRepository settings) {
+    public UserDirectoryHandler(UserRepository users, PrivacyRepository privacy) {
         this.users = users;
-        this.settings = settings;
+        this.privacy = privacy;
     }
 
     @Override
@@ -51,15 +52,21 @@ public class UserDirectoryHandler implements UserDirectoryQuery {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActive(UserId user) {
+        return users.lockActive(user);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public boolean acceptsInvitations(UserId user) {
-        return settings.invitationPolicy(user) == InvitationPolicy.EVERYONE;
+        return privacy.privacy(user).invitationPolicy() == InvitationPolicy.EVERYONE;
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean sendsReadReceipts(UserId user) {
-        return settings.readReceipts(user);
+        return privacy.privacy(user).readReceipts();
     }
 
     private static Profile profileOf(Account account) {

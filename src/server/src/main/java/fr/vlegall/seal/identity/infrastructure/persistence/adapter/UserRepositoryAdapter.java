@@ -232,6 +232,15 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public boolean lockActive(UserId id) {
+        return jdbc.sql("SELECT id FROM users WHERE id = :id AND status = 'ACTIVE' FOR SHARE")
+                .param("id", id.value())
+                .query(UUID.class)
+                .optional()
+                .isPresent();
+    }
+
+    @Override
     public void markDeleted(UserId id, Instant deletedAt) {
         SqlSupport.requireOneRow(
                 jdbc.sql("UPDATE users SET status = 'DELETED', email = NULL, deleted_at = :deletedAt WHERE id = :id")

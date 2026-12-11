@@ -15,6 +15,12 @@ public interface DirectoryPort {
     /** FRD-10 : profils des comptes encore actifs parmi ceux demandés, dans l'ordre de la demande. */
     List<Person> activeProfiles(Collection<UserId> users);
 
+    /**
+     * ACC-07 : verrou partagé sur un compte actif jusqu'à la fin de la transaction ; faux s'il n'est plus actif. Pris
+     * avant tout autre verrou, dans l'ordre de la suppression du compte (le compte, puis ses relations).
+     */
+    boolean lockActive(UserId user);
+
     /** FRD-03 : faux si le compte a fermé ses invitations. */
     boolean acceptsInvitations(UserId user);
 }

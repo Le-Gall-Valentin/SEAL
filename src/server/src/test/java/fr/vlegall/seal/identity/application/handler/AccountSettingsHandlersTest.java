@@ -21,8 +21,8 @@ class AccountSettingsHandlersTest {
 
     private final InMemoryIdentity identity = new InMemoryIdentity();
     private final AccountPreferencesHandler preferences =
-            new AccountPreferencesHandler(identity.users(), identity.settings());
-    private final AccountPrivacyHandler privacy = new AccountPrivacyHandler(identity.users(), identity.settings());
+            new AccountPreferencesHandler(identity.users(), identity.preferences());
+    private final AccountPrivacyHandler privacy = new AccountPrivacyHandler(identity.users(), identity.privacy());
 
     private static final Preferences DARK = new Preferences(
             "dark", "en", "large", "compact", "ctrlEnter", "h12", new Preferences.Notifications(true, false, true), 1);

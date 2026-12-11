@@ -30,21 +30,21 @@ class PreferencesTest {
     void acc05RejectsValuesOutsideTheLists() {
         Preferences.Notifications n = new Preferences.Notifications(false, true, false);
         assertThatThrownBy(() -> new Preferences("rose", "fr", "normal", "comfortable", "enter", "h24", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "de", "normal", "comfortable", "enter", "h24", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "huge", "comfortable", "enter", "h24", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "large", "airy", "enter", "h24", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "large", "compact", "shiftEnter", "h24", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "large", "compact", "ctrlEnter", "h36", n, 15))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "large", "compact", "ctrlEnter", "h12", n, 10))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThatThrownBy(() -> new Preferences("dark", "en", "large", "compact", "ctrlEnter", "h12", null, 1))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IdentityException.SettingOutOfRange.class);
         assertThat(new Preferences("dark", "en", "large", "compact", "ctrlEnter", "h12", n, 1).lockAfterMinutes())
                 .isEqualTo(1);
     }

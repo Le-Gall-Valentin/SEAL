@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.friends.application.port.in.EraseFriendsUseCase;
+import fr.vlegall.seal.support.LockWaits;
 import fr.vlegall.seal.support.MutableClock;
 import fr.vlegall.seal.support.Race;
 import fr.vlegall.seal.support.RecordingMailSender;
@@ -17,6 +20,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +34,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** FRD-12, ADR 0056 (décision 6) : {@code /api/v1/account/blocks}. */
 @SealIntegrationTest
@@ -43,6 +54,12 @@ class BlockIT {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private EraseFriendsUseCase erasure;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     @AfterEach
     void reset() {
@@ -221,6 +238,84 @@ class BlockIT {
     }
 
     @Test
+    @DisplayName("FRD-12, SEC-03 : le compte bloqué qui débloque son bloqueur n'efface rien ; il ne peut toujours pas"
+            + " l'inviter")
+    void frd12TheBlockedAccountCannotLiftTheBlock() throws Exception {
+        FriendsTestClient alice = account("lva");
+        FriendsTestClient bob = account("lvb");
+        block(alice, bob.id).andExpect(status().isNoContent());
+
+        unblock(bob, alice.id).andExpect(status().isNoContent());
+
+        assertThat(count("SELECT count(*) FROM blocks WHERE blocker_id = :a AND blocked_id = :b", alice.id, bob.id))
+                .isOne();
+        bob.invite(alice.username)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CANNOT_INVITE"));
+    }
+
+    @Test
+    @DisplayName("FRD-12, ACC-07 : bloquer un compte en cours de suppression attend la suppression, puis rend 404 sans"
+            + " laisser de blocage")
+    void frd12BlockingAnAccountBeingDeletedLeavesNoBlock() throws Exception {
+        FriendsTestClient alice = account("dla");
+        FriendsTestClient bob = account("dlb");
+        bob.inviteOk(alice);
+
+        int status = whileDeleting(
+                bob, () -> block(alice, bob.id).andReturn().getResponse().getStatus());
+
+        assertThat(status).isEqualTo(404);
+        assertThat(count("SELECT count(*) FROM blocks WHERE blocker_id = :a AND blocked_id = :b", alice.id, bob.id))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("FRD-01, ACC-07 : inviter un compte en cours de suppression attend la suppression, puis rend 404 sans"
+            + " laisser d'invitation")
+    void frd01InvitingAnAccountBeingDeletedLeavesNoInvitation() throws Exception {
+        FriendsTestClient alice = account("dia");
+        FriendsTestClient bob = account("dib");
+
+        int status = whileDeleting(
+                bob, () -> alice.invite(bob.username).andReturn().getResponse().getStatus());
+
+        assertThat(status).isEqualTo(404);
+        assertThat(pending(alice.id, bob.id)).isZero();
+    }
+
+    /**
+     * ACC-07 : la suppression de {@code victim} (verrou du compte, effacements, {@code DELETED}) reste ouverte pendant
+     * que {@code request} part ; elle n'est validée qu'une fois la requête bloquée sur un verrou, ou finie.
+     */
+    private int whileDeleting(FriendsTestClient victim, Callable<Integer> request) throws Exception {
+        CountDownLatch erased = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> deletion = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                jdbc.sql("SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE")
+                        .param("id", victim.id)
+                        .query(UUID.class)
+                        .single();
+                erasure.wipe(new UserId(victim.id));
+                TestRelations.deactivate(jdbc, victim.id);
+                erased.countDown();
+                LockWaits.awaitQuietly(release);
+            }));
+            assertThat(erased.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<Integer> pendingRequest = pool.submit(request);
+            LockWaits.awaitWaiterOrDone(jdbc, "FOR ", pendingRequest);
+            release.countDown();
+            deletion.get(10, TimeUnit.SECONDS);
+            return pendingRequest.get(10, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     @DisplayName("QA-05 : 401 sans session, 403 sans jeton CSRF, 403 pour une session restreinte")
     void qa05AccessRules() throws Exception {
         FriendsTestClient alice = account("aca");
@@ -239,6 +334,13 @@ class BlockIT {
         mvc.perform(alice.client.from(delete(BLOCKS + "/" + other)).cookie(alice.session))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        // Jeton CSRF valide, sans session : 401, pas 403.
+        mvc.perform(alice.client.unsafe(post(BLOCKS), null, Map.of("userId", other.toString())))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(alice.client.unsafe(delete(BLOCKS + "/" + other), null, null))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         var pendingAccount =
                 alice.client.register(FriendsTestClient.name("acp") + "@exemple.ca", FriendsTestClient.name("acp"));
         mvc.perform(alice.client.from(get(BLOCKS)).cookie(pendingAccount.session()))

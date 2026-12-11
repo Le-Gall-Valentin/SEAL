@@ -160,6 +160,11 @@ class DeleteAccountIT {
                 .param("a", account.id)
                 .param("b", TestRelations.activeUser(jdbc))
                 .update();
+        // ACC-07, ADR 0056 (décision 19) : préférences et confidentialité partent avec le compte.
+        jdbc.sql(
+                        "INSERT INTO user_settings (user_id, invitation_policy, read_receipts) VALUES (:user, 'NOBODY', false)")
+                .param("user", account.id)
+                .update();
         byte[] serial = TestMessages.certify(jdbc, account.id);
         TestMessages.subkey(jdbc, account.id, serial);
         identities.link(
@@ -189,7 +194,8 @@ class DeleteAccountIT {
                 "subkeys",
                 "key_vaults",
                 "key_challenges",
-                "email_codes")) {
+                "email_codes",
+                "user_settings")) {
             assertThat(count("SELECT count(*) FROM " + table + " WHERE user_id = :user", account.id))
                     .as(table)
                     .isZero();

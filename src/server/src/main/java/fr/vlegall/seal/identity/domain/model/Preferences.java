@@ -3,8 +3,9 @@ package fr.vlegall.seal.identity.domain.model;
 import java.util.Set;
 
 /**
- * ACC-05, ADR 0056 (décision 3) : préférences du compte, un objet fermé aux valeurs listées. Une valeur hors liste ne
- * se construit pas : la couche web la refuse avant (400 {@code VALIDATION_FAILED}).
+ * ACC-05, ADR 0056 (décision 3) : préférences du compte, un objet fermé aux valeurs listées. Ces listes sont la seule
+ * source des valeurs admises : une valeur hors liste ne se construit pas ({@link IdentityException.SettingOutOfRange},
+ * 400 {@code VALIDATION_FAILED}).
  *
  * @param lockAfterMinutes verrouillage du client après 1, 5 ou 15 minutes d'inactivité ; la maquette n'offre pas
  *     « jamais »
@@ -42,13 +43,13 @@ public record Preferences(
         require(SEND_KEYS, sendWith);
         require(TIME_FORMATS, timeFormat);
         if (notifications == null || !LOCK_DELAYS.contains(lockAfterMinutes)) {
-            throw new IllegalArgumentException("préférences hors liste");
+            throw new IdentityException.SettingOutOfRange();
         }
     }
 
     private static void require(Set<String> allowed, String value) {
         if (value == null || !allowed.contains(value)) {
-            throw new IllegalArgumentException("préférences hors liste");
+            throw new IdentityException.SettingOutOfRange();
         }
     }
 }

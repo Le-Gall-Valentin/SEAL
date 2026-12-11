@@ -13,7 +13,6 @@ import fr.vlegall.seal.friends.domain.port.out.FriendRequestRepository;
 import fr.vlegall.seal.friends.domain.port.out.FriendsEventPort;
 import fr.vlegall.seal.friends.domain.port.out.FriendshipRepository;
 import java.time.Clock;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,13 +54,17 @@ public class BlockUserHandler implements BlockUserUseCase {
         if (user.equals(target)) {
             return BlockOutcome.SELF;
         }
-        if (directory.activeProfiles(List.of(target)).isEmpty()) {
+        // ACC-07 : le compte visé d'abord, comme la suppression : une suppression en cours passe avant, et le blocage
+        // trouve alors le compte supprimé ; aucune ligne ne vise un compte supprimé.
+        if (!directory.lockActive(target)) {
             return BlockOutcome.NOT_FOUND;
         }
         UserPair pair = UserPair.of(user, target);
-        // ADR 0037 : le verrou de l'invitation d'abord, celui de la paire ensuite. Une acceptation qui tient
-        // l'invitation
-        // finit avant : l'amitié qu'elle crée est effacée ci-dessous ; une acceptation suivante ne la trouve plus.
+        // ADR 0037 : le verrou de l'invitation, puis celui de la paire. Une acceptation qui tient l'invitation finit
+        // avant : l'amitié qu'elle crée est effacée ci-dessous ; une acceptation suivante ne la trouve plus. Limite
+        // assumée (ADR 0056, décision 18) : une invitation née entre cette lecture et le verrou de la paire, acceptée
+        // au même instant par l'auteur du blocage, interbloque les deux transactions ; PostgreSQL en annule une, sans
+        // rien laisser d'incohérent.
         Optional<FriendRequest> pending =
                 requests.pendingBetween(pair).flatMap(request -> requests.lockPending(request.id()));
         requests.lockPair(pair);

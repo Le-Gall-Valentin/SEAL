@@ -4,8 +4,8 @@ import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.identity.application.port.in.AccountPreferencesUseCase;
 import fr.vlegall.seal.identity.domain.model.Preferences;
+import fr.vlegall.seal.identity.domain.port.out.PreferencesRepository;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 /** ACC-05, ADR 0056 (décision 3) : réglages d'un compte actif seulement (SEC-03, en plus de la règle d'URL). */
@@ -13,9 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountPreferencesHandler implements AccountPreferencesUseCase {
 
     private final UserRepository users;
-    private final UserSettingsRepository settings;
+    private final PreferencesRepository settings;
 
-    public AccountPreferencesHandler(UserRepository users, UserSettingsRepository settings) {
+    public AccountPreferencesHandler(UserRepository users, PreferencesRepository settings) {
         this.users = users;
         this.settings = settings;
     }

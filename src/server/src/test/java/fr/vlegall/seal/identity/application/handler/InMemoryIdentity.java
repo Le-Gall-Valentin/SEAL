@@ -21,12 +21,13 @@ import fr.vlegall.seal.identity.domain.port.out.AccountMailPort;
 import fr.vlegall.seal.identity.domain.port.out.EmailCodeRepository;
 import fr.vlegall.seal.identity.domain.port.out.InitialPasswordPort;
 import fr.vlegall.seal.identity.domain.port.out.PasswordResetLinksPort;
+import fr.vlegall.seal.identity.domain.port.out.PreferencesRepository;
+import fr.vlegall.seal.identity.domain.port.out.PrivacyRepository;
 import fr.vlegall.seal.identity.domain.port.out.RandomDigits;
 import fr.vlegall.seal.identity.domain.port.out.ResendAllowance;
 import fr.vlegall.seal.identity.domain.port.out.SecurityEventPort;
 import fr.vlegall.seal.identity.domain.port.out.SudoModePort;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
 import fr.vlegall.seal.support.MutableClock;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -249,6 +250,13 @@ final class InMemoryIdentity {
             }
 
             @Override
+            public boolean lockActive(UserId id) {
+                return Optional.ofNullable(accounts.get(id))
+                        .filter(account -> account.status() == AccountStatus.ACTIVE)
+                        .isPresent();
+            }
+
+            @Override
             public void markDeleted(UserId id, Instant deletedAt) {
                 Account account = accounts.get(id);
                 accounts.put(
@@ -260,18 +268,8 @@ final class InMemoryIdentity {
         };
     }
 
-    UserSettingsRepository settings() {
-        return new UserSettingsRepository() {
-            @Override
-            public InvitationPolicy invitationPolicy(UserId user) {
-                return policies.getOrDefault(user, InvitationPolicy.EVERYONE);
-            }
-
-            @Override
-            public boolean readReceipts(UserId user) {
-                return !silentReaders.contains(user);
-            }
-
+    PreferencesRepository preferences() {
+        return new PreferencesRepository() {
             @Override
             public Preferences preferences(UserId user) {
                 return preferences.getOrDefault(user, Preferences.DEFAULTS);
@@ -281,10 +279,17 @@ final class InMemoryIdentity {
             public void savePreferences(UserId user, Preferences value) {
                 preferences.put(user, value);
             }
+        };
+    }
 
+    PrivacyRepository privacy() {
+        return new PrivacyRepository() {
             @Override
             public PrivacySettings privacy(UserId user) {
-                return new PrivacySettings(invitationPolicy(user), readReceipts(user), !silentTypers.contains(user));
+                return new PrivacySettings(
+                        policies.getOrDefault(user, InvitationPolicy.EVERYONE),
+                        !silentReaders.contains(user),
+                        !silentTypers.contains(user));
             }
 
             @Override

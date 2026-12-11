@@ -135,9 +135,14 @@
         <Class name="fr.vlegall.seal.identity.infrastructure.web.AccountDeletionController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
-    <!-- /api/v1/account/preferences et /privacy (session complète, compte actif, ADR 0056) : AccountPreferencesIT. -->
+    <!-- /api/v1/account/preferences (session complète, compte actif, ADR 0056) : AccountPreferencesIT. -->
     <Match>
         <Class name="fr.vlegall.seal.identity.infrastructure.web.AccountPreferencesController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
+    <!-- /api/v1/account/privacy (session complète, compte actif, ADR 0056) : AccountPreferencesIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.identity.infrastructure.web.AccountPrivacyController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
     <!-- /api/v1/account/blocks (session complète, ADR 0056) : BlockIT. -->

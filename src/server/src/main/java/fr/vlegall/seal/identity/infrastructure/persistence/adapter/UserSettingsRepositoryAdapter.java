@@ -4,15 +4,21 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.identity.domain.model.InvitationPolicy;
 import fr.vlegall.seal.identity.domain.model.Preferences;
 import fr.vlegall.seal.identity.domain.model.PrivacySettings;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
+import fr.vlegall.seal.identity.domain.port.out.AccountErasurePort;
+import fr.vlegall.seal.identity.domain.port.out.PreferencesRepository;
+import fr.vlegall.seal.identity.domain.port.out.PrivacyRepository;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code user_settings} : un compte n'y a de ligne qu'une fois un réglage enregistré (ACC-05, ACC-06). */
+/**
+ * {@code user_settings} : un compte n'y a de ligne qu'une fois un réglage enregistré (ACC-05, ACC-06). La suppression du
+ * compte l'efface (ACC-07, ADR 0056, décision 19).
+ */
 @Component
-public class UserSettingsRepositoryAdapter implements UserSettingsRepository {
+public class UserSettingsRepositoryAdapter implements PreferencesRepository, PrivacyRepository, AccountErasurePort {
 
     private static final JsonMapper JSON = JsonMapper.shared();
 
@@ -20,25 +26,6 @@ public class UserSettingsRepositoryAdapter implements UserSettingsRepository {
 
     public UserSettingsRepositoryAdapter(JdbcClient jdbc) {
         this.jdbc = jdbc;
-    }
-
-    @Override
-    public InvitationPolicy invitationPolicy(UserId user) {
-        return jdbc.sql("SELECT invitation_policy FROM user_settings WHERE user_id = :user")
-                .param("user", user.value())
-                .query(String.class)
-                .optional()
-                .map(InvitationPolicy::valueOf)
-                .orElse(InvitationPolicy.EVERYONE);
-    }
-
-    @Override
-    public boolean readReceipts(UserId user) {
-        return jdbc.sql("SELECT read_receipts FROM user_settings WHERE user_id = :user")
-                .param("user", user.value())
-                .query(Boolean.class)
-                .optional()
-                .orElse(true);
     }
 
     @Override
@@ -86,29 +73,43 @@ public class UserSettingsRepositoryAdapter implements UserSettingsRepository {
                 .update();
     }
 
+    @Override
+    public void wipe(UserId user) {
+        jdbc.sql("DELETE FROM user_settings WHERE user_id = :user")
+                .param("user", user.value())
+                .update();
+    }
+
     /**
-     * La colonne vaut {@code '{}'} pour une ligne créée par la confidentialité : chaque champ absent ou hors liste reprend
-     * son défaut, champ par champ, pour qu'une ligne ancienne ne casse jamais la lecture.
+     * La colonne vaut {@code '{}'} pour une ligne créée par la confidentialité : chaque champ absent, d'un autre type ou
+     * hors liste reprend son propre défaut, pour qu'une ligne ancienne ne casse jamais la lecture.
      */
     private static Preferences readPreferences(String json) {
         JsonNode node = JSON.readTree(json);
         Preferences d = Preferences.DEFAULTS;
         JsonNode n = node.path("notifications");
-        try {
-            return new Preferences(
-                    node.path("theme").asString(d.theme()),
-                    node.path("language").asString(d.language()),
-                    node.path("textSize").asString(d.textSize()),
-                    node.path("density").asString(d.density()),
-                    node.path("sendWith").asString(d.sendWith()),
-                    node.path("timeFormat").asString(d.timeFormat()),
-                    new Preferences.Notifications(
-                            n.path("desktop").asBoolean(d.notifications().desktop()),
-                            n.path("sound").asBoolean(d.notifications().sound()),
-                            n.path("preview").asBoolean(d.notifications().preview())),
-                    node.path("lockAfterMinutes").asInt(d.lockAfterMinutes()));
-        } catch (IllegalArgumentException outdated) {
-            return d;
-        }
+        JsonNode lock = node.path("lockAfterMinutes");
+        return new Preferences(
+                choice(node.path("theme"), Preferences.THEMES, d.theme()),
+                choice(node.path("language"), Preferences.LANGUAGES, d.language()),
+                choice(node.path("textSize"), Preferences.TEXT_SIZES, d.textSize()),
+                choice(node.path("density"), Preferences.DENSITIES, d.density()),
+                choice(node.path("sendWith"), Preferences.SEND_KEYS, d.sendWith()),
+                choice(node.path("timeFormat"), Preferences.TIME_FORMATS, d.timeFormat()),
+                new Preferences.Notifications(
+                        flag(n.path("desktop"), d.notifications().desktop()),
+                        flag(n.path("sound"), d.notifications().sound()),
+                        flag(n.path("preview"), d.notifications().preview())),
+                lock.isInt() && Preferences.LOCK_DELAYS.contains(lock.intValue())
+                        ? lock.intValue()
+                        : d.lockAfterMinutes());
+    }
+
+    private static String choice(JsonNode value, Set<String> allowed, String fallback) {
+        return value.isString() && allowed.contains(value.stringValue()) ? value.stringValue() : fallback;
+    }
+
+    private static boolean flag(JsonNode value, boolean fallback) {
+        return value.isBoolean() ? value.booleanValue() : fallback;
     }
 }

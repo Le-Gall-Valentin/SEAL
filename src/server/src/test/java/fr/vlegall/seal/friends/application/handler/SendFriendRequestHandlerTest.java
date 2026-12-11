@@ -59,6 +59,11 @@ class SendFriendRequestHandlerTest {
             }
 
             @Override
+            public boolean lockActive(UserId user) {
+                return true;
+            }
+
+            @Override
             public boolean acceptsInvitations(UserId user) {
                 calls.add("policy");
                 return open;

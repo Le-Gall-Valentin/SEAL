@@ -14,7 +14,8 @@ public abstract sealed class IdentityException extends SealException
                 IdentityException.PasswordTooWeak,
                 IdentityException.InvalidCode,
                 IdentityException.CodeExpired,
-                IdentityException.EmailInUse {
+                IdentityException.EmailInUse,
+                IdentityException.SettingOutOfRange {
 
     private static final long serialVersionUID = 1L;
 
@@ -82,6 +83,15 @@ public abstract sealed class IdentityException extends SealException
 
         public EmailInUse() {
             super(ErrorCode.OAUTH_EMAIL_IN_USE);
+        }
+    }
+
+    /** ACC-05, ACC-06, ADR 0056 (décision 3) : un réglage hors de sa liste de valeurs. */
+    public static final class SettingOutOfRange extends IdentityException {
+        private static final long serialVersionUID = 1L;
+
+        public SettingOutOfRange() {
+            super(ErrorCode.VALIDATION_FAILED);
         }
     }
 }

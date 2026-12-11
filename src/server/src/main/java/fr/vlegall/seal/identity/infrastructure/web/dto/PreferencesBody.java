@@ -2,21 +2,20 @@ package fr.vlegall.seal.identity.infrastructure.web.dto;
 
 import fr.vlegall.seal.identity.domain.model.Preferences;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 
 /**
  * Corps et réponse de {@code /api/v1/account/preferences} (ACC-05, ADR 0056, décision 3) : un objet fermé, chaque champ
- * obligatoire et pris dans sa liste ; un champ inconnu est refusé par Jackson (section 14).
+ * obligatoire ; un champ inconnu est refusé par Jackson (section 14). Les listes de valeurs sont celles du domaine
+ * ({@link Preferences}) : {@link #toPreferences()} refuse une valeur hors liste.
  */
 public record PreferencesBody(
-        @NotNull @Pattern(regexp = "system|light|dark") String theme,
-        @NotNull @Pattern(regexp = "fr|en") String language,
-        @NotNull @Pattern(regexp = "small|normal|large") String textSize,
-        @NotNull @Pattern(regexp = "comfortable|compact") String density,
-        @NotNull @Pattern(regexp = "enter|ctrlEnter") String sendWith,
-        @NotNull @Pattern(regexp = "h24|h12") String timeFormat,
+        @NotNull String theme,
+        @NotNull String language,
+        @NotNull String textSize,
+        @NotNull String density,
+        @NotNull String sendWith,
+        @NotNull String timeFormat,
         @NotNull @Valid NotificationsBody notifications,
         @NotNull Integer lockAfterMinutes) {
 
@@ -25,12 +24,6 @@ public record PreferencesBody(
             @NotNull Boolean desktop,
             @NotNull Boolean sound,
             @NotNull Boolean preview) {}
-
-    /** 1, 5 ou 15 minutes, les seuls choix de Parametres-Tablette. */
-    @AssertTrue
-    boolean isLockAfterMinutesAllowed() {
-        return lockAfterMinutes == null || Preferences.LOCK_DELAYS.contains(lockAfterMinutes);
-    }
 
     public static PreferencesBody of(Preferences p) {
         return new PreferencesBody(
@@ -47,7 +40,7 @@ public record PreferencesBody(
                 p.lockAfterMinutes());
     }
 
-    /** Appelé après la validation : chaque valeur est alors dans sa liste. */
+    /** Appelé après la validation : 400 {@code VALIDATION_FAILED} pour une valeur hors liste. */
     public Preferences toPreferences() {
         return new Preferences(
                 theme,

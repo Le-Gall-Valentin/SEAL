@@ -253,6 +253,11 @@ final class InMemoryFriends {
             }
 
             @Override
+            public boolean lockActive(UserId user) {
+                return active.containsKey(user);
+            }
+
+            @Override
             public boolean acceptsInvitations(UserId user) {
                 return !closedInvitations.contains(user);
             }

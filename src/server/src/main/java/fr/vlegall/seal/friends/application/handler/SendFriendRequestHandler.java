@@ -63,6 +63,12 @@ public class SendFriendRequestHandler implements SendFriendRequestUseCase {
         if (receiver.user().equals(sender)) {
             return new InvitationOutcome.Self();
         }
+        // ACC-07 : le compte invité d'abord, comme la suppression : une suppression en cours passe avant, et
+        // l'invitation
+        // trouve alors le compte supprimé ; aucune invitation ne vise un compte supprimé.
+        if (!directory.lockActive(receiver.user())) {
+            return new InvitationOutcome.UserNotFound();
+        }
         UserPair pair = UserPair.of(sender, receiver.user());
         // FRD-01 : une réponse concurrente à une invitation de la paire attend la fin de cet envoi, et inversement.
         requests.lockPair(pair);

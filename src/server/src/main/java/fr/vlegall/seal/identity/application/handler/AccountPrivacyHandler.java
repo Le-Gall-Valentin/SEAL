@@ -4,8 +4,8 @@ import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.identity.application.port.in.AccountPrivacyUseCase;
 import fr.vlegall.seal.identity.domain.model.PrivacySettings;
+import fr.vlegall.seal.identity.domain.port.out.PrivacyRepository;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 /** ACC-06, ADR 0056 (décision 3) : réglages d'un compte actif seulement (SEC-03, en plus de la règle d'URL). */
@@ -13,9 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountPrivacyHandler implements AccountPrivacyUseCase {
 
     private final UserRepository users;
-    private final UserSettingsRepository settings;
+    private final PrivacyRepository settings;
 
-    public AccountPrivacyHandler(UserRepository users, UserSettingsRepository settings) {
+    public AccountPrivacyHandler(UserRepository users, PrivacyRepository settings) {
         this.users = users;
         this.settings = settings;
     }
