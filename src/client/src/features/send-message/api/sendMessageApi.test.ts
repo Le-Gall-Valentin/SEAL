@@ -68,4 +68,16 @@ describe('features/send-message : trame msg.send (MSG-27, ADR 0046)', () => {
   ])('SEC-01 : un msg.ack avec %s est refusé', async (_cas, reply) => {
     await expect(createSendMessageApi(realtime(reply)).transmit(ENVELOPE, 3)).rejects.toThrow()
   })
+
+  it('CNV-09, ADR 0056 (décision 7) : typing porte la seule conversation et attend ack', async () => {
+    const api = realtime({})
+    await createSendMessageApi(api).typing('0193a1b2-0000-7000-8000-0000000000c1')
+    expect(api.sent).toEqual([
+      {
+        type: 'typing',
+        payload: { conversationId: '0193a1b2-0000-7000-8000-0000000000c1' },
+        replyType: undefined,
+      },
+    ])
+  })
 })

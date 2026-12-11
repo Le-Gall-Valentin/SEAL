@@ -169,6 +169,15 @@ describe('entities/conversation : règles de la liste et des groupes (CNV-04, CN
     expect(canLeave(direct)).toBe(false)
   })
 
+  it('CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit seulement ; il ne se gère plus, même par son ancien administrateur', () => {
+    const left = conversation({ left: true })
+    expect(isAdmin(left, ME)).toBe(true)
+    expect(canRename(left, ME)).toBe(false)
+    expect(canRemove(left, ME, 'camille')).toBe(false)
+    expect(canAdd(left)).toBe(false)
+    expect(canLeave(left)).toBe(false)
+  })
+
   it('GRP-01 : 50 membres au plus ; un groupe plein n’accepte plus d’ajout', () => {
     const full = conversation({
       members: Array.from({ length: 50 }, (_, i) => member(String(i), 'X')),

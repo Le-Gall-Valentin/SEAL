@@ -55,7 +55,10 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     renameGroup: { rename: never },
     removeMember: { exclude: never },
     leaveGroup: { leave: never },
-    sendMessage: { transmit: () => Promise.reject(new Error('non attendu')) },
+    sendMessage: {
+      transmit: () => Promise.reject(new Error('non attendu')),
+      typing: () => Promise.resolve(),
+    },
     sendReceipts: { send: () => Promise.resolve() },
     preferences: {
       preferences: () => Promise.resolve(DEFAULT_PREFERENCES),

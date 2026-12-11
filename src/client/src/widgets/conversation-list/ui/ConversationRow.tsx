@@ -4,6 +4,7 @@ import {
   ConversationAvatar,
   useConversationTitle,
   useSenderName,
+  useTypists,
 } from '@/entities/conversation'
 import {
   listTime,
@@ -38,6 +39,8 @@ export function ConversationRow({
 }) {
   const titleOf = useConversationTitle()
   const unread = conversation.unreadCount > 0
+  // CNV-09, maquette Conv-Ordinateur : le contact d'une directe qui écrit remplace l'aperçu par « écrit… ».
+  const typing = useTypists(conversation.id).length > 0 && conversation.type === 'DIRECT'
   const at = conversation.lastEnvelope?.serverReceivedAt
   // GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis à son ouverture le dit à la place de l'aperçu.
   const compromised = useGroupCompromised(conversation.type === 'GROUP' ? conversation.id : null)
@@ -68,12 +71,16 @@ export function ConversationRow({
               </span>
             )}
           </span>
-          {(preview !== undefined || unread || compromised) && (
+          {(preview !== undefined || unread || compromised || typing) && (
             <span className="flex items-center gap-2">
               {compromised ? (
                 <span className="flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] font-semibold whitespace-nowrap text-danger">
                   <Sceau variant="failed" size={14} decorative />
                   <span className="truncate">{t('previewGroupCompromised')}</span>
+                </span>
+              ) : typing ? (
+                <span className="flex min-w-0 flex-1 items-center overflow-hidden text-[13px] font-semibold whitespace-nowrap text-accent-text">
+                  <span className="truncate">{t('previewTyping')}</span>
                 </span>
               ) : preview === undefined ? (
                 <span className="flex-1" />

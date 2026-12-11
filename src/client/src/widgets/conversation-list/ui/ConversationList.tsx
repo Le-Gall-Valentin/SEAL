@@ -59,8 +59,19 @@ export function ConversationList({
   )
   const shown = loaded?.filter((conversation) => matchConversation(conversation, me, query))
   const previews = useConversationPreviews(loaded ?? NO_CONVERSATIONS, me)
-  // NR-04, ADR 0049 (décision 17) : chaque aperçu vérifié reçoit son DELIVERED, sans attendre l'ouverture du fil.
-  usePreviewReceipts(previews, me)
+  // NR-04, ADR 0049 (décision 17) : chaque aperçu vérifié reçoit son DELIVERED, sans attendre l'ouverture du fil ;
+  // CNV-07 : jamais celui d'un groupe quitté, que le serveur refuse (ADR 0056, décision 9).
+  const deliverable = useMemo(() => {
+    const left = new Set(
+      (loaded ?? NO_CONVERSATIONS)
+        .filter((conversation) => conversation.left)
+        .map((conversation) => conversation.id),
+    )
+    return left.size === 0
+      ? previews
+      : new Map([...previews].filter(([conversationId]) => !left.has(conversationId)))
+  }, [loaded, previews])
+  usePreviewReceipts(deliverable, me)
   const now = useNow(MINUTE_MS)
 
   return (

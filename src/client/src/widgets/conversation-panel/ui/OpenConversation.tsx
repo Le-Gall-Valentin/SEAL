@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { usePendingKeyChanges } from '@/entities/contact'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
   type Conversation,
   counterpartOf,
@@ -12,7 +12,6 @@ import {
   useReadPointer,
 } from '@/entities/conversation'
 import {
-  type GroupVerdict,
   markGroupOpsStale,
   readUpTo,
   receptionHistory,
@@ -21,7 +20,12 @@ import {
   useReceiptMarks,
 } from '@/entities/message'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
-import { Composer, type SendTarget, useSendMessage } from '@/features/send-message'
+import {
+  Composer,
+  useComposeSend,
+  useConversationSend,
+  useTypingSignal,
+} from '@/features/send-message'
 import { useObservedContactKey } from '@/features/verify-key'
 import { useReceiptSender } from '@/features/send-receipts'
 import { useMessages } from '@/shared/i18n'
@@ -40,30 +44,18 @@ interface OpenConversationProps {
   readonly onCompare: (userId: string) => void
 }
 
-/**
- * CDC 7.5 étape 1 : la conversation telle que l'envoi la lit (membres actifs, dernier `senderSeq`). En groupe, les
- * membres et `groupSeq` viennent du journal signé vérifié ; tant qu'il ne l'est pas, `groupSeq` vaut 0 et rien ne part
- * (GRP-12, GRP-13, ADR 0051).
- */
-function targetOf(conversation: Conversation, journal: GroupVerdict): SendTarget {
-  const base = {
-    id: conversation.id,
-    type: conversation.type,
-    lastSenderSeq: conversation.lastSenderSeq,
-  }
-  if (conversation.type === 'DIRECT') {
-    return { ...base, memberIds: conversation.members.map((member) => member.userId), groupSeq: 0 }
-  }
-  return journal.state === 'verified'
-    ? { ...base, memberIds: [...journal.group.arrivals.keys()], groupSeq: journal.group.seq }
-    : { ...base, memberIds: [], groupSeq: 0 }
-}
+/** CNV-07 : rien n'est accusé dans un groupe quitté. */
+const NOTHING_TO_ACKNOWLEDGE: readonly never[] = []
+/** CNV-07 : l'avis d'un groupe quitté occupe la place du composeur, aux mêmes marges (maquettes Conv-*). */
+const LEFT_PADDING = { large: 'px-6 py-4', medium: 'px-4 py-3.5', small: 'px-3.5 py-3.5' } as const
 
 /**
  * CNV-05, CDC 7.5 et 7.7 (ADR 0048) : la conversation ouverte. Le fil vient du moteur de réception, le composeur scelle
  * par l'envoi, « Accepter » adopte la clé montrée (KEY-51) et le pointeur de lecture avance jusqu'au dernier message
  * jugé (CNV-08). Des périodes d'appartenance à relire font relire la vue, sous la garde d'activité (ADR 0046,
- * décision 10). Remonté à chaque conversation : rien ne passe de l'une à l'autre (KEY-41).
+ * décision 10). Remonté à chaque conversation : rien ne passe de l'une à l'autre (KEY-41). Hors ligne, le texte attend
+ * dans la file (MSG-10) ; la frappe est signalée (CNV-09). Un groupe quitté se relit seulement : ni composeur, ni
+ * pointeur de lecture, ni accusé (CNV-07, ADR 0056 décision 9).
  */
 export function OpenConversation({
   me,
@@ -76,7 +68,7 @@ export function OpenConversation({
   const client = useQueryClient()
   const gate = useMountedActivityGate()
   const reader = useConversationReader()
-  const { id, lastServerSeq, memberships, type, name, members } = conversation
+  const { id, lastServerSeq, memberships, type, name, members, left } = conversation
   // GRP-12, GRP-13 (ADR 0051) : le journal signé d'un groupe, vérifié et confronté à sa vue.
   const groupView = useMemo(
     () => (type === 'GROUP' ? { id, name, members } : null),
@@ -84,10 +76,6 @@ export function OpenConversation({
   )
   const refreshView = useCallback(() => reader(id), [reader, id])
   const journal = useGroupJournal(groupView, me, refreshView)
-  const latestJournal = useRef(journal)
-  useEffect(() => {
-    latestJournal.current = journal
-  }, [journal])
   // ADR 0053 (décision 2) : le journal cru juge l'étape 8, même pendant une relecture.
   const history = receptionHistory(journal)
   const view = useMemo(
@@ -108,16 +96,14 @@ export function OpenConversation({
   }, [client, gate, type, id])
   const thread = useConversationMessages(view, me, onPeriodsStale)
   const accept = useAcceptKeyChange(me, thread.rejudgeSender)
-  const readTarget = useCallback(
-    async () => targetOf(await reader(id), latestJournal.current),
-    [reader, id],
-  )
-  const send = useSendMessage(me, readTarget)
+  const send = useComposeSend(id, useConversationSend(me, conversation, journal))
+  const typing = useTypingSignal(id)
 
   const upTo = readUpTo(thread.messages)
-  useReadPointer(conversation, upTo)
+  // CNV-07 : le serveur refuse pointeur et accusés d'un ancien membre ; rien n'est tenté.
+  useReadPointer(left ? null : conversation, left ? null : upTo)
   // NR-04 : le lecteur accuse ce qu'il reçoit et lit ; l'émetteur voit « Distribué » et « Lu » (ADR 0049).
-  useReceiptSender(id, thread.messages, me, upTo)
+  useReceiptSender(id, left ? NOTHING_TO_ACKNOWLEDGE : thread.messages, me, left ? null : upTo)
   const receipts = useReceiptMarks(thread.messages, me)
 
   // KEY-51 : une alerte par membre dont une nouvelle clé attend l'acceptation (ADR 0048, décision 11), et pour l'acteur
@@ -174,19 +160,28 @@ export function OpenConversation({
         onCompare={onCompare}
         variant={variant}
       />
-      <Composer
-        placeholder={placeholder}
-        onSend={(body) => send(targetOf(conversation, journal), body)}
-        firstNameOf={(userId) => memberFirstName(conversation, userId)}
-        variant={variant}
-        blocked={
-          journal.state === 'compromised'
-            ? t('groupCompromisedComposer')
-            : journal.state === 'key_changed'
-              ? { keyChangedFor: journal.userId }
-              : undefined
-        }
-      />
+      {left ? (
+        <p
+          className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
+        >
+          {t('leftGroup')}
+        </p>
+      ) : (
+        <Composer
+          placeholder={placeholder}
+          onSend={send}
+          onTyping={typing}
+          firstNameOf={(userId) => memberFirstName(conversation, userId)}
+          variant={variant}
+          blocked={
+            journal.state === 'compromised'
+              ? t('groupCompromisedComposer')
+              : journal.state === 'key_changed'
+                ? { keyChangedFor: journal.userId }
+                : undefined
+          }
+        />
+      )}
     </>
   )
 }

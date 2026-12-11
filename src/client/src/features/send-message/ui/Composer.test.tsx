@@ -91,6 +91,26 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
       )
   })
 
+  it('CNV-09 : chaque saisie d’un texte signale la frappe ; vider le champ ne la signale pas', async () => {
+    const onTyping = vi.fn()
+    const screen = await render(
+      <Composer
+        placeholder="Écrire à Camille…"
+        onSend={() => Promise.resolve(OK)}
+        onTyping={onTyping}
+        firstNameOf={firstNameOf}
+        variant="large"
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire à Camille…' })
+
+    await userEvent.type(field, 'Sa')
+    expect(onTyping).toHaveBeenCalledTimes(2)
+    await userEvent.clear(field)
+    await userEvent.type(field, '   ')
+    expect(onTyping).toHaveBeenCalledTimes(2)
+  })
+
   it('7.5 : Entrée envoie, Maj+Entrée va à la ligne ; le champ se vide à l’accusé', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const { field } = await show(onSend)

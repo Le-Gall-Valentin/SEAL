@@ -149,12 +149,14 @@ export function isAdmin(conversation: Conversation, me: string): boolean {
 
 /** GRP-03 : seul l'administrateur renomme (ADR 0039, point 3). */
 export function canRename(conversation: Conversation, me: string): boolean {
-  return isAdmin(conversation, me)
+  // CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit seulement.
+  return !conversation.left && isAdmin(conversation, me)
 }
 
 /** GRP-03 : seul l'administrateur retire un membre, jamais lui-même : il part par « Quitter » (ADR 0039, point 3). */
 export function canRemove(conversation: Conversation, me: string, userId: string): boolean {
   return (
+    !conversation.left &&
     isAdmin(conversation, me) &&
     userId !== me &&
     conversation.members.some((member) => member.userId === userId)
@@ -168,12 +170,12 @@ export function seatsLeft(conversation: Conversation): number {
 
 /** GRP-03 : tout membre ajoute ses amis, tant que le groupe n'est pas plein ; une directe ne s'étend pas. */
 export function canAdd(conversation: Conversation): boolean {
-  return conversation.type === 'GROUP' && seatsLeft(conversation) > 0
+  return conversation.type === 'GROUP' && !conversation.left && seatsLeft(conversation) > 0
 }
 
 /** GRP-03 : tout membre part d'un groupe ; une directe ne se quitte pas (ADR 0039, point 3). */
 export function canLeave(conversation: Conversation): boolean {
-  return conversation.type === 'GROUP'
+  return conversation.type === 'GROUP' && !conversation.left
 }
 
 /** GRP-01, ADR 0040 : nom d'un groupe, 1 à 64 points de code après NFC, sous la règle du nom affiché. */

@@ -5,7 +5,7 @@ import { isolate, useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
 import { sendMessageMessages } from '../i18n'
 import { checkDraft } from '../model/composerRules'
-import type { SendResult } from '../model/sendMessage'
+import type { ComposeOutcome } from '../model/useConversationSend'
 import { ComposerAlert, DEFAULT_RETRY_SECONDS, type Failure } from './ComposerAlert'
 
 /** SEC-01 : la saisie est bornée ; 4 000 points de code tiennent en 8 000 unités UTF-16 au plus, NFD compris. */
@@ -14,8 +14,10 @@ const DRAFT_MAX_LENGTH = 16_000
 interface ComposerProps {
   /** Maquette : « Écrire dans {groupe}… » ou « Écrire à {prénom}… » ; aussi le nom du champ. */
   readonly placeholder: string
-  /** CDC 7.5 : scelle et envoie ; rend l'accusé ou la raison du refus. */
-  readonly onSend: (body: string) => Promise<SendResult>
+  /** CDC 7.5 : scelle et envoie, ou met en file hors ligne (MSG-10) ; rend l'accusé, la file ou la raison du refus. */
+  readonly onSend: (body: string) => Promise<ComposeOutcome>
+  /** CNV-09 : appelé à chaque saisie d'un texte non vide ; le signal se limite lui-même (3 s). */
+  readonly onTyping?: (() => void) | undefined
   /** KEY-51 : le prénom du contact dont la clé a changé. */
   readonly firstNameOf: (userId: string) => string | undefined
   /** Ordinateur, tablette ou téléphone : l'aide du clavier n'est montrée que sur ordinateur (maquettes). */
@@ -37,7 +39,14 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
  * 2, 7 et 16). Après NOT_FRIENDS, il se désactive (CNV-02) ; après une limite de débit, l'envoi attend l'échéance.
  * Le brouillon ne vit que dans l'état du composant (KEY-41) ; pas de bouton emoji (décision 4).
  */
-export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }: ComposerProps) {
+export function Composer({
+  placeholder,
+  onSend,
+  onTyping,
+  firstNameOf,
+  variant,
+  blocked,
+}: ComposerProps) {
   const t = useMessages(sendMessageMessages)
   const { sendWith } = useCurrentPreferences()
   const [draft, setDraft] = useState('')
@@ -128,6 +137,9 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
             autoComplete="off"
             onChange={(event) => {
               setDraft(event.target.value)
+              if (event.target.value.trim() !== '') {
+                onTyping?.()
+              }
               // CNV-02 : un refus définitif reste ; SEC-10 : l'explication reste tant que le verrou court.
               if (
                 failure !== null &&

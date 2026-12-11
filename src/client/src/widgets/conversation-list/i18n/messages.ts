@@ -25,6 +25,8 @@ export const conversationListMessages = defineMessages({
     // GRP-13, ADR 0051 (décision 11) : aperçu d'un groupe dont le journal signé ne tient pas.
     previewGroupCompromised: 'Intégrité compromise',
     previewUndecryptable: 'Message illisible sur cet appareil',
+    // CNV-09, maquettes Conv-Ordinateur et Conv-Telephone-Liste.
+    previewTyping: 'écrit…',
   },
   en: {
     title: 'Conversations',
@@ -47,5 +49,6 @@ export const conversationListMessages = defineMessages({
     previewIntegrity: 'Altered message',
     previewGroupCompromised: 'Integrity compromised',
     previewUndecryptable: 'Message unreadable on this device',
+    previewTyping: 'typing…',
   },
 })

@@ -10,6 +10,7 @@ import {
   type IConversationsApi,
 } from '@/entities/conversation'
 import type { MessageStatus, MessageView } from '@/entities/message'
+import { recordTyping } from '@/entities/conversation'
 import { ClockProvider, isolate } from '@/shared/lib'
 import { ConversationList } from './ConversationList'
 
@@ -353,5 +354,42 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
 
     await expect.element(screen.getByText('Intégrité compromise')).toBeVisible()
     expect(screen.getByText('Intégrité compromise').all()).toHaveLength(1)
+  })
+
+  it('CNV-07, ADR 0056 (décision 9) : un groupe quitté reste listé, mais son aperçu ne reçoit aucun accusé', async () => {
+    previews.map = new Map([
+      [SKI.id, preview('verified', 'u1', 'Avant le départ')],
+      [MATHIS.id, preview('verified', 'u2', 'Salut')],
+    ])
+    const screen = await show(() =>
+      Promise.resolve({ items: [{ ...SKI, left: true }, MATHIS], next: null }),
+    )
+
+    await expect.element(screen.getByRole('link', { name: /Ski du dimanche/ })).toBeVisible()
+    const delivered = accused.calls.at(-1)?.[0] as ReadonlyMap<string, unknown>
+    expect([...delivered.keys()]).toEqual([MATHIS.id])
+  })
+
+  it('CNV-09, maquette Conv-Ordinateur : une directe dont le contact écrit montre « écrit… » à la place de l’aperçu', async () => {
+    previews.map = new Map([
+      [SKI.id, preview('verified', 'u1', 'Rappel')],
+      [MATHIS.id, preview('verified', 'u2', 'Salut')],
+    ])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const screen = await show(both, { client })
+    const mathisRow = screen.getByRole('link', { name: /Mathis Bouchard/ })
+    await expect.element(mathisRow).toBeVisible()
+
+    recordTyping(client, MATHIS.id, 'u2', NOW)
+    recordTyping(client, SKI.id, 'u1', NOW)
+
+    await expect.element(mathisRow.getByText('écrit…')).toBeVisible()
+    // Maquette : teinte --accent-text, graisse 600.
+    const line = mathisRow.getByText('écrit…').element().parentElement
+    expect(line?.className).toContain('text-accent-text')
+    expect(line?.className).toContain('font-semibold')
+    expect(mathisRow.getByText('Salut').query()).toBeNull()
+    const skiRow = screen.getByRole('link', { name: /Ski du dimanche/ })
+    expect(skiRow.getByText('écrit…').query()).toBeNull()
   })
 })

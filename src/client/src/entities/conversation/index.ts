@@ -53,6 +53,7 @@ export {
   useConversation,
   useConversations,
 } from './model/useConversations'
+export { clearTyping, recordTyping, useTypists } from './model/typing'
 export { ConversationAlert } from './ui/ConversationAlert'
 export { ConversationAvatar } from './ui/ConversationAvatar'
 export { GroupNameField } from './ui/GroupNameField'

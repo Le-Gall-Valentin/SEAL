@@ -239,6 +239,31 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
     expect(client.getQueryState(['conversations', 'list'])?.isInvalidated).toBe(false)
   })
 
+  it('CNV-09, ADR 0056 (décision 7) : typing montre l’auteur, sans requête ; son message efface la bulle', async () => {
+    const { realtime, client, reads, clock } = await mount()
+    const OTHER = '0192f7a1-0000-7000-8000-0000000000b1'
+    const typists = () =>
+      (client.getQueryData<{ userId: string; until: number }[]>(['typing', 'c1']) ?? []).map(
+        (typist) => typist.userId,
+      )
+
+    realtime.listener()?.onEvent({ type: 'typing', conversationId: 'c1', userId: OTHER })
+    expect(typists()).toEqual([OTHER])
+    expect(client.getQueryData<{ until: number }[]>(['typing', 'c1'])?.[0]?.until).toBe(
+      clock.at + 6_000,
+    )
+
+    realtime.listener()?.onEvent({
+      type: 'msg.new',
+      conversationId: 'c1',
+      ...ENVELOPE,
+      envelope: { messageId: 'm4', senderId: OTHER },
+    })
+    expect(typists()).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(reads.conversations).toHaveBeenCalledOnce()
+  })
+
   it('ACC-05 : msg.new d’un autre, onglet caché, notifie « Nouveau message » ; le sien, rien', async () => {
     const shown = vi.fn()
     vi.stubGlobal(

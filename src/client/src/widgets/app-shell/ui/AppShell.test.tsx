@@ -4,13 +4,14 @@ import { OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { useLock } from '@/features/lock-screen'
 import { ReauthApiProvider } from '@/features/reauthenticate'
+import { useOfflineQueue } from '@/features/send-message'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError, rememberScreenLock } from '@/shared/lib'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type Conversation, ConversationsApiProvider } from '@/entities/conversation'
 import { FriendsApiProvider, type ReceivedRequest } from '@/entities/friend'
@@ -96,6 +97,21 @@ function conversationWith(unreadCount: number, index: number): Conversation {
 }
 
 /** Écran des paramètres de substitution : « Verrouiller maintenant » (ACC-05, ADR 0056 décision 4). */
+/** MSG-10 : un écran qui met un message en file, comme le composeur hors ligne. */
+function QueueStandIn() {
+  const { enqueue } = useOfflineQueue()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        enqueue('0193a1b2-0000-7000-8000-0000000000aa', 'Plus tard')
+      }}
+    >
+      Écrire hors ligne
+    </button>
+  )
+}
+
 function SettingsStandIn() {
   const { lock } = useLock()
   return (
@@ -128,6 +144,7 @@ async function renderAt(
           { path: '/', element: <p>Accueil</p> },
           { path: '/parametres', element: <SettingsStandIn /> },
           { path: '/amis', element: <p>Écran des amis</p> },
+          { path: '/file', element: <QueueStandIn /> },
         ],
       },
     ],
@@ -306,6 +323,25 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
 
     expect(screen.getByText('Reconnexion…').query()).toBeNull()
     expect(reads).toBe(before)
+  })
+
+  it('MSG-10, ADR 0056 (décision 8), maquette Etats : un message en attente remplace « Reconnexion… » par « Hors ligne », et avertit à la fermeture', async () => {
+    const { screen } = await renderAt('/file', 1440, 900)
+    await expect.element(screen.getByRole('button', { name: 'Écrire hors ligne' })).toBeVisible()
+    listeners.at(-1)?.onStatus('cut')
+    await expect.element(screen.getByRole('status').getByText('Reconnexion…')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Écrire hors ligne' }))
+
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent(
+        'Hors ligne — vos messages partiront à la reconnexion. Gardez cet onglet ouvert.',
+      )
+    expect(screen.getByText('Reconnexion…').query()).toBeNull()
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(true)
   })
 
   it('FRD-04, ADR 0038 : téléphone, la barre du bas nomme l’entrée Amis avec ses invitations', async () => {

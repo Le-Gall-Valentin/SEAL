@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   canAdd,
+  canLeave,
   canRemove,
   canRename,
   type Conversation,
@@ -179,16 +180,19 @@ export function GroupDetails({
             )
           )}
         </section>
-        <button
-          type="button"
-          onClick={() => {
-            setDialog('leave')
-          }}
-          className="inline-flex min-h-11 items-center gap-2 self-center text-[14px] font-semibold text-danger"
-        >
-          <LeaveIcon />
-          {t('leave')}
-        </button>
+        {canLeave(conversation) && (
+          // CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit seulement.
+          <button
+            type="button"
+            onClick={() => {
+              setDialog('leave')
+            }}
+            className="inline-flex min-h-11 items-center gap-2 self-center text-[14px] font-semibold text-danger"
+          >
+            <LeaveIcon />
+            {t('leave')}
+          </button>
+        )}
       </div>
       <RenameGroupDialog
         me={me}
