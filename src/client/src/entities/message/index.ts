@@ -36,7 +36,7 @@ export {
   threadItems,
 } from './model/thread'
 export { MessageEntry } from './ui/MessageEntry'
-export { BubbleShell } from './ui/BubbleShell'
+export { BubbleMeta, BubbleShell } from './ui/BubbleShell'
 export { THREAD_COLUMN_WIDTH, THREAD_GROUP_MARGIN } from './ui/threadLayout'
 export { type Preview, previewOf, type PreviewState } from './model/preview'
 export { type PreviewSource, useConversationPreviews } from './model/useConversationPreviews'

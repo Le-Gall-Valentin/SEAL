@@ -300,6 +300,33 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     })
   })
 
+  it('ADR 0056 (décision 27) : un composeur bloqué ne reprend rien ; sa raison reste lisible et la bulle garde la sienne', async () => {
+    const onRestored = vi.fn()
+    const screen = await render(
+      <Composer
+        placeholder="Écrire dans Ski…"
+        onSend={() => Promise.resolve(OK)}
+        firstNameOf={firstNameOf}
+        variant="large"
+        blocked="Envoi bloqué : intégrité du groupe compromise"
+        restore={{
+          localId: 'q1',
+          body: 'Écrit hors ligne',
+          failure: { ok: false, reason: 'refused', code: 'GROUP_UNVERIFIED' },
+        }}
+        onRestored={onRestored}
+      />,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire dans Ski…' })
+
+    await expect.element(field).toHaveValue('')
+    await expect
+      .element(field)
+      .toHaveAttribute('placeholder', 'Envoi bloqué : intégrité du groupe compromise')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(onRestored).not.toHaveBeenCalled()
+  })
+
   it('Maquette Conv-Ordinateur : le cadenas du pied fait 12 px', async () => {
     const { screen } = await show(() => Promise.resolve(OK))
 

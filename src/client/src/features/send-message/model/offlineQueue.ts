@@ -40,13 +40,8 @@ export function failQueued(
   return queue.map((item) => (item.localId === localId ? { ...item, failure } : item))
 }
 
-/** ADR 0056 (décision 27) : le texte refusé est repris dans le composeur ; il quitte la file. */
-export function discard(
-  queue: readonly QueuedMessage[],
-  localId: string,
-): readonly QueuedMessage[] {
-  return queue.filter((item) => item.localId !== localId)
-}
+/** ADR 0056 (décision 27) : le texte refusé, repris dans le composeur, quitte la file comme un message accusé. */
+export const discard = settle
 
 /** ADR 0056 (décision 27) : le plus ancien message refusé de la conversation, à reprendre dans le composeur. */
 export function failedIn(

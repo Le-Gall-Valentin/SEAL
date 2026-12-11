@@ -61,3 +61,21 @@ export function BubbleShell({
     </div>
   )
 }
+
+/** Maquette Conv-Ordinateur : le pied de la bulle (heure, sceau, accusé ou « En attente »), à droite, en petit. */
+export function BubbleMeta({
+  spaced = false,
+  children,
+}: {
+  /** Sous une bulle encore sans texte, un peu plus d'écart. */
+  readonly spaced?: boolean
+  readonly children: ReactNode
+}) {
+  return (
+    <span
+      className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${spaced ? 'mt-1.5' : 'mt-0.5'}`}
+    >
+      {children}
+    </span>
+  )
+}

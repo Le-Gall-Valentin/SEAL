@@ -1,4 +1,9 @@
-import { BubbleShell, THREAD_COLUMN_WIDTH, THREAD_GROUP_MARGIN } from '@/entities/message'
+import {
+  BubbleMeta,
+  BubbleShell,
+  THREAD_COLUMN_WIDTH,
+  THREAD_GROUP_MARGIN,
+} from '@/entities/message'
 import { useMessages } from '@/shared/i18n'
 import { sendMessageMessages } from '../i18n'
 import type { QueuedMessage } from '../model/offlineQueue'
@@ -28,10 +33,10 @@ export function QueuedMessages({
             {item.body}
           </span>
           {item.failure === null && (
-            <span className="mt-0.5 flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3">
+            <BubbleMeta>
               <ClockIcon />
               {t('queued')}
-            </span>
+            </BubbleMeta>
           )}
         </BubbleShell>
         {item.failure !== null && (

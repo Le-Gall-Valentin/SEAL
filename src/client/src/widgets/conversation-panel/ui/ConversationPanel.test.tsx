@@ -108,7 +108,7 @@ vi.mock('@/features/send-message', async (original) => {
       const journal: GroupVerdict = fake.journal
       return {
         journal,
-        ready: conversation.type === 'DIRECT' || journal.state !== 'pending',
+        ready: real.targetReady(conversation.type, journal),
         send: (body: string) =>
           new Promise((resolve) => {
             fake.sends.push({ target: real.targetOf(conversation, journal), body, resolve })

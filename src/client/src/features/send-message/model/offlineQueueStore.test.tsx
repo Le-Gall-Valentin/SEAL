@@ -4,7 +4,7 @@ import { render, renderHook } from 'vitest-browser-react'
 import type { RealtimeStatus } from '@/entities/session'
 import type { SendResult } from './sendMessage'
 import { OfflineQueueProvider, useOfflineQueue } from './offlineQueueStore'
-import { type FlushDelays, useQueueFlush } from './useQueueFlush'
+import { FLUSH_DELAYS, type FlushDelays, useQueueFlush } from './useQueueFlush'
 
 /** ADR 0056 (décision 25) : des délais courts, injectés, pour éprouver la reprise sans attendre 5 s. */
 const FAST: FlushDelays = { networkRetryMs: 60, secondMs: 20 }
@@ -186,9 +186,72 @@ describe('features/send-message : file hors ligne et reprise (MSG-10, ADR 0056 d
       result.current.enqueue(A, 'Un')
     })
     await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+    // Rien avant le délai (60 ms ici, 5 s en vrai) : pas de boucle serrée contre le serveur.
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(send).toHaveBeenCalledOnce()
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(2)
       expect(result.current.items).toEqual([])
     })
-    expect(send.mock.calls).toEqual([['Un'], ['Un']])
+  })
+
+  it('ADR 0056 (décision 25) : 5 secondes après un échec réseau, et les secondes de Retry-After', () => {
+    expect(FLUSH_DELAYS).toEqual({ networkRetryMs: 5_000, secondMs: 1_000 })
+  })
+
+  it('ADR 0056 (décision 25), SEC-10 : une reconnexion ne lève pas la suspension d’une limite de débit', async () => {
+    const send = vi
+      .fn<(body: string) => Promise<SendResult>>()
+      .mockResolvedValueOnce({ ok: false, reason: 'rate_limited', retryAfterSeconds: 15 })
+      .mockResolvedValue(OK)
+    const { result, act, reconnect } = await mount(send, true, 'live')
+    await act(() => {
+      result.current.enqueue(A, 'Un')
+    })
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+
+    await reconnect('cut')
+    await reconnect('restored')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(send).toHaveBeenCalledOnce()
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(result.current.items).toEqual([])
+    })
+  })
+
+  it('A06 : une échéance nulle (serveur fautif) vaut une seconde ; la reprise ne boucle pas', async () => {
+    const send = vi.fn(() =>
+      Promise.resolve<SendResult>({ ok: false, reason: 'rate_limited', retryAfterSeconds: 0 }),
+    )
+    const { result, act } = await mount(send, true, 'live')
+    await act(() => {
+      result.current.enqueue(A, 'Un')
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Une seconde vaut 20 ms ici : six envois au plus en 100 ms.
+    expect(send.mock.calls.length).toBeLessThanOrEqual(6)
+    expect(result.current.items.map((item) => item.failure)).toEqual([null])
+  })
+
+  it('React : une reprise démontée pendant sa suspension ne relance rien', async () => {
+    const send = vi.fn(() => Promise.resolve<SendResult>({ ok: false, reason: 'network' }))
+    const { result, act, unmount } = await mount(send, true, 'live')
+    await act(() => {
+      result.current.enqueue(A, 'Un')
+    })
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledOnce()
+    })
+
+    await unmount()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(send).toHaveBeenCalledOnce()
   })
 
   it('ADR 0056 (décision 25), SEC-10 : une limite de débit suspend la reprise jusqu’à l’échéance, le message en attente', async () => {

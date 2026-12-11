@@ -63,9 +63,16 @@ export function Composer({
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
-  // ADR 0056 (décision 27) : ajusté au rendu ; un brouillon en cours n'est jamais écrasé.
+  // ADR 0056 (décision 27) : ajusté au rendu ; un brouillon en cours n'est jamais écrasé, et un composeur bloqué ne
+  // reprend rien : sa raison reste lisible, et la bulle garde la sienne.
   const [adopted, setAdopted] = useState<string | null>(null)
-  if (restore?.failure != null && restore.localId !== adopted && draft === '' && !sending) {
+  if (
+    restore?.failure != null &&
+    restore.localId !== adopted &&
+    blocked === undefined &&
+    draft === '' &&
+    !sending
+  ) {
     setAdopted(restore.localId)
     setDraft(restore.body)
     setFailure(restore.failure)

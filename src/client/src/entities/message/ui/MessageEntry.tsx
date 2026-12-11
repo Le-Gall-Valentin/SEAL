@@ -3,7 +3,7 @@ import { messageMessages } from '../i18n'
 import { Sceau, type SceauVariant } from '@/shared/ui'
 import { clockLabel, type SealState, sealOf } from '../model/thread'
 import { AnomalyWarning } from './AnomalyWarning'
-import { BubbleShell } from './BubbleShell'
+import { BubbleMeta, BubbleShell } from './BubbleShell'
 import { RefusedMessage, UnreadableMessage } from './HiddenMessage'
 import { SealDetails } from './SealDetails'
 import { SealTrigger, useSealCard } from './SealTrigger'
@@ -143,9 +143,7 @@ function Bubble({
           {body}
         </span>
       )}
-      <span
-        className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${body === null ? 'mt-1.5' : 'mt-0.5'}`}
-      >
+      <BubbleMeta spaced={body === null}>
         {clockLabel(view.serverReceivedAt, style)}
         {detailed ? (
           <SealTrigger
@@ -160,7 +158,7 @@ function Bubble({
         )}
         {mine && receipt === 'read' && <ReadIcon label={t('receiptRead')} />}
         {mine && receipt === 'delivered' && <DeliveredIcon label={t('receiptDelivered')} />}
-      </span>
+      </BubbleMeta>
     </BubbleShell>
   )
 }
