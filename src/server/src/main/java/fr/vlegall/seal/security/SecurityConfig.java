@@ -49,7 +49,6 @@ import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy;
 import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
-import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
@@ -74,18 +73,14 @@ class SecurityConfig {
     static final int KEYS_BODY_LIMIT = 64 * 1024;
 
     /**
-     * TRN-22, ADR 0057 (décision 2) : Trusted Types d'abord en mode rapport ; les tests de bout en bout échouent sur
-     * toute violation signalée, avant le passage dans la CSP appliquée.
+     * TRN-20, TRN-21 : aucune ressource tierce, aucun script ni style en ligne. TRN-22 (ADR 0057, décision 2) : Trusted
+     * Types appliqué, après une suite de bout en bout sans violation sous le mode rapport.
      */
-    static final String CONTENT_SECURITY_POLICY_REPORT_ONLY = "Content-Security-Policy-Report-Only";
-
-    static final String TRUSTED_TYPES = "require-trusted-types-for 'script'";
-
-    /** TRN-20, TRN-21 : aucune ressource tierce, aucun script ni style en ligne. */
     static String contentSecurityPolicy(SealProperties seal) {
         return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
                 + "font-src 'self'; connect-src 'self' " + seal.webSocketOrigin() + "; manifest-src 'self'; "
-                + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+                + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
+                + "require-trusted-types-for 'script'";
     }
 
     /** TRN-20 : en-têtes de la section 12.3 sur les réponses du dispatch d'erreur (ADR 0014, point 1). */
@@ -410,7 +405,6 @@ class SecurityConfig {
                         HeaderWriterFilter.class)
                 .headers(headers -> headers.contentSecurityPolicy(
                                 csp -> csp.policyDirectives(contentSecurityPolicy(seal)))
-                        .addHeaderWriter(new StaticHeadersWriter(CONTENT_SECURITY_POLICY_REPORT_ONLY, TRUSTED_TYPES))
                         // TRN-03 : sans includeSubDomains, pour ne pas imposer HTTPS aux autres services locaux.
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(false)
                                 .maxAgeInSeconds(seal.security().hstsMaxAge().toSeconds()))

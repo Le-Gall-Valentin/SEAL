@@ -19,20 +19,19 @@ import org.springframework.test.web.servlet.ResultActions;
 @SealIntegrationTest
 class SecurityHeadersIT {
 
-    /** Valeur exacte de la section 12.3 du CDC, recopiée plutôt que recalculée. */
+    /** Valeur exacte de la section 12.3 du CDC (avec Trusted Types, TRN-22), recopiée plutôt que recalculée. */
     private static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self'; "
             + "img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://localhost:8443; "
-            + "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
-
-    /** TRN-22, ADR 0057 (décision 2) : Trusted Types, d'abord en mode rapport. */
-    private static final String TRUSTED_TYPES = "require-trusted-types-for 'script'";
+            + "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
+            + "require-trusted-types-for 'script'";
 
     @Autowired
     private MockMvc mvc;
 
     private static void expectSecurityHeaders(ResultActions result) throws Exception {
         result.andExpect(header().string("Content-Security-Policy", CSP))
-                .andExpect(header().string("Content-Security-Policy-Report-Only", TRUSTED_TYPES))
+                // TRN-22 : Trusted Types appliqué ; le mode rapport n'a plus lieu d'être.
+                .andExpect(header().doesNotExist("Content-Security-Policy-Report-Only"))
                 .andExpect(header().string("Strict-Transport-Security", "max-age=300"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
@@ -45,8 +44,7 @@ class SecurityHeadersIT {
     }
 
     @Test
-    @DisplayName(
-            "TRN-20, TRN-22 : la page du client porte tous les en-têtes de la section 12.3, et Trusted Types en mode rapport")
+    @DisplayName("TRN-20, TRN-22 : la page du client porte tous les en-têtes de la section 12.3, Trusted Types compris")
     void trn20ClientPageCarriesTheSecurityHeaders() throws Exception {
         expectSecurityHeaders(mvc.perform(get("/").secure(true)));
     }
