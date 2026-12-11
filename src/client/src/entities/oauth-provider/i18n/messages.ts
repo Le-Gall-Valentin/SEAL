@@ -12,4 +12,12 @@ export const oauthProviderMessages = defineMessages({
     // Connexion-*, Parametres-Ordinateur : mention du bouton Microsoft (ADR 0033).
     uqacAccount: 'compte UQAC',
   },
+  en: {
+    microsoft: 'Microsoft',
+    google: 'Google',
+    github: 'GitHub',
+    or: 'or',
+    continueWith: 'Continue with {provider}',
+    uqacAccount: 'UQAC account',
+  },
 })

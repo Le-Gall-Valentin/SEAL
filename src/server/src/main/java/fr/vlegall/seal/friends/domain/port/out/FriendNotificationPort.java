@@ -15,6 +15,9 @@ public interface FriendNotificationPort {
      */
     void requestDeclined(UserId receiver, UserId sender);
 
+    /** FRD-12, ADR 0056 : {@code friend.update} aux seuls appareils de {@code recipient}, au sujet de {@code other}. */
+    void relationChangedFor(UserId recipient, UserId other);
+
     /** {@code friend.update} aux deux comptes : acceptation, révocation ou retrait. */
     void relationChanged(UserId one, UserId other);
 }

@@ -6,4 +6,8 @@ export const resetPasswordPageMessages = defineMessages({
     title: 'Nouveau mot de passe',
     connected: 'Vous êtes connecté. Déconnectez-vous pour choisir un nouveau mot de passe.',
   },
+  en: {
+    title: 'New password',
+    connected: 'You are signed in. Sign out to choose a new password.',
+  },
 })

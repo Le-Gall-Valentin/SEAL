@@ -39,6 +39,18 @@ const CAPABILITIES = {
     importPatterns: [],
     dynamicImport: null,
   },
+  // ADR 0056 (décision 10), exception au point 2 de l'ADR 0012 : deux drapeaux du verrou de l'écran, sans secret.
+  screenLock: {
+    folder: 'src/shared/lib/screen-lock',
+    message:
+      'Aucun stockage web persistant (KEY-41) : seul src/shared/lib/screen-lock/ garde les drapeaux du verrou dans sessionStorage (ADR 0056).',
+    globals: ['sessionStorage'],
+    properties: [],
+    qualifiedProperties: [],
+    importPaths: [],
+    importPatterns: [],
+    dynamicImport: null,
+  },
   ws: {
     folder: 'src/shared/ws',
     message:
@@ -290,7 +302,7 @@ const WINDOW_NAMES = ['frames', 'top', 'parent', 'opener']
 
 // ADR 0012, point 2 : puits interdits dans tout le code du navigateur, shared compris.
 const SINK_GLOBALS = [
-  ...['localStorage', 'sessionStorage', 'caches'].map((name) => ({ name, message: STORAGE })),
+  ...['localStorage', 'caches'].map((name) => ({ name, message: STORAGE })),
   { name: 'RTCPeerConnection', message: PEER_TO_PEER },
   { name: 'cookieStore', message: COOKIE_STORE },
   ...WINDOW_NAMES.map((name) => ({ name, message: GLOBAL_OBJECT })),
@@ -298,7 +310,7 @@ const SINK_GLOBALS = [
 // Comme valeur, console ne sert qu'à l'espionner dans un test (vi.spyOn) : la règle des tests l'omet.
 const CONSOLE_GLOBAL = { name: 'console', message: CONSOLE }
 const SINK_PROPERTIES = [
-  ...['localStorage', 'sessionStorage', 'caches'].map((property) => ({
+  ...['localStorage', 'caches'].map((property) => ({
     property,
     message: STORAGE,
   })),

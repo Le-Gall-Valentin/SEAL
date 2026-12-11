@@ -34,4 +34,32 @@ export const conversationPanelMessages = defineMessages({
     keyReset:
       '{name} a réinitialisé son identité : sa clé a changé. Ses messages portent un sceau ambre tant que vous n’avez pas vérifié ou accepté sa nouvelle clé.',
   },
+  en: {
+    info: 'Group info',
+    back: 'Back',
+    you: 'you',
+    emptyTitle: 'No messages',
+    emptyText: 'Messages in this conversation will appear here.',
+    arrival: 'You only see messages sent since you joined the group.',
+    sealedTitle: 'Your conversations are sealed',
+    sealedText: 'Choose a conversation, or start a new one with a friend.',
+    newConversation: 'New conversation',
+    loading: 'Loading the message thread',
+    threadLabel: 'Messages with {title}',
+    composeGroup: 'Write in {name}…',
+    composeDirect: 'Write to {name}…',
+    groupCompromisedTitle: 'Group integrity compromised',
+    groupCompromisedText:
+      'The member list does not match the group’s signed log. Sending is blocked to protect your messages.',
+    groupCompromisedComposer: 'Sending blocked: group integrity compromised',
+    compare: 'Compare fingerprints',
+    keyVerified: 'Key verified',
+    keyUnverified: 'Key not verified',
+    keyChanged: 'Key changed',
+    keyVerifiedLabel: '{name}’s key verified — compare fingerprints',
+    keyUnverifiedLabel: '{name}’s key not verified — compare fingerprints',
+    keyChangedLabel: '{name}’s key changed — compare fingerprints',
+    keyReset:
+      '{name} reset their identity: their key has changed. Their messages carry an amber seal until you verify or accept their new key.',
+  },
 })

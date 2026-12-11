@@ -1,4 +1,4 @@
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { messageMessages } from '../i18n'
 import type { MessageStatus } from '../model/receptionRules'
@@ -34,13 +34,14 @@ export function AnomalyWarning({
   gap,
 }: MessageEntryProps & { readonly status: Anomaly }) {
   const t = useMessages(messageMessages)
+  const style = useDateStyle()
   const keys = ANOMALY[status]
   const title = t(keys.title)
   const bounds = gap ?? { from: view.serverReceivedAt, to: view.serverReceivedAt }
   const params = {
     name: isolate(senderName ?? ''),
-    from: clockLabel(bounds.from),
-    to: clockLabel(bounds.to),
+    from: clockLabel(bounds.from, style),
+    to: clockLabel(bounds.to, style),
   }
   return (
     <div

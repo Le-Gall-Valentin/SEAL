@@ -7,4 +7,9 @@ export const leaveGroupMessages = defineMessages({
     text: 'Vous ne recevrez plus les nouveaux messages de ce groupe.',
     submit: 'Quitter le groupe',
   },
+  en: {
+    title: 'Leave {group}?',
+    text: 'You will no longer receive new messages from this group.',
+    submit: 'Leave the group',
+  },
 })

@@ -5,4 +5,7 @@ export const keyMessages = defineMessages({
   fr: {
     fingerprint: 'Motif de la clé {fingerprint}',
   },
+  en: {
+    fingerprint: 'Key pattern {fingerprint}',
+  },
 })

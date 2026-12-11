@@ -2,32 +2,36 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { Friend } from '@/entities/friend'
 import { useMessages } from '@/shared/i18n'
 import { friendsPageMessages } from '../i18n'
-import { MessageIcon, MoreIcon, PersonMinusIcon } from './icons'
+import { BlockIcon, MessageIcon, MoreIcon, PersonMinusIcon } from './icons'
 
 interface FriendMenuProps {
   readonly friend: Friend
   readonly onMessage: (friend: Friend) => void
   readonly onRemove: (friend: Friend) => void
+  readonly onBlock: (friend: Friend) => void
 }
 
+const ITEM =
+  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[15px] hover:bg-sunken focus:bg-sunken focus:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent'
+
 /**
- * Menu « Plus d’actions » d'une ligne (Amis-Ordinateur) : « Envoyer un message » (CNV-01, ADR 0041) et « Retirer des
- * amis » ; « Voir le profil » et « Bloquer » attendent leur lot (ADR 0038, point 3). Clavier : le menu prend le focus,
- * les flèches passent d'une entrée à l'autre, Échap le ferme et le rend au bouton.
+ * Menu « Plus d’actions » d'une ligne (Amis-Ordinateur) : « Envoyer un message » (CNV-01, ADR 0041), « Retirer des
+ * amis » et « Bloquer » (FRD-12, ADR 0056) ; « Voir le profil » attend son lot (ADR 0038, point 3). Clavier : le menu
+ * prend le focus, les flèches passent d'une entrée à l'autre, Début et Fin vont aux extrémités, Échap le ferme et le
+ * rend au bouton.
  */
-export function FriendMenu({ friend, onMessage, onRemove }: FriendMenuProps) {
+export function FriendMenu({ friend, onMessage, onRemove, onBlock }: FriendMenuProps) {
   const t = useMessages(friendsPageMessages)
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const container = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
-  const first = useRef<HTMLButtonElement>(null)
-  const last = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) {
       return
     }
-    first.current?.focus()
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
     const closeOutside = (event: MouseEvent) => {
       if (event.target instanceof Node && !container.current?.contains(event.target)) {
         setOpen(false)
@@ -61,6 +65,7 @@ export function FriendMenu({ friend, onMessage, onRemove }: FriendMenuProps) {
       </button>
       {open && (
         <div
+          ref={menu}
           id={menuId}
           role="menu"
           tabIndex={-1}
@@ -72,30 +77,40 @@ export function FriendMenu({ friend, onMessage, onRemove }: FriendMenuProps) {
             } else if (event.key === 'Tab') {
               setOpen(false)
             } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-              // Deux entrées : les flèches passent de l'une à l'autre, Début et Fin vont aux extrémités.
               event.preventDefault()
-              const onFirst = document.activeElement === first.current
-              const toFirst = event.key === 'Home' || (event.key !== 'End' && !onFirst)
-              ;(toFirst ? first : last).current?.focus()
+              const items = [
+                ...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
+              ]
+              const at = items.findIndex((item) => item === document.activeElement)
+              const last = items.length - 1
+              const step = event.key === 'ArrowDown' ? 1 : -1
+              // Focus sur le menu lui-même (at = -1) : Flèche bas va à la première entrée, Flèche haut à la dernière.
+              const next =
+                event.key === 'Home' || (at === -1 && step === 1)
+                  ? 0
+                  : event.key === 'End' || at === -1
+                    ? last
+                    : (at + step + items.length) % items.length
+              items[next]?.focus()
             }
           }}
           className="absolute top-12 right-0 z-10 w-62 rounded-[14px] bg-raised p-1.5 shadow-dialog inset-ring inset-ring-line"
         >
           <button
-            ref={first}
             type="button"
             role="menuitem"
             onClick={() => {
               close()
               onMessage(friend)
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[15px] text-ink hover:bg-sunken focus:bg-sunken focus:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent"
+            className={`${ITEM} text-ink`}
           >
             <MessageIcon />
             {t('message')}
           </button>
+          {/* Amis-Ordinateur : un trait sépare les actions qui touchent à l'amitié. */}
+          <span role="separator" className="mx-2 my-1 block h-px bg-line" />
           <button
-            ref={last}
             type="button"
             role="menuitem"
             onClick={() => {
@@ -103,10 +118,23 @@ export function FriendMenu({ friend, onMessage, onRemove }: FriendMenuProps) {
               close()
               onRemove(friend)
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[15px] text-ink hover:bg-sunken focus:bg-sunken focus:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent"
+            className={`${ITEM} text-ink`}
           >
             <PersonMinusIcon />
             {t('remove')}
+          </button>
+          {/* FRD-12 : Amis-Ordinateur, en --danger. */}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close()
+              onBlock(friend)
+            }}
+            className={`${ITEM} text-danger`}
+          >
+            <BlockIcon />
+            {t('block')}
           </button>
         </div>
       )}

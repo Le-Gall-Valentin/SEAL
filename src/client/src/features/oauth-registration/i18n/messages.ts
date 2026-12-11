@@ -5,4 +5,7 @@ export const oauthRegistrationMessages = defineMessages({
   fr: {
     submit: 'Créer mon compte',
   },
+  en: {
+    submit: 'Create my account',
+  },
 })

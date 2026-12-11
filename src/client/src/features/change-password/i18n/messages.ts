@@ -17,4 +17,18 @@ export const passwordChangeMessages = defineMessages({
     defineDescription: 'Ajoutez un mot de passe pour vous connecter sans fournisseur.',
     define: 'Définir un mot de passe',
   },
+  en: {
+    title: 'Password',
+    description: 'Used to sign in. Your keys stay protected by your recovery key.',
+    open: 'Change password',
+    dialogTitle: 'Change password',
+    current: 'Current password',
+    next: 'New password',
+    signOut: 'Sign out my other sessions',
+    submit: 'Change password',
+    invalidCurrent: 'Incorrect current password.',
+    changed: 'Password changed.',
+    defineDescription: 'Add a password to sign in without a provider.',
+    define: 'Set a password',
+  },
 })

@@ -13,6 +13,11 @@ describe('ACC-03, ADR 0035 : sous-page des paramètres sur téléphone', () => {
   it('ACC-03, ADR 0054 (décision 5) : « compte » ouvre Compte, « securite » Sécurité ; toute autre valeur, ou aucune, n’est pas une sous-page', () => {
     expect(settingsSectionOf(new URLSearchParams('section=compte'))).toBe('compte')
     expect(settingsSectionOf(new URLSearchParams('section=securite'))).toBe('securite')
+    expect(settingsSectionOf(new URLSearchParams('section=preferences'))).toBe('preferences')
+    expect(settingsSectionOf(new URLSearchParams('section=confidentialite'))).toBe(
+      'confidentialite',
+    )
+    expect(settingsSectionOf(new URLSearchParams('section=Preferences'))).toBeNull()
     expect(settingsSectionOf(new URLSearchParams('section=zone-dangereuse'))).toBe(
       'zone-dangereuse',
     )

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import {
   markConversationsStale,
   recordIncomingMessage,
@@ -25,6 +25,7 @@ import {
   useRealtime,
 } from '@/entities/session'
 import { type ActivityGate, createActivityGate, useClock } from '@/shared/lib'
+import { useMessageNotifier } from '@/features/notify-messages'
 import { observeKeyChange } from '@/features/verify-key'
 
 /**
@@ -33,12 +34,19 @@ import { observeKeyChange } from '@/features/verify-key'
  * l'onglet. Une connexion tombée ne rouvre qu'aux mêmes conditions. Une page laissée ouverte expire donc même quand
  * ses amis agissent (AUTH-52, ADR 0043 point 4, ADR 0044 décisions 1 et 2).
  */
-export function useRealtimeUpdates(): RealtimeStatus {
+export function useRealtimeUpdates(locked = false): RealtimeStatus {
   const client = useQueryClient()
   const messages = useMessagesApi()
   const store = useKeyStore()
   const ownerId = useCurrentAccount().data?.id
   const contacts = useContactRegistry(ownerId ?? '')
+  // ADR 0056 (décision 4) : le verrou est relu au moment de montrer l'aperçu, pas figé à la réception.
+  const lockedNow = useRef(locked)
+  useEffect(() => {
+    lockedNow.current = locked
+  }, [locked])
+  const isLocked = useCallback(() => lockedNow.current, [])
+  const notify = useMessageNotifier(ownerId ?? '', isLocked)
   const clock = useClock()
   const now = useEffectEvent(() => clock.now())
   const gate = useRef<ActivityGate | null>(null)
@@ -87,6 +95,10 @@ export function useRealtimeUpdates(): RealtimeStatus {
           const mine = claimedSenderOf(event.envelope) === ownerId?.toLowerCase()
           if (!recordIncomingMessage(client, message, !mine)) {
             conversations()
+          }
+          // ACC-05 : l'aperçu ouvre l'enveloppe de cette trame, aux règles de la conversation rangée.
+          if (!mine) {
+            notify(event.conversationId, message)
           }
           break
         }

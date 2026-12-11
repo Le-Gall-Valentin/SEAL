@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
+import { LanguageProvider } from '@/shared/i18n'
 import type { Conversation } from '@/entities/conversation'
 import type {
   ConversationMessages,
@@ -323,6 +324,21 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(subtitle.textContent).toBe(
       '\u2068\u05D0\u05D1\u05D2\u2069, \u2068\u05D3\u05D4\u05D5\u2069 et vous',
     )
+  })
+
+  it('CNV-04, ACC-05 : en anglais, les membres se lisent « …, and you »', async () => {
+    const screen = await render(
+      <LanguageProvider language="en">
+        <Panel conversation={GROUP} />
+      </LanguageProvider>,
+      { wrapper: providers },
+    )
+
+    await expect
+      .element(
+        screen.getByText(/^\u2068Camille\u2069, \u2068Mathis\u2069, \u2068Inès\u2069, and you$/u),
+      )
+      .toBeVisible()
   })
 
   it('CNV-04, maquette Conv-Ordinateur : un groupe montre ses membres « … et vous » et le bouton d’infos', async () => {

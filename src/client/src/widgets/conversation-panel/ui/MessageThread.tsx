@@ -1,6 +1,6 @@
 import type { Conversation } from '@/entities/conversation'
 import { type ConversationMessages, type ReceiptMark, threadItems } from '@/entities/message'
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate, useNow } from '@/shared/lib'
 import { LoadErrorState } from '@/shared/ui'
 import { conversationPanelMessages } from '../i18n'
@@ -47,6 +47,7 @@ export function MessageThread({
   variant,
 }: MessageThreadProps) {
   const t = useMessages(conversationPanelMessages)
+  const style = useDateStyle()
   const now = useNow(MINUTE_MS)
   const { messages, hasOlder, loadOlder } = thread
   const { ref, onScroll, loadingOlder } = useThreadScroll(messages, hasOlder, loadOlder, me)
@@ -78,7 +79,7 @@ export function MessageThread({
       </div>
     )
   }
-  const items = threadItems(messages, me, now)
+  const items = threadItems(messages, me, now, style)
   // KEY-51, ADR 0048 décision 11 : une pastille et un « Accepter » par contact, sous son dernier message signé par la
   // clé en attente (la seule adoptable) ; ouvert du plus récent au plus ancien, le fil peut en montrer d'autres.
   const lastKeyChange = new Map(
@@ -102,6 +103,7 @@ export function MessageThread({
         aria-live="polite"
         aria-busy={loadingOlder}
         aria-label={t('threadLabel', { title: isolate(title) })}
+        data-thread=""
         className={`m-0 flex min-h-full list-none flex-col justify-end pt-2 ${PADDING[variant]}`}
       >
         {arrival !== false && <li className="mt-3 flex justify-center">{arrival}</li>}

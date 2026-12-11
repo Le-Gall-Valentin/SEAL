@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { ConversationAlert } from '@/entities/conversation'
 import { type Friend, useFriends, useReceivedRequests, useSentRequests } from '@/entities/friend'
 import { AnswerAlerts, useAnswerFriendRequest } from '@/features/answer-friend-request'
+import { BlockUserDialog } from '@/features/block-user'
 import { RemoveFriendDialog } from '@/features/remove-friend'
 import { AddFriendForm, AddFriendSheet, PersonPlusIcon } from '@/features/send-friend-request'
 import { useStartDirect } from '@/features/start-direct-conversation'
@@ -36,17 +37,22 @@ export function FriendsPage() {
   const [messagingId, setMessagingId] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [removing, setRemoving] = useState<Friend | null>(null)
+  // FRD-12 : un ami (menu) ou l'émetteur d'une invitation reçue (ADR 0056, décision 12).
+  const [blocking, setBlocking] = useState<{
+    readonly userId: string
+    readonly username: string
+  } | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   // WCAG 2.4.3 : la ligne retirée avait le focus ; il passe au titre une fois la confirmation fermée, car la page
   // reste inerte tant que la fenêtre modale est ouverte (ses effets, ceux d'un enfant, la ferment avant celui-ci).
   const focusTitleOnClose = useRef(false)
   useEffect(() => {
-    if (removing === null && focusTitleOnClose.current) {
+    if (removing === null && blocking === null && focusTitleOnClose.current) {
       focusTitleOnClose.current = false
       title.current?.focus()
     }
-  }, [removing])
+  }, [removing, blocking])
   // L'alerte d'un refus de « Envoyer un message » ne vaut que jusqu'à l'action suivante.
   const startAction = () => {
     direct.reset()
@@ -114,6 +120,10 @@ export function FriendsPage() {
                   onAccept={answers.accept}
                   onDecline={answers.decline}
                   onRevoke={answers.revoke}
+                  onBlock={(request) => {
+                    startAction()
+                    setBlocking(request)
+                  }}
                 />
               )
             )
@@ -132,6 +142,10 @@ export function FriendsPage() {
                 onRemove={(friend) => {
                   startAction()
                   setRemoving(friend)
+                }}
+                onBlock={(friend) => {
+                  startAction()
+                  setBlocking(friend)
                 }}
               />
             )
@@ -165,6 +179,13 @@ export function FriendsPage() {
         onClose={(removed) => {
           focusTitleOnClose.current = removed
           setRemoving(null)
+        }}
+      />
+      <BlockUserDialog
+        user={blocking}
+        onClose={(blocked) => {
+          focusTitleOnClose.current = blocked
+          setBlocking(null)
         }}
       />
     </main>

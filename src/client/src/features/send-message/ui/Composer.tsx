@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { useCurrentPreferences } from '@/entities/preferences'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useTimedRelease } from '@/shared/lib'
 import { LockIcon } from '@/shared/ui'
@@ -38,6 +39,7 @@ const PADDING = { large: 'px-6 pt-3 pb-2.5', medium: 'px-3 pt-2.5 pb-2', small: 
  */
 export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }: ComposerProps) {
   const t = useMessages(sendMessageMessages)
+  const { sendWith } = useCurrentPreferences()
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -92,7 +94,12 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) {
+      return
+    }
+    // ACC-05 : en mode Ctrl+Entrée (Cmd+Entrée sur Mac), Entrée seule va à la ligne.
+    const modified = event.ctrlKey || event.metaKey
+    if (sendWith === 'enter' || modified) {
       event.preventDefault()
       void submit()
     }
@@ -157,7 +164,9 @@ export function Composer({ placeholder, onSend, firstNameOf, variant, blocked }:
           <LockIcon size={12} />
           {t('encrypted')}
         </span>
-        {variant === 'large' && <span>{t('keyboardHint')}</span>}
+        {variant === 'large' && (
+          <span>{t(sendWith === 'enter' ? 'keyboardHint' : 'keyboardHintCtrl')}</span>
+        )}
       </div>
     </form>
   )

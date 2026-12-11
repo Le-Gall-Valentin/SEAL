@@ -16,6 +16,7 @@ interface FriendListProps {
   /** Ami dont la directe est en cours d'ouverture (CNV-01). */
   readonly messagingId?: string | null | undefined
   readonly onRemove: (friend: Friend) => void
+  readonly onBlock: (friend: Friend) => void
 }
 
 const CARD = 'rounded-[18px] bg-surface inset-ring inset-ring-line'
@@ -36,6 +37,7 @@ export function FriendList({
   onMessage,
   messagingId = null,
   onRemove,
+  onBlock,
 }: FriendListProps) {
   const t = useMessages(friendsPageMessages)
   const [query, setQuery] = useState('')
@@ -130,7 +132,12 @@ export function FriendList({
               >
                 <MessageIcon size={20} />
               </button>
-              <FriendMenu friend={friend} onMessage={onMessage} onRemove={onRemove} />
+              <FriendMenu
+                friend={friend}
+                onMessage={onMessage}
+                onRemove={onRemove}
+                onBlock={onBlock}
+              />
             </li>
           ))}
         </ul>

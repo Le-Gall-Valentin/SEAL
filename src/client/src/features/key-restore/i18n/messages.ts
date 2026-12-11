@@ -12,4 +12,14 @@ export const keyRestoreMessages = defineMessages({
     invalidVault:
       'Le coffre reçu du serveur est invalide : vos clés n’ont pas été restaurées. Prévenez l’administrateur du serveur.',
   },
+  en: {
+    label: 'Recovery key',
+    groupBox: 'Group {index} of 8',
+    hint: '32 characters in 8 groups of 4, without I, L, O or U.',
+    submit: 'Restore my keys',
+    localOnly: 'Decryption happens here: your key is never sent to the server.',
+    wrongKey: 'This recovery key does not match your vault.',
+    invalidVault:
+      'The vault received from the server is invalid: your keys were not restored. Notify the server administrator.',
+  },
 })

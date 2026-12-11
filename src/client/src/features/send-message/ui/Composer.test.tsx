@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { SendResult } from '../model/sendMessage'
+import { CurrentPreferencesProvider, DEFAULT_PREFERENCES } from '@/entities/preferences'
 import { isolate } from '@/shared/lib'
 import { Composer } from './Composer'
 
@@ -97,6 +98,31 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await userEvent.type(field, 'Bonjour{Shift>}{Enter}{/Shift}Camille')
     expect(onSend).not.toHaveBeenCalled()
     await userEvent.keyboard('{Enter}')
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('Bonjour\nCamille')
+    await expect.element(field).toHaveValue('')
+  })
+
+  it('ACC-05 : « Ctrl+Entrée » envoie ; Entrée va à la ligne ; l’aide du clavier suit', async () => {
+    const onSend = vi.fn(() => Promise.resolve(OK))
+    const screen = await render(
+      <CurrentPreferencesProvider value={{ ...DEFAULT_PREFERENCES, sendWith: 'ctrlEnter' }}>
+        <Composer
+          placeholder="Écrire à Camille…"
+          onSend={onSend}
+          firstNameOf={firstNameOf}
+          variant="large"
+        />
+      </CurrentPreferencesProvider>,
+    )
+    const field = screen.getByRole('textbox', { name: 'Écrire à Camille…' })
+
+    await expect
+      .element(screen.getByText('Ctrl+Entrée pour envoyer · Entrée pour aller à la ligne'))
+      .toBeVisible()
+    await userEvent.type(field, 'Bonjour{Enter}Camille')
+    expect(onSend).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
 
     expect(onSend).toHaveBeenCalledExactlyOnceWith('Bonjour\nCamille')
     await expect.element(field).toHaveValue('')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defineMessages, hasMessage } from './messages'
+import { defineMessages, hasMessage, type Messages } from './messages'
 import { translate } from './translate'
 
 const messages = defineMessages({
@@ -8,8 +8,12 @@ const messages = defineMessages({
     greeting: 'Bonjour {name}, {count} messages',
     probe: 'A {constructor} B',
   },
-  en: { title: 'Unable to load', probe: '' },
+  en: { title: 'Unable to load', greeting: '', probe: '' },
 })
+
+// Textes qui échappent au typage (module compilé à part, données anciennes) : la traduction reste douce.
+const untyped: unknown = { fr: { solo: 'Seul' } }
+const withoutEnglish = untyped as Messages<{ readonly solo: 'Seul' }>
 
 describe('ADR 0017 : traduction d’un texte de tranche', () => {
   it('ACC-05 : renvoie le texte de la langue demandée', () => {
@@ -17,12 +21,12 @@ describe('ADR 0017 : traduction d’un texte de tranche', () => {
     expect(translate(messages, 'en', 'title')).toBe('Unable to load')
   })
 
-  it('ACC-05 : un texte anglais absent ou vide, ou des textes sans anglais, retombent sur le français', () => {
+  it('ACC-05 : un texte anglais vide, ou des textes sans anglais hors typage, retombent sur le français', () => {
     expect(translate(messages, 'en', 'greeting', { name: 'Ada', count: 3 })).toBe(
       'Bonjour Ada, 3 messages',
     )
     expect(translate(messages, 'en', 'probe', { constructor: 'x' })).toBe('A x B')
-    expect(translate(defineMessages({ fr: { solo: 'Seul' } }), 'en', 'solo')).toBe('Seul')
+    expect(translate(withoutEnglish, 'en', 'solo')).toBe('Seul')
   })
 
   it('ACC-05 : interpole les paramètres nommés et laisse visible un paramètre manquant', () => {

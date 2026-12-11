@@ -1,5 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import {
+  DEFAULT_PREFERENCES,
+  DEFAULT_PRIVACY,
+  PreferencesApiProvider,
+  PrivacyApiProvider,
+} from '@/entities/preferences'
+import { BlocksApiProvider } from '@/features/block-user'
+import { LockProvider, useLock } from '@/features/lock-screen'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Locator, page } from 'vitest/browser'
@@ -207,7 +215,32 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                       leaveApp: () => undefined,
                                     }}
                                   >
-                                    {children}
+                                    <PreferencesApiProvider
+                                      api={{
+                                        preferences: () => Promise.resolve(DEFAULT_PREFERENCES),
+                                        save: (next) => Promise.resolve(next),
+                                      }}
+                                    >
+                                      <PrivacyApiProvider
+                                        api={{
+                                          privacy: () => Promise.resolve(DEFAULT_PRIVACY),
+                                          save: (next) => Promise.resolve(next),
+                                        }}
+                                      >
+                                        <BlocksApiProvider
+                                          api={{
+                                            block: never,
+                                            unblock: never,
+                                            blocked: () => Promise.resolve([]),
+                                          }}
+                                        >
+                                          <LockProvider>
+                                            {children}
+                                            <LockState />
+                                          </LockProvider>
+                                        </BlocksApiProvider>
+                                      </PrivacyApiProvider>
+                                    </PreferencesApiProvider>
                                   </DeleteAccountApiProvider>
                                 </GroupOpSignerProvider>
                               </AccountSessionsApiProvider>
@@ -225,6 +258,11 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
       </SessionApiProvider>
     </QueryClientProvider>
   )
+}
+
+/** Témoin du verrou de la coque, que la page fournit à « Verrouiller maintenant » (ACC-05, ADR 0056). */
+function LockState() {
+  return <output aria-label="Verrou">{useLock().locked ? 'verrouillé' : 'ouvert'}</output>
 }
 
 async function renderAt(entry: string, width: number, height: number, fakes: Fakes = {}) {
@@ -245,7 +283,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-03, ADR 0054 (décision 5), ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
+  it('ACC-03, ADR 0054 (décision 5), ACC-05, ACC-07, Parametres-Ordinateur : navigation des sections (Compte, Sécurité, Préférences, Zone dangereuse), puis Profil, Courriel et Mot de passe', async () => {
     const { screen } = await renderAt('/parametres', 1440, 1100)
 
     const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
@@ -255,7 +293,7 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(sections.getByRole('link', { name: 'Compte' }))
       .toHaveAttribute('aria-current', 'page')
-    expect(sections.getByRole('link').elements()).toHaveLength(3)
+    expect(sections.getByRole('link').elements()).toHaveLength(5)
     await expect
       .element(sections.getByRole('link', { name: 'Zone dangereuse' }))
       .toHaveAttribute('href', '/parametres?section=zone-dangereuse')
@@ -673,6 +711,89 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     },
   )
 
+  it('ACC-05, Parametres-Tablette : « Préférences » entre Sécurité et Zone dangereuse, ses cartes en niveau 3', async () => {
+    const { router, screen } = await renderAt('/parametres', 1440, 1100)
+
+    const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect.element(sections.getByRole('link', { name: 'Préférences' })).toBeVisible()
+    const names = sections
+      .getByRole('link')
+      .elements()
+      .map((link) => link.textContent)
+    expect(names).toEqual([
+      'Compte',
+      'Sécurité',
+      'Confidentialité',
+      'Préférences',
+      'Zone dangereuse',
+    ])
+    await sections.getByRole('link', { name: 'Préférences' }).click()
+
+    expect(router.state.location.search).toBe('?section=preferences')
+    await expect
+      .element(sections.getByRole('link', { name: 'Préférences' }))
+      .toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Préférences' }))
+      .toBeVisible()
+    await expect.element(screen.getByRole('heading', { level: 3, name: 'Apparence' })).toBeVisible()
+    await expect.element(screen.getByRole('radio', { name: 'Système' })).toBeChecked()
+  })
+
+  it('ACC-06, FRD-12, Parametres-Tablette : « Confidentialité », ses réglages puis « Utilisateurs bloqués »', async () => {
+    const { router, screen } = await renderAt('/parametres?section=confidentialite', 1440, 1100)
+
+    expect(router.state.location.search).toBe('?section=confidentialite')
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Confidentialité' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Invitations' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Utilisateurs bloqués' }))
+      .toBeVisible()
+    await expect.element(screen.getByText('Aucun utilisateur bloqué.')).toBeVisible()
+  })
+
+  it('ACC-06, Parametres-Telephone : « Confidentialité » et son résumé, avant Préférences', async () => {
+    const { screen } = await renderAt('/parametres', 390, 844)
+
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect
+      .element(list.getByText('Invitations, accusés de lecture, blocages', { exact: true }))
+      .toBeVisible()
+    const titles = list
+      .getByRole('link')
+      .elements()
+      .map((link) => link.querySelector('.font-semibold')?.textContent)
+    expect(titles).toEqual([
+      'Compte',
+      'Sécurité',
+      'Confidentialité',
+      'Préférences',
+      'Zone dangereuse',
+    ])
+  })
+
+  it('ACC-05, Parametres-Telephone : « Préférences » et son résumé ouvrent la sous-page', async () => {
+    const { router, screen } = await renderAt('/parametres', 390, 844)
+
+    const list = screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    await expect
+      .element(list.getByText('Thème, langue, affichage, notifications', { exact: true }))
+      .toBeVisible()
+    await list.getByRole('link', { name: /Préférences/ }).click()
+
+    expect(router.state.location.search).toBe('?section=preferences')
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Préférences' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Notifications' }))
+      .toBeVisible()
+  })
+
   it('ACC-03 : sur la sous-page du téléphone, les cartes sont des titres de niveau 2 sous « Compte »', async () => {
     const { screen } = await renderAt('/parametres?section=compte', 390, 844)
 
@@ -709,6 +830,22 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
 
     await expect.poll(() => router.state.location.search).toBe('?section=compte')
     await expect.element(screen.getByLabelText('Nouveau courriel')).toHaveValue('neuve@exemple.ca')
+  })
+
+  it('ACC-05, ADR 0056 (décision 4), Parametres-Tablette : « Verrouillage automatique », dernière carte de Sécurité, verrouille', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 820, 1180)
+
+    const card = screen.getByRole('region', { name: 'Verrouillage automatique' })
+    await expect.element(card).toBeVisible()
+    const cards = [...document.querySelectorAll('main section[aria-labelledby]')].map(
+      (section) => section.querySelector('h3')?.textContent,
+    )
+    expect(cards.at(-1)).toBe('Verrouillage automatique')
+    await card.getByRole('button', { name: 'Verrouiller maintenant' }).click()
+
+    await expect
+      .element(screen.getByRole('status', { name: 'Verrou' }))
+      .toHaveTextContent('verrouillé')
   })
 
   it('KEY-10, KEY-35, KEY-52, ADR 0054 (décisions 4 et 5), Parametres-Tablette : la section Sécurité et la carte « Mes clés »', async () => {

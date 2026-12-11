@@ -18,7 +18,7 @@ export type { Page } from './page'
 export { isolate } from './isolate'
 export { equalBytes } from './equalBytes'
 export { useDebouncedValue } from './useDebouncedValue'
-export { COALESCE_MS, createActivityGate } from './activityGate'
+export { ACTIVITY_EVENTS, COALESCE_MS, createActivityGate } from './activityGate'
 export type { ActivityGate } from './activityGate'
 export { useRetryAfterLock } from './useRetryAfterLock'
 export { useTimedRelease } from './useTimedRelease'
@@ -31,7 +31,20 @@ export { useNow } from './useNow'
 export type { Clock } from './clock'
 export { withLock } from './withLock'
 export { downloadText } from './downloadText'
+export { requestNotificationPermission } from './desktopNotifications'
+export { playChime } from './chime'
+export { useReplaceSettings } from './useReplaceSettings'
+export type { SettingsFailure } from './useReplaceSettings'
+export { announceSettingsSaved, useSettingsSync } from './settingsSync'
 export { useHeldLock } from './useHeldLock'
 export { CODE_LENGTH, EMPTY_CODE, enterDigits, isCodeComplete } from './codeDigits'
 export { LARGE_SCREEN, useMediaQuery, WIDE_SCREEN } from './useMediaQuery'
 export { useMountedActivityGate } from './useMountedActivityGate'
+export { type Listened, WINDOW_EVENTS } from './windowEvents'
+export {
+  expectReauthReturn,
+  forgetReauthReturn,
+  isReauthReturnPending,
+  isScreenLocked,
+  rememberScreenLock,
+} from './screen-lock/screenLock'

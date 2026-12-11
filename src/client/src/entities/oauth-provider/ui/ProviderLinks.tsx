@@ -21,7 +21,14 @@ export function OrSeparator() {
  * une navigation de premier niveau, sur la même origine, que Fetch Metadata attend (ADR 0032, point 3 ; ADR 0033).
  * Les fournisseurs viennent d'un ensemble fermé, jamais d'un texte du serveur.
  */
-export function ProviderLinks({ providers }: { readonly providers: readonly OAuthProviderId[] }) {
+export function ProviderLinks({
+  providers,
+  onFollow,
+}: {
+  readonly providers: readonly OAuthProviderId[]
+  /** Appelé au départ vers le fournisseur, avant la navigation. */
+  readonly onFollow?: () => void
+}) {
   const t = useMessages(oauthProviderMessages)
   const name = useOAuthProviderName()
   return (
@@ -30,6 +37,7 @@ export function ProviderLinks({ providers }: { readonly providers: readonly OAut
         <a
           key={provider}
           href={`/oauth2/authorization/${provider}`}
+          onClick={onFollow}
           className="flex h-11 items-center gap-3 rounded-[10px] bg-surface pr-3.5 pl-2.5 font-sans text-[14.5px] font-semibold text-ink no-underline inset-ring inset-ring-line-strong"
         >
           <span aria-hidden="true" className="grid size-6 place-items-center">

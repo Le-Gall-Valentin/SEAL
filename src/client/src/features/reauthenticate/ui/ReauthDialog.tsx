@@ -22,6 +22,10 @@ interface ReauthDialogProps {
   /** Mot de passe accepté : l'écran ferme le dialogue et relance l'action. */
   readonly onReauthenticated: () => void
   readonly onCancel: () => void
+  /** `unlock` : la confirmation lève le verrou de l'écran (ADR 0056, décision 17), d'où d'autres textes. */
+  readonly purpose?: 'action' | 'unlock'
+  /** Départ vers un fournisseur, avant la navigation. */
+  readonly onProviderFollow?: () => void
 }
 
 /**
@@ -31,12 +35,19 @@ interface ReauthDialogProps {
  * Tant que les méthodes du compte ne sont pas lues, rien n'est proposé. Un compte au TOTP actif peut confirmer par le
  * code de son application (ADR 0055, décision 14).
  */
-export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialogProps) {
+export function ReauthDialog({
+  open,
+  onReauthenticated,
+  onCancel,
+  purpose = 'action',
+  onProviderFollow,
+}: ReauthDialogProps) {
   const t = useMessages(reauthMessages)
   const descriptionId = useId()
   const methods = useReauthMethods(open)
   const reauth = useReauthentication(onReauthenticated)
   const { passwordSet, providers, totp } = methods
+  const unlocking = purpose === 'unlock'
   // AUTH-55, ADR 0055 (décision 14) : sans mot de passe, le code de l'application est la seule saisie possible.
   const byCode = totp && (reauth.mode === 'totp' || !passwordSet)
   // WCAG 2.4.3 : à chaque bascule entre mot de passe et code, le focus va au champ affiché (l'ouverture, elle, le
@@ -59,7 +70,7 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
       onClose={cancel}
       closable={!reauth.pending}
       title={t('title')}
-      subtitle={t('subtitle')}
+      subtitle={unlocking ? t('lockSubtitle') : t('subtitle')}
       describedBy={methods.loaded ? descriptionId : undefined}
     >
       <form
@@ -74,7 +85,11 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
           {methods.failed && <FailureAlert failure={{ kind: 'unexpected' }} />}
           {methods.loaded && (
             <p id={descriptionId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
-              {byCode ? t('totpIntro') : passwordSet ? t('passwordIntro') : t('providerIntro')}
+              {byCode
+                ? t(unlocking ? 'lockTotpIntro' : 'totpIntro')
+                : passwordSet
+                  ? t(unlocking ? 'lockPasswordIntro' : 'passwordIntro')
+                  : t(unlocking ? 'lockProviderIntro' : 'providerIntro')}
             </p>
           )}
           {reauth.failure !== null &&
@@ -112,7 +127,9 @@ export function ReauthDialog({ open, onReauthenticated, onCancel }: ReauthDialog
             </button>
           )}
           {(passwordSet || byCode) && providers.length > 0 && <OrSeparator />}
-          {providers.length > 0 && <ProviderLinks providers={providers} />}
+          {providers.length > 0 && (
+            <ProviderLinks providers={providers} onFollow={onProviderFollow} />
+          )}
         </DialogBody>
         <DialogFooter
           onCancel={cancel}

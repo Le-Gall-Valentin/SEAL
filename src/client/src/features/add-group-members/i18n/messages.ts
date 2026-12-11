@@ -7,4 +7,9 @@ export const addMembersMessages = defineMessages({
     members: 'Membres',
     submit: 'Ajouter ({count})',
   },
+  en: {
+    title: 'Add members',
+    members: 'Members',
+    submit: 'Add ({count})',
+  },
 })

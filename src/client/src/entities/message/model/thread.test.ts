@@ -163,3 +163,35 @@ describe('entities/message : date de la carte du sceau (maquette Signes, NR-03)'
     expect(sealDateLabel(new Date(2027, 4, 31, 0, 0, 0).getTime())).toBe('31 mai 2027 · 00:00:00')
   })
 })
+
+describe('entities/message : langue et format de l’heure (ACC-05, ADR 0056)', () => {
+  const EN_24 = { language: 'en', timeFormat: 'h24' } as const
+  const FR_12 = { language: 'fr', timeFormat: 'h12' } as const
+  const EN_12 = { language: 'en', timeFormat: 'h12' } as const
+
+  it('ACC-05 : 24 h en anglais « 13:02 », 12 h « 2:32 PM » dans les deux langues', () => {
+    expect(clockLabel(at(30, 13, 2), EN_24)).toBe('13:02')
+    // Même forme que la date du sceau, « 09:25:41 » : deux chiffres pour l'heure (ACC-05).
+    expect(clockLabel(at(30, 9, 25), EN_24)).toBe('09:25')
+    expect(clockLabel(at(30, 14, 32), FR_12)).toBe('2:32 PM')
+    expect(clockLabel(at(30, 0, 5), EN_12)).toBe('12:05 AM')
+    expect(clockLabel(at(30, 12, 0), EN_12)).toBe('12:00 PM')
+  })
+
+  it('ACC-05 : séparateurs de jour et heures de la liste en anglais', () => {
+    expect(dayLabel(at(30, 0, 1), NOW, EN_24)).toBe('Today')
+    expect(dayLabel(at(29, 23, 59), NOW, EN_24)).toBe('Yesterday')
+    expect(dayLabel(at(23, 13, 2), NOW, EN_24)).toBe('Monday, November 23')
+    expect(listTime(at(29, 9, 0), NOW, EN_24)).toBe('Yesterday')
+    expect(listTime(at(30, 9, 25), NOW, EN_12)).toBe('9:25 AM')
+  })
+
+  it('ACC-05 : date du sceau en anglais et en 12 h', () => {
+    expect(sealDateLabel(new Date(2026, 10, 5, 13, 2, 41).getTime(), EN_24)).toBe(
+      'Nov 5, 2026 · 13:02:41',
+    )
+    expect(sealDateLabel(new Date(2026, 10, 5, 13, 2, 41).getTime(), FR_12)).toBe(
+      '5 nov. 2026 · 1:02:41 PM',
+    )
+  })
+})

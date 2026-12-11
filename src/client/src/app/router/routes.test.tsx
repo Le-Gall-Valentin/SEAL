@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { KeyStoreProvider } from '@/entities/keyring'
+import { DEFAULT_PREFERENCES, DEFAULT_PRIVACY } from '@/entities/preferences'
 import type { Account } from '@/entities/session'
 import { ApiProviders, type Apis, createQueryClient } from '../providers'
 import { freshKeyStore, servingAuthority } from '../testing/authority'
@@ -105,6 +106,15 @@ function fakeApis(account: Account | null): Apis {
     leaveGroup: { leave: never },
     sendMessage: { transmit: () => Promise.reject(new Error('non attendu')) },
     sendReceipts: { send: () => Promise.resolve() },
+    preferences: {
+      preferences: () => Promise.resolve(DEFAULT_PREFERENCES),
+      save: (preferences) => Promise.resolve(preferences),
+    },
+    privacy: {
+      privacy: () => Promise.resolve(DEFAULT_PRIVACY),
+      save: (privacy) => Promise.resolve(privacy),
+    },
+    blocks: { block: never, unblock: never, blocked: () => Promise.resolve([]) },
     messages: {
       history: () => Promise.resolve({ items: [], next: null }),
       certificate: () => Promise.resolve(undefined),

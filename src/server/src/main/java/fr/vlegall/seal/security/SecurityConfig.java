@@ -230,6 +230,18 @@ class SecurityConfig {
                         // vérifié par le handler (SEC-03).
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/account")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-05, ACC-06, ADR 0056 : préférences et confidentialité, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/preferences", "/api/v1/account/privacy")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/account/preferences", "/api/v1/account/privacy")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // FRD-12, ADR 0056 : blocages du compte, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/blocks")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/account/blocks")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/account/blocks/*")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)

@@ -5,4 +5,7 @@ export const conversationsPageMessages = defineMessages({
   fr: {
     back: 'Retour',
   },
+  en: {
+    back: 'Back',
+  },
 })

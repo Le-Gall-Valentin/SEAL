@@ -5,12 +5,12 @@ export type Language = 'fr' | 'en'
 export type Texts = Readonly<Record<string, string>>
 
 /**
- * Textes d'une tranche (ADR 0017) : le français est obligatoire, l'anglais facultatif tant qu'ACC-05 n'est pas livré ;
- * un texte anglais absent ou vide retombe sur le français.
+ * Textes d'une tranche (ADR 0017) : français et anglais obligatoires, avec les mêmes clés (ACC-05, ADR 0056, décision
+ * 2). Un texte anglais vide retombe sur le français.
  */
 export interface Messages<Fr extends Texts> {
   readonly fr: Fr
-  readonly en?: { readonly [Key in keyof Fr]?: string }
+  readonly en: { readonly [Key in keyof Fr]: string }
 }
 
 /** Paramètres d'un texte, interpolés à la place de {nom}. */

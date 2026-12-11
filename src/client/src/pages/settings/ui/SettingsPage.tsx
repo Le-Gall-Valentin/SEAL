@@ -9,6 +9,10 @@ import { EmailCard } from '@/features/change-email'
 import { DeleteAccountCard } from '@/features/delete-account'
 import { PasswordCard } from '@/features/change-password'
 import { EraseKeysButton, LogoutButton } from '@/features/logout'
+import { BlockedUsersCard } from '@/features/block-user'
+import { useLock } from '@/features/lock-screen'
+import { AutoLockCard, PreferencesCards } from '@/features/update-preferences'
+import { PrivacyCards } from '@/features/update-privacy'
 import {
   ReauthDialog,
   type ReauthReturnError,
@@ -19,6 +23,8 @@ import {
   ROUTES,
   SETTINGS_ACCOUNT,
   SETTINGS_DANGER,
+  SETTINGS_PREFERENCES,
+  SETTINGS_PRIVACY,
   SETTINGS_SECTION_PARAM,
   SETTINGS_SECURITY,
   type SettingsSection,
@@ -28,7 +34,15 @@ import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
-import { AccountIcon, ChevronLeft, ChevronRight, DangerIcon, ShieldIcon } from './icons'
+import {
+  AccountIcon,
+  ChevronLeft,
+  ChevronRight,
+  DangerIcon,
+  EyeOffIcon,
+  ShieldIcon,
+  SlidersIcon,
+} from './icons'
 import { KeysCard } from './KeysCard'
 import { LinkedAccountsCard } from './LinkedAccountsCard'
 import { SessionsCard } from './SessionsCard'
@@ -45,6 +59,7 @@ import { TotpCard } from './TotpCard'
 export function SettingsPage() {
   const account = useCurrentAccount().data
   const wide = useMediaQuery(WIDE_SCREEN)
+  const { lock } = useLock()
   const [params, setParams] = useSearchParams()
   const returnError = useOAuthReturnError()
   const subpage = settingsSectionOf(params) !== null
@@ -96,16 +111,26 @@ export function SettingsPage() {
             <SectionTitle level={wide ? 2 : 1} section={section} />
             {returnError !== null && <ReauthReturnAlert error={returnError} />}
             {section === 'securite' && (
-              // Parametres-Tablette : sessions, double authentification, puis « Mes clés » (ADR 0054, ADR 0055).
+              // Parametres-Tablette : sessions, double authentification, « Mes clés » (ADR 0054, ADR 0055), puis le
+              // verrouillage automatique (ACC-05, ADR 0056).
               <div className="flex flex-col gap-4 lg:gap-5">
                 <SessionsCard headingLevel={wide ? 3 : 2} />
                 <TotpCard account={account} headingLevel={wide ? 3 : 2} />
                 <KeysCard account={account} headingLevel={wide ? 3 : 2} />
+                <AutoLockCard headingLevel={wide ? 3 : 2} onLockNow={lock} />
               </div>
             )}
             {section === 'compte' && (
               <AccountContent account={account} headingLevel={wide ? 3 : 2} />
             )}
+            {section === 'confidentialite' && (
+              // ACC-06, FRD-12, ADR 0056 (point 5) : réglages, puis les comptes bloqués.
+              <div className="flex flex-col gap-4 lg:gap-5">
+                <PrivacyCards headingLevel={wide ? 3 : 2} />
+                <BlockedUsersCard headingLevel={wide ? 3 : 2} />
+              </div>
+            )}
+            {section === 'preferences' && <PreferencesCards headingLevel={wide ? 3 : 2} />}
             {section === 'zone-dangereuse' && (
               <DangerContent account={account} headingLevel={wide ? 3 : 2} />
             )}
@@ -238,6 +263,8 @@ function AccountContent({
 const SECTION_TITLE = {
   compte: 'account',
   securite: 'security',
+  confidentialite: 'privacy',
+  preferences: 'preferences',
   'zone-dangereuse': 'danger',
 } as const
 
@@ -291,6 +318,22 @@ function SectionsNav({ section }: { readonly section: SettingsSection }) {
         >
           <ShieldIcon size={20} />
           {t('security')}
+        </Link>
+        <Link
+          to={SETTINGS_PRIVACY}
+          aria-current={section === 'confidentialite' ? 'page' : undefined}
+          className={`${NAV_LINK} ${section === 'confidentialite' ? NAV_CURRENT : NAV_OTHER}`}
+        >
+          <EyeOffIcon size={20} />
+          {t('privacy')}
+        </Link>
+        <Link
+          to={SETTINGS_PREFERENCES}
+          aria-current={section === 'preferences' ? 'page' : undefined}
+          className={`${NAV_LINK} ${section === 'preferences' ? NAV_CURRENT : NAV_OTHER}`}
+        >
+          <SlidersIcon size={20} />
+          {t('preferences')}
         </Link>
         {/* ACC-07 : Parametres-Ordinateur, en --danger. */}
         <Link
@@ -357,12 +400,28 @@ function PhoneList({
               summary={t('accountSummary')}
             />
           </li>
-          <li>
+          <li className="border-b border-line">
             <PhoneSection
               to={SETTINGS_SECURITY}
               icon={<ShieldIcon size={19} />}
               title={t('security')}
               summary={t('securitySummary')}
+            />
+          </li>
+          <li className="border-b border-line">
+            <PhoneSection
+              to={SETTINGS_PRIVACY}
+              icon={<EyeOffIcon size={19} />}
+              title={t('privacy')}
+              summary={t('privacySummary')}
+            />
+          </li>
+          <li>
+            <PhoneSection
+              to={SETTINGS_PREFERENCES}
+              icon={<SlidersIcon size={19} />}
+              title={t('preferences')}
+              summary={t('preferencesSummary')}
             />
           </li>
         </ul>

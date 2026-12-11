@@ -15,4 +15,16 @@ export const totpLoginMessages = defineMessages({
     recoveryHintEnd: 'et ne servent qu’une fois chacun.',
     invalidCode: 'Code incorrect.',
   },
+  en: {
+    code: 'Authentication code',
+    codeBox: 'Authentication code — {index}/6',
+    submit: 'Verify',
+    useRecovery: 'Use a recovery code',
+    useApp: 'Use the authenticator app',
+    recoveryCode: 'Recovery code',
+    recoveryFormat: 'XXXX-XXXX-XXXX-XXXX',
+    recoveryHintStart: 'Recovery codes look like',
+    recoveryHintEnd: 'and each works only once.',
+    invalidCode: 'Incorrect code.',
+  },
 })

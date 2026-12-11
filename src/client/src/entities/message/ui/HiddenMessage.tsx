@@ -1,4 +1,4 @@
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { LockIcon, Sceau } from '@/shared/ui'
 import { messageMessages } from '../i18n'
@@ -28,6 +28,7 @@ export function RefusedMessage({
   readonly at: number
 }) {
   const t = useMessages(messageMessages)
+  const style = useDateStyle()
   const roomy = variant === 'small'
   const title = status === 'signature_invalid' ? t('signatureInvalidTitle') : t('integrityTitle')
   return (
@@ -56,7 +57,7 @@ export function RefusedMessage({
         )}
       </span>
       <span className="self-end text-[11.5px] text-ink-3">
-        {t('hiddenAt', { time: clockLabel(at) })}
+        {t('hiddenAt', { time: clockLabel(at, style) })}
       </span>
     </div>
   )
@@ -65,11 +66,12 @@ export function RefusedMessage({
 /** CDC 7.7, maquette Etats-Securite : aucune clé utilisable ici, gris, sans sceau. */
 export function UnreadableMessage({ at }: { readonly at: number }) {
   const t = useMessages(messageMessages)
+  const style = useDateStyle()
   return (
     <div className="box-border flex max-w-full items-center gap-2 self-start rounded-[4px_14px_14px_14px] bg-sunken px-3 py-2.25 text-[13.5px] text-ink-3 italic inset-ring inset-ring-line">
       <LockIcon size={14} />
       <span>{t('undecryptable')}</span>
-      <span className="text-[11.5px] not-italic">{clockLabel(at)}</span>
+      <span className="text-[11.5px] not-italic">{clockLabel(at, style)}</span>
     </div>
   )
 }

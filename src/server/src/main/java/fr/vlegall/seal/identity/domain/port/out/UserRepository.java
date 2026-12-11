@@ -87,6 +87,13 @@ public interface UserRepository {
      */
     Optional<Username> lockForErasure(UserId id);
 
+    /**
+     * ACC-07 : verrou partagé ({@code FOR SHARE}) sur un compte actif, jusqu'à la fin de la transaction : il attend une
+     * suppression en cours ({@link #lockForErasure}), qui attend à son tour la fin de la transaction qui le tient. Faux
+     * si le compte n'est pas, ou plus, actif.
+     */
+    boolean lockActive(UserId id);
+
     /** ACC-07, ADR 0055 (décision 9) : statut {@code DELETED}, adresse libérée, date de suppression. */
     void markDeleted(UserId id, Instant deletedAt);
 }

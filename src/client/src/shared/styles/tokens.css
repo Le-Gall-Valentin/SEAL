@@ -60,61 +60,65 @@
   /* Anneau de focus des boutons et ombre des dialogues (Dialogue-Cle-Recuperation). */
   --focus-ring: #66741c;
   --shadow-3: 0 24px 64px -16px rgba(27, 31, 20, 0.32), 0 4px 12px rgba(27, 31, 20, 0.08);
+  /* Parametres-Telephone-Preferences : option choisie d'un sélecteur segmenté. */
+  --shadow-raised: 0 1px 2px rgba(27, 31, 20, 0.08);
   /* ADR 0024 : « Schibsted Grotesk Variable » est le nom de la police variable servie par SEAL. */
   --sans: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 
-/* ADR 0024, point 4 : le système choisit le thème, jusqu'aux préférences d'ACC-05. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0e120b;
-    --surface: #151a10;
-    --qr-bg: #ffffff;
-    --qr-fg: #1b1f14;
-    --raised: #1b2115;
-    --overlay: rgba(0, 0, 0, 0.55);
-    --sunken: #11150d;
-    --line: #262d1d;
-    --line-strong: #364029;
-    --ink: #e9eddf;
-    --ink-2: #bac1a9;
-    --ink-3: #99a187;
-    --on-accent: #10140a;
-    --accent: #b4c65a;
-    --accent-hover: #c4d46e;
-    --accent-soft: #1e2611;
-    --accent-soft-2: #26301a;
-    --av-moss: #232c16;
-    --av-ice: #1d2a28;
-    --av-birch: #2a261d;
-    --av-heather: #25232b;
-    --av-clay: #2b221e;
-    --av-lichen: #1f271d;
-    --switch-off: #364029;
-    --thumb-off: #99a187;
-    --accent-text: #c2d26a;
-    --accent-line: rgba(180, 198, 90, 0.3);
-    --olive-line: #26301a;
-    --danger: #f2867a;
-    --on-danger: #1a0b09;
-    --danger-soft: #2b1512;
-    --danger-line: #5c2a23;
-    --warning: #e7b95e;
-    --warning-soft: #2a2210;
-    --warning-line: #59461a;
-    --bubble-in: #1a2014;
-    --bubble-in-fold: #2a3221;
-    --bubble-out: #263117;
-    --bubble-out-fold: #3a4823;
-    --bubble-edge: rgba(0, 0, 0, 0);
-    --fp-bg: #1e2611;
-    --fp-a: #b4c65a;
-    --fp-b: #6f7f34;
-    --fp-c: #36421f;
-    --focus-glow: rgba(180, 198, 90, 0.28);
-    --focus-ring: #c4d46e;
-    --shadow-3: 0 24px 64px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(233, 237, 223, 0.06);
-  }
+/*
+ * ACC-05, ADR 0056 : thème sombre, posé par l'application sur <html> (data-theme). « Système » suit
+ * prefers-color-scheme par matchMedia ; ADR 0024, point 4, avant les préférences.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e120b;
+  --surface: #151a10;
+  --qr-bg: #ffffff;
+  --qr-fg: #1b1f14;
+  --raised: #1b2115;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --sunken: #11150d;
+  --line: #262d1d;
+  --line-strong: #364029;
+  --ink: #e9eddf;
+  --ink-2: #bac1a9;
+  --ink-3: #99a187;
+  --on-accent: #10140a;
+  --accent: #b4c65a;
+  --accent-hover: #c4d46e;
+  --accent-soft: #1e2611;
+  --accent-soft-2: #26301a;
+  --av-moss: #232c16;
+  --av-ice: #1d2a28;
+  --av-birch: #2a261d;
+  --av-heather: #25232b;
+  --av-clay: #2b221e;
+  --av-lichen: #1f271d;
+  --switch-off: #364029;
+  --thumb-off: #99a187;
+  --accent-text: #c2d26a;
+  --accent-line: rgba(180, 198, 90, 0.3);
+  --olive-line: #26301a;
+  --danger: #f2867a;
+  --on-danger: #1a0b09;
+  --danger-soft: #2b1512;
+  --danger-line: #5c2a23;
+  --warning: #e7b95e;
+  --warning-soft: #2a2210;
+  --warning-line: #59461a;
+  --bubble-in: #1a2014;
+  --bubble-in-fold: #2a3221;
+  --bubble-out: #263117;
+  --bubble-out-fold: #3a4823;
+  --bubble-edge: rgba(0, 0, 0, 0);
+  --fp-bg: #1e2611;
+  --fp-a: #b4c65a;
+  --fp-b: #6f7f34;
+  --fp-c: #36421f;
+  --focus-glow: rgba(180, 198, 90, 0.28);
+  --focus-ring: #c4d46e;
+  --shadow-3: 0 24px 64px -16px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(233, 237, 223, 0.06);
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.5);
 }

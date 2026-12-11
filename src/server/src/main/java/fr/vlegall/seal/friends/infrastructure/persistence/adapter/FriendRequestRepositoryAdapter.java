@@ -117,13 +117,14 @@ public class FriendRequestRepositoryAdapter implements FriendRequestRepository {
                 .list();
     }
 
-    private static FriendRequest toRequest(ResultSet row, int number) throws SQLException {
-        return new FriendRequest(
-                row.getObject("id", UUID.class),
-                new UserId(row.getObject("sender_id", UUID.class)),
-                new UserId(row.getObject("receiver_id", UUID.class)),
-                RequestStatus.valueOf(row.getString("status")),
-                row.getTimestamp("created_at").toInstant());
+    @Override
+    public void forgetPendingBetween(UserPair pair) {
+        jdbc.sql(
+                        "DELETE FROM friend_requests WHERE status = 'PENDING'"
+                                + " AND ((sender_id = :low AND receiver_id = :high) OR (sender_id = :high AND receiver_id = :low))")
+                .param("low", pair.low().value())
+                .param("high", pair.high().value())
+                .update();
     }
 
     @Override
@@ -131,5 +132,14 @@ public class FriendRequestRepositoryAdapter implements FriendRequestRepository {
         jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :user OR receiver_id = :user")
                 .param("user", user.value())
                 .update();
+    }
+
+    private static FriendRequest toRequest(ResultSet row, int number) throws SQLException {
+        return new FriendRequest(
+                row.getObject("id", UUID.class),
+                new UserId(row.getObject("sender_id", UUID.class)),
+                new UserId(row.getObject("receiver_id", UUID.class)),
+                RequestStatus.valueOf(row.getString("status")),
+                row.getTimestamp("created_at").toInstant());
     }
 }

@@ -16,4 +16,16 @@ export const formMessages = defineMessages({
     minutes: '{count} minutes',
     period: '.',
   },
+  en: {
+    showPassword: 'Show password',
+    close: 'Close',
+    cancel: 'Cancel',
+    network: 'Unable to connect. Check your network and try again.',
+    unexpected: 'An unexpected error occurred. Try again.',
+    rateLimitedTitle: 'Too many attempts',
+    retryIn: 'Try again in',
+    oneMinute: '1 minute',
+    minutes: '{count} minutes',
+    period: '.',
+  },
 })

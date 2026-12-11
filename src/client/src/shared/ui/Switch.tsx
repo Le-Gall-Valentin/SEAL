@@ -2,6 +2,8 @@ import { useId } from 'react'
 
 interface SwitchProps {
   readonly label: string
+  /** Explication sous le libellé (Parametres-Telephone-Preferences, « Notifications du bureau »). */
+  readonly description?: string
   readonly checked: boolean
   readonly onChange: (checked: boolean) => void
   readonly disabled?: boolean
@@ -11,20 +13,33 @@ interface SwitchProps {
  * Interrupteur de la maquette (Parametres-Telephone-Preferences) : bouton role="switch", 44 × 26 px dans une cible de
  * 52 × 44 px, libellé à gauche.
  */
-export function Switch({ label, checked, onChange, disabled = false }: SwitchProps) {
+export function Switch({ label, description, checked, onChange, disabled = false }: SwitchProps) {
   const labelId = useId()
+  const descriptionId = useId()
   return (
-    <div className="flex items-center gap-3">
-      <span id={labelId} className="min-w-0 flex-1 text-[15px] font-semibold">
-        {label}
-      </span>
+    <div className={`flex gap-3 ${description === undefined ? 'items-center' : 'items-start'}`}>
+      {description === undefined ? (
+        <span id={labelId} className="min-w-0 flex-1 text-[15px] font-semibold">
+          {label}
+        </span>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span id={labelId} className="text-[15px] font-semibold">
+            {label}
+          </span>
+          <span id={descriptionId} className="text-[13px] leading-[1.4] text-ink-3">
+            {description}
+          </span>
+        </div>
+      )}
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         aria-labelledby={labelId}
+        aria-describedby={description === undefined ? undefined : descriptionId}
         disabled={disabled}
-        className="grid h-11 w-13 flex-none place-items-center bg-transparent p-0 disabled:opacity-55"
+        className={`grid h-11 w-13 flex-none place-items-center bg-transparent p-0 disabled:opacity-55 ${description === undefined ? '' : '-mt-2.25'}`}
         onClick={() => {
           onChange(!checked)
         }}

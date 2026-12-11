@@ -1,6 +1,13 @@
-import { hashKey, MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import {
+  focusManager,
+  hashKey,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+} from '@tanstack/react-query'
 import { endSession, refreshSession, SESSION_QUERY_KEY } from '@/entities/session'
 import { isMfaRequired, isUnauthenticated } from '@/shared/lib'
+import { listenToFocus } from './focusListener'
 
 /**
  * État serveur du client (CDC, section 4), créé une fois par la racine de composition.
@@ -15,8 +22,10 @@ import { isMfaRequired, isUnauthenticated } from '@/shared/lib'
  *   la suit plus, au lieu des 5 minutes par défaut.
  * - AUTH-52, ADR 0043 (point 4) : le retour du réseau ne relit rien de lui-même ; une page laissée ouverte expire. Le
  *   rattrapage passe par la reconnexion du temps réel, sous la garde d'activité.
+ * - ADR 0056 (décision 20) : le retour du focus sur la fenêtre relit, pas seulement le retour de l'onglet visible.
  */
 export function createQueryClient(): QueryClient {
+  focusManager.setEventListener(listenToFocus)
   // fromSession : le refus vient de /me lui-même ; le relire encore bouclerait.
   const onError = (error: unknown, fromSession = false) => {
     if (isUnauthenticated(error)) {

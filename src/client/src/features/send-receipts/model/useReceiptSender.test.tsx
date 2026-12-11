@@ -1,3 +1,4 @@
+import { CurrentPrivacyProvider, DEFAULT_PRIVACY, type Privacy } from '@/entities/preferences'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -38,7 +39,13 @@ function view(serverSeq: number, senderId = BOB): MessageView {
   }
 }
 
-function setup(options: { readonly keyring?: Keyring | undefined; readonly fail?: boolean } = {}) {
+function setup(
+  options: {
+    readonly keyring?: Keyring | undefined
+    readonly fail?: boolean
+    readonly privacy?: Privacy | null
+  } = {},
+) {
   const batches: (readonly OutgoingReceipt[])[] = []
   const clock = {
     at: START,
@@ -61,7 +68,14 @@ function setup(options: { readonly keyring?: Keyring | undefined; readonly fail?
     <QueryClientProvider client={client}>
       <ClockProvider clock={clock}>
         <KeyStoreProvider api={store}>
-          <SendReceiptsApiProvider api={api}>{children}</SendReceiptsApiProvider>
+          <SendReceiptsApiProvider api={api}>
+            {/* Sans précision, la confidentialité est lue et permet les READ (défauts du serveur). */}
+            <CurrentPrivacyProvider
+              value={'privacy' in options ? (options.privacy ?? null) : DEFAULT_PRIVACY}
+            >
+              {children}
+            </CurrentPrivacyProvider>
+          </SendReceiptsApiProvider>
         </KeyStoreProvider>
       </ClockProvider>
     </QueryClientProvider>
@@ -102,6 +116,30 @@ describe('features/send-receipts : le lecteur accuse ses messages (NR-04, ADR 00
     await rerender()
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(batches).toHaveLength(1)
+  })
+
+  it.each([
+    ['coupés', { ...DEFAULT_PRIVACY, readReceipts: false }],
+    ['pas encore lus', null],
+  ])('ACC-06, NR-04 : accusés de lecture %s, DELIVERED part, jamais READ', async (_, privacy) => {
+    const { batches, wrapper } = setup({ privacy })
+    const messages = [view(1), view(2)]
+
+    await renderHook(
+      () => {
+        useReceiptSender(CONV, messages, ME, 2)
+      },
+      { wrapper },
+    )
+
+    await expect
+      .poll(() => kinds(batches))
+      .toEqual([
+        [1, messages[0]?.messageId],
+        [1, messages[1]?.messageId],
+      ])
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(kinds(batches).filter(([kind]) => kind === 2)).toEqual([])
   })
 
   it('AUTH-52 : sans action depuis une minute, DELIVERED part mais READ attend la prochaine action', async () => {

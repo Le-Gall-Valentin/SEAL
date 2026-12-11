@@ -60,3 +60,4 @@ export {
 } from './model/groupOpSignerPort'
 export type { GroupStanding } from './model/groupOpsCache'
 export { useGroupCompromised, useGroupStanding } from './model/useGroupCompromised'
+export { useOpenPreview } from './model/useOpenPreview'

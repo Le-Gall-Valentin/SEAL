@@ -11,6 +11,8 @@ export {
   SETTINGS_DANGER,
   SETTINGS_SECTION_PARAM,
   SETTINGS_SECURITY,
+  SETTINGS_PREFERENCES,
+  SETTINGS_PRIVACY,
   settingsSectionOf,
 } from './routes'
 export type { FriendsTab, SettingsSection } from './routes'

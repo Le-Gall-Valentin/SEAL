@@ -6,8 +6,8 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.identity.domain.model.Account;
 import fr.vlegall.seal.identity.domain.model.InvitationPolicy;
 import fr.vlegall.seal.identity.domain.model.Username;
+import fr.vlegall.seal.identity.domain.port.out.PrivacyRepository;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
-import fr.vlegall.seal.identity.domain.port.out.UserSettingsRepository;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +24,7 @@ class UserDirectoryPersistenceIT {
     private UserRepository users;
 
     @Autowired
-    private UserSettingsRepository settings;
+    private PrivacyRepository settings;
 
     @Autowired
     private JdbcClient jdbc;
@@ -80,7 +80,7 @@ class UserDirectoryPersistenceIT {
                 .param(closed.value())
                 .update();
 
-        assertThat(settings.invitationPolicy(open)).isEqualTo(InvitationPolicy.EVERYONE);
-        assertThat(settings.invitationPolicy(closed)).isEqualTo(InvitationPolicy.NOBODY);
+        assertThat(settings.privacy(open).invitationPolicy()).isEqualTo(InvitationPolicy.EVERYONE);
+        assertThat(settings.privacy(closed).invitationPolicy()).isEqualTo(InvitationPolicy.NOBODY);
     }
 }

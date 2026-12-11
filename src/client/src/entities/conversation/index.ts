@@ -42,6 +42,7 @@ export {
   titleOf,
 } from './model/conversations'
 export {
+  cachedConversation,
   type IncomingMessage,
   invalidateConversations,
   markConversationsStale,

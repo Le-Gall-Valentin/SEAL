@@ -1,6 +1,7 @@
 package fr.vlegall.seal.friends.application.handler;
 
 import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.friends.domain.model.Block;
 import fr.vlegall.seal.friends.domain.model.Direction;
 import fr.vlegall.seal.friends.domain.model.Friend;
 import fr.vlegall.seal.friends.domain.model.FriendRequest;
@@ -48,6 +49,7 @@ final class InMemoryFriends {
     final Map<UUID, FriendRequest> requests = new LinkedHashMap<>();
     final Map<UserPair, Instant> friendships = new HashMap<>();
     final Set<UserPair> blocks = new HashSet<>();
+    final Map<UserId, Map<UserId, Instant>> blocksBy = new HashMap<>();
     final Map<UserId, Person> active = new HashMap<>();
     final Set<UserId> closedInvitations = new HashSet<>();
     final Map<UserId, InteractionStats> stats = new HashMap<>();
@@ -128,6 +130,14 @@ final class InMemoryFriends {
             }
 
             @Override
+            public void forgetPendingBetween(UserPair pair) {
+                calls.add("forgetPending");
+                requests.values()
+                        .removeIf(r ->
+                                r.status() == RequestStatus.PENDING && r.pair().equals(pair));
+            }
+
+            @Override
             public void forgetAllOf(UserId user) {
                 throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
@@ -195,6 +205,29 @@ final class InMemoryFriends {
             }
 
             @Override
+            public boolean block(UserId blocker, UserId blocked, Instant at) {
+                calls.add("block");
+                blocks.add(UserPair.of(blocker, blocked));
+                return blocksBy.computeIfAbsent(blocker, any -> new HashMap<>()).putIfAbsent(blocked, at) == null;
+            }
+
+            @Override
+            public void unblock(UserId blocker, UserId blocked) {
+                blocksBy.getOrDefault(blocker, new HashMap<>()).remove(blocked);
+                if (!blocksBy.getOrDefault(blocked, Map.of()).containsKey(blocker)) {
+                    blocks.remove(UserPair.of(blocker, blocked));
+                }
+            }
+
+            @Override
+            public List<Block> blockedBy(UserId blocker) {
+                return blocksBy.getOrDefault(blocker, Map.of()).entrySet().stream()
+                        .map(entry -> new Block(entry.getKey(), entry.getValue()))
+                        .sorted(Comparator.comparing(Block::blockedAt).reversed())
+                        .toList();
+            }
+
+            @Override
             public void forgetAllOf(UserId user) {
                 throw new UnsupportedOperationException("ACC-07 : testé en intégration");
             }
@@ -217,6 +250,11 @@ final class InMemoryFriends {
                         .map(active::get)
                         .filter(Objects::nonNull)
                         .toList();
+            }
+
+            @Override
+            public boolean lockActive(UserId user) {
+                return active.containsKey(user);
             }
 
             @Override
@@ -259,6 +297,11 @@ final class InMemoryFriends {
             @Override
             public void requestDeclined(UserId receiver, UserId sender) {
                 notified.add("declined:" + receiver.value() + ":" + sender.value());
+            }
+
+            @Override
+            public void relationChangedFor(UserId recipient, UserId other) {
+                notified.add("relationFor:" + recipient.value() + ":" + other.value());
             }
 
             @Override

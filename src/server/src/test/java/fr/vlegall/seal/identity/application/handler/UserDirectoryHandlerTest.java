@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class UserDirectoryHandlerTest {
 
     private final InMemoryIdentity identity = new InMemoryIdentity();
-    private final UserDirectoryHandler handler = new UserDirectoryHandler(identity.users(), identity.settings());
+    private final UserDirectoryHandler handler = new UserDirectoryHandler(identity.users(), identity.privacy());
 
     @Test
     @DisplayName("FRD-02 : un identifiant exact donne le profil du compte actif")

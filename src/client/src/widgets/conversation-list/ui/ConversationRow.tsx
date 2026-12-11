@@ -13,7 +13,7 @@ import {
   useGroupCompromised,
 } from '@/entities/message'
 import { conversationPath } from '@/shared/config'
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Sceau } from '@/shared/ui'
 import { conversationListMessages } from '../i18n'
@@ -42,6 +42,7 @@ export function ConversationRow({
   // GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis à son ouverture le dit à la place de l'aperçu.
   const compromised = useGroupCompromised(conversation.type === 'GROUP' ? conversation.id : null)
   const t = useMessages(conversationListMessages)
+  const style = useDateStyle()
   return (
     <li>
       <Link
@@ -63,7 +64,7 @@ export function ConversationRow({
               <span
                 className={`flex-none text-[12px] ${unread ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
               >
-                {listTime(at, now)}
+                {listTime(at, now, style)}
               </span>
             )}
           </span>

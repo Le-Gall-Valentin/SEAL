@@ -31,6 +31,17 @@ final class AccountLocks {
         return account;
     }
 
+    /** Lecture sans verrou : compte supprimé ou absent, 401 ; compte qui n'est pas actif, 403 (SEC-03). */
+    static Account requireActive(UserRepository users, UserId user) {
+        Account account = users.findById(user)
+                .filter(found -> found.status() != AccountStatus.DELETED)
+                .orElseThrow(() -> new SealException(ErrorCode.UNAUTHENTICATED));
+        if (account.status() != AccountStatus.ACTIVE) {
+            throw new SealException(ErrorCode.FORBIDDEN);
+        }
+        return account;
+    }
+
     /** SEC-03 : les gestes des paramètres (ACC-02, ACC-03) ne valent que pour un compte actif, en plus de l'URL. */
     static Account lockActive(UserRepository users, UserId user) {
         Account account = lock(users, user);

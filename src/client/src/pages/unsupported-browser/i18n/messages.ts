@@ -6,4 +6,8 @@ export const unsupportedBrowserPageMessages = defineMessages({
     title: 'Navigateur non pris en charge',
     text: 'SEAL chiffre vos messages dans votre navigateur, et celui-ci ne propose pas les algorithmes nécessaires (Ed25519 et X25519). Mettez-le à jour ou ouvrez SEAL dans un navigateur récent.',
   },
+  en: {
+    title: 'Browser not supported',
+    text: 'SEAL encrypts your messages in your browser, and this one does not offer the required algorithms (Ed25519 and X25519). Update it or open SEAL in a recent browser.',
+  },
 })

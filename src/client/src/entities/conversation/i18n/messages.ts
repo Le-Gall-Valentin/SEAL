@@ -12,4 +12,13 @@ export const conversationMessages = defineMessages({
     // ACC-07 : CDC (5.x, ACC-07) et Dialogue-Suppression.
     deletedAccount: 'Compte supprimé',
   },
+  en: {
+    groupName: 'Group name',
+    invalidGroupName: '1 to 64 characters, at least one of them visible.',
+    notFriends: 'You can only add your friends. Their list has just been updated.',
+    groupFull: 'The group already has 50 members.',
+    forbidden: 'You are no longer an administrator of this group.',
+    gone: 'This conversation is no longer available.',
+    deletedAccount: 'Deleted account',
+  },
 })

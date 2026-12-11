@@ -1,4 +1,5 @@
 import { hashKey, type QueryClient, useQuery } from '@tanstack/react-query'
+import { rememberScreenLock } from '@/shared/lib'
 import { useSessionApi } from './sessionApiPort'
 import type { Account } from '../api/ISessionApi'
 
@@ -23,6 +24,8 @@ export function useCurrentAccount() {
  * gardes de route mènent alors à la connexion.
  */
 export function endSession(client: QueryClient): void {
+  // ACC-05, ADR 0056 (décision 10) : la connexion suivante vaut ré-authentification ; le verrou de l'écran tombe.
+  rememberScreenLock(false)
   forgetAccountData(client)
   client.setQueryData(SESSION_QUERY_KEY, null)
 }

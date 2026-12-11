@@ -96,3 +96,45 @@ export function DangerIcon({ size }: { readonly size: 19 | 20 }) {
     </svg>
   )
 }
+
+/** Curseurs de la section Préférences (Parametres-Tablette, Parametres-Telephone). */
+export function SlidersIcon({ size }: { readonly size: 19 | 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      <path d="M4 7h9.5M18.5 7H20M4 17h1.5M10.5 17H20" />
+      <circle cx="16" cy="7" r="2.3" />
+      <circle cx="8" cy="17" r="2.3" />
+    </svg>
+  )
+}
+
+/** Œil barré de la section Confidentialité (Parametres-Tablette, Parametres-Telephone). */
+export function EyeOffIcon({ size }: { readonly size: 19 | 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      <path d="M3.5 3.5l17 17M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.1 3.8M6.6 6.7C4 8.4 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </svg>
+  )
+}

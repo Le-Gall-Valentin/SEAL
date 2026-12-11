@@ -8,4 +8,9 @@ export const linkIdentityMessages = defineMessages({
     lastMethod:
       'Définissez d’abord un mot de passe : ce fournisseur est votre seule méthode de connexion.',
   },
+  en: {
+    link: 'Link',
+    unlink: 'Unlink',
+    lastMethod: 'Set a password first: this provider is your only sign-in method.',
+  },
 })

@@ -32,6 +32,11 @@ public class DirectoryAdapter implements DirectoryPort {
     }
 
     @Override
+    public boolean lockActive(UserId user) {
+        return directory.lockActive(user);
+    }
+
+    @Override
     public boolean acceptsInvitations(UserId user) {
         return directory.acceptsInvitations(user);
     }

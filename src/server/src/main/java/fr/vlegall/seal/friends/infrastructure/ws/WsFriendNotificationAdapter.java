@@ -32,6 +32,11 @@ public class WsFriendNotificationAdapter implements FriendNotificationPort {
     }
 
     @Override
+    public void relationChangedFor(UserId recipient, UserId other) {
+        update(recipient, other);
+    }
+
+    @Override
     public void relationChanged(UserId one, UserId other) {
         update(one, other);
         update(other, one);

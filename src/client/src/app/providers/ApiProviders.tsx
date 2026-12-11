@@ -18,6 +18,12 @@ import { GroupOpSigning, type IMessagesApi, MessagesApiProvider } from '@/entiti
 import { type IOAuthProvidersApi, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { type IPasswordBlocklist, PasswordBlocklistProvider } from '@/entities/password'
 import {
+  type IPreferencesApi,
+  type IPrivacyApi,
+  PreferencesApiProvider,
+  PrivacyApiProvider,
+} from '@/entities/preferences'
+import {
   type IRealtimeApi,
   type ISessionApi,
   RealtimeApiProvider,
@@ -44,6 +50,7 @@ import {
 import { type IPasswordResetApi, PasswordResetApiProvider } from '@/features/password-reset'
 import { type IReauthApi, ReauthApiProvider } from '@/features/reauthenticate'
 import { type IRegisterApi, RegisterApiProvider } from '@/features/register'
+import { BlocksApiProvider, type IBlocksApi } from '@/features/block-user'
 import { type IRemoveFriendApi, RemoveFriendApiProvider } from '@/features/remove-friend'
 import {
   type ISendFriendRequestApi,
@@ -99,6 +106,9 @@ export interface Apis {
   readonly messages: IMessagesApi
   readonly sendMessage: ISendMessageApi
   readonly sendReceipts: ISendReceiptsApi
+  readonly preferences: IPreferencesApi
+  readonly privacy: IPrivacyApi
+  readonly blocks: IBlocksApi
 }
 
 interface ApiProvidersProps {
@@ -112,6 +122,8 @@ type Layer = (children: ReactNode) => ReactNode
 export function ApiProviders({ apis, children }: ApiProvidersProps) {
   const layers: readonly Layer[] = [
     (inner) => <SessionApiProvider api={apis.session}>{inner}</SessionApiProvider>,
+    (inner) => <PreferencesApiProvider api={apis.preferences}>{inner}</PreferencesApiProvider>,
+    (inner) => <PrivacyApiProvider api={apis.privacy}>{inner}</PrivacyApiProvider>,
     (inner) => <RealtimeApiProvider api={apis.realtime}>{inner}</RealtimeApiProvider>,
     (inner) => <MessagesApiProvider api={apis.messages}>{inner}</MessagesApiProvider>,
     (inner) => <SendMessageApiProvider api={apis.sendMessage}>{inner}</SendMessageApiProvider>,
@@ -179,6 +191,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
       </AnswerFriendRequestApiProvider>
     ),
     (inner) => <RemoveFriendApiProvider api={apis.removeFriend}>{inner}</RemoveFriendApiProvider>,
+    (inner) => <BlocksApiProvider api={apis.blocks}>{inner}</BlocksApiProvider>,
   ]
   // GRP-10, ADR 0051 : le signataire des actions de groupe, sous le port des messages et le trousseau (CryptoGate).
   return layers.reduceRight<ReactNode>(

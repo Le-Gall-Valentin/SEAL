@@ -90,6 +90,13 @@ function withMessage(
   }
 }
 
+/** ACC-05 : une conversation de la liste lue, sans requête ; `undefined` si la liste n'est pas lue ou ne l'a pas. */
+export function cachedConversation(client: QueryClient, id: string): Conversation | undefined {
+  return client
+    .getQueryData<Conversation[]>(CONVERSATIONS_KEY)
+    ?.find((conversation) => conversation.id === id)
+}
+
 /**
  * CNV-04, MSG-27, AUTH-52 : `msg.new` devient le dernier message de sa conversation, compte un non-lu s'il vient d'un
  * autre et remonte la conversation, sans requête. Rend `false` si la conversation n'est pas dans la liste lue : elle est

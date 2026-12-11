@@ -1,7 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import type { Conversation } from '../api/IConversationsApi'
-import { CONVERSATIONS_KEY, conversationKey, recordIncomingMessage } from './useConversations'
+import {
+  cachedConversation,
+  CONVERSATIONS_KEY,
+  conversationKey,
+  recordIncomingMessage,
+} from './useConversations'
 
 const id = (n: number) => `0193a1b2-0000-7000-8000-${String(n).padStart(12, '0')}`
 
@@ -77,5 +82,17 @@ describe('entities/conversation : message reçu en temps réel (CNV-04, MSG-27, 
 
     expect(recordIncomingMessage(client, message(1, 5), true)).toBe(false)
     expect(recordIncomingMessage(new QueryClient(), message(1, 5), true)).toBe(false)
+  })
+})
+
+describe('entities/conversation : conversation de la liste en cache (ACC-05)', () => {
+  it('ACC-05 : la conversation de la liste lue, sans requête ; inconnue ou liste non lue, rien', () => {
+    const client = new QueryClient()
+    expect(cachedConversation(client, id(1))).toBeUndefined()
+
+    client.setQueryData(CONVERSATIONS_KEY, [conversation(2), conversation(1)])
+
+    expect(cachedConversation(client, id(1))?.name).toBe('Groupe 1')
+    expect(cachedConversation(client, id(3))).toBeUndefined()
   })
 })

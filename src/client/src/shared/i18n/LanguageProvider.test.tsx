@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { defineMessages, LanguageProvider, useMessages } from './index'
+import { defineMessages, LanguageProvider, useDateStyle, useMessages } from './index'
 import type { Language } from './index'
 
 const messages = defineMessages({
@@ -30,6 +30,10 @@ export function TypeChecks() {
   t('greeting')
   // @ts-expect-error ADR 0017 (Q6) : un paramètre en trop ne compile pas.
   t('retry', { name: 'Ada' })
+  // @ts-expect-error ACC-05, ADR 0056 (décision 2) : une tranche sans textes anglais ne compile pas.
+  defineMessages({ fr: { solo: 'Seul' } })
+  // @ts-expect-error ACC-05, ADR 0056 (décision 2) : un texte anglais manquant ne compile pas.
+  defineMessages({ fr: { one: 'Un', two: 'Deux' }, en: { one: 'One' } })
   return null
 }
 
@@ -69,5 +73,24 @@ describe('ADR 0017 : langue courante et textes typés', () => {
     expect(seen).toHaveLength(3)
     expect(seen[1]).toBe(seen[0])
     expect(seen[2]).not.toBe(seen[1])
+  })
+})
+
+function Style() {
+  const style = useDateStyle()
+  return <span>{`${style.language} ${style.timeFormat}`}</span>
+}
+
+describe('ACC-05 : style des dates', () => {
+  it('ACC-05 : français en 24 h sans fournisseur, puis la langue et le format choisis', async () => {
+    const alone = await render(<Style />)
+    await expect.element(alone.getByText('fr h24')).toBeVisible()
+
+    const chosen = await render(
+      <LanguageProvider language="en" timeFormat="h12">
+        <Style />
+      </LanguageProvider>,
+    )
+    await expect.element(chosen.getByText('en h12')).toBeVisible()
   })
 })

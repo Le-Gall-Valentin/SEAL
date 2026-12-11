@@ -135,6 +135,22 @@ class RealtimeEventsIT {
     }
 
     @Test
+    @DisplayName(
+            "FRD-12, ADR 0056 : un blocage est annoncé aux deux comptes comme un retrait, chacun avec l'identifiant"
+                    + " de l'autre")
+    void frd12BlockIsAnnouncedToBothLikeARemoval() throws Exception {
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        TestWebSocketClient.Connection blocker = connect(alice);
+        TestWebSocketClient.Connection blocked = connect(bob);
+
+        mvc.perform(alice.unsafe(post("/api/v1/account/blocks"), Map.of("userId", bob.id.toString())))
+                .andExpect(status().isNoContent());
+
+        assertThat(next(blocker, "friend.update").get("userId").asString()).isEqualTo(bob.id.toString());
+        assertThat(next(blocked, "friend.update").get("userId").asString()).isEqualTo(alice.id.toString());
+    }
+
+    @Test
     @DisplayName("GRP-10, ADR 0051 (décision 5) : un ajout au groupe est annoncé par group.op à l'arrivant et à chaque"
             + " membre")
     void grp10AdditionIsAnnouncedToNewcomerAndMembers() throws Exception {

@@ -33,6 +33,12 @@ public interface UserDirectoryQuery {
     /** FRD-10 : profils des comptes encore actifs parmi ceux demandés, dans l'ordre de la demande, sans doublon. */
     List<Profile> activeProfiles(Collection<UserId> users);
 
+    /**
+     * ACC-07 : verrou partagé sur un compte actif, tenu jusqu'à la fin de la transaction de l'appelant, qui doit en avoir
+     * une : une suppression concurrente du compte passe avant ou après, jamais pendant. Faux s'il n'est plus actif.
+     */
+    boolean lockActive(UserId user);
+
     /** FRD-03 : faux si le compte a fermé ses invitations (politique {@code NOBODY}, ACC-06). */
     boolean acceptsInvitations(UserId user);
 

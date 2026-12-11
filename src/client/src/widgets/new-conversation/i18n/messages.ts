@@ -11,4 +11,13 @@ export const newConversationMessages = defineMessages({
     open: 'Ouvrir la conversation',
     create: 'Créer le groupe ({count})',
   },
+  en: {
+    title: 'New conversation',
+    kind: 'Conversation type',
+    direct: 'Direct message',
+    group: 'Group',
+    members: 'Members',
+    open: 'Open the conversation',
+    create: 'Create the group ({count})',
+  },
 })

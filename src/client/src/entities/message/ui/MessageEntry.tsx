@@ -1,4 +1,4 @@
-import { useMessages } from '@/shared/i18n'
+import { useDateStyle, useMessages } from '@/shared/i18n'
 import { messageMessages } from '../i18n'
 import { Sceau, type SceauVariant } from '@/shared/ui'
 import { clockLabel, type SealState, sealOf } from '../model/thread'
@@ -118,6 +118,7 @@ function Bubble({
   sealActions,
 }: MessageEntryProps & { readonly body: string | null }) {
   const t = useMessages(messageMessages)
+  const style = useDateStyle()
   const seal = sealOf(view.status)
   const { open, toggle, detailsId, trigger } = useSealCard()
   // Maquette Signes, NR-06 : seul un message vérifié ouvre la carte du sceau (ADR 0049, décision 14).
@@ -159,7 +160,7 @@ function Bubble({
         <span
           className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${body === null ? 'mt-1.5' : 'mt-0.5'}`}
         >
-          {clockLabel(view.serverReceivedAt)}
+          {clockLabel(view.serverReceivedAt, style)}
           {detailed ? (
             <SealTrigger
               ref={trigger}

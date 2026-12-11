@@ -1,10 +1,10 @@
 import { type Conversation, ConversationAvatar } from '@/entities/conversation'
-import { useMessages } from '@/shared/i18n'
+import { useDateFormat, useMessages } from '@/shared/i18n'
 import { groupDetailsMessages } from '../i18n'
 import { PencilIcon } from './icons'
 import { LinkButton } from './parts'
 
-const DAY_MONTH = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' })
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
 
 /**
  * En-tête des infos d'un groupe (Conv-Ordinateur) : mosaïque, nom, « {n} membres · Créé le {date} » (ADR 0041,
@@ -21,6 +21,8 @@ export function GroupSummary({
   readonly onRename: (() => void) | undefined
 }) {
   const t = useMessages(groupDetailsMessages)
+  // ACC-05 : dates dans la langue de l'interface.
+  const DAY_MONTH = useDateFormat(DATE_OPTIONS)
   const count = conversation.members.length
   const date = DAY_MONTH.format(conversation.createdAt)
   return (

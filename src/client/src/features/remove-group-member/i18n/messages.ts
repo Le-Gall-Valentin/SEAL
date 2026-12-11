@@ -7,4 +7,9 @@ export const removeMemberMessages = defineMessages({
     text: '{name} ne recevra plus les nouveaux messages du groupe.',
     submit: 'Retirer',
   },
+  en: {
+    title: 'Remove {name} from the group?',
+    text: '{name} will no longer receive the group’s new messages.',
+    submit: 'Remove',
+  },
 })
