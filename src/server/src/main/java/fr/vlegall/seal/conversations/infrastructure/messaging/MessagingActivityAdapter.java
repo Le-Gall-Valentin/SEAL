@@ -32,7 +32,8 @@ public class MessagingActivityAdapter implements ConversationActivityPort {
                 .map(entry -> new Window(
                         entry.getKey().value(),
                         entry.getValue().joinedSeq(),
-                        entry.getValue().lastReadSeq(),
+                        // CNV-07, ADR 0056 (décision 23) : aucun non-lu pour un ancien membre.
+                        entry.getValue().unreadFloorSeq(),
                         entry.getValue().ceilingSeq()))
                 .toList();
         Map<ConversationId, Activity> activities = new HashMap<>();

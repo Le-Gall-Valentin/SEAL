@@ -26,4 +26,12 @@ public record ReadState(long joinedSeq, long lastReadSeq, OptionalLong leftSeq) 
     public long ceilingSeq() {
         return leftSeq.orElse(Long.MAX_VALUE);
     }
+
+    /**
+     * CNV-04 : les non-lus partent du pointeur de lecture. CNV-07, ADR 0056 (décision 23) : un ancien membre n'en a
+     * aucun ; son pointeur lui reste refusé (décision 9), une pastille ne pourrait plus s'effacer.
+     */
+    public long unreadFloorSeq() {
+        return left() ? Math.max(lastReadSeq, leftSeq.getAsLong()) : lastReadSeq;
+    }
 }

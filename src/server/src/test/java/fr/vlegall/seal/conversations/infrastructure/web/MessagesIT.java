@@ -499,8 +499,8 @@ class MessagesIT {
     }
 
     @Test
-    @DisplayName("CNV-07, ADR 0056 (décisions 9 et 22) : un ancien membre relit jusqu'à son départ, rien après, et voit"
-            + " le groupe tel qu'à son départ, left: true ; envoi et pointeur refusés")
+    @DisplayName("CNV-07, ADR 0056 (décisions 9, 22 et 23) : un ancien membre relit jusqu'à son départ, rien après, et"
+            + " voit le groupe tel qu'à son départ, left: true, sans non-lu ; envoi et pointeur refusés")
     void cnv07FormerMemberRereadsUpToDeparture() throws Exception {
         TestAccount alice = account("cnv7a");
         TestAccount bob = account("cnv7b");
@@ -528,7 +528,8 @@ class MessagesIT {
             assertThat(view.get("left").asBoolean()).isTrue();
             assertThat(view.get("name").asString()).isEqualTo("Ski");
             assertThat(view.get("lastServerSeq").asLong()).isEqualTo(2);
-            assertThat(view.get("unreadCount").asLong()).isEqualTo(2);
+            // Décision 23 : deux messages jamais lus avant le départ, mais aucun non-lu à vider.
+            assertThat(view.get("unreadCount").asLong()).isZero();
             assertThat(view.get("lastEnvelope").get("serverSeq").asLong()).isEqualTo(2);
             assertThat(memberIds(view)).containsExactlyInAnyOrder(alice.id + ":ADMIN", carol.id + ":MEMBER");
         }
