@@ -42,6 +42,7 @@ function conversation(overrides: Partial<Conversation>): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
     ...overrides,
   }
 }

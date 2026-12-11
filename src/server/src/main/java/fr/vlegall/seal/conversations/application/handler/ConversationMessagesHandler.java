@@ -27,8 +27,9 @@ public class ConversationMessagesHandler implements ConversationMessagesQuery {
     }
 
     /**
-     * CNV-05 : {@code before} ou {@code after}, pas les deux ; CNV-06 : appartenance active vérifiée ici ; GRP-05 : rien
-     * d'avant l'arrivée du lecteur.
+     * CNV-05 : {@code before} ou {@code after}, pas les deux ; CNV-06 : appartenance vérifiée ici ; GRP-05 : rien
+     * d'avant l'arrivée du lecteur ; CNV-07 : un ancien membre lit la période ]{@code joinedSeq}, {@code leftSeq}] de sa
+     * dernière appartenance, rien après.
      */
     @Override
     @Transactional(readOnly = true)
@@ -41,12 +42,13 @@ public class ConversationMessagesHandler implements ConversationMessagesQuery {
             throw new ConversationException.NotFound();
         }
         long floor = state.joinedSeq();
+        long ceiling = state.ceilingSeq();
         if (before.isPresent()) {
-            return history.before(id, floor, before.getAsLong(), limit);
+            return history.before(id, floor, ceiling, before.getAsLong(), limit);
         }
         if (after.isPresent()) {
-            return history.after(id, floor, after.getAsLong(), limit);
+            return history.after(id, floor, ceiling, after.getAsLong(), limit);
         }
-        return history.latest(id, floor, limit);
+        return history.latest(id, floor, ceiling, limit);
     }
 }

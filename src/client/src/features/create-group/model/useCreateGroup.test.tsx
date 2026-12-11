@@ -20,6 +20,7 @@ const GROUP: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 
 function setup(api: ICreateGroupApi) {

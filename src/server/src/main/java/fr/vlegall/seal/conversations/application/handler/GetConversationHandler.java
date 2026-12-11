@@ -20,11 +20,14 @@ public class GetConversationHandler implements GetConversationQuery {
         this.summaries = summaries;
     }
 
-    /** CNV-06 : un non-membre reçoit 404, comme pour une conversation inconnue. */
+    /**
+     * CNV-06 : un compte qui n'a jamais été membre reçoit 404, comme pour une conversation inconnue ; CNV-07 : un ancien
+     * membre reçoit le groupe tel qu'à son départ.
+     */
     @Override
     @Transactional(readOnly = true)
     public ConversationSummary get(UserId member, ConversationId id) {
         return summaries.of(
-                member, conversations.findForMember(id, member).orElseThrow(ConversationException.NotFound::new));
+                member, conversations.findForReader(id, member).orElseThrow(ConversationException.NotFound::new));
     }
 }

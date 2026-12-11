@@ -215,6 +215,7 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
       createdAt: new Date(0),
       lastEnvelope: null,
       unreadCount: 0,
+      left: false,
     }
     client.setQueryData(['conversations', 'list'], [listed])
 

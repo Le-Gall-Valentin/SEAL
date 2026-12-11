@@ -59,7 +59,8 @@ class MessagingIT {
     private byte[] bobSerial;
     private UUID group;
 
-    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq) implements ReadWindow {}
+    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq, long ceilingSeq)
+            implements ReadWindow {}
 
     private byte[] certificate(UUID user) {
         byte[] serial = new byte[16];
@@ -117,10 +118,13 @@ class MessagingIT {
         Message stored = message(group, 1, alice, 1, NOW);
         assertThat(messages.store(stored)).isTrue();
 
-        Message read = messages.oldestAfter(group, 0, 1).getFirst();
+        Message read = messages.oldestAfter(group, 0, Long.MAX_VALUE, 1).getFirst();
 
         assertThat(read.timestamp()).isEqualTo(stored.timestamp());
-        assertThat(history.latest(group, 0, 1).items().getFirst().timestampSignature())
+        assertThat(history.latest(group, 0, Long.MAX_VALUE, 1)
+                        .items()
+                        .getFirst()
+                        .timestampSignature())
                 .isEqualTo(stored.timestamp().signature());
     }
 
@@ -172,30 +176,33 @@ class MessagingIT {
     void cnv05HistoryPages() {
         conversationOf(7);
 
-        MessagePage latest = history.latest(group, 0, 3);
+        MessagePage latest = history.latest(group, 0, Long.MAX_VALUE, 3);
         assertThat(seqs(latest)).containsExactly(5L, 6L, 7L);
         assertThat(latest.next()).hasValue(5);
-        assertThat(history.latest(group, 0, 3).items().getFirst().envelopeJson())
+        assertThat(history.latest(group, 0, Long.MAX_VALUE, 3)
+                        .items()
+                        .getFirst()
+                        .envelopeJson())
                 .contains("\"n\"");
 
-        MessagePage older = history.before(group, 0, 5, 3);
+        MessagePage older = history.before(group, 0, Long.MAX_VALUE, 5, 3);
         assertThat(seqs(older)).containsExactly(2L, 3L, 4L);
         assertThat(older.next()).hasValue(2);
-        MessagePage oldest = history.before(group, 0, 2, 3);
+        MessagePage oldest = history.before(group, 0, Long.MAX_VALUE, 2, 3);
         assertThat(seqs(oldest)).containsExactly(1L);
         assertThat(oldest.next()).isEmpty();
 
-        MessagePage newer = history.after(group, 0, 2, 3);
+        MessagePage newer = history.after(group, 0, Long.MAX_VALUE, 2, 3);
         assertThat(seqs(newer)).containsExactly(3L, 4L, 5L);
         assertThat(newer.next()).hasValue(5);
-        assertThat(history.after(group, 0, 5, 3).next()).isEmpty();
+        assertThat(history.after(group, 0, Long.MAX_VALUE, 5, 3).next()).isEmpty();
 
-        assertThat(seqs(history.latest(group, 4, 50)))
+        assertThat(seqs(history.latest(group, 4, Long.MAX_VALUE, 50)))
                 .as("arrivé au serverSeq 4")
                 .containsExactly(5L, 6L, 7L);
-        assertThat(seqs(history.before(group, 4, 6, 50))).containsExactly(5L);
-        assertThat(history.before(group, 4, 6, 50).next()).isEmpty();
-        assertThat(seqs(history.after(group, 4, 0, 50))).containsExactly(5L, 6L, 7L);
+        assertThat(seqs(history.before(group, 4, Long.MAX_VALUE, 6, 50))).containsExactly(5L);
+        assertThat(history.before(group, 4, Long.MAX_VALUE, 6, 50).next()).isEmpty();
+        assertThat(seqs(history.after(group, 4, Long.MAX_VALUE, 0, 50))).containsExactly(5L, 6L, 7L);
     }
 
     @Test
@@ -205,8 +212,9 @@ class MessagingIT {
         conversationOf(6);
         UUID empty = TestRelations.group(jdbc, alice, bob);
 
-        Map<UUID, MessageActivity> seen =
-                activity.activity(new UserId(alice), List.of(new Window(group, 0, 2), new Window(empty, 0, 0)));
+        Map<UUID, MessageActivity> seen = activity.activity(
+                new UserId(alice),
+                List.of(new Window(group, 0, 2, Long.MAX_VALUE), new Window(empty, 0, 0, Long.MAX_VALUE)));
 
         MessageActivity groupActivity = seen.get(group);
         assertThat(groupActivity.unreadCount())
@@ -220,7 +228,7 @@ class MessagingIT {
         assertThat(none.lastSenderSeq()).isEmpty();
         assertThat(none.last()).isEmpty();
 
-        MessageActivity late = activity.activity(new UserId(alice), List.of(new Window(group, 6, 0)))
+        MessageActivity late = activity.activity(new UserId(alice), List.of(new Window(group, 6, 0, Long.MAX_VALUE)))
                 .get(group);
         assertThat(late.unreadCount()).as("arrivé après tout").isZero();
         assertThat(late.last()).isEmpty();
@@ -242,5 +250,21 @@ class MessagingIT {
         assertThat(counted.get(group).last())
                 .hasValue(NOW.minus(Duration.ofHours(1)).truncatedTo(ChronoUnit.MILLIS));
         assertThat(stats.stats(List.of(), since)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CNV-07 : en SQL, ni historique, ni non-lu, ni aperçu d'après le départ du lecteur")
+    void cnv07CeilingInSql() {
+        conversationOf(6);
+
+        assertThat(seqs(history.latest(group, 0, 4, 50))).containsExactly(1L, 2L, 3L, 4L);
+        assertThat(seqs(history.before(group, 0, 4, 99, 50))).containsExactly(1L, 2L, 3L, 4L);
+        assertThat(seqs(history.after(group, 0, 4, 2, 50))).containsExactly(3L, 4L);
+        assertThat(seqs(history.after(group, 0, 4, 4, 50))).isEmpty();
+        MessageActivity gone = activity.activity(new UserId(alice), List.of(new Window(group, 0, 0, 4)))
+                .get(group);
+        assertThat(gone.unreadCount()).as("messages de Bob 2 et 4").isEqualTo(2);
+        assertThat(gone.last())
+                .hasValueSatisfying(last -> assertThat(last.serverSeq()).isEqualTo(4));
     }
 }

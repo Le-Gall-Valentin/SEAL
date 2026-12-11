@@ -76,6 +76,7 @@ const SKI: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 const RAQUETTE: Conversation = {
   ...SKI,

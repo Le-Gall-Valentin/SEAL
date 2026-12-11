@@ -91,6 +91,7 @@ function conversationWith(unreadCount: number, index: number): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount,
+    left: false,
   }
 }
 

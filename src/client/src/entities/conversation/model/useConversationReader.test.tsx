@@ -19,6 +19,7 @@ const view = (lastSenderSeq: number): Conversation => ({
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 })
 
 describe('entities/conversation : relecture de la vue (7.5 étape 1, ADR 0047 point 3)', () => {

@@ -47,6 +47,7 @@ describe('features/add-group-members : adaptateur de l’ajout (GRP-03)', () => 
       createdAt: '2026-11-24T10:00:00Z',
       lastServerSeq: 0,
       unreadCount: 0,
+      left: false,
       lastSenderSeq: null,
       lastEnvelope: null,
       memberships: [],

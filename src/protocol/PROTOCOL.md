@@ -665,6 +665,8 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 - Étape 8 de 7.7 : la vue d'une conversation rend `memberships`, les périodes `{ userId, joinedSeq, leftSeq }` qui
   recoupent ce que le lecteur voit. Un membre est destinataire du message s si `joinedSeq < s` et, s'il est parti,
   `s ≤ leftSeq`. Un retour sans message depuis le départ rouvre la même période (ADR 0046, décisions 4, 6 et 7).
+  Un ancien membre (CNV-07, ADR 0056, décision 22) ne voit rien d'après son départ : une période ouverte après lui
+  est omise, une période close après lui est servie ouverte ; l'historique s'arrête à son `leftSeq`.
 
 Événements annoncés par le serveur, après validation de la transaction qui les cause, à toutes les connexions des
 comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :

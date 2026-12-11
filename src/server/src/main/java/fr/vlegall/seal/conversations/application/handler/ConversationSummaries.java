@@ -4,21 +4,30 @@ import fr.vlegall.seal.common.ApplicationService;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.domain.model.Activity;
 import fr.vlegall.seal.conversations.domain.model.Conversation;
+import fr.vlegall.seal.conversations.domain.model.ConversationException;
 import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.ConversationSummary;
 import fr.vlegall.seal.conversations.domain.model.ConversationType;
-import fr.vlegall.seal.conversations.domain.model.Member;
+import fr.vlegall.seal.conversations.domain.model.GroupJournal;
+import fr.vlegall.seal.conversations.domain.model.GroupName;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.GroupState;
 import fr.vlegall.seal.conversations.domain.model.MemberProfile;
 import fr.vlegall.seal.conversations.domain.model.MemberSummary;
 import fr.vlegall.seal.conversations.domain.model.MembershipPeriod;
 import fr.vlegall.seal.conversations.domain.model.ReadState;
+import fr.vlegall.seal.conversations.domain.model.Role;
 import fr.vlegall.seal.conversations.domain.model.SeenMembership;
+import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationActivityPort;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
+import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
 import fr.vlegall.seal.conversations.domain.port.out.MemberDirectoryPort;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,7 +35,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * CNV-04, ADR 0039 (point 6) : vue d'une conversation pour un membre : profils des membres actifs aux comptes actifs,
- * lus en une fois, et activité. Partagé par les handlers ; appelé dans leur transaction.
+ * lus en une fois, et activité. CNV-07, ADR 0056 (décision 22) : un ancien membre voit le groupe tel qu'à son départ,
+ * déduit du journal signé. Partagé par les handlers ; appelé dans leur transaction.
  */
 @ApplicationService
 public class ConversationSummaries {
@@ -34,17 +44,31 @@ public class ConversationSummaries {
     private final MemberDirectoryPort directory;
     private final ConversationActivityPort activity;
     private final ConversationRepository conversations;
+    private final GroupOpRepository journal;
 
     public ConversationSummaries(
-            MemberDirectoryPort directory, ConversationActivityPort activity, ConversationRepository conversations) {
+            MemberDirectoryPort directory,
+            ConversationActivityPort activity,
+            ConversationRepository conversations,
+            GroupOpRepository journal) {
         this.directory = directory;
         this.activity = activity;
         this.conversations = conversations;
+        this.journal = journal;
     }
 
-    /** Détail : la conversation telle que {@code viewer} la voit. */
+    /** Un membre affiché, avant la lecture de son profil. */
+    private record Seat(UserId user, Role role) {}
+
+    /** Ce que le lecteur voit d'une conversation : l'état actuel, ou celui de son départ. */
+    private record View(
+            Conversation conversation, Optional<GroupName> name, List<Seat> seats, long lastServerSeq, boolean left) {}
+
+    /** Détail : la conversation telle que {@code viewer} la voit ; NotFound si son journal ne dit pas son départ. */
     ConversationSummary of(UserId viewer, Conversation conversation) {
-        return summaries(viewer, List.of(conversation), false).getFirst();
+        return summaries(viewer, List.of(conversation), false).stream()
+                .findFirst()
+                .orElseThrow(ConversationException.NotFound::new);
     }
 
     /** Liste : une directe dont l'autre compte n'est plus actif est omise. */
@@ -53,17 +77,21 @@ public class ConversationSummaries {
     }
 
     private List<ConversationSummary> summaries(UserId viewer, List<Conversation> conversations, boolean listing) {
-        List<UserId> users = conversations.stream()
-                .flatMap(c -> c.activeMembers().stream().map(Member::user))
+        List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
+        // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur, jusqu'à son départ (CNV-07).
+        Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
+        List<View> views = conversations.stream()
+                .map(c -> view(viewer, c, states.get(c.id())))
+                .flatMap(Optional::stream)
+                .toList();
+        List<UserId> users = views.stream()
+                .flatMap(v -> v.seats().stream().map(Seat::user))
                 .distinct()
                 .toList();
         Map<UserId, MemberProfile> profiles = new HashMap<>(directory.activeProfiles(users).stream()
                 .collect(Collectors.toMap(MemberProfile::user, Function.identity())));
         // ACC-07, ADR 0055 (décision 9) : un compte supprimé reste membre de ses directes, sans identifiant ni nom.
         directory.closedAmong(users).forEach(user -> profiles.putIfAbsent(user, MemberProfile.deleted(user)));
-        List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
-        // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur ; périodes d'appartenance.
-        Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
         Map<ConversationId, Activity> activities = activity.activityOf(viewer, states);
         Map<ConversationId, List<MembershipPeriod>> periods = this.conversations.periods(ids);
         // ADR 0055 (décision 14) : un ancien membre supprimé est signalé dans sa période d'appartenance.
@@ -72,27 +100,73 @@ public class ConversationSummaries {
                 .map(MembershipPeriod::user)
                 .distinct()
                 .toList());
-        return conversations.stream()
-                .filter(c -> !listing || c.type() != ConversationType.DIRECT || counterpartActive(viewer, c, profiles))
+        return views.stream()
+                .filter(v -> !listing
+                        || v.conversation().type() != ConversationType.DIRECT
+                        || counterpartActive(viewer, v, profiles))
                 // Une directe dont l'autre compte est supprimé reste lisible, mais quitte la liste (décision 10).
-                .map(c -> new ConversationSummary(
-                        c.id(),
-                        c.type(),
-                        c.name(),
-                        c.activeMembers().stream()
-                                .filter(m -> profiles.containsKey(m.user()))
-                                .map(m -> new MemberSummary(profiles.get(m.user()), m.role()))
+                .map(v -> new ConversationSummary(
+                        v.conversation().id(),
+                        v.conversation().type(),
+                        v.name(),
+                        v.seats().stream()
+                                .filter(seat -> profiles.containsKey(seat.user()))
+                                .map(seat -> new MemberSummary(profiles.get(seat.user()), seat.role()))
                                 .toList(),
-                        c.createdAt(),
-                        c.lastServerSeq(),
-                        activities.getOrDefault(c.id(), Activity.NONE),
-                        seenBy(states.get(c.id()), periods.getOrDefault(c.id(), List.of()), closed)))
+                        v.conversation().createdAt(),
+                        v.lastServerSeq(),
+                        activities.getOrDefault(v.conversation().id(), Activity.NONE),
+                        seenBy(
+                                viewer,
+                                states.get(v.conversation().id()),
+                                v,
+                                periods.getOrDefault(v.conversation().id(), List.of()),
+                                closed),
+                        v.left()))
                 .toList();
     }
 
-    private static boolean counterpartActive(UserId viewer, Conversation direct, Map<UserId, MemberProfile> profiles) {
-        return direct.activeMembers().stream()
-                .map(Member::user)
+    /**
+     * CNV-07, ADR 0056 (décision 22) : l'état actuel pour un membre actif ; pour un ancien membre, le groupe que le
+     * journal signé déduit à son départ ({@link GroupJournal#readableUpTo}). Un journal qui ne dit pas ce départ ne
+     * sert rien (échec fermé).
+     */
+    private Optional<View> view(UserId viewer, Conversation conversation, @Nullable ReadState state) {
+        if (state == null || !state.left()) {
+            return Optional.of(new View(
+                    conversation,
+                    conversation.name(),
+                    conversation.activeMembers().stream()
+                            .map(member -> new Seat(member.user(), member.role()))
+                            .toList(),
+                    conversation.lastServerSeq(),
+                    false));
+        }
+        List<GroupOp> chain =
+                journal.chain(conversation.id()).stream().map(SignedGroupOp::op).toList();
+        OptionalLong upTo = GroupJournal.readableUpTo(viewer, chain);
+        if (upTo.isEmpty()) {
+            return Optional.empty();
+        }
+        GroupState atDeparture = GroupJournal.replay(
+                chain.stream().filter(op -> op.seq() <= upTo.getAsLong()).toList());
+        if (atDeparture.isMember(viewer)) {
+            return Optional.empty();
+        }
+        return Optional.of(new View(
+                conversation,
+                Optional.of(new GroupName(atDeparture.name())),
+                atDeparture.arrivals().keySet().stream()
+                        .map(user -> new Seat(
+                                user, atDeparture.admin().filter(user::equals).isPresent() ? Role.ADMIN : Role.MEMBER))
+                        .toList(),
+                state.ceilingSeq(),
+                true));
+    }
+
+    private static boolean counterpartActive(UserId viewer, View direct, Map<UserId, MemberProfile> profiles) {
+        return direct.seats().stream()
+                .map(Seat::user)
                 .filter(user -> !user.equals(viewer))
                 .allMatch(user ->
                         profiles.containsKey(user) && !profiles.get(user).deleted());
@@ -100,15 +174,27 @@ public class ConversationSummaries {
 
     /**
      * ADR 0046 (point 7), API-01 : les seules périodes qui recoupent ce que le lecteur voit, les messages postérieurs à
-     * son arrivée : ouvertes, ou closes après elle. Un membre parti avant lui reste inconnu.
+     * son arrivée : ouvertes, ou closes après elle. Un membre parti avant lui reste inconnu. CNV-07, ADR 0056 (décision
+     * 22) : pour un ancien membre, rien d'après son départ : une période ouverte après est omise, une période close
+     * après est servie ouverte.
      */
     private static List<SeenMembership> seenBy(
-            @Nullable ReadState viewer, List<MembershipPeriod> periods, Set<UserId> closed) {
-        if (viewer == null) {
+            UserId viewer, @Nullable ReadState state, View view, List<MembershipPeriod> periods, Set<UserId> closed) {
+        if (state == null) {
             return List.of();
         }
+        long ceiling = state.ceilingSeq();
+        Set<UserId> atDeparture = view.seats().stream().map(Seat::user).collect(Collectors.toSet());
         return periods.stream()
-                .filter(period -> period.leftSeq().isEmpty() || period.leftSeq().getAsLong() > viewer.joinedSeq())
+                .filter(period -> period.leftSeq().isEmpty() || period.leftSeq().getAsLong() > state.joinedSeq())
+                // Une période ouverte au numéro même du départ est d'avant lui si le journal la compte à son départ.
+                .filter(period -> !view.left()
+                        || period.joinedSeq() < ceiling
+                        || period.joinedSeq() == ceiling
+                                && (period.user().equals(viewer) || atDeparture.contains(period.user())))
+                .map(period -> period.leftSeq().isPresent() && period.leftSeq().getAsLong() > ceiling
+                        ? new MembershipPeriod(period.user(), period.joinedSeq(), OptionalLong.empty())
+                        : period)
                 .map(period -> new SeenMembership(period, closed.contains(period.user())))
                 .toList();
     }

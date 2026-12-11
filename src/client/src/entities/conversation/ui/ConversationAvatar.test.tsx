@@ -35,6 +35,7 @@ function group(members: readonly Member[], name = 'Équipe 8INF138'): Conversati
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
   }
 }
 

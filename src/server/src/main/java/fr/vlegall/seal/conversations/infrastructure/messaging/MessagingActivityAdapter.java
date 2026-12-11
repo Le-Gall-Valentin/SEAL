@@ -23,7 +23,8 @@ public class MessagingActivityAdapter implements ConversationActivityPort {
         this.activity = activity;
     }
 
-    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq) implements ReadWindow {}
+    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq, long ceilingSeq)
+            implements ReadWindow {}
 
     @Override
     public Map<ConversationId, Activity> activityOf(UserId member, Map<ConversationId, ReadState> windows) {
@@ -31,7 +32,8 @@ public class MessagingActivityAdapter implements ConversationActivityPort {
                 .map(entry -> new Window(
                         entry.getKey().value(),
                         entry.getValue().joinedSeq(),
-                        entry.getValue().lastReadSeq()))
+                        entry.getValue().lastReadSeq(),
+                        entry.getValue().ceilingSeq()))
                 .toList();
         Map<ConversationId, Activity> activities = new HashMap<>();
         activity.activity(member, asked)

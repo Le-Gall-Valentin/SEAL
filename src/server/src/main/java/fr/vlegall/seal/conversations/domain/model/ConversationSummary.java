@@ -17,7 +17,8 @@ public record ConversationSummary(
         Instant createdAt,
         long lastServerSeq,
         Activity activity,
-        List<SeenMembership> memberships) {
+        List<SeenMembership> memberships,
+        boolean left) {
 
     public ConversationSummary {
         Objects.requireNonNull(id, "id");

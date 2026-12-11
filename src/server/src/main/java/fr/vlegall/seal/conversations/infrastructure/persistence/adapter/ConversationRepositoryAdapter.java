@@ -52,8 +52,13 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     /** CNV-04 : appartenances actives de {@code :member}, après {@code :after}, triées par identifiant. */
     private static final String PAGE = "SELECT " + COLUMNS + " FROM conversations c"
             + " JOIN conversation_members m ON m.conversation_id = c.id"
-            + " WHERE m.user_id = :member AND m.left_at IS NULL"
+            + " WHERE m.user_id = :member AND (m.left_at IS NULL OR c.type = 'GROUP')"
             + " AND (CAST(:after AS uuid) IS NULL OR c.id > CAST(:after AS uuid)) ORDER BY c.id LIMIT :limit";
+
+    /** CNV-07 : membre actif, ou ancien membre d'un groupe. */
+    private static final String FOR_READER = "SELECT " + COLUMNS + " FROM conversations c WHERE c.id = :id"
+            + " AND EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id = c.id"
+            + " AND m.user_id = :member AND (m.left_at IS NULL OR c.type = 'GROUP'))";
 
     private static final String ACTIVE_MEMBERS = "SELECT conversation_id, user_id, role, joined_at"
             + " FROM conversation_members WHERE conversation_id IN (:ids) AND left_at IS NULL"
@@ -142,6 +147,11 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     @Override
     public Optional<Conversation> findForMember(ConversationId id, UserId member) {
         return forMember(FOR_MEMBER, id, member);
+    }
+
+    @Override
+    public Optional<Conversation> findForReader(ConversationId id, UserId reader) {
+        return forUser(FOR_READER, id, reader);
     }
 
     @Override
@@ -259,13 +269,20 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
             return Map.of();
         }
         Map<ConversationId, ReadState> states = new HashMap<>();
-        jdbc.sql("SELECT conversation_id, joined_seq, last_read_seq FROM conversation_members"
-                        + " WHERE user_id = :member AND left_at IS NULL AND conversation_id IN (:ids)")
+        jdbc.sql("SELECT m.conversation_id, m.joined_seq, m.last_read_seq, m.left_seq FROM conversation_members m"
+                        + " JOIN conversations c ON c.id = m.conversation_id WHERE m.user_id = :member"
+                        + " AND (m.left_at IS NULL OR c.type = 'GROUP') AND m.conversation_id IN (:ids)")
                 .param("member", member.value())
                 .param("ids", ids.stream().map(ConversationId::value).toList())
-                .query((rs, number) -> states.put(
-                        new ConversationId(rs.getObject("conversation_id", UUID.class)),
-                        new ReadState(rs.getLong("joined_seq"), rs.getLong("last_read_seq"))))
+                .query((rs, number) -> {
+                    Long left = rs.getObject("left_seq", Long.class);
+                    return states.put(
+                            new ConversationId(rs.getObject("conversation_id", UUID.class)),
+                            new ReadState(
+                                    rs.getLong("joined_seq"),
+                                    rs.getLong("last_read_seq"),
+                                    left == null ? OptionalLong.empty() : OptionalLong.of(left)));
+                })
                 .list();
         return states;
     }
@@ -312,14 +329,16 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
      * passerait ; la lecture des membres, faite après, voit l'exclusion.
      */
     private Optional<Conversation> forMember(String sql, ConversationId id, UserId member) {
+        return forUser(sql, id, member).filter(conversation -> conversation.isActiveMember(member));
+    }
+
+    private Optional<Conversation> forUser(String sql, ConversationId id, UserId user) {
         List<Row> rows = jdbc.sql(sql)
                 .param("id", id.value())
-                .param("member", member.value())
+                .param("member", user.value())
                 .query(ConversationRepositoryAdapter::row)
                 .list();
-        return withMembers(rows).stream()
-                .filter(conversation -> conversation.isActiveMember(member))
-                .findFirst();
+        return withMembers(rows).stream().findFirst();
     }
 
     /** Les tableaux passent en texte, convertis par PostgreSQL ; un tableau n'est pas développé en liste. */

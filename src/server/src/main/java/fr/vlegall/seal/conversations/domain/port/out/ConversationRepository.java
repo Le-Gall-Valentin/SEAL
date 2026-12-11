@@ -27,6 +27,9 @@ public interface ConversationRepository {
     /** CNV-06 : la conversation dont {@code member} est membre actif, sans verrou ; vide sinon. */
     Optional<Conversation> findForMember(ConversationId id, UserId member);
 
+    /** CNV-06, CNV-07 : comme {@link #findForMember}, ou le groupe dont {@code reader} est un ancien membre. */
+    Optional<Conversation> findForReader(ConversationId id, UserId reader);
+
     /**
      * GRP-03 : comme {@link #findForMember}, verrouillée jusqu'à la fin de la transaction ({@code FOR UPDATE}) ;
      * l'appartenance est jugée une fois le verrou obtenu : un membre exclu pendant l'attente reçoit vide.
@@ -36,7 +39,10 @@ public interface ConversationRepository {
     /** Enregistre le passage de {@code before} à {@code after} : arrivées, départs (à {@code at}), rôles et nom. */
     void save(Conversation before, Conversation after, Instant at);
 
-    /** CNV-04 : conversations où {@code member} est actif, après {@code after}, triées par identifiant. */
+    /**
+     * CNV-04, CNV-07 : conversations où {@code member} est actif, et groupes qu'il a quittés, après {@code after},
+     * triées par identifiant.
+     */
     List<Conversation> pageForMember(UserId member, Optional<ConversationId> after, int limit);
 
     /** API-02 : vrai si les deux comptes sont membres actifs d'un même groupe ; une directe ne compte pas. */
@@ -57,7 +63,10 @@ public interface ConversationRepository {
     /** DATA-02 : le {@code serverSeq} suivant, par {@code UPDATE … RETURNING}, dans la transaction de l'envoi. */
     long allocateServerSeq(ConversationId id);
 
-    /** CNV-04 : arrivée et pointeur de lecture de {@code member} dans chaque conversation où il est actif. */
+    /**
+     * CNV-04, CNV-07 : arrivée, pointeur de lecture et départ de la dernière appartenance de {@code member} à chaque
+     * conversation où il est actif, et à chaque groupe qu'il a quitté.
+     */
     Map<ConversationId, ReadState> readStates(UserId member, Collection<ConversationId> ids);
 
     /**

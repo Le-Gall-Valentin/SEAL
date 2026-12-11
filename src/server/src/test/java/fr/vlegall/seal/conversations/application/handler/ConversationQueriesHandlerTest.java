@@ -1,6 +1,7 @@
 package fr.vlegall.seal.conversations.application.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import fr.vlegall.seal.common.Page;
 import fr.vlegall.seal.common.UserId;
@@ -56,18 +57,24 @@ class ConversationQueriesHandlerTest {
     }
 
     @Test
-    @DisplayName("CNV-04 : liste paginée des appartenances actives, activité vide jusqu'au lot 4")
-    void cnv04ListPaginatesActiveMembershipsWithEmptyActivity() {
+    @DisplayName("CNV-04, CNV-07 : liste paginée, groupe quitté compris et marqué left ; activité vide sans message")
+    void cnv04ListPaginatesMembershipsWithEmptyActivity() {
         ConversationId first = groups.create(me, "Un", Set.of(friend)).id();
         ConversationId left = groups.create(me, "Deux", Set.of(friend)).id();
         ConversationId third = groups.create(me, "Trois", Set.of(friend)).id();
         groups.leave(me, left);
 
         Page<ConversationSummary> page = list.list(me, Optional.empty(), 1);
-        Page<ConversationSummary> next = list.list(me, page.next().map(ConversationId::new), 1);
+        Page<ConversationSummary> second = list.list(me, page.next().map(ConversationId::new), 1);
+        Page<ConversationSummary> next = list.list(me, second.next().map(ConversationId::new), 1);
 
         assertThat(page.items()).extracting(ConversationSummary::id).containsExactly(first);
-        assertThat(next.items()).extracting(ConversationSummary::id).containsExactly(third);
+        assertThat(second.items())
+                .extracting(ConversationSummary::id, ConversationSummary::left)
+                .containsExactly(tuple(left, true));
+        assertThat(next.items())
+                .extracting(ConversationSummary::id, ConversationSummary::left)
+                .containsExactly(tuple(third, false));
         assertThat(next.next()).isEmpty();
         assertThat(page.items()).singleElement().satisfies(c -> {
             assertThat(c.lastServerSeq()).isZero();

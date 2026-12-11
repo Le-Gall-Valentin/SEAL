@@ -112,6 +112,7 @@ function group(role: Member['role']): Conversation {
     memberships: [],
     lastEnvelope: null,
     unreadCount: 0,
+    left: false,
   }
 }
 

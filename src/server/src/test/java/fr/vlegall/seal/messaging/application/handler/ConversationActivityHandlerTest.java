@@ -20,7 +20,8 @@ class ConversationActivityHandlerTest {
     private final InMemoryMessages messages = new InMemoryMessages();
     private final ConversationActivityHandler handler = new ConversationActivityHandler(messages);
 
-    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq) implements ReadWindow {}
+    private record Window(UUID conversationId, long joinedSeq, long lastReadSeq, long ceilingSeq)
+            implements ReadWindow {}
 
     @Test
     @DisplayName(
@@ -28,8 +29,9 @@ class ConversationActivityHandlerTest {
     void cnv04ActivityAfterThePointer() {
         MessagingFixtures.fill(messages, 6);
 
-        Map<UUID, MessageActivity> seen =
-                handler.activity(new UserId(ALICE), List.of(new Window(CONVERSATION, 0, 2), new Window(OTHER, 0, 0)));
+        Map<UUID, MessageActivity> seen = handler.activity(
+                new UserId(ALICE),
+                List.of(new Window(CONVERSATION, 0, 2, Long.MAX_VALUE), new Window(OTHER, 0, 0, Long.MAX_VALUE)));
 
         MessageActivity activity = seen.get(CONVERSATION);
         assertThat(activity.unreadCount()).as("messages de Bob 4 et 6").isEqualTo(2);
@@ -46,9 +48,11 @@ class ConversationActivityHandlerTest {
     void grp05NothingBeforeTheArrival() {
         MessagingFixtures.fill(messages, 6);
 
-        MessageActivity late = handler.activity(new UserId(ALICE), List.of(new Window(CONVERSATION, 4, 0)))
+        MessageActivity late = handler.activity(
+                        new UserId(ALICE), List.of(new Window(CONVERSATION, 4, 0, Long.MAX_VALUE)))
                 .get(CONVERSATION);
-        MessageActivity after = handler.activity(new UserId(ALICE), List.of(new Window(CONVERSATION, 6, 0)))
+        MessageActivity after = handler.activity(
+                        new UserId(ALICE), List.of(new Window(CONVERSATION, 6, 0, Long.MAX_VALUE)))
                 .get(CONVERSATION);
 
         assertThat(late.unreadCount()).as("seul le message 6 de Bob").isEqualTo(1);
@@ -60,5 +64,18 @@ class ConversationActivityHandlerTest {
     @DisplayName("CNV-04 : aucune fenêtre, aucune activité")
     void cnv04NoWindow() {
         assertThat(handler.activity(new UserId(ALICE), List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CNV-07 : parti au message 4, ni non-lu ni aperçu d'après son départ")
+    void cnv07NothingAfterTheDeparture() {
+        MessagingFixtures.fill(messages, 6);
+
+        MessageActivity gone = handler.activity(new UserId(ALICE), List.of(new Window(CONVERSATION, 0, 0, 4)))
+                .get(CONVERSATION);
+
+        assertThat(gone.unreadCount()).as("messages de Bob 2 et 4").isEqualTo(2);
+        assertThat(gone.last())
+                .hasValueSatisfying(last -> assertThat(last.serverSeq()).isEqualTo(4));
     }
 }

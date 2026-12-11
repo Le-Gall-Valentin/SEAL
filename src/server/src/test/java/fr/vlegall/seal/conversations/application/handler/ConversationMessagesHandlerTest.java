@@ -14,6 +14,7 @@ import fr.vlegall.seal.conversations.domain.port.out.MessageHistoryPort;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,25 +29,31 @@ class ConversationMessagesHandlerTest {
     private final ConversationMessagesHandler handler =
             new ConversationMessagesHandler(store.repository(), new MessageHistoryPort() {
                 @Override
-                public MessagesPage latest(ConversationId id, long floorSeq, int limit) {
-                    calls.add("latest/" + floorSeq + "/" + limit);
+                public MessagesPage latest(ConversationId id, long floorSeq, long ceilingSeq, int limit) {
+                    calls.add("latest/" + floorSeq + "/" + ceiling(ceilingSeq) + "/" + limit);
                     return EMPTY;
                 }
 
                 @Override
-                public MessagesPage before(ConversationId id, long floorSeq, long before, int limit) {
-                    calls.add("before/" + floorSeq + "/" + before + "/" + limit);
+                public MessagesPage before(ConversationId id, long floorSeq, long ceilingSeq, long before, int limit) {
+                    calls.add("before/" + floorSeq + "/" + ceiling(ceilingSeq) + "/" + before + "/" + limit);
                     return EMPTY;
                 }
 
                 @Override
-                public MessagesPage after(ConversationId id, long floorSeq, long after, int limit) {
-                    calls.add("after/" + floorSeq + "/" + after + "/" + limit);
+                public MessagesPage after(ConversationId id, long floorSeq, long ceilingSeq, long after, int limit) {
+                    calls.add("after/" + floorSeq + "/" + ceiling(ceilingSeq) + "/" + after + "/" + limit);
                     return EMPTY;
                 }
             });
+    private final GroupActions groups = new GroupActions(store);
     private final UserId alice = store.person("alice");
     private final UserId bob = store.person("bob");
+
+    /** Un membre actif n'a pas de plafond : « ∞ ». */
+    private static String ceiling(long ceilingSeq) {
+        return ceilingSeq == Long.MAX_VALUE ? "∞" : Long.toString(ceilingSeq);
+    }
 
     private ConversationId direct() {
         store.repository().createDirect(DirectKey.of(alice, bob), alice, bob, InMemoryConversations.NOW);
@@ -66,7 +73,7 @@ class ConversationMessagesHandlerTest {
         handler.page(alice, id, OptionalLong.of(9), OptionalLong.empty(), 20);
         handler.page(alice, id, OptionalLong.empty(), OptionalLong.of(6), 10);
 
-        assertThat(calls).containsExactly("latest/4/50", "before/4/9/20", "after/4/6/10");
+        assertThat(calls).containsExactly("latest/4/∞/50", "before/4/∞/9/20", "after/4/∞/6/10");
     }
 
     @Test
@@ -93,5 +100,22 @@ class ConversationMessagesHandlerTest {
                         SealException.class,
                         refused -> assertThat(refused.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
         assertThat(calls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CNV-07 : un ancien membre lit la période ]joinedSeq, leftSeq] de sa dernière appartenance")
+    void cnv07FormerMemberReadsUpToDeparture() {
+        store.befriend(alice, bob);
+        ConversationId group = groups.create(alice, "Ski", Set.of(bob)).id();
+        store.repository().allocateServerSeq(group);
+        store.repository().allocateServerSeq(group);
+        groups.leave(bob, group);
+        store.repository().allocateServerSeq(group);
+
+        handler.page(bob, group, OptionalLong.empty(), OptionalLong.empty(), 50);
+        handler.page(bob, group, OptionalLong.empty(), OptionalLong.of(2), 10);
+        handler.page(alice, group, OptionalLong.empty(), OptionalLong.empty(), 50);
+
+        assertThat(calls).containsExactly("latest/0/2/50", "after/0/2/2/10", "latest/0/∞/50");
     }
 }

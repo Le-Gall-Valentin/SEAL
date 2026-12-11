@@ -41,6 +41,11 @@ export interface Conversation {
   } | null
   /** CNV-04 : messages des autres après le pointeur de lecture et l'arrivée du lecteur (ADR 0046). */
   readonly unreadCount: number
+  /**
+   * CNV-07, ADR 0056 (décision 22) : groupe quitté par le lecteur, servi tel qu'à son départ ; lisible jusqu'à lui,
+   * sans envoi.
+   */
+  readonly left: boolean
 }
 
 /**

@@ -157,6 +157,7 @@ const GROUP: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 const DIRECT: Conversation = {
   ...GROUP,

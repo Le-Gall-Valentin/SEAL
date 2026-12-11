@@ -71,6 +71,7 @@ const SKI: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 const MATHIS: Conversation = {
   id: '0193a1b2-0000-7000-8000-000000000002',
@@ -83,6 +84,7 @@ const MATHIS: Conversation = {
   memberships: [],
   lastEnvelope: null,
   unreadCount: 0,
+  left: false,
 }
 
 async function show(

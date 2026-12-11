@@ -23,14 +23,16 @@ public class MessageHistoryHandler implements MessageHistoryQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public MessagePage latest(UUID conversationId, long floorSeq, int limit) {
-        return before(conversationId, floorSeq, Long.MAX_VALUE, limit);
+    public MessagePage latest(UUID conversationId, long floorSeq, long ceilingSeq, int limit) {
+        return before(conversationId, floorSeq, ceilingSeq, Long.MAX_VALUE, limit);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public MessagePage before(UUID conversationId, long floorSeq, long before, int limit) {
-        List<Message> rows = messages.newestBetween(conversationId, floorSeq, before, limit + 1);
+    public MessagePage before(UUID conversationId, long floorSeq, long ceilingSeq, long before, int limit) {
+        // CNV-07 : la borne haute exclue est le curseur, ou le message qui suit le départ.
+        long high = before <= ceilingSeq ? before : ceilingSeq + 1;
+        List<Message> rows = messages.newestBetween(conversationId, floorSeq, high, limit + 1);
         if (rows.size() <= limit) {
             return page(rows, OptionalLong.empty());
         }
@@ -40,8 +42,8 @@ public class MessageHistoryHandler implements MessageHistoryQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public MessagePage after(UUID conversationId, long floorSeq, long after, int limit) {
-        List<Message> rows = messages.oldestAfter(conversationId, Math.max(floorSeq, after), limit + 1);
+    public MessagePage after(UUID conversationId, long floorSeq, long ceilingSeq, long after, int limit) {
+        List<Message> rows = messages.oldestAfter(conversationId, Math.max(floorSeq, after), ceilingSeq, limit + 1);
         if (rows.size() <= limit) {
             return page(rows, OptionalLong.empty());
         }

@@ -472,4 +472,122 @@ class MessagesIT {
             assertThat(lastServerSeq(group)).isZero();
         }
     }
+
+    private List<Long> serverSeqs(TestAccount reader, UUID conversation, String query) throws Exception {
+        return body(history(reader, conversation, query))
+                .get("items")
+                .valueStream()
+                .map(item -> item.get("serverSeq").asLong())
+                .toList();
+    }
+
+    private JsonNode listed(TestAccount viewer, UUID conversation) throws Exception {
+        return body(mvc.perform(viewer.safe(get("/api/v1/conversations"))))
+                .get("items")
+                .valueStream()
+                .filter(item -> item.get("id").asString().equals(conversation.toString()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static List<String> memberIds(JsonNode view) {
+        return view.get("members")
+                .valueStream()
+                .map(member -> member.get("userId").asString() + ":"
+                        + member.get("role").asString())
+                .toList();
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décisions 9 et 22) : un ancien membre relit jusqu'à son départ, rien après, et voit"
+            + " le groupe tel qu'à son départ, left: true ; envoi et pointeur refusés")
+    void cnv07FormerMemberRereadsUpToDeparture() throws Exception {
+        TestAccount alice = account("cnv7a");
+        TestAccount bob = account("cnv7b");
+        TestAccount carol = account("cnv7c");
+        TestAccount dave = account("cnv7d");
+        TestRelations.befriend(jdbc, alice.id, dave.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id, carol.id);
+        groups.journal(group, alice.id, bob.id, carol.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id, carol.id));
+        send(carol, group, 1, Set.of(alice.id, bob.id, carol.id));
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.rename(alice, group, "Après").andExpect(status().isOk());
+        groups.add(alice, group, List.of(dave.id)).andExpect(status().isOk());
+        send(alice, group, 2, Set.of(alice.id, carol.id, dave.id));
+        groups.remove(alice, group, carol.id).andExpect(status().isNoContent());
+
+        assertThat(serverSeqs(bob, group, "")).containsExactly(1L, 2L);
+        assertThat(serverSeqs(bob, group, "?before=99")).containsExactly(1L, 2L);
+        assertThat(serverSeqs(bob, group, "?after=1")).containsExactly(2L);
+        assertThat(serverSeqs(bob, group, "?after=2")).isEmpty();
+        assertThat(body(history(bob, group, "?limit=1")).get("next").asLong()).isEqualTo(2);
+
+        JsonNode detail = body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))));
+        for (JsonNode view : List.of(listed(bob, group), detail)) {
+            assertThat(view.get("left").asBoolean()).isTrue();
+            assertThat(view.get("name").asString()).isEqualTo("Ski");
+            assertThat(view.get("lastServerSeq").asLong()).isEqualTo(2);
+            assertThat(view.get("unreadCount").asLong()).isEqualTo(2);
+            assertThat(view.get("lastEnvelope").get("serverSeq").asLong()).isEqualTo(2);
+            assertThat(memberIds(view)).containsExactlyInAnyOrder(alice.id + ":ADMIN", carol.id + ":MEMBER");
+        }
+        // Périodes : la sienne close à son départ ; celle de Carol, close après, servie ouverte ; Dave, arrivé après,
+        // absent.
+        assertThat(periodsSeenBy(bob, group))
+                .containsExactlyInAnyOrder(alice.id + ":0:null", bob.id + ":0:2", carol.id + ":0:null");
+
+        refused(() -> send(bob, group, 1, Set.of(alice.id, dave.id)), ErrorCode.NOT_FOUND);
+        mvc.perform(bob.unsafe(post("/api/v1/conversations/" + group + "/read"), Map.of("upToServerSeq", 2)))
+                .andExpect(status().isNotFound());
+
+        JsonNode alices = listed(alice, group);
+        assertThat(alices.get("left").asBoolean()).isFalse();
+        assertThat(alices.get("name").asString()).isEqualTo("Après");
+        assertThat(alices.get("lastServerSeq").asLong()).isEqualTo(3);
+        // Exclue après le troisième message, Carol le relit, avec le nom et les membres de son départ.
+        assertThat(serverSeqs(carol, group, "")).containsExactly(1L, 2L, 3L);
+        JsonNode carols = listed(carol, group);
+        assertThat(carols.get("left").asBoolean()).isTrue();
+        assertThat(carols.get("name").asString()).isEqualTo("Après");
+        assertThat(memberIds(carols)).containsExactlyInAnyOrder(alice.id + ":ADMIN", dave.id + ":MEMBER");
+    }
+
+    @Test
+    @DisplayName("CNV-07, GRP-05 : un membre revenu relit depuis sa nouvelle arrivée, pas l'intervalle de son absence")
+    void cnv07ReturningMemberReadsFromTheNewArrival() throws Exception {
+        TestAccount alice = account("cnv7ra");
+        TestAccount bob = account("cnv7rb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
+        send(alice, group, 1, Set.of(alice.id, bob.id));
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        send(alice, group, 2, Set.of(alice.id));
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
+        send(alice, group, 3, Set.of(alice.id, bob.id));
+
+        assertThat(serverSeqs(bob, group, "")).containsExactly(3L);
+        JsonNode view = listed(bob, group);
+        assertThat(view.get("left").asBoolean()).isFalse();
+        assertThat(view.get("lastServerSeq").asLong()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0056 (décision 22) : sans journal lisible, le groupe quitté n'est ni listé ni servi")
+    void cnv07FormerMemberWithoutJournalSeesNothing() throws Exception {
+        TestAccount alice = account("cnv7na");
+        TestAccount bob = account("cnv7nb");
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        TestRelations.leave(jdbc, group, bob.id);
+
+        assertThat(body(mvc.perform(bob.safe(get("/api/v1/conversations"))))
+                        .get("items")
+                        .valueStream()
+                        .map(item -> item.get("id").asString()))
+                .doesNotContain(group.toString());
+        mvc.perform(bob.safe(get("/api/v1/conversations/" + group)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
 }
