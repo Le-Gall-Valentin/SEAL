@@ -214,10 +214,11 @@ public class UserRepositoryAdapter implements UserRepository {
 
     static Account toAccount(UserEntity entity) {
         String email = entity.getEmail();
+        String displayName = entity.getDisplayName();
         return new Account(
                 new UserId(entity.getId()),
                 new Username(entity.getUsername()),
-                new DisplayName(entity.getDisplayName()),
+                displayName == null ? null : new DisplayName(displayName),
                 email == null ? null : new EmailAddress(email),
                 AccountStatus.valueOf(entity.getStatus()));
     }
@@ -243,7 +244,9 @@ public class UserRepositoryAdapter implements UserRepository {
     @Override
     public void markDeleted(UserId id, Instant deletedAt) {
         SqlSupport.requireOneRow(
-                jdbc.sql("UPDATE users SET status = 'DELETED', email = NULL, deleted_at = :deletedAt WHERE id = :id")
+                jdbc.sql(
+                                "UPDATE users SET status = 'DELETED', email = NULL, display_name = NULL, deleted_at = :deletedAt"
+                                        + " WHERE id = :id")
                         .param("deletedAt", Timestamp.from(deletedAt))
                         .param("id", id.value())
                         .update(),

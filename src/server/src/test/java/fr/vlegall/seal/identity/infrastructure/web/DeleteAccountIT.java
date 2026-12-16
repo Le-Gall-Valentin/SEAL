@@ -3,6 +3,7 @@ package fr.vlegall.seal.identity.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -234,6 +235,66 @@ class DeleteAccountIT {
                         null,
                         Map.of("login", account.username, "password", AuthClient.PASSWORD)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName(
+            "SEC-24, ACC-07, ADR 0057 (décision 14) : ni l'adresse ni le nom affiché du compte supprimé ne restent en"
+                    + " base ; l'identifiant, réservé, reste")
+    void sec24PersonalDataLeavesTheDatabase() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "del_pii");
+        String email = account.username + "@exemple.ca";
+        // Un nom qui n'est ni dans l'identifiant ni dans l'adresse : le retrouver, c'est le retrouver lui.
+        String displayName = "Ondine Q" + UUID.randomUUID().toString().substring(0, 8);
+        mvc.perform(account.unsafe(patch(ACCOUNT + "/profile"), Map.of("displayName", displayName)))
+                .andExpect(status().isOk());
+        TestRelations.befriend(jdbc, account.id, TestRelations.activeUser(jdbc));
+        jdbc.sql("INSERT INTO friend_requests (sender_id, receiver_id, status) VALUES (:a, :b, 'PENDING')")
+                .param("a", account.id)
+                .param("b", TestRelations.activeUser(jdbc))
+                .update();
+        identities.link(
+                new UserId(account.id),
+                ExternalIdentity.of(OAuthProvider.GITHUB, "2" + System.nanoTime(), email, true, displayName),
+                Instant.now());
+        assertThat(columnsContaining(displayName)).as("avant la suppression").isNotEmpty();
+
+        deleteAccount(account, account.session, account.username).andExpect(status().isNoContent());
+
+        assertThat(columnsContaining(displayName)).as("nom affiché").isEmpty();
+        assertThat(columnsContaining(email)).as("adresse").isEmpty();
+        assertThat(jdbc.sql("SELECT username FROM users WHERE id = :user")
+                        .param("user", account.id)
+                        .query(String.class)
+                        .single())
+                .isEqualTo(account.username);
+    }
+
+    /** SEC-24 : les colonnes de la base (texte, JSON ou octets) qui contiennent ce texte, sans tenir compte de la casse. */
+    private List<String> columnsContaining(String needle) {
+        List<String> found = new ArrayList<>();
+        jdbc.sql("""
+                        SELECT table_name, column_name, data_type FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND data_type IN ('text', 'character varying', 'character', 'USER-DEFINED', 'json', 'jsonb',
+                                            'bytea')
+                        """)
+                .query((row, index) -> List.of(row.getString(1), row.getString(2), row.getString(3)))
+                .list()
+                .forEach(column -> {
+                    String target = '"' + column.get(0) + "\".\"" + column.get(1) + '"';
+                    String test = column.get(2).equals("bytea")
+                            ? "position(convert_to(lower(:needle), 'UTF8') IN %s) > 0".formatted(target)
+                            : "lower(%s::text) LIKE '%%' || lower(:needle) || '%%'".formatted(target);
+                    long rows = jdbc.sql("SELECT count(*) FROM \"%s\" WHERE %s".formatted(column.get(0), test))
+                            .param("needle", needle)
+                            .query(Long.class)
+                            .single();
+                    if (rows > 0) {
+                        found.add(column.get(0) + "." + column.get(1));
+                    }
+                });
+        return found;
     }
 
     @Test

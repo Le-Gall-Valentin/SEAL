@@ -77,7 +77,10 @@ public class UserDirectoryHandler implements UserDirectoryQuery {
 
     private static Profile profileOf(Account account) {
         return new ActiveProfile(
-                account.id(), account.username().value(), account.displayName().value());
+                account.id(),
+                account.username().value(),
+                Objects.requireNonNull(account.displayName(), "nom affiché d'un compte actif")
+                        .value());
     }
 
     private record ActiveProfile(UserId user, String username, String displayName) implements Profile {}

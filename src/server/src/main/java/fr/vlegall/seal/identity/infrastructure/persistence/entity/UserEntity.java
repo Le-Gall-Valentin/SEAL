@@ -22,8 +22,9 @@ public class UserEntity {
     @Column(name = "username", nullable = false, insertable = false, updatable = false)
     private String username;
 
-    @Column(name = "display_name", nullable = false)
-    private String displayName;
+    /** SEC-24 : {@code null} seulement pour un compte supprimé. */
+    @Column(name = "display_name")
+    private @Nullable String displayName;
 
     @Column(name = "email", columnDefinition = "citext")
     private @Nullable String email;
@@ -47,7 +48,7 @@ public class UserEntity {
         return username;
     }
 
-    public String getDisplayName() {
+    public @Nullable String getDisplayName() {
         return displayName;
     }
 

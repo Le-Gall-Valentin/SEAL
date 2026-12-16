@@ -1,6 +1,7 @@
 package fr.vlegall.seal.identity.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import fr.vlegall.seal.common.UserId;
 import java.util.UUID;
@@ -29,5 +30,20 @@ class AccountTest {
         assertThat(account(AccountStatus.ACTIVE).isActive()).isTrue();
         assertThat(account(AccountStatus.PENDING_EMAIL).isActive()).isFalse();
         assertThat(account(AccountStatus.DELETED).isActive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("SEC-24, ADR 0057 (décision 14) : seul un compte supprimé n'a plus de nom affiché")
+    void sec24OnlyADeletedAccountHasNoDisplayName() {
+        UserId id = new UserId(UUID.fromString("0192f7a1-ffff-7000-8000-00000000a11c"));
+        Username username = Username.parse("valentin");
+        EmailAddress email = EmailAddress.parse("valentin@exemple.ca").orElseThrow();
+
+        assertThat(new Account(id, username, null, null, AccountStatus.DELETED).displayName())
+                .isNull();
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Account(id, username, null, email, AccountStatus.ACTIVE));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Account(id, username, null, email, AccountStatus.PENDING_EMAIL));
     }
 }

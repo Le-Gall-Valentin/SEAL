@@ -259,10 +259,7 @@ final class InMemoryIdentity {
             @Override
             public void markDeleted(UserId id, Instant deletedAt) {
                 Account account = accounts.get(id);
-                accounts.put(
-                        id,
-                        new Account(
-                                id, account.username(), account.displayName(), account.email(), AccountStatus.DELETED));
+                accounts.put(id, new Account(id, account.username(), null, null, AccountStatus.DELETED));
                 deletions.put(id, deletedAt);
             }
         };
