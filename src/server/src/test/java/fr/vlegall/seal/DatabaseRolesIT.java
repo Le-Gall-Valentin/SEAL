@@ -9,9 +9,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -165,17 +165,23 @@ class DatabaseRolesIT {
     @DisplayName("DATA-05 : un attribut ajouté à seal_app hors des migrations est retiré au démarrage suivant")
     void data05RoleAttributesAreRestoredOnStartup() {
         try {
-            owner.jdbc().sql("ALTER ROLE seal_app CREATEDB CREATEROLE INHERIT").update();
+            owner.jdbc()
+                    .sql("ALTER ROLE seal_app SUPERUSER CREATEDB CREATEROLE INHERIT REPLICATION BYPASSRLS"
+                            + " CONNECTION LIMIT 5 VALID UNTIL '2100-01-01'")
+                    .update();
             flyway.migrate();
             assertThat(owner.jdbc()
                             .sql("SELECT rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit"
-                                    + " OR rolreplication OR rolbypassrls) FROM pg_roles WHERE rolname = 'seal_app'")
+                                    + " OR rolreplication OR rolbypassrls) AND rolconnlimit = -1"
+                                    + " AND (rolvaliduntil IS NULL OR rolvaliduntil = 'infinity')"
+                                    + " FROM pg_roles WHERE rolname = 'seal_app'")
                             .query(Boolean.class)
                             .single())
                     .isTrue();
         } finally {
             owner.jdbc()
-                    .sql("ALTER ROLE seal_app NOCREATEDB NOCREATEROLE NOINHERIT")
+                    .sql("ALTER ROLE seal_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"
+                            + " CONNECTION LIMIT -1 VALID UNTIL 'infinity'")
                     .update();
         }
     }
@@ -194,16 +200,59 @@ class DatabaseRolesIT {
     @Test
     @DisplayName("DATA-05 : deux démarrages simultanés modifient seal_app l'un après l'autre")
     void data05ConcurrentStartupsAreSerialized() throws Exception {
+        owner.jdbc().sql("ALTER ROLE seal_app SET statement_timeout = '1h'").update();
         try (Connection other = owner.dataSource().getConnection()) {
             other.setAutoCommit(false);
             try (Statement lock = other.createStatement()) {
                 lock.execute("SELECT pg_advisory_xact_lock(" + ApplicationRoleCallback.LOCK_KEY + ")");
+                // Une autre instance, au milieu de sa propre préparation de seal_app.
+                lock.execute("ALTER ROLE seal_app SET statement_timeout = '2h'");
             }
             CompletableFuture<Void> startup = CompletableFuture.runAsync(flyway::migrate);
-            assertThatThrownBy(() -> startup.get(800, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (waitingForTheLock() == 0) {
+                assertThat(System.nanoTime())
+                        .as("le second démarrage attend le verrou")
+                        .isLessThan(deadline);
+                assertThat(startup).isNotDone();
+                Thread.sleep(20);
+            }
             other.commit();
             startup.get(30, TimeUnit.SECONDS);
+            assertThat(roleSettings()).isZero();
+        } finally {
+            owner.jdbc().sql("ALTER ROLE seal_app RESET ALL").update();
         }
+    }
+
+    @Test
+    @DisplayName("SEC-20 : une suppression physique de compte vide user_id du journal, sous le propriétaire")
+    void sec20PhysicalDeletionNullsTheJournalUser() {
+        UUID user = jdbc.sql("INSERT INTO users (username, display_name) VALUES ('zzdata05', 'Z') RETURNING id")
+                .query(UUID.class)
+                .single();
+        jdbc.sql("INSERT INTO security_events (user_id, type) VALUES (?, 'ZZ_DATA05')")
+                .param(user)
+                .update();
+        try {
+            jdbc.sql("DELETE FROM users WHERE id = ?").param(user).update();
+            assertThat(jdbc.sql("SELECT count(*) FROM security_events WHERE type = 'ZZ_DATA05' AND user_id IS NULL")
+                            .query(Integer.class)
+                            .single())
+                    .isOne();
+        } finally {
+            owner.jdbc()
+                    .sql("DELETE FROM security_events WHERE type = 'ZZ_DATA05'")
+                    .update();
+            owner.jdbc().sql("DELETE FROM users WHERE username = 'zzdata05'").update();
+        }
+    }
+
+    private int waitingForTheLock() {
+        return owner.jdbc()
+                .sql("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+                .query(Integer.class)
+                .single();
     }
 
     private int roleSettings() {
