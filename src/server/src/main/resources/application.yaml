@@ -152,3 +152,8 @@ seal:
     # AUTH-41, ADR 0055 : clé serveur du chiffrement au repos (secret TOTP), 32 octets en base64. Une valeur absente ou
     # vide arrête le démarrage avec un message qui nomme la variable ; seul le lanceur de développement en tire une.
     key: ${SEAL_DATA_KEY:}
+springdoc:
+  api-docs:
+    # API-03, ADR 0057 (décision 5) : la spécification OpenAPI n'est servie qu'en développement (profil test et
+    # TestSealApplication) ; ailleurs, la route n'existe pas.
+    enabled: false

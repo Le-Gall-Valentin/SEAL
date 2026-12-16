@@ -332,6 +332,10 @@ class SecurityConfig {
                         // complète ; l'appelant ou ses correspondants, contrôle dans le handler.
                         .requestMatchers(HttpMethod.GET, "/api/v1/keys/certificates/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // API-03, ADR 0057 (décision 5) : spécification OpenAPI, pour la session complète ; la route
+                        // n'existe qu'en développement (springdoc.api-docs.enabled), sinon 404.
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers("/error")
                         .permitAll()
                         // Sonde de santé du conteneur, sur le port de gestion interne (A02).
