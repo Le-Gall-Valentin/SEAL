@@ -10,6 +10,7 @@ import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.infrastructure.persistence.migration.GroupOpColumnsMigration;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -363,7 +364,21 @@ class SchemaMigrationIT {
                     List.of(new UserId(carol)),
                     "",
                     at);
-            for (GroupOp op : List.of(create, leave, remove)) {
+            // Au-delà d'un lot de GroupOpColumnsMigration : un lot plein, puis le reste.
+            List<GroupOp> ops = new ArrayList<>(List.of(create, leave, remove));
+            for (int seq = 4; seq <= 3 + GroupOpColumnsMigration.BATCH; seq++) {
+                ops.add(new GroupOp(
+                        new ConversationId(group),
+                        seq,
+                        ops.getLast().hash(),
+                        new UserId(alice),
+                        new byte[16],
+                        GroupOpType.RENAME,
+                        List.of(),
+                        "G" + seq,
+                        at));
+            }
+            for (GroupOp op : ops) {
                 v12.update(
                         "INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
                                 + " VALUES (?, ?, ?, ?, ?, ?)",
@@ -384,12 +399,17 @@ class SchemaMigrationIT {
                     .migrate();
 
             assertThat(v12.queryForList(
-                            "SELECT op_type FROM group_ops WHERE conversation_id = ? ORDER BY seq",
+                            "SELECT op_type FROM group_ops WHERE conversation_id = ? AND seq <= 3 ORDER BY seq",
                             String.class,
                             group))
                     .containsExactly("CREATE", "LEAVE", "REMOVE");
+            assertThat(v12.queryForObject(
+                            "SELECT count(*) FROM group_ops WHERE conversation_id = ? AND op_type = 'RENAME'",
+                            Integer.class,
+                            group))
+                    .isEqualTo(GroupOpColumnsMigration.BATCH);
             assertThat(v12.query(
-                            "SELECT targets FROM group_ops WHERE conversation_id = ? ORDER BY seq",
+                            "SELECT targets FROM group_ops WHERE conversation_id = ? AND seq <= 3 ORDER BY seq",
                             (row, index) -> List.of((UUID[]) row.getArray(1).getArray()),
                             group))
                     .containsExactly(

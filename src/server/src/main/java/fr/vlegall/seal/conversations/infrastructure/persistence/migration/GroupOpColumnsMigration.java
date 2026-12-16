@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 public class GroupOpColumnsMigration implements JavaMigration {
 
     /** Taille des paquets lus et des lots d'écritures. */
-    static final int BATCH = 1000;
+    public static final int BATCH = 1000;
 
     @Override
     public MigrationVersion getVersion() {
