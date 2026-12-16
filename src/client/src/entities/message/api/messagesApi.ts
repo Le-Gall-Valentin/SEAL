@@ -8,7 +8,7 @@ import type { GroupOpView, HistoryCursor, IMessagesApi, ReceiptView } from './IM
  * CNV-05, ADR 0046 : `{serverSeq, serverReceivedAt, envelope, timestampToken}` ; l'enveloppe et le jeton (NR-03, ADR
  * 0049) restent opaques, lus par 7.7. Un jeton absent n'empêche pas la page : son message sera `integrity_failed`.
  */
-const STORED_ENVELOPE = z.strictObject({
+export const STORED_ENVELOPE = z.strictObject({
   serverSeq: z.int().min(1),
   serverReceivedAt: z.iso.datetime().transform((text) => Date.parse(text)),
   envelope: z.record(z.string(), z.unknown()),
@@ -16,13 +16,13 @@ const STORED_ENVELOPE = z.strictObject({
 })
 
 /** SEC-01 : une page de 50 éléments au plus, comme `limit`. */
-const HISTORY_PAGE = z.strictObject({
+export const HISTORY_PAGE = z.strictObject({
   items: z.array(STORED_ENVELOPE).max(PAGE_LIMIT),
   next: z.int().min(1).nullable(),
 })
 
 /** 14.3, ADR 0043 point 10 : le certificat signé et sa révocation. */
-const RECORDED_CERTIFICATE = z.strictObject({
+export const RECORDED_CERTIFICATE = z.strictObject({
   ...CERTIFICATE.shape,
   revokedAt: isoMillis.nullable(),
 })
@@ -50,7 +50,7 @@ export function parseRelayedReceipts(relayed: readonly unknown[]): ReceiptView[]
 }
 
 /** GRP-12, SEC-01 : une opération du journal de groupe, stricte (ADR 0051, décision 5) ; la date passe en millisecondes. */
-const GROUP_OP = z.strictObject({
+export const GROUP_OP = z.strictObject({
   conversationId: UUID,
   seq: z.int().min(1),
   actorId: UUID,
@@ -63,7 +63,7 @@ const GROUP_OP = z.strictObject({
   signature: base64url(64),
 })
 
-const GROUP_OPS = z.strictObject({
+export const GROUP_OPS = z.strictObject({
   items: z.array(GROUP_OP).max(50),
   next: z.int().min(1).nullable(),
 })
@@ -75,7 +75,7 @@ export function parseRelayedGroupOp(relayed: unknown): GroupOpView | null {
 }
 
 /** NR-05 : au plus un accusé par destinataire et par type ; un groupe compte 50 membres au plus. */
-const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })
+export const RECEIPTS = z.strictObject({ items: z.array(RECEIPT).max(100) })
 
 /** Rend `undefined` pour 404 KEY_NOT_FOUND ; toute autre erreur remonte telle quelle. */
 async function unlessNotFound<T>(pending: Promise<T>): Promise<T | undefined> {

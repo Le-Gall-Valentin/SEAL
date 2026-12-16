@@ -898,3 +898,26 @@ describe('TRN-22, ADR 0057 (décision 2) : garde des violations de CSP', () => {
     },
   )
 })
+
+describe('API-03, ADR 0057 (décision 12) : aide de contrat OpenAPI', () => {
+  const project = new ESLint({ cwd: fileURLToPath(new URL('.', import.meta.url)) })
+  const lint = async (file: string, code: string) =>
+    (
+      (
+        await project.lintText(code, {
+          filePath: fileURLToPath(new URL(`./src/entities/friend/api/${file}`, import.meta.url)),
+        })
+      )[0]?.messages ?? []
+    ).map((message) => message.ruleId ?? `analyse : ${message.message}`)
+  const USE =
+    "import { contractMismatches } from '@/shared/api/testing/openapiContract'\n\nexport const used = contractMismatches\n"
+
+  it(
+    'API-03 : le test de contrat d’un segment api/ lit l’aide ; le code de production, jamais',
+    { timeout: 60_000 },
+    async () => {
+      expect(await lint('friendsApi.contract.test.ts', USE)).toEqual([])
+      expect(await lint('friendsApi.ts', USE)).toContain('no-restricted-imports')
+    },
+  )
+})

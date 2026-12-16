@@ -9,7 +9,7 @@ const USERNAME = z.string().max(20).refine(isUsernameWellFormed)
 const DISPLAY_NAME = z.string().max(200).refine(isDisplayNameReadable)
 
 /** SEC-01 : réponses de la section 14.4 (ADR 0037, points 3, 7 et 9), champs inconnus refusés. */
-const FRIEND = z.strictObject({
+export const FRIEND = z.strictObject({
   userId: UUID,
   username: USERNAME,
   displayName: DISPLAY_NAME,
@@ -18,7 +18,7 @@ const FRIEND = z.strictObject({
   interactionCount30d: z.int().min(0),
 })
 
-const RECEIVED = z.strictObject({
+export const RECEIVED = z.strictObject({
   id: UUID,
   userId: UUID,
   username: USERNAME,

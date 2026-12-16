@@ -3,7 +3,7 @@ import { request, requestNoContent } from '@/shared/api'
 import type { AccountSession, IAccountSessionsApi } from './IAccountSessionsApi'
 
 /** SEC-01 : réponse bornée et typée ; champs inconnus refusés. */
-const SESSIONS = z.strictObject({
+export const SESSIONS = z.strictObject({
   items: z
     .array(
       z.strictObject({

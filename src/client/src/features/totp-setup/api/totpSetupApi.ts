@@ -3,13 +3,13 @@ import { reloadCsrf, request, requestNoContent } from '@/shared/api'
 import type { ITotpSetupApi } from './ITotpSetupApi'
 
 /** SEC-01 : secret de 160 bits en base32 (32 caractères), URI otpauth:// bornée. */
-const ENROLLMENT = z.object({
+export const ENROLLMENT = z.object({
   secret: z.string().regex(/^[A-Z2-7]{32}$/),
   uri: z.string().max(512).startsWith('otpauth://totp/SEAL:'),
 })
 
 /** AUTH-43 : exactement 10 codes XXXX-XXXX-XXXX-XXXX. */
-const RECOVERY_CODES = z
+export const RECOVERY_CODES = z
   .object({
     recoveryCodes: z.array(z.string().regex(/^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/)).length(10),
   })

@@ -8,7 +8,7 @@ import type { Account, ISessionApi } from './ISessionApi'
  * SEC-01 : réponse de /me bornée et typée ; les bornes du texte suivent le CDC, en unités UTF-16, et les noms les règles
  * d'écriture d'AUTH-01 et d'ACC-03 (ADR 0038, point 9).
  */
-const ACCOUNT = z.object({
+export const ACCOUNT = z.object({
   id: z.uuid(),
   username: z.string().max(20).refine(isUsernameWellFormed),
   displayName: z.string().max(200).refine(isDisplayNameReadable),

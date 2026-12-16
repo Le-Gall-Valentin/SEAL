@@ -764,6 +764,25 @@ export default defineConfig(
                 ],
               },
             },
+            // API-03, ADR 0057 (décision 12) : le test de contrat d'un segment api/ lit l'aide de shared/api/testing,
+            // que la règle des dossiers testing/ (ADR 0027) réserve déjà aux tests.
+            {
+              from: segment('api'),
+              allow: {
+                to: {
+                  element: {
+                    type: 'shared',
+                    captured: { segment: 'api' },
+                    fileInternalPath: 'testing/openapiContract.ts',
+                  },
+                },
+              },
+            },
+            // L'aide de contrat lit la spécification versionnée du serveur.
+            {
+              from: sharedSegment('api'),
+              allow: { to: { element: { type: 'protocol', fileInternalPath: 'openapi.json' } } },
+            },
             // ADR 0024 (point 6 bis) : la liste de blocage ne se lit que par le segment api/ de entities/password.
             {
               from: {

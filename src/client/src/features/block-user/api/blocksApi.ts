@@ -6,7 +6,7 @@ import type { BlockedUser, IBlocksApi } from './IBlocksApi'
 const PATH = '/api/v1/account/blocks'
 
 /** SEC-01 : liste fermée, identifiants bien formés (échec fermé). */
-const BLOCKED = z.array(
+export const BLOCKED = z.array(
   z.strictObject({
     userId: z.uuid(),
     username: z.string().max(20).refine(isUsernameWellFormed),

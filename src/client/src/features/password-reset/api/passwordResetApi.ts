@@ -3,7 +3,7 @@ import { request, requestNoContent } from '@/shared/api'
 import type { IPasswordResetApi } from './IPasswordResetApi'
 
 /** SEC-01 : réponse d'inspect (ADR 0022, point 1). */
-const RESET_LINK = z.object({
+export const RESET_LINK = z.object({
   username: z.string().min(3).max(20),
   email: z.string().min(3).max(254),
   expiresAt: z.iso.datetime(),
