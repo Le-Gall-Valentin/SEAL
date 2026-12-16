@@ -10,14 +10,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * PostgreSQL 18 jetable (QA-05), même version que l'image de docker compose. DATA-05, ADR 0057 (décision 4) : comme en
  * production, Flyway migre sous le rôle propriétaire du conteneur et l'application se connecte sous {@code seal_app},
- * dont la migration pose le mot de passe ; toute la suite éprouve donc les droits du rôle limité.
+ * dont le callback DATA-05 pose le mot de passe après les migrations ; toute la suite éprouve donc les droits du rôle
+ * limité.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
     public static final String POSTGRES_IMAGE = "postgres:18.6-alpine3.24";
 
-    /** Mot de passe de {@code seal_app} pour les tests, aligné à chaque démarrage par la migration. */
+    /** Mot de passe de {@code seal_app} pour les tests, posé à chaque démarrage par le callback DATA-05. */
     static final String APP_PASSWORD = "seal-app-test";
 
     /**

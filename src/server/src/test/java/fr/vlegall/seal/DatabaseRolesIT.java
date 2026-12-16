@@ -3,9 +3,16 @@ package fr.vlegall.seal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import fr.vlegall.seal.common.persistence.ApplicationRoleCallback;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +36,9 @@ class DatabaseRolesIT {
 
     @Autowired
     private TestcontainersConfiguration.OwnerJdbc owner;
+
+    @Autowired
+    private Flyway flyway;
 
     /** Refusé par PostgreSQL faute de droit, quelle que soit la traduction de Spring (42501). */
     private static void refused(Runnable statement) {
@@ -75,6 +85,8 @@ class DatabaseRolesIT {
                 "DROP TABLE users",
                 "TRUNCATE users",
                 "CREATE FUNCTION zz_intrus() RETURNS int LANGUAGE sql AS 'SELECT 1'",
+                "CREATE TEMP TABLE users (id int)",
+                "CREATE FUNCTION pg_temp.zz_intrus() RETURNS int LANGUAGE sql AS 'SELECT 1'",
                 "UPDATE flyway_schema_history SET success = true",
                 "DELETE FROM flyway_schema_history")) {
             refused(() -> jdbc.sql(statement).update());
@@ -94,5 +106,110 @@ class DatabaseRolesIT {
         } finally {
             owner.jdbc().sql("DROP TABLE zz_migration_future").update();
         }
+    }
+
+    @Test
+    @DisplayName("DATA-05, SEC-20 : seal_app ajoute au journal de sécurité et le lit, sans pouvoir le modifier ni"
+            + " l'effacer")
+    void data05SecurityJournalIsAppendOnly() {
+        jdbc.sql("INSERT INTO security_events (type) VALUES ('ZZ_DATA05')").update();
+        try {
+            assertThat(jdbc.sql("SELECT count(*) FROM security_events WHERE type = 'ZZ_DATA05'")
+                            .query(Integer.class)
+                            .single())
+                    .isEqualTo(1);
+            refused(() -> jdbc.sql("UPDATE security_events SET type = 'ZZ_EFFACE' WHERE type = 'ZZ_DATA05'")
+                    .update());
+            refused(() -> jdbc.sql("DELETE FROM security_events WHERE type = 'ZZ_DATA05'")
+                    .update());
+        } finally {
+            owner.jdbc()
+                    .sql("DELETE FROM security_events WHERE type = 'ZZ_DATA05'")
+                    .update();
+        }
+    }
+
+    @Test
+    @DisplayName("DATA-05 : un réglage que seal_app pose sur son propre rôle est effacé au démarrage suivant")
+    void data05RoleSettingsAreResetOnStartup() {
+        try {
+            jdbc.sql("ALTER ROLE seal_app SET default_transaction_read_only = on")
+                    .update();
+            jdbc.sql("ALTER ROLE seal_app SET statement_timeout = '1ms'").update();
+            flyway.migrate();
+            assertThat(roleSettings()).isZero();
+        } finally {
+            owner.jdbc().sql("ALTER ROLE seal_app RESET ALL").update();
+        }
+    }
+
+    @Test
+    @DisplayName("DATA-05 : un réglage posé sur seal_app pour la seule base de SEAL est effacé au démarrage suivant")
+    void data05PerDatabaseRoleSettingsAreResetOnStartup() {
+        try {
+            owner.jdbc()
+                    .sql("DO $$ BEGIN EXECUTE format('ALTER ROLE seal_app IN DATABASE %I SET"
+                            + " default_transaction_read_only = on', current_database()); END $$")
+                    .update();
+            flyway.migrate();
+            assertThat(roleSettings()).isZero();
+        } finally {
+            owner.jdbc()
+                    .sql("DO $$ BEGIN EXECUTE format('ALTER ROLE seal_app IN DATABASE %I RESET ALL',"
+                            + " current_database()); END $$")
+                    .update();
+        }
+    }
+
+    @Test
+    @DisplayName("DATA-05 : un attribut ajouté à seal_app hors des migrations est retiré au démarrage suivant")
+    void data05RoleAttributesAreRestoredOnStartup() {
+        try {
+            owner.jdbc().sql("ALTER ROLE seal_app CREATEDB CREATEROLE INHERIT").update();
+            flyway.migrate();
+            assertThat(owner.jdbc()
+                            .sql("SELECT rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit"
+                                    + " OR rolreplication OR rolbypassrls) FROM pg_roles WHERE rolname = 'seal_app'")
+                            .query(Boolean.class)
+                            .single())
+                    .isTrue();
+        } finally {
+            owner.jdbc()
+                    .sql("ALTER ROLE seal_app NOCREATEDB NOCREATEROLE NOINHERIT")
+                    .update();
+        }
+    }
+
+    @Test
+    @DisplayName("DATA-05 : si seal_app est membre d'un rôle, le démarrage échoue (échec fermé)")
+    void data05RoleMembershipFailsClosed() {
+        owner.jdbc().sql("GRANT pg_read_server_files TO seal_app").update();
+        try {
+            assertThatThrownBy(flyway::migrate).hasStackTraceContaining("membre");
+        } finally {
+            owner.jdbc().sql("REVOKE pg_read_server_files FROM seal_app").update();
+        }
+    }
+
+    @Test
+    @DisplayName("DATA-05 : deux démarrages simultanés modifient seal_app l'un après l'autre")
+    void data05ConcurrentStartupsAreSerialized() throws Exception {
+        try (Connection other = owner.dataSource().getConnection()) {
+            other.setAutoCommit(false);
+            try (Statement lock = other.createStatement()) {
+                lock.execute("SELECT pg_advisory_xact_lock(" + ApplicationRoleCallback.LOCK_KEY + ")");
+            }
+            CompletableFuture<Void> startup = CompletableFuture.runAsync(flyway::migrate);
+            assertThatThrownBy(() -> startup.get(800, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            other.commit();
+            startup.get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    private int roleSettings() {
+        return owner.jdbc()
+                .sql("SELECT count(*) FROM pg_db_role_setting WHERE setrole = 'seal_app'::regrole")
+                .query(Integer.class)
+                .single();
     }
 }

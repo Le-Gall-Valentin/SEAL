@@ -10,6 +10,7 @@ import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 
 @DisplayName("DATA-05 : mot de passe du rôle limité, posé après chaque migration")
 class ApplicationRoleCallbackTest {
@@ -17,7 +18,7 @@ class ApplicationRoleCallbackTest {
     @Test
     @DisplayName("DATA-05 : seul l'événement de fin de migration est traité")
     void data05OnlyAfterMigrate() {
-        ApplicationRoleCallback callback = new ApplicationRoleCallback("secret");
+        ApplicationRoleCallback callback = callback("seal_app", "secret");
 
         assertThat(callback.supports(Event.AFTER_MIGRATE, null)).isTrue();
         assertThat(callback.supports(Event.BEFORE_MIGRATE, null)).isFalse();
@@ -37,7 +38,7 @@ class ApplicationRoleCallbackTest {
                 new Class<?>[] {Context.class},
                 (proxy, method, args) -> method.getName().equals("getConnection") ? failing : null);
 
-        assertThatThrownBy(() -> new ApplicationRoleCallback(password).handle(Event.AFTER_MIGRATE, context))
+        assertThatThrownBy(() -> callback("seal_app", password).handle(Event.AFTER_MIGRATE, context))
                 .isInstanceOf(IllegalStateException.class)
                 .hasNoCause()
                 .hasMessageContaining("42501")
@@ -47,8 +48,36 @@ class ApplicationRoleCallbackTest {
     @Test
     @DisplayName("DATA-05, SEC-22 : sans SEAL_DB_APP_PASSWORD, le démarrage échoue (échec fermé)")
     void data05BlankPasswordFailsClosed() {
-        assertThatThrownBy(() -> new ApplicationRoleCallback(" ").handle(Event.AFTER_MIGRATE, null))
+        assertThatThrownBy(() -> callback("seal_app", " ").handle(Event.AFTER_MIGRATE, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("SEAL_DB_APP_PASSWORD");
+    }
+
+    @Test
+    @DisplayName("DATA-05 : si la source de données ne se connecte pas sous seal_app, le démarrage échoue avant toute"
+            + " requête")
+    void data05OtherDataSourceUserFailsClosed() {
+        assertThatThrownBy(() -> callback("seal", "secret").handle(Event.AFTER_MIGRATE, null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("seal_app");
+    }
+
+    private static ApplicationRoleCallback callback(String username, String password) {
+        return new ApplicationRoleCallback(new JdbcConnectionDetails() {
+            @Override
+            public String getUsername() {
+                return username;
+            }
+
+            @Override
+            public String getPassword() {
+                return password;
+            }
+
+            @Override
+            public String getJdbcUrl() {
+                return "jdbc:postgresql://localhost/seal";
+            }
+        });
     }
 }

@@ -27,6 +27,7 @@ import fr.vlegall.archfixture.beta.infrastructure.alpha.AlphaAdapter;
 import fr.vlegall.archfixture.common.FixtureProperties;
 import fr.vlegall.archfixture.common.TimeConfiguration;
 import fr.vlegall.archfixture.common.mail.FixtureMailer;
+import fr.vlegall.archfixture.common.persistence.FixtureRoleSetup;
 import fr.vlegall.archfixture.conversations.infrastructure.messaging.StoringBridge;
 import fr.vlegall.archfixture.crypto.PureCrypto;
 import fr.vlegall.archfixture.keys.infrastructure.pki.CertificationAdapter;
@@ -252,6 +253,13 @@ class ContextRulesTest {
     void rule14OnlyCommonMailSendsMail() {
         expectViolations(ContextRules.onlyCommonMailSendsMail(ROOT), "DirectMailer");
         expectAllowed(ContextRules.onlyCommonMailSendsMail(ROOT), FixtureMailer.class, AlphaThing.class);
+    }
+
+    @Test
+    @DisplayName("DATA-05, ADR 0057 : seul common.persistence importe le pilote PostgreSQL")
+    void data05OnlyCommonPersistenceUsesTheDriver() {
+        expectViolations(ContextRules.onlyCommonPersistenceUsesTheDriver(ROOT), "DriverUser");
+        expectAllowed(ContextRules.onlyCommonPersistenceUsesTheDriver(ROOT), FixtureRoleSetup.class, AlphaThing.class);
     }
 
     @Test
