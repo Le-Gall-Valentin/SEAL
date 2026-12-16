@@ -778,9 +778,16 @@ export default defineConfig(
                 },
               },
             },
-            // L'aide de contrat lit la spécification versionnée du serveur.
+            // L'aide de contrat lit la spécification versionnée du serveur ; le code de production de shared/api,
+            // jamais (API-03 : la spécification n'est servie qu'en développement, elle n'entre pas dans le bundle).
             {
-              from: sharedSegment('api'),
+              from: {
+                element: {
+                  type: 'shared',
+                  captured: { segment: 'api' },
+                  fileInternalPath: 'testing/openapiContract.ts',
+                },
+              },
               allow: { to: { element: { type: 'protocol', fileInternalPath: 'openapi.json' } } },
             },
             // ADR 0024 (point 6 bis) : la liste de blocage ne se lit que par le segment api/ de entities/password.

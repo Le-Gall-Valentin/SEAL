@@ -920,4 +920,24 @@ describe('API-03, ADR 0057 (décision 12) : aide de contrat OpenAPI', () => {
       expect(await lint('friendsApi.ts', USE)).toContain('no-restricted-imports')
     },
   )
+
+  it(
+    'API-03 : seule l’aide de shared/api/testing lit la spécification ; le code de production de shared/api, jamais',
+    { timeout: 60_000 },
+    async () => {
+      const read = async (file: string, protocol: string) =>
+        (
+          (
+            await project.lintText(
+              `import spec from '${protocol}/openapi.json'\n\nexport const read = spec\n`,
+              {
+                filePath: fileURLToPath(new URL(`./src/shared/api/${file}`, import.meta.url)),
+              },
+            )
+          )[0]?.messages ?? []
+        ).map((message) => message.ruleId ?? `analyse : ${message.message}`)
+      expect(await read('testing/openapiContract.ts', '../../../../../protocol')).toEqual([])
+      expect(await read('page.ts', '../../../../protocol')).toContain('boundaries/dependencies')
+    },
+  )
 })
