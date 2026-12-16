@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './support/csp'
 
 // ADR 0024, point 11 : mise en page des écrans de l'authentification, mesurée dans un vrai navigateur.
 

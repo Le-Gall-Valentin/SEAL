@@ -870,3 +870,31 @@ describe('Audit de la branche : contournements de l’outillage fermés', () => 
     )
   })
 })
+
+describe('TRN-22, ADR 0057 (décision 2) : garde des violations de CSP', () => {
+  // Le projet lui-même, et non les fixtures : la règle vise e2e/, que le projet de types connaît.
+  const project = new ESLint({ cwd: fileURLToPath(new URL('.', import.meta.url)) })
+  const SPEC = fileURLToPath(new URL('./e2e/smoke.spec.ts', import.meta.url))
+  const lint = async (code: string) =>
+    ((await project.lintText(code, { filePath: SPEC }))[0]?.messages ?? []).map(
+      (message) => message.ruleId ?? `analyse : ${message.message}`,
+    )
+
+  // Analyse typée du projet entier, à froid : plus lente que celle des fixtures.
+  it(
+    'TRN-22 : un spec de bout en bout prend test et expect de la garde, jamais de @playwright/test',
+    { timeout: 60_000 },
+    async () => {
+      expect(
+        await lint(
+          "import { expect, test } from '@playwright/test'\ntest('x', () => {\n  expect(1).toBe(1)\n})\n",
+        ),
+      ).toEqual(['no-restricted-imports', 'no-restricted-imports'])
+      expect(
+        await lint(
+          "import type { Page } from '@playwright/test'\nimport { expect, test } from './support/csp'\n\nexport type Shown = Page\ntest('x', () => {\n  expect(1).toBe(1)\n})\n",
+        ),
+      ).toEqual([])
+    },
+  )
+})

@@ -41,6 +41,12 @@ class ErrorDispatchIT {
     private static void expectSecurityHeaders(HttpResponse<String> response) {
         assertThat(response.headers().firstValue("Content-Security-Policy"))
                 .hasValueSatisfying(csp -> assertThat(csp).startsWith("default-src 'none'"));
+        // TRN-22, ADR 0057 (décision 2) : Trusted Types appliqué, même sur le dispatch d'erreur.
+        assertThat(response.headers().firstValue("Content-Security-Policy"))
+                .hasValueSatisfying(
+                        csp -> assertThat(csp).endsWith("; require-trusted-types-for 'script'; trusted-types 'none'"));
+        assertThat(response.headers().firstValue("Content-Security-Policy-Report-Only"))
+                .isEmpty();
         assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         assertThat(response.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(response.headers().firstValue("Referrer-Policy")).contains("no-referrer");
@@ -66,13 +72,13 @@ class ErrorDispatchIT {
     }
 
     @Test
-    @DisplayName("TRN-20 : une requête refusée par le pare-feu reçoit les en-têtes de sécurité")
+    @DisplayName("TRN-20, TRN-22 : une requête refusée par le pare-feu reçoit les en-têtes de sécurité")
     void trn20FirewallRejectionCarriesTheSecurityHeaders() throws Exception {
         expectSecurityHeaders(send("GET", "/api/v1/a;b"));
     }
 
     @Test
-    @DisplayName("TRN-20 : une requête TRACE refusée reçoit les en-têtes de sécurité")
+    @DisplayName("TRN-20, TRN-22 : une requête TRACE refusée reçoit les en-têtes de sécurité")
     void trn20TraceRejectionCarriesTheSecurityHeaders() throws Exception {
         HttpResponse<String> response = send("TRACE", "/");
 

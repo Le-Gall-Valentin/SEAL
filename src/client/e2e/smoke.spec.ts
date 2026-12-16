@@ -1,10 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './support/csp'
 
 // Valeur exacte de la section 12.3 du CDC.
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
   "font-src 'self'; connect-src 'self' wss://localhost:8443; manifest-src 'self'; " +
-  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; " +
+  // TRN-22, ADR 0057 (décisions 2 et 10) : Trusted Types appliqué, aucune politique.
+  "require-trusted-types-for 'script'; trusted-types 'none'"
 
 // Chromium journalise en erreur toute réponse 401 ; celle de /me est l'état « anonyme » d'AUTH-16, rien d'autre.
 const NETWORK_401 = 'Failed to load resource: the server responded with a status of 401 ()'

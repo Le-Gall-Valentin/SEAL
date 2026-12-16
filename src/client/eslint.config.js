@@ -808,5 +808,25 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
 
+  // TRN-22, ADR 0057 (décision 2) : un test de bout en bout passe par la garde des violations de CSP.
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              message:
+                'TRN-22, ADR 0057 : importer test et expect depuis ./support/csp, qui porte la garde des violations de CSP.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   prettier,
 )

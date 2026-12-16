@@ -72,11 +72,17 @@ class SecurityConfig {
     /** SEC-01, A06 : 64 Kio au plus pour un corps sous {@code /api/v1/keys/}, coffre compris (ADR 0025, point 6). */
     static final int KEYS_BODY_LIMIT = 64 * 1024;
 
-    /** TRN-20, TRN-21 : aucune ressource tierce, aucun script ni style en ligne. */
+    /**
+     * TRN-20, TRN-21 : aucune ressource tierce, aucun script ni style en ligne. TRN-22 (ADR 0057, décision 2) : Trusted
+     * Types appliqué, après une suite de bout en bout sans violation sous le mode rapport ; aucune politique ne peut être
+     * créée ({@code trusted-types 'none'}, décision 10) : un script injecté ne neutralise pas Trusted Types par une politique
+     * {@code default}.
+     */
     static String contentSecurityPolicy(SealProperties seal) {
         return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
                 + "font-src 'self'; connect-src 'self' " + seal.webSocketOrigin() + "; manifest-src 'self'; "
-                + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+                + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
+                + "require-trusted-types-for 'script'; trusted-types 'none'";
     }
 
     /** TRN-20 : en-têtes de la section 12.3 sur les réponses du dispatch d'erreur (ADR 0014, point 1). */
