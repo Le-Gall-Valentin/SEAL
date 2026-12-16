@@ -1,6 +1,7 @@
 package fr.vlegall.seal.common.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import fr.vlegall.seal.support.RecordingMailSender;
@@ -31,14 +32,19 @@ class OpenApiDisabledIT {
     @Test
     @DisplayName("API-03 : sans session, 401")
     void api03AnonymousIsRefused() throws Exception {
-        mvc.perform(get("/v3/api-docs").secure(true)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/v3/api-docs").secure(true))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test
     @DisplayName("API-03 : avec une session complète, la route n'existe pas (404)")
     void api03ActiveAccountFindsNothing() throws Exception {
         TestAccount reader = TestAccount.fresh(mvc, mail, "oapioff");
-        mvc.perform(reader.safe(get("/v3/api-docs"))).andExpect(status().isNotFound());
-        mvc.perform(reader.safe(get("/v3/api-docs/swagger-config"))).andExpect(status().isNotFound());
+        for (String path : new String[] {"/v3/api-docs", "/v3/api-docs/swagger-config"}) {
+            mvc.perform(reader.safe(get(path)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        }
     }
 }
