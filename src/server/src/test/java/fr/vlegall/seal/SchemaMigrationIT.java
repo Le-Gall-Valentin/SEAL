@@ -25,7 +25,10 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Les migrations V1 à V14 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur PostgreSQL 18. */
+/**
+ * Les migrations V1 à V15 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
+ * PostgreSQL 18.
+ */
 @SealIntegrationTest
 @Transactional
 class SchemaMigrationIT {
@@ -67,9 +70,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V14, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V15, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("14");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("15");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
