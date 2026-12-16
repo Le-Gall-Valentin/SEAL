@@ -67,11 +67,14 @@ public class FriendRequestsController {
         this.limiter = limiter;
     }
 
-    /** API-03 : les deux formes de la page, pour la spécification seulement. */
-    private record ReceivedInvitationsPage(
+    /**
+     * API-03 : les deux formes de la page, pour la spécification seulement ; {@code InvitationPagesTest} vérifie qu'elles
+     * gardent la forme de {@link PageView}.
+     */
+    record ReceivedInvitationsPage(
             List<ReceivedInvitationView> items, @Nullable UUID next) {}
 
-    private record SentInvitationsPage(
+    record SentInvitationsPage(
             List<SentInvitationView> items, @Nullable UUID next) {}
 
     /** Section 14.4, ADR 0037 (point 3) : invitations en attente reçues ({@code incoming}) ou envoyées. */

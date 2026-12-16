@@ -155,5 +155,9 @@ seal:
 springdoc:
   api-docs:
     # API-03, ADR 0057 (décision 5) : la spécification OpenAPI n'est servie qu'en développement (profil test et
-    # TestSealApplication) ; ailleurs, la route n'existe pas.
+    # TestSealApplication) ; ailleurs, 401 sans session et 404 avec (décision 13).
     enabled: false
+  # API-03 : seule l'API /api/v1 est décrite, dans un ordre stable, pour que la spécification servie en développement
+  # soit celle de src/protocol/openapi.json.
+  writer-with-order-by-keys: true
+  paths-to-match: /api/v1/**
