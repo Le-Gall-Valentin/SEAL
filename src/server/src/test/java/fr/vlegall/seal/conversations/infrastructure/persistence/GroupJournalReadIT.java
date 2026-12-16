@@ -68,7 +68,7 @@ class GroupJournalReadIT {
     }
 
     @Test
-    @DisplayName("ADR 0057 (décision 11) : chaque opération gardée porte son type et ses cibles en colonnes")
+    @DisplayName("CNV-07, ADR 0057 (décision 11) : chaque opération gardée porte son type et ses cibles en colonnes")
     void adr0057ColumnsMirrorTheOperation() throws Exception {
         TestAccount alice = account("gja");
         TestAccount bob = account("gjb");
@@ -124,5 +124,23 @@ class GroupJournalReadIT {
         assertThat(readableSeqs(bob, group)).isEmpty();
         assertThat(readableSeqs(alice, group)).isEmpty();
         assertThat(readableSeqs(dave, group)).isEmpty();
+    }
+
+    @Test
+    @DisplayName(
+            "CNV-07, ADR 0057 (décision 11) : parti, revenu puis retiré, le lecteur lit jusqu'à son dernier départ")
+    void cnv07ReadStopsAtTheLastDeparture() throws Exception {
+        TestAccount alice = account("gla");
+        TestAccount bob = account("glb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
+        groups.rename(alice, group, "Second").andExpect(status().isOk());
+        groups.remove(alice, group, bob.id).andExpect(status().isNoContent());
+        groups.rename(alice, group, "Après").andExpect(status().isOk());
+
+        assertThat(readableSeqs(bob, group)).containsExactly(1L, 2L, 3L, 4L, 5L);
     }
 }

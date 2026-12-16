@@ -24,7 +24,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Les migrations V1 à V4 (schéma de la section 13 du CDC, tables par contexte) s'appliquent sur PostgreSQL 18. */
+/** Les migrations V1 à V14 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur PostgreSQL 18. */
 @SealIntegrationTest
 @Transactional
 class SchemaMigrationIT {
@@ -66,7 +66,7 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V13, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V14, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("14");
         assertThat(jdbc.queryForObject(
@@ -302,7 +302,8 @@ class SchemaMigrationIT {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @DisplayName("ADR 0057 (décision 11) : la V13 remplit le type et les cibles de chaque opération déjà gardée")
+    @DisplayName(
+            "CNV-07, ADR 0057 (décision 11) : la V13 remplit le type et les cibles de chaque opération déjà gardée")
     void adr0057VersionThirteenFillsTheJournalColumns() {
         owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
         owner().execute("CREATE DATABASE seal_upgrade");
@@ -323,6 +324,8 @@ class SchemaMigrationIT {
                     "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
             UUID bob = v12.queryForObject(
                     "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            UUID carol = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('carol', 'Carol') RETURNING id", UUID.class);
             UUID group = v12.queryForObject(
                     "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id",
                     UUID.class,
@@ -335,7 +338,7 @@ class SchemaMigrationIT {
                     new UserId(alice),
                     new byte[16],
                     GroupOpType.CREATE,
-                    Stream.of(new UserId(alice), new UserId(bob))
+                    Stream.of(new UserId(alice), new UserId(bob), new UserId(carol))
                             .sorted(UserId.POSTGRES_ORDER)
                             .toList(),
                     "G",
@@ -350,7 +353,17 @@ class SchemaMigrationIT {
                     List.of(),
                     "",
                     at);
-            for (GroupOp op : List.of(create, leave)) {
+            GroupOp remove = new GroupOp(
+                    new ConversationId(group),
+                    3,
+                    leave.hash(),
+                    new UserId(alice),
+                    new byte[16],
+                    GroupOpType.REMOVE,
+                    List.of(new UserId(carol)),
+                    "",
+                    at);
+            for (GroupOp op : List.of(create, leave, remove)) {
                 v12.update(
                         "INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
                                 + " VALUES (?, ?, ?, ?, ?, ?)",
@@ -371,11 +384,20 @@ class SchemaMigrationIT {
                     .migrate();
 
             assertThat(v12.queryForList(
-                            "SELECT op_type || ':' || cardinality(targets) FROM group_ops WHERE conversation_id = ?"
-                                    + " ORDER BY seq",
+                            "SELECT op_type FROM group_ops WHERE conversation_id = ? ORDER BY seq",
                             String.class,
                             group))
-                    .containsExactly("CREATE:2", "LEAVE:0");
+                    .containsExactly("CREATE", "LEAVE", "REMOVE");
+            assertThat(v12.query(
+                            "SELECT targets FROM group_ops WHERE conversation_id = ? ORDER BY seq",
+                            (row, index) -> List.of((UUID[]) row.getArray(1).getArray()),
+                            group))
+                    .containsExactly(
+                            create.targets().stream().map(UserId::value).toList(), List.of(), List.of(carol));
+            assertThat(v12.queryForObject(
+                            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'group_ops_op_type'",
+                            String.class))
+                    .contains("CREATE", "ADD", "REMOVE", "LEAVE", "RENAME");
             assertThat(v12.queryForObject(
                             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'group_ops'"
                                     + " AND column_name IN ('op_type', 'targets') AND is_nullable = 'NO'",
