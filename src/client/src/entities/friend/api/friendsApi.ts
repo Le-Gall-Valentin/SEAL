@@ -34,7 +34,10 @@ export const SENT_REQUEST_RESPONSE = z.strictObject({
   createdAt: z.iso.datetime(),
 })
 
-const SENT = SENT_REQUEST_RESPONSE
+/** Les pages de la section 14.4, telles que les lit l'adaptateur. */
+export const FRIENDS_PAGE = pageSchema(FRIEND)
+export const RECEIVED_PAGE = pageSchema(RECEIVED)
+export const SENT_PAGE = pageSchema(SENT_REQUEST_RESPONSE)
 
 /** Invitation envoyée, date convertie ; aussi la réponse 201 de l'invitation (ADR 0037, point 7). */
 export function sentRequestOf(dto: z.infer<typeof SENT_REQUEST_RESPONSE>): SentRequest {
@@ -48,11 +51,7 @@ function options(signal: AbortSignal | undefined) {
 /** Adaptateur HTTP du port IFriendsApi. */
 export const friendsApi: IFriendsApi = {
   async friends(after, signal) {
-    const page = await request(
-      pagePath('/api/v1/friends', after),
-      pageSchema(FRIEND),
-      options(signal),
-    )
+    const page = await request(pagePath('/api/v1/friends', after), FRIENDS_PAGE, options(signal))
     return {
       next: page.next,
       items: page.items.map((dto) => ({
@@ -69,7 +68,7 @@ export const friendsApi: IFriendsApi = {
   async receivedRequests(after, signal) {
     const page = await request(
       pagePath('/api/v1/friend-requests?direction=incoming', after),
-      pageSchema(RECEIVED),
+      RECEIVED_PAGE,
       options(signal),
     )
     return withDates(page)
@@ -78,7 +77,7 @@ export const friendsApi: IFriendsApi = {
   async sentRequests(after, signal) {
     const page = await request(
       pagePath('/api/v1/friend-requests?direction=outgoing', after),
-      pageSchema(SENT),
+      SENT_PAGE,
       options(signal),
     )
     return withDates(page)
