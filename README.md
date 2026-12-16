@@ -53,7 +53,10 @@ docker compose up --build
 possible), crée le certificat dans `certs/`, puis crée `.env` et y génère les secrets. Sous Linux,
 il crée au besoin la base de certificats de Chrome (`~/.pki/nssdb`). Si le navigateur était ouvert,
 redémarrez-le pour qu'il reconnaisse le certificat. Le premier lancement télécharge les images et
-compile SEAL, ce qui prend quelques minutes.
+compile SEAL, ce qui prend quelques minutes. L'application se connecte à la base sous un rôle limité aux
+données (`SEAL_DB_APP_PASSWORD`) ; seules les migrations utilisent le rôle propriétaire. Après une mise à
+jour qui ajoute un secret, relancez `gen-certs` : il complète un `.env` existant sans toucher aux valeurs
+déjà présentes.
 
 Ouvrez ensuite :
 
@@ -130,6 +133,7 @@ Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `
 | Navigateur des tests du client et de bout en bout, une fois après `npm ci` | `src/client` | `npx playwright install --with-deps --only-shell chromium` (sans `--with-deps` sur macOS et Windows) |
 | Tests, formatage, analyse statique et couverture du serveur | `src/server` | `./mvnw verify` |
 | Typage, lint, formatage et tests du client | `src/client` | `npm run lint && npm test` |
+| Spécification OpenAPI de `/api/v1` (API-03) : servie en développement sur `/v3/api-docs` à une session complète, versionnée dans `src/protocol/openapi.json`, comparée aux schémas Zod du client par leurs tests de contrat ; à régénérer après un changement d'API | `src/server` | `./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.write=true` |
 | Tests de bout en bout, SEAL lancé par docker compose ; l'un d'eux lance le vérificateur de preuve, qui demande Python 3.12 et `cryptography` (`python3 -m pip install --require-hashes --no-deps -r src/protocol/tools/requirements.txt`, dans un environnement virtuel au besoin, désigné alors par `SEAL_PYTHON`) | `src/client` | `npx playwright test` |
 | Archive de remise `projet.zip` | `src` | `./scripts/package.sh` (Windows, non testé : `scripts\package.ps1`) |
 

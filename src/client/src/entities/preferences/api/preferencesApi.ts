@@ -5,7 +5,7 @@ import type { IPreferencesApi, Preferences } from './IPreferencesApi'
 const PATH = '/api/v1/account/preferences'
 
 /** SEC-01 : réponse fermée, valeurs dans leurs listes (ADR 0056, décision 3). */
-const PREFERENCES: z.ZodType<Preferences> = z.strictObject({
+export const PREFERENCES: z.ZodType<Preferences> = z.strictObject({
   theme: z.enum(['system', 'light', 'dark']),
   language: z.enum(['fr', 'en']),
   textSize: z.enum(['small', 'normal', 'large']),

@@ -5,7 +5,7 @@ import type { IPrivacyApi, Privacy } from './IPrivacyApi'
 const PATH = '/api/v1/account/privacy'
 
 /** SEC-01 : réponse fermée (ADR 0056, décision 3). */
-const PRIVACY: z.ZodType<Privacy> = z.strictObject({
+export const PRIVACY: z.ZodType<Privacy> = z.strictObject({
   invitationPolicy: z.enum(['EVERYONE', 'NOBODY']),
   readReceipts: z.boolean(),
   typingIndicators: z.boolean(),

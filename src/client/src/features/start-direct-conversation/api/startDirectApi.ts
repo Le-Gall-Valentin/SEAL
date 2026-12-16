@@ -4,7 +4,7 @@ import { request } from '@/shared/api'
 import type { IStartDirectApi } from './IStartDirectApi'
 
 /** SEC-01 : réponse de `direct` (ADR 0039, point 6), champs inconnus refusés. */
-const OPENED = z.strictObject({ created: z.boolean(), conversation: CONVERSATION_RESPONSE })
+export const OPENED = z.strictObject({ created: z.boolean(), conversation: CONVERSATION_RESPONSE })
 
 /** Adaptateur HTTP du port IStartDirectApi : trouver ou créer la directe (CNV-01). */
 export const startDirectApi: IStartDirectApi = {

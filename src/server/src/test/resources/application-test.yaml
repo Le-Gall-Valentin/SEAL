@@ -14,3 +14,7 @@ seal:
   ws:
     # ADR 0044 : les tests lancent eux-mêmes la ronde, à l'horloge réglable ; la ronde de fond attend une heure.
     sweep-delay: PT1H
+springdoc:
+  # API-03 : en développement, la spécification est servie, aux seules sessions complètes.
+  api-docs:
+    enabled: true

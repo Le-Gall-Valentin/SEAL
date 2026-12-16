@@ -11,7 +11,7 @@ import type { IOAuthRegistrationApi } from './IOAuthRegistrationApi'
  * (AUTH-30 : le nom ne refuse jamais l'identité) : une table Unicode plus ancienne dans le navigateur ne bloque pas
  * l'inscription, l'utilisateur saisit son nom.
  */
-const PENDING = z.object({
+export const PENDING = z.object({
   provider: z.enum(OAUTH_PROVIDER_IDS),
   email: EMAIL_SCHEMA,
   displayName: z.union([z.literal(''), DISPLAY_NAME_SCHEMA]).catch(''),

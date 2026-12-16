@@ -157,10 +157,37 @@ final class InMemoryConversations {
                 return journal(id);
             }
 
+            /** Comme la base : jusqu'au dernier départ du lecteur, rien s'il est revenu ensuite ou n'est jamais parti. */
             @Override
-            public Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids) {
+            public Map<ConversationId, List<SignedGroupOp>> chainsUpToDeparture(
+                    UserId reader, Collection<ConversationId> ids) {
                 Map<ConversationId, List<SignedGroupOp>> chains = new HashMap<>();
-                ids.stream().filter(journals::containsKey).forEach(id -> chains.put(id, journal(id)));
+                ids.stream().filter(journals::containsKey).forEach(id -> {
+                    List<SignedGroupOp> chain = journal(id);
+                    long departure = 0;
+                    for (SignedGroupOp signed : chain) {
+                        GroupOp op = signed.op();
+                        boolean leaves =
+                                op.type() == GroupOpType.LEAVE && op.actor().equals(reader)
+                                        || op.type() == GroupOpType.REMOVE
+                                                && op.targets().contains(reader);
+                        boolean arrives = (op.type() == GroupOpType.CREATE || op.type() == GroupOpType.ADD)
+                                && op.targets().contains(reader);
+                        if (leaves) {
+                            departure = op.seq();
+                        } else if (arrives && departure > 0) {
+                            departure = -1;
+                        }
+                    }
+                    long upTo = departure;
+                    if (upTo > 0) {
+                        chains.put(
+                                id,
+                                chain.stream()
+                                        .filter(signed -> signed.op().seq() <= upTo)
+                                        .toList());
+                    }
+                });
                 return chains;
             }
 

@@ -49,7 +49,10 @@ public class ConversationMessagesHandler implements ConversationMessagesQuery {
                 || state.left()
                         && GroupJournal.atDeparture(
                                         reader,
-                                        journal.chain(id).stream()
+                                        journal
+                                                .chainsUpToDeparture(reader, List.of(id))
+                                                .getOrDefault(id, List.of())
+                                                .stream()
                                                 .map(SignedGroupOp::op)
                                                 .toList())
                                 .isEmpty()) {

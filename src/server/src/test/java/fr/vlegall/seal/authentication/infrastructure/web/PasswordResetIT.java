@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.TestcontainersConfiguration;
 import fr.vlegall.seal.common.SealProperties;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.AuthClient.Registered;
@@ -60,6 +61,10 @@ class PasswordResetIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    /** DATA-05 : simuler une panne par une contrainte ou un déclencheur relève du propriétaire, pas de seal_app. */
+    @Autowired
+    private TestcontainersConfiguration.OwnerJdbc owner;
 
     @Autowired
     private RecordingMailSender mail;
@@ -353,14 +358,16 @@ class PasswordResetIT {
     void sec20JournalFailureRollsTheResetBack() throws Exception {
         Registered account = active(unique("annule"));
         String token = requestToken(account);
-        jdbc.sql("ALTER TABLE security_events ADD CONSTRAINT test_sans_reinitialisation"
+        owner.jdbc()
+                .sql("ALTER TABLE security_events ADD CONSTRAINT test_sans_reinitialisation"
                         + " CHECK (type <> 'PASSWORD_RESET') NOT VALID")
                 .update();
         try {
             assertThat(confirm(client, token, NEW_PASSWORD).getResponse().getStatus())
                     .isEqualTo(500);
         } finally {
-            jdbc.sql("ALTER TABLE security_events DROP CONSTRAINT test_sans_reinitialisation")
+            owner.jdbc()
+                    .sql("ALTER TABLE security_events DROP CONSTRAINT test_sans_reinitialisation")
                     .update();
         }
 
@@ -443,12 +450,14 @@ class PasswordResetIT {
     void auth71KeysAreUntouched() throws Exception {
         Registered account = active(unique("cles"));
         String token = requestToken(account);
-        jdbc.sql("CREATE FUNCTION test_refuse_cles() RETURNS trigger LANGUAGE plpgsql AS"
+        owner.jdbc()
+                .sql("CREATE FUNCTION test_refuse_cles() RETURNS trigger LANGUAGE plpgsql AS"
                         + " $$ BEGIN RAISE EXCEPTION 'table de clés touchée : %', TG_TABLE_NAME; END $$")
                 .update();
         try {
             for (String table : KEY_TABLES) {
-                jdbc.sql("CREATE TRIGGER test_refuse_cles BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON " + table
+                owner.jdbc()
+                        .sql("CREATE TRIGGER test_refuse_cles BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON " + table
                                 + " FOR EACH STATEMENT EXECUTE FUNCTION test_refuse_cles()")
                         .update();
             }
@@ -459,7 +468,7 @@ class PasswordResetIT {
             assertThat(confirm(client, token, NEW_PASSWORD).getResponse().getStatus())
                     .isEqualTo(204);
         } finally {
-            jdbc.sql("DROP FUNCTION test_refuse_cles() CASCADE").update();
+            owner.jdbc().sql("DROP FUNCTION test_refuse_cles() CASCADE").update();
         }
     }
 

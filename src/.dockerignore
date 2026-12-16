@@ -1,4 +1,5 @@
-# Seuls client/, server/ et la liste de blocage d'AUTH-11 entrent dans l'image ; jamais de secret ni d'artefact local.
+# Seuls client/, server/, la liste de blocage d'AUTH-11 et la spécification OpenAPI (API-03, compilée par tsc avec
+# les tests de contrat) entrent dans le contexte ; jamais de secret ni d'artefact local.
 **/node_modules
 client/dist
 client/coverage
@@ -12,6 +13,7 @@ docs
 protocol
 !protocol/password-blocklist.txt
 !protocol/password-blocklist.LICENSE
+!protocol/openapi.json
 scripts
 **/.env
 **/.env.*

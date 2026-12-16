@@ -10,6 +10,8 @@ RUN npm ci --no-audit --no-fund
 COPY client/ ./
 # ADR 0024 (point 6 bis) : le client importe la liste de blocage d'AUTH-11 depuis src/protocol.
 COPY protocol/password-blocklist.txt /build/protocol/
+# API-03, ADR 0057 (décision 12) : tsc -b compile aussi les tests de contrat, qui lisent la spécification OpenAPI.
+COPY protocol/openapi.json /build/protocol/
 RUN npm run build
 
 # ---- Serveur : Spring Boot, Maven Wrapper ----

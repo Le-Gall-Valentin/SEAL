@@ -83,6 +83,9 @@ export const CONVERSATION_RESPONSE = z.discriminatedUnion('type', [
   }),
 ])
 
+/** La page de `GET /conversations`, telle que la lit l'adaptateur. */
+export const CONVERSATIONS_PAGE = pageSchema(CONVERSATION_RESPONSE)
+
 /** Vue reçue, date convertie ; aussi la réponse des créations, ajouts et renommages (features). */
 export function conversationOf(dto: z.infer<typeof CONVERSATION_RESPONSE>): Conversation {
   return {
@@ -112,7 +115,7 @@ export const conversationsApi: IConversationsApi = {
   async list(after, signal) {
     const page = await request(
       pagePath('/api/v1/conversations', after),
-      pageSchema(CONVERSATION_RESPONSE),
+      CONVERSATIONS_PAGE,
       options(signal),
     )
     return { next: page.next, items: page.items.map(conversationOf) }

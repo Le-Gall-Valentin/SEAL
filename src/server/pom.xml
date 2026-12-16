@@ -83,10 +83,18 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- DATA-05, ADR 0057 (décision 4) : à la compilation aussi, pour l'empreinte SCRAM du mot de passe de seal_app
+         calculée par le pilote (PGConnection.alterUserPassword). -->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
+    </dependency>
+    <!-- API-03, ADR 0057 (décision 5) : spécification OpenAPI de /api/v1, exposée en développement seulement
+         (springdoc.api-docs.enabled), sans interface Swagger. 3.2.0 vise Spring Boot 4.1.2. -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+      <version>3.2.0</version>
     </dependency>
     <!-- SEC-10 : limitation de débit par seaux à jetons, en mémoire. -->
     <dependency>

@@ -15,8 +15,9 @@ spring:
       prod: tls
   datasource:
     url: ${SEAL_DB_URL:jdbc:postgresql://localhost:5432/seal}
-    username: ${SEAL_DB_USER:seal}
-    password: ${SEAL_DB_PASSWORD:}
+    # DATA-05, ADR 0057 (décision 4) : l'application se connecte sous le rôle limité seal_app, sans droit sur le schéma.
+    username: seal_app
+    password: ${SEAL_DB_APP_PASSWORD:}
     hikari:
       data-source-properties:
         # SEC-21 : le pilote PostgreSQL ne recopie pas le détail du serveur (« Key (email)=(…) already exists »)
@@ -29,6 +30,9 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+    # DATA-05 : seules les migrations touchent au schéma, sous le rôle propriétaire de la base.
+    user: ${SEAL_DB_USER:seal}
+    password: ${SEAL_DB_PASSWORD:}
   session:
     # AUTH-52 : 30 minutes d'inactivité, appliquées que le serveur soit embarqué ou non ; la limite de 12 heures est
     # celle d'AbsoluteSessionTimeoutFilter. Le cookie (AUTH-51) est fixé par SessionCookieConfiguration.
@@ -148,3 +152,12 @@ seal:
     # AUTH-41, ADR 0055 : clé serveur du chiffrement au repos (secret TOTP), 32 octets en base64. Une valeur absente ou
     # vide arrête le démarrage avec un message qui nomme la variable ; seul le lanceur de développement en tire une.
     key: ${SEAL_DATA_KEY:}
+springdoc:
+  api-docs:
+    # API-03, ADR 0057 (décision 5) : la spécification OpenAPI n'est servie qu'en développement (profil test et
+    # TestSealApplication) ; ailleurs, 401 sans session et 404 avec (décision 13).
+    enabled: false
+  # API-03 : seule l'API /api/v1 est décrite, dans un ordre stable, pour que la spécification servie en développement
+  # soit celle de src/protocol/openapi.json.
+  writer-with-order-by-keys: true
+  paths-to-match: /api/v1/**

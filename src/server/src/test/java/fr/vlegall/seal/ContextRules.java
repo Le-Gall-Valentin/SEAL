@@ -425,6 +425,20 @@ final class ContextRules {
                 .because("un courriel part après la validation de la transaction, par MailDispatcher (ADR 0019)");
     }
 
+    // DATA-05, ADR 0057 (audit de la PR 2, B13)
+    static ArchRule onlyCommonPersistenceUsesTheDriver(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackage(root + ".common.persistence..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("org.postgresql..")
+                .because(
+                        "seul ApplicationRoleCallback a besoin du pilote, pour l'empreinte SCRAM de seal_app (DATA-05)");
+    }
+
     // Règle 13
     static ArchRule noCors(String root) {
         return noClasses()

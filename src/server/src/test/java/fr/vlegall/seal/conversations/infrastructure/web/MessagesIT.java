@@ -665,4 +665,27 @@ class MessagesIT {
         assertThat(listed(bob, raquette).get("name").asString()).isEqualTo("Raquette");
         assertThat(listed(bob, raquette).get("left").asBoolean()).isTrue();
     }
+
+    @Test
+    @DisplayName("CNV-07, ADR 0057 (décision 11) : parti, revenu puis retiré, le lecteur voit le groupe tel qu'à son"
+            + " dernier départ")
+    void cnv07GroupIsServedAsAtTheLastDeparture() throws Exception {
+        TestAccount alice = account("cnv7la");
+        TestAccount bob = account("cnv7lb");
+        TestRelations.befriend(jdbc, alice.id, bob.id);
+        UUID group = TestRelations.group(jdbc, alice.id, bob.id);
+        groups.journal(group, alice.id, bob.id);
+        groups.leave(bob, group).andExpect(status().isNoContent());
+        groups.add(alice, group, List.of(bob.id)).andExpect(status().isOk());
+        groups.rename(alice, group, "Second").andExpect(status().isOk());
+        groups.remove(alice, group, bob.id).andExpect(status().isNoContent());
+        groups.rename(alice, group, "Après").andExpect(status().isOk());
+
+        assertThat(listed(bob, group).get("name").asString()).isEqualTo("Second");
+        assertThat(listed(bob, group).get("left").asBoolean()).isTrue();
+        assertThat(body(mvc.perform(bob.safe(get("/api/v1/conversations/" + group))))
+                        .get("name")
+                        .asString())
+                .isEqualTo("Second");
+    }
 }

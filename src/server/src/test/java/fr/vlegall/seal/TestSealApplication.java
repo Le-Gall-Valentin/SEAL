@@ -38,6 +38,8 @@ public class TestSealApplication {
             System.err.println("SEAL en développement : clé serveur SEAL_DATA_KEY aléatoire, propre à ce lancement ;"
                     + " les TOTP activés ne survivent pas au redémarrage (ADR 0055)");
         }
+        // API-03, ADR 0057 (décision 5) : en développement, la spécification OpenAPI est servie (/v3/api-docs).
+        System.setProperty("springdoc.api-docs.enabled", "true");
         SpringApplication.from(SealApplication::main)
                 .with(TestcontainersConfiguration.class)
                 .run(args);

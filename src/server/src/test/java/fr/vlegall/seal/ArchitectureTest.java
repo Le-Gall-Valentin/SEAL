@@ -166,6 +166,12 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("DATA-05, ADR 0057 : seul common.persistence importe le pilote PostgreSQL")
+    void onlyCommonPersistenceUsesTheDriver() {
+        ContextRules.onlyCommonPersistenceUsesTheDriver(ROOT).check(CLASSES);
+    }
+
+    @Test
     @DisplayName("TRN-02, ADR 0008, règle 13 : aucune ouverture CORS")
     void noCors() {
         ContextRules.noCors(ROOT).check(CLASSES);

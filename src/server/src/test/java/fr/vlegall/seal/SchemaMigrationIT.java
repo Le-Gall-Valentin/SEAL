@@ -3,12 +3,18 @@ package fr.vlegall.seal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.zaxxer.hikari.HikariDataSource;
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
+import fr.vlegall.seal.conversations.infrastructure.persistence.migration.GroupOpColumnsMigration;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
+import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +25,10 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Les migrations V1 à V4 (schéma de la section 13 du CDC, tables par contexte) s'appliquent sur PostgreSQL 18. */
+/**
+ * Les migrations V1 à V15 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
+ * PostgreSQL 18.
+ */
 @SealIntegrationTest
 @Transactional
 class SchemaMigrationIT {
@@ -30,8 +39,13 @@ class SchemaMigrationIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /** DATA-05 : créer et supprimer une base relève du propriétaire, jamais de seal_app. */
     @Autowired
-    private DataSource dataSource;
+    private TestcontainersConfiguration.OwnerJdbc owners;
+
+    private JdbcTemplate owner() {
+        return new JdbcTemplate(owners.dataSource());
+    }
 
     private UUID insertUser(String username) {
         return jdbc.queryForObject(
@@ -56,9 +70,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V11, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V15, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("15");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -151,11 +165,11 @@ class SchemaMigrationIT {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("DATA-01 : la V2 recopie dans les tables des contextes les secrets et les codes de la V1 (ADR 0009)")
     void data01VersionTwoCopiesTheVersionOneData() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -204,7 +218,7 @@ class SchemaMigrationIT {
             assertThat(v1.queryForObject("SELECT count(*) FROM key_challenges WHERE user_id = ?", Integer.class, user))
                     .isEqualTo(1);
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -212,11 +226,11 @@ class SchemaMigrationIT {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("AUTH-70 : la V3 vide les sessions, aucune ne portant de version du mot de passe (ADR 0023)")
     void auth70VersionThreeDropsTheSessionsOpenedBefore() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -252,7 +266,7 @@ class SchemaMigrationIT {
             assertThat(v2.queryForObject("SELECT version FROM user_credentials WHERE user_id = ?", Long.class, user))
                     .isEqualTo(1L);
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -292,13 +306,140 @@ class SchemaMigrationIT {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName(
+            "CNV-07, ADR 0057 (décision 11) : la V13 remplit le type et les cibles de chaque opération déjà gardée")
+    void adr0057VersionThirteenFillsTheJournalColumns() {
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .target("12")
+                    .load()
+                    .migrate();
+            JdbcTemplate v12 = new JdbcTemplate(upgrade);
+            UUID alice = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
+            UUID bob = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            UUID carol = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('carol', 'Carol') RETURNING id", UUID.class);
+            UUID group = v12.queryForObject(
+                    "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id",
+                    UUID.class,
+                    alice);
+            Instant at = Instant.parse("2026-12-16T10:00:00Z");
+            GroupOp create = new GroupOp(
+                    new ConversationId(group),
+                    1,
+                    new byte[GroupOp.HASH_BYTES],
+                    new UserId(alice),
+                    new byte[16],
+                    GroupOpType.CREATE,
+                    Stream.of(new UserId(alice), new UserId(bob), new UserId(carol))
+                            .sorted(UserId.POSTGRES_ORDER)
+                            .toList(),
+                    "G",
+                    at);
+            GroupOp leave = new GroupOp(
+                    new ConversationId(group),
+                    2,
+                    create.hash(),
+                    new UserId(bob),
+                    new byte[16],
+                    GroupOpType.LEAVE,
+                    List.of(),
+                    "",
+                    at);
+            GroupOp remove = new GroupOp(
+                    new ConversationId(group),
+                    3,
+                    leave.hash(),
+                    new UserId(alice),
+                    new byte[16],
+                    GroupOpType.REMOVE,
+                    List.of(new UserId(carol)),
+                    "",
+                    at);
+            // Au-delà d'un lot de GroupOpColumnsMigration : un lot plein, puis le reste.
+            List<GroupOp> ops = new ArrayList<>(List.of(create, leave, remove));
+            for (int seq = 4; seq <= 3 + GroupOpColumnsMigration.BATCH; seq++) {
+                ops.add(new GroupOp(
+                        new ConversationId(group),
+                        seq,
+                        ops.getLast().hash(),
+                        new UserId(alice),
+                        new byte[16],
+                        GroupOpType.RENAME,
+                        List.of(),
+                        "G" + seq,
+                        at));
+            }
+            for (GroupOp op : ops) {
+                v12.update(
+                        "INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
+                                + " VALUES (?, ?, ?, ?, ?, ?)",
+                        group,
+                        op.seq(),
+                        op.encode(),
+                        op.hash(),
+                        new byte[64],
+                        op.actor().value());
+            }
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("13")
+                    .load()
+                    .migrate();
+
+            assertThat(v12.queryForList(
+                            "SELECT op_type FROM group_ops WHERE conversation_id = ? AND seq <= 3 ORDER BY seq",
+                            String.class,
+                            group))
+                    .containsExactly("CREATE", "LEAVE", "REMOVE");
+            assertThat(v12.queryForObject(
+                            "SELECT count(*) FROM group_ops WHERE conversation_id = ? AND op_type = 'RENAME'",
+                            Integer.class,
+                            group))
+                    .isEqualTo(GroupOpColumnsMigration.BATCH);
+            assertThat(v12.query(
+                            "SELECT targets FROM group_ops WHERE conversation_id = ? AND seq <= 3 ORDER BY seq",
+                            (row, index) -> List.of((UUID[]) row.getArray(1).getArray()),
+                            group))
+                    .containsExactly(
+                            create.targets().stream().map(UserId::value).toList(), List.of(), List.of(carol));
+            assertThat(v12.queryForObject(
+                            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'group_ops_op_type'",
+                            String.class))
+                    .contains("CREATE", "ADD", "REMOVE", "LEAVE", "RENAME");
+            assertThat(v12.queryForObject(
+                            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'group_ops'"
+                                    + " AND column_name IN ('op_type', 'targets') AND is_nullable = 'NO'",
+                            Integer.class))
+                    .isEqualTo(2);
+        } finally {
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("ADR 0046 (point 4) : la V5 reprend chaque appartenance, présente ou passée, en période")
     void adr0046VersionFiveCopiesMembershipPeriods() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -342,7 +483,7 @@ class SchemaMigrationIT {
                             group))
                     .containsExactly(alice + ":0:-", bob + ":3:7");
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -351,11 +492,11 @@ class SchemaMigrationIT {
     @DisplayName("GRP-10, ADR 0051 (décision 7) : la V8 supprime les groupes sans CREATE signé, en cascade ; un groupe"
             + " journalisé et les directes restent")
     void grp10VersionEightDropsGroupsWithoutJournal() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -406,7 +547,7 @@ class SchemaMigrationIT {
                             unsigned))
                     .isZero();
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 

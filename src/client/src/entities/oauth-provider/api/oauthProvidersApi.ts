@@ -3,7 +3,7 @@ import { request } from '@/shared/api'
 import { type IOAuthProvidersApi, OAUTH_PROVIDER_IDS } from './IOAuthProvidersApi'
 
 /** SEC-01 : réponse de GET /api/v1/auth/providers (ADR 0032) ; un fournisseur inconnu ou répété refuse la réponse. */
-const PROVIDERS = z.object({
+export const PROVIDERS = z.object({
   providers: z
     .array(z.enum(OAUTH_PROVIDER_IDS))
     .max(OAUTH_PROVIDER_IDS.length)

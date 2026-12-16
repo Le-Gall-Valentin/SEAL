@@ -77,5 +77,7 @@ fill_secret SEAL_DATA_KEY "$(random_base64 32)"
 fill_secret SEAL_PASSWORD_PEPPER "$(random_base64 32)"
 # Sans + ni / ni =, pour rester sûr dans une URL JDBC ou une ligne de commande.
 fill_secret SEAL_DB_PASSWORD "$(random_base64 32 | tr -d '+/=')"
+# DATA-05, ADR 0057 : le rôle limité de l'application, même forme.
+fill_secret SEAL_DB_APP_PASSWORD "$(random_base64 32 | tr -d '+/=')"
 
 echo "Prêt : lancez docker compose up --build, puis ouvrez https://localhost:8443"

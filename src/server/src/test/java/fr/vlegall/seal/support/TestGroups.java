@@ -193,13 +193,14 @@ public final class TestGroups {
                 targets.stream().map(UserId::new).sorted(UserId.POSTGRES_ORDER).toList(),
                 "Ski",
                 Instant.parse((String) op.get("at")));
-        jdbc.sql("INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
-                        + " VALUES (?, 1, ?, ?, ?, ?)")
+        jdbc.sql("INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id, op_type,"
+                        + " targets) VALUES (?, 1, ?, ?, ?, ?, 'CREATE', ?)")
                 .param(group)
                 .param(create.encode())
                 .param(create.hash())
                 .param(Base64Url.decode((String) op.get("signature")))
                 .param(admin)
+                .param(create.targets().stream().map(UserId::value).toArray(UUID[]::new))
                 .update();
     }
 
