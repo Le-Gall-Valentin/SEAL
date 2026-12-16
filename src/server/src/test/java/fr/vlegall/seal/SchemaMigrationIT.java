@@ -3,10 +3,17 @@ package fr.vlegall.seal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import fr.vlegall.seal.common.UserId;
+import fr.vlegall.seal.conversations.domain.model.ConversationId;
+import fr.vlegall.seal.conversations.domain.model.GroupOp;
+import fr.vlegall.seal.conversations.domain.model.GroupOpType;
+import fr.vlegall.seal.conversations.infrastructure.persistence.migration.GroupOpColumnsMigration;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,9 +66,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V12, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V13, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -291,6 +298,92 @@ class SchemaMigrationIT {
                         "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'messages_sender_seq_check'",
                         String.class))
                 .isEqualTo("CHECK ((sender_seq >= 1))");
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("ADR 0057 (décision 11) : la V13 remplit le type et les cibles de chaque opération déjà gardée")
+    void adr0057VersionThirteenFillsTheJournalColumns() {
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .target("12")
+                    .load()
+                    .migrate();
+            JdbcTemplate v12 = new JdbcTemplate(upgrade);
+            UUID alice = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
+            UUID bob = v12.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            UUID group = v12.queryForObject(
+                    "INSERT INTO conversations (type, name, created_by) VALUES ('GROUP', 'G', ?) RETURNING id",
+                    UUID.class,
+                    alice);
+            Instant at = Instant.parse("2026-12-16T10:00:00Z");
+            GroupOp create = new GroupOp(
+                    new ConversationId(group),
+                    1,
+                    new byte[GroupOp.HASH_BYTES],
+                    new UserId(alice),
+                    new byte[16],
+                    GroupOpType.CREATE,
+                    Stream.of(new UserId(alice), new UserId(bob))
+                            .sorted(UserId.POSTGRES_ORDER)
+                            .toList(),
+                    "G",
+                    at);
+            GroupOp leave = new GroupOp(
+                    new ConversationId(group),
+                    2,
+                    create.hash(),
+                    new UserId(bob),
+                    new byte[16],
+                    GroupOpType.LEAVE,
+                    List.of(),
+                    "",
+                    at);
+            for (GroupOp op : List.of(create, leave)) {
+                v12.update(
+                        "INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
+                                + " VALUES (?, ?, ?, ?, ?, ?)",
+                        group,
+                        op.seq(),
+                        op.encode(),
+                        op.hash(),
+                        new byte[64],
+                        op.actor().value());
+            }
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("13")
+                    .load()
+                    .migrate();
+
+            assertThat(v12.queryForList(
+                            "SELECT op_type || ':' || cardinality(targets) FROM group_ops WHERE conversation_id = ?"
+                                    + " ORDER BY seq",
+                            String.class,
+                            group))
+                    .containsExactly("CREATE:2", "LEAVE:0");
+            assertThat(v12.queryForObject(
+                            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'group_ops'"
+                                    + " AND column_name IN ('op_type', 'targets') AND is_nullable = 'NO'",
+                            Integer.class))
+                    .isEqualTo(2);
+        } finally {
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
     }
 
     @Test

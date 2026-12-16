@@ -78,11 +78,13 @@ public class ConversationSummaries {
         List<ConversationId> ids = conversations.stream().map(Conversation::id).toList();
         // CNV-04, ADR 0046 : activité vue depuis l'arrivée et le pointeur du lecteur, jusqu'à son départ (CNV-07).
         Map<ConversationId, ReadState> states = this.conversations.readStates(viewer, ids);
-        // ADR 0056 (décision 30) : les journaux des groupes quittés de la page, en une lecture.
-        Map<ConversationId, List<SignedGroupOp>> chains = journal.chains(states.entrySet().stream()
-                .filter(entry -> entry.getValue().left())
-                .map(Map.Entry::getKey)
-                .toList());
+        // ADR 0056 (décision 30) : les journaux des groupes quittés de la page, en une lecture bornée au départ.
+        Map<ConversationId, List<SignedGroupOp>> chains = journal.chainsUpToDeparture(
+                viewer,
+                states.entrySet().stream()
+                        .filter(entry -> entry.getValue().left())
+                        .map(Map.Entry::getKey)
+                        .toList());
         List<View> views = conversations.stream()
                 .map(c -> view(viewer, c, states.get(c.id()), chains.getOrDefault(c.id(), List.of())))
                 .flatMap(Optional::stream)

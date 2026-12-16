@@ -33,15 +33,36 @@ public class GroupOpRepositoryAdapter implements GroupOpRepository {
                 .list();
     }
 
+    /**
+     * Le dernier départ du lecteur dans chaque groupe, sauf si une arrivée le suit ; puis les opérations jusqu'à lui.
+     */
+    private static final String UP_TO_DEPARTURE = """
+            WITH departures AS (
+              SELECT conversation_id, max(seq) AS departure FROM group_ops
+              WHERE conversation_id IN (:ids)
+                AND ((op_type = 'LEAVE' AND actor_id = :reader) OR (op_type = 'REMOVE' AND :reader = ANY(targets)))
+              GROUP BY conversation_id
+            ), readable AS (
+              SELECT d.conversation_id, d.departure FROM departures d
+              WHERE NOT EXISTS (
+                SELECT 1 FROM group_ops later
+                WHERE later.conversation_id = d.conversation_id AND later.seq > d.departure
+                  AND later.op_type IN ('CREATE', 'ADD') AND :reader = ANY(later.targets))
+            )
+            SELECT o.conversation_id, o.op_bytes, o.signature FROM group_ops o
+            JOIN readable r ON r.conversation_id = o.conversation_id AND o.seq <= r.departure
+            ORDER BY o.conversation_id, o.seq
+            """;
+
     @Override
-    public Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids) {
+    public Map<ConversationId, List<SignedGroupOp>> chainsUpToDeparture(UserId reader, Collection<ConversationId> ids) {
         if (ids.isEmpty()) {
             return Map.of();
         }
         Map<ConversationId, List<SignedGroupOp>> chains = new LinkedHashMap<>();
-        jdbc.sql("SELECT conversation_id, op_bytes, signature FROM group_ops WHERE conversation_id IN (:ids)"
-                        + " ORDER BY conversation_id, seq")
+        jdbc.sql(UP_TO_DEPARTURE)
                 .param("ids", ids.stream().map(ConversationId::value).toList())
+                .param("reader", reader.value())
                 .query(rs -> {
                     chains.computeIfAbsent(
                                     new ConversationId(rs.getObject(1, UUID.class)), ignored -> new ArrayList<>())
@@ -63,14 +84,18 @@ public class GroupOpRepositoryAdapter implements GroupOpRepository {
     @Override
     public boolean keep(SignedGroupOp signed) {
         GroupOp op = signed.op();
-        return jdbc.sql("INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id)"
-                                + " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (conversation_id, seq) DO NOTHING")
+        // ADR 0057 (décision 11) : type et cibles en colonnes, pour borner la lecture d'un groupe quitté.
+        return jdbc.sql("INSERT INTO group_ops (conversation_id, seq, op_bytes, op_hash, signature, actor_id,"
+                                + " op_type, targets) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                                + " ON CONFLICT (conversation_id, seq) DO NOTHING")
                         .param(op.conversationId().value())
                         .param(op.seq())
                         .param(op.encode())
                         .param(op.hash())
                         .param(signed.signature())
                         .param(op.actor().value())
+                        .param(op.type().name())
+                        .param(op.targets().stream().map(UserId::value).toArray(UUID[]::new))
                         .update()
                 == 1;
     }

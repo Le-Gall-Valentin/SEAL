@@ -14,10 +14,12 @@ public interface GroupOpRepository {
     List<SignedGroupOp> chain(ConversationId id);
 
     /**
-     * CNV-07, ADR 0056 (décision 30) : les journaux de plusieurs groupes en une lecture, chacun par {@code seq}
-     * croissant ; un groupe sans journal est absent.
+     * CNV-07, ADR 0056 (décision 30), ADR 0057 (décision 11) : pour chaque groupe que {@code reader} a quitté, son
+     * journal lu en une requête jusqu'à l'opération de son dernier départ (LEAVE de sa main, ou REMOVE qui le vise),
+     * rien après. Absent si le journal ne dit aucun départ, ou si une arrivée de {@code reader} le suit : l'appelant
+     * échoue alors fermé. Les colonnes ne servent qu'à borner la lecture ; chaque opération reste décodée de ses octets.
      */
-    Map<ConversationId, List<SignedGroupOp>> chains(Collection<ConversationId> ids);
+    Map<ConversationId, List<SignedGroupOp>> chainsUpToDeparture(UserId reader, Collection<ConversationId> ids);
 
     /**
      * ADR 0052 (décision 1) : les groupes dont {@code actor} a signé une opération et dont {@code reader} est ou a été
