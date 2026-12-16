@@ -63,6 +63,16 @@ class OpenApiContractIT {
         if (Boolean.getBoolean("openapi.write")) {
             Files.writeString(SPEC, canonical, StandardCharsets.UTF_8);
         }
+        JsonNode schemas = spec.get("components").get("schemas");
+        // L'enveloppe est servie telle quelle, en objet JSON (@JsonRawValue), pas en chaîne.
+        assertThat(schemas.get("MessageView")
+                        .get("properties")
+                        .get("envelope")
+                        .get("type")
+                        .asString())
+                .isEqualTo("object");
+        // Les invitations reçues et envoyées ont chacune leur page typée.
+        assertThat(schemas.has("ReceivedInvitationView")).isTrue();
         JsonNode versioned = JSON.readTree(Files.readString(SPEC, StandardCharsets.UTF_8));
         assertThat(spec)
                 .as("src/protocol/openapi.json est à régénérer : ./mvnw verify -Dit.test=OpenApiContractIT"

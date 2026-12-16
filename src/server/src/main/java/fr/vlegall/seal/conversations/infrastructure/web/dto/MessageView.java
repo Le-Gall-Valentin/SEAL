@@ -2,6 +2,7 @@ package fr.vlegall.seal.conversations.infrastructure.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import fr.vlegall.seal.conversations.domain.model.PostedMessage;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
@@ -11,7 +12,8 @@ import java.time.Instant;
 public record MessageView(
         long serverSeq,
         Instant serverReceivedAt,
-        @JsonRawValue String envelope,
+        // API-03 : servie telle quelle, en objet JSON ; la spécification le dit, et non une chaîne.
+        @JsonRawValue @Schema(types = "object") String envelope,
         TimestampTokenView timestampToken) {
 
     public static MessageView of(PostedMessage message) {

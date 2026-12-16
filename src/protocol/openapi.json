@@ -1253,7 +1253,11 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageViewObject"
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/ReceivedInvitationsPage"
+                  }, {
+                    "$ref" : "#/components/schemas/SentInvitationsPage"
+                  } ]
                 }
               }
             },
@@ -2233,7 +2237,7 @@
         "type" : "object",
         "properties" : {
           "envelope" : {
-            "type" : "string"
+            "type" : "object"
           },
           "serverReceivedAt" : {
             "type" : "string",
@@ -2322,19 +2326,6 @@
             "items" : {
               "$ref" : "#/components/schemas/FriendView"
             }
-          },
-          "next" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }
-      },
-      "PageViewObject" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : { }
           },
           "next" : {
             "type" : "string",
@@ -2585,6 +2576,44 @@
           }
         }
       },
+      "ReceivedInvitationView" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReceivedInvitationsPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReceivedInvitationView"
+            }
+          },
+          "next" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "RecordedCertificateView" : {
         "type" : "object",
         "properties" : {
@@ -2722,6 +2751,21 @@
           },
           "username" : {
             "type" : "string"
+          }
+        }
+      },
+      "SentInvitationsPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SentInvitationView"
+            }
+          },
+          "next" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },

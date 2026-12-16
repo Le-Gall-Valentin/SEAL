@@ -18,12 +18,17 @@ import fr.vlegall.seal.friends.infrastructure.web.dto.SentInvitationView;
 import fr.vlegall.seal.security.ratelimit.RateLimit;
 import fr.vlegall.seal.security.ratelimit.RateLimiter;
 import fr.vlegall.seal.security.web.CurrentUser;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -62,8 +67,18 @@ public class FriendRequestsController {
         this.limiter = limiter;
     }
 
+    /** API-03 : les deux formes de la page, pour la spécification seulement. */
+    private record ReceivedInvitationsPage(
+            List<ReceivedInvitationView> items, @Nullable UUID next) {}
+
+    private record SentInvitationsPage(
+            List<SentInvitationView> items, @Nullable UUID next) {}
+
     /** Section 14.4, ADR 0037 (point 3) : invitations en attente reçues ({@code incoming}) ou envoyées. */
     @GetMapping
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(schema = @Schema(oneOf = {ReceivedInvitationsPage.class, SentInvitationsPage.class})))
     public PageView<?> list(
             @CurrentUser UserId user,
             @RequestParam @Pattern(regexp = "incoming|outgoing") String direction,
