@@ -2,10 +2,16 @@ import { z } from 'zod'
 import versioned from '../../../../../protocol/openapi.json'
 
 /**
- * API-03, ADR 0057 (décision 12) : le contrat des réponses de /api/v1. Un schéma Zod des segments `api/` est converti
- * par `z.toJSONSchema`, puis comparé au schéma de `src/protocol/openapi.json`, générée par le serveur : chaque champ
- * lu par le client existe côté serveur, avec le même type ; un schéma strict exige en plus exactement les champs du
- * serveur. Un champ renommé ou retypé côté serveur fait échouer le test de la tranche.
+ * API-03, ADR 0057 (décisions 12 et 13) : le contrat des réponses de /api/v1. Un schéma Zod des segments `api/` est
+ * converti par `z.toJSONSchema`, puis comparé au schéma de `src/protocol/openapi.json`, générée par le serveur :
+ * - chaque champ lu par le client existe côté serveur ; un schéma strict exige en plus exactement les champs du serveur ;
+ * - chaque type servi est accepté par le client (integer vaut number), chaque valeur d'une énumération servie aussi,
+ *   et un format déclaré des deux côtés est le même ;
+ * - les variantes d'une union (anyOf, oneOf) sont toutes comparées, champ par champ ; les références (`$ref` des
+ *   composants, `$defs` du schéma Zod), les éléments des tableaux et les valeurs des dictionnaires sont suivis.
+ * Limites : springdoc ne marque requis ni nullable aucun champ, et ne déclare d'énumération que pour un type énuméré
+ * Java ; `allOf` n'est pas suivi (la spécification n'en contient aucun) ; un type Zod non représentable devient `{}` et
+ * n'est pas contrôlé.
  */
 type Node = Readonly<Record<string, unknown>>
 
@@ -54,10 +60,18 @@ function variants(node: Node, root: Node, spec: OpenApiSpec): readonly Node[] {
     : alternatives.flatMap((alternative) => variants(alternative, root, spec))
 }
 
+/** Les variantes utiles d'un nœud : celles qui admettent autre chose que null. */
+function useful(node: Node, root: Node, spec: OpenApiSpec): readonly Node[] {
+  return variants(node, root, spec).filter((variant) => {
+    const type = variant.type
+    return !(type === 'null' || ('const' in variant && variant.const === null))
+  })
+}
+
 /** Les sortes JSON d'un nœud, sans null ; integer vaut number. */
 function kinds(node: Node, root: Node, spec: OpenApiSpec): ReadonlySet<string> {
   const found = new Set<string>()
-  for (const variant of variants(node, root, spec)) {
+  for (const variant of useful(node, root, spec)) {
     const type = variant.type
     for (const kind of Array.isArray(type) ? type : [type]) {
       if (typeof kind === 'string' && kind !== 'null') {
@@ -67,32 +81,67 @@ function kinds(node: Node, root: Node, spec: OpenApiSpec): ReadonlySet<string> {
     if (type === undefined && isNode(variant.properties)) {
       found.add('object')
     }
-    const values = Array.isArray(variant.enum)
-      ? variant.enum
-      : 'const' in variant
-        ? [variant.const]
-        : []
-    for (const value of values) {
-      if (value !== null) {
-        found.add(typeof value)
-      }
+    for (const value of enumerated(variant) ?? []) {
+      found.add(typeof value)
     }
   }
   return found
 }
 
+/** Les valeurs permises d'une variante (enum, const), sans null ; undefined si elle n'en déclare pas. */
+function enumerated(variant: Node): readonly unknown[] | undefined {
+  const values = Array.isArray(variant.enum)
+    ? variant.enum
+    : 'const' in variant
+      ? [variant.const]
+      : undefined
+  return values?.filter((value) => value !== null)
+}
+
+/**
+ * Ce que déclarent toutes les variantes utiles d'un nœud (valeurs permises, formats) ; undefined si l'une n'en déclare
+ * pas, car le nœud admet alors toute valeur de sa sorte.
+ */
+function bounded(
+  node: Node,
+  root: Node,
+  spec: OpenApiSpec,
+  declared: (variant: Node) => readonly unknown[] | undefined,
+): ReadonlySet<unknown> | undefined {
+  const found = new Set<unknown>()
+  const all = useful(node, root, spec)
+  for (const variant of all) {
+    const values = declared(variant)
+    if (values === undefined) {
+      return undefined
+    }
+    values.forEach((value) => found.add(value))
+  }
+  return all.length === 0 ? undefined : found
+}
+
+function format(variant: Node): readonly unknown[] | undefined {
+  return typeof variant.format === 'string' ? [variant.format] : undefined
+}
+
+/** Les champs d'un nœud, ceux de toutes ses variantes : un champ porté par plusieurs variantes devient leur union. */
 function properties(node: Node, root: Node, spec: OpenApiSpec): Readonly<Record<string, Node>> {
-  const merged: Record<string, Node> = {}
+  const fields: Record<string, Node[]> = {}
   for (const variant of variants(node, root, spec)) {
     if (isNode(variant.properties)) {
       for (const [key, value] of Object.entries(variant.properties)) {
         if (isNode(value)) {
-          merged[key] ??= value
+          ;(fields[key] ??= []).push(value)
         }
       }
     }
   }
-  return merged
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, all]): [string, Node] => {
+      const [only, ...others] = all
+      return [key, only !== undefined && others.length === 0 ? only : { anyOf: all }]
+    }),
+  )
 }
 
 function strict(node: Node, root: Node, spec: OpenApiSpec): boolean {
@@ -103,6 +152,12 @@ function strict(node: Node, root: Node, spec: OpenApiSpec): boolean {
 function items(node: Node, root: Node, spec: OpenApiSpec): Node | undefined {
   return variants(node, root, spec)
     .map((variant) => variant.items)
+    .find(isNode)
+}
+
+function values(node: Node, root: Node, spec: OpenApiSpec): Node | undefined {
+  return variants(node, root, spec)
+    .map((variant) => variant.additionalProperties)
     .find(isNode)
 }
 
@@ -119,12 +174,32 @@ function compare(
   if (
     clientKinds.size > 0 &&
     serverKinds.size > 0 &&
-    ![...clientKinds].some((kind) => serverKinds.has(kind))
+    ![...serverKinds].every((kind) => clientKinds.has(kind))
   ) {
     found.push(
       `${path} : ${[...clientKinds].join('|')} côté client, ${[...serverKinds].join('|')} côté serveur`,
     )
     return
+  }
+  const accepted = bounded(client, roots.client, spec, enumerated)
+  const served = bounded(server, {}, spec, enumerated)
+  if (accepted !== undefined && served !== undefined) {
+    for (const value of served) {
+      if (!accepted.has(value)) {
+        found.push(`${path} : valeur ${String(value)} servie, refusée par le client`)
+      }
+    }
+  }
+  const expectedFormats = bounded(client, roots.client, spec, format)
+  const servedFormats = bounded(server, {}, spec, format)
+  if (expectedFormats !== undefined && servedFormats !== undefined) {
+    for (const served of servedFormats) {
+      if (!expectedFormats.has(served)) {
+        found.push(
+          `${path} : format ${String(served)} servi, ${[...expectedFormats].map(String).join('|')} attendu par le client`,
+        )
+      }
+    }
   }
   const clientFields = properties(client, roots.client, spec)
   const serverFields = properties(server, {}, spec)
@@ -150,6 +225,11 @@ function compare(
   if (clientItems !== undefined && serverItems !== undefined) {
     compare(clientItems, serverItems, `${path}[]`, roots, found)
   }
+  const clientValues = values(client, roots.client, spec)
+  const serverValues = values(server, {}, spec)
+  if (clientValues !== undefined && serverValues !== undefined) {
+    compare(clientValues, serverValues, `${path}{}`, roots, found)
+  }
 }
 
 /** Les écarts entre le schéma Zod d'une réponse et le composant `component` de la spécification ; vide s'il n'y en a pas. */
@@ -162,7 +242,10 @@ export function contractMismatches(
   if (server === undefined) {
     return [`${component} : composant absent de la spécification`]
   }
-  const client = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Node
+  const client: unknown = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })
+  if (!isNode(client)) {
+    throw new Error(`${component} : le schéma Zod ne se convertit pas en objet JSON Schema`)
+  }
   const found: string[] = []
   compare(client, server, component, { client, spec }, found)
   return found
