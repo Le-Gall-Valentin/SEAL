@@ -938,6 +938,9 @@ describe('API-03, ADR 0057 (décision 12) : aide de contrat OpenAPI', () => {
         ).map((message) => message.ruleId ?? `analyse : ${message.message}`)
       expect(await read('testing/openapiContract.ts', '../../../../../protocol')).toEqual([])
       expect(await read('page.ts', '../../../../protocol')).toContain('boundaries/dependencies')
+      expect(await read('testing/openapiContract.test.ts', '../../../../../protocol')).toContain(
+        'boundaries/dependencies',
+      )
     },
   )
 })

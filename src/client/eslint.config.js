@@ -470,6 +470,14 @@ const publicApi = (folders) => ({
 })
 const sharedIndex = { element: { type: 'shared', fileInternalPath: 'index.ts' } }
 const sharedSegment = (segment) => ({ element: { type: 'shared', captured: { segment } } })
+// API-03, ADR 0057 (décisions 12 et 13) : l'aide de contrat OpenAPI, seule à lire la spécification versionnée.
+const CONTRACT_HELPER = {
+  element: {
+    type: 'shared',
+    captured: { segment: 'api' },
+    fileInternalPath: 'testing/openapiContract.ts',
+  },
+}
 const segment = (name) => ({ element: { type: SEGMENTS, captured: { segment: name } } })
 
 export default defineConfig(
@@ -768,26 +776,12 @@ export default defineConfig(
             // que la règle des dossiers testing/ (ADR 0027) réserve déjà aux tests.
             {
               from: segment('api'),
-              allow: {
-                to: {
-                  element: {
-                    type: 'shared',
-                    captured: { segment: 'api' },
-                    fileInternalPath: 'testing/openapiContract.ts',
-                  },
-                },
-              },
+              allow: { to: CONTRACT_HELPER },
             },
             // L'aide de contrat lit la spécification versionnée du serveur ; le code de production de shared/api,
             // jamais (API-03 : la spécification n'est servie qu'en développement, elle n'entre pas dans le bundle).
             {
-              from: {
-                element: {
-                  type: 'shared',
-                  captured: { segment: 'api' },
-                  fileInternalPath: 'testing/openapiContract.ts',
-                },
-              },
+              from: CONTRACT_HELPER,
               allow: { to: { element: { type: 'protocol', fileInternalPath: 'openapi.json' } } },
             },
             // ADR 0024 (point 6 bis) : la liste de blocage ne se lit que par le segment api/ de entities/password.

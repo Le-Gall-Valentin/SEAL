@@ -9,9 +9,15 @@ import versioned from '../../../../../protocol/openapi.json'
  *   et un format déclaré des deux côtés est le même ;
  * - les variantes d'une union (anyOf, oneOf) sont toutes comparées, champ par champ ; les références (`$ref` des
  *   composants, `$defs` du schéma Zod), les éléments des tableaux et les valeurs des dictionnaires sont suivis.
- * Limites : springdoc ne marque requis ni nullable aucun champ, et ne déclare d'énumération que pour un type énuméré
- * Java ; `allOf` n'est pas suivi (la spécification n'en contient aucun) ; un type Zod non représentable devient `{}` et
- * n'est pas contrôlé.
+ * Limites :
+ * - springdoc ne marque requis ni nullable aucun champ des vues, et ne déclare d'énumération que pour un type énuméré
+ *   Java ; un champ client `z.null()` seul n'est donc pas comparé, et integer et number ne se distinguent pas ;
+ * - les champs d'une union sont réunis : le contrôle strict porte sur leur réunion (springdoc ne dit pas quel champ va
+ *   avec quelle variante), et un champ retypé dans une seule variante passe tant que le type servi reste accepté ;
+ * - un client plus étroit qu'une énumération servie échoue, même avec `.catch()` : un client tolérant s'écrit
+ *   `z.union([z.enum([...]), z.string()])` ;
+ * - `allOf` n'est pas suivi (la spécification n'en contient aucun), ni la référence récursive `#` d'un schéma Zod
+ *   récursif (aucun dans les segments `api/`) ; un type Zod non représentable devient `{}` et n'est pas contrôlé.
  */
 type Node = Readonly<Record<string, unknown>>
 
@@ -111,11 +117,11 @@ function bounded(
   const found = new Set<unknown>()
   const all = useful(node, root, spec)
   for (const variant of all) {
-    const values = declared(variant)
-    if (values === undefined) {
+    const declaredValues = declared(variant)
+    if (declaredValues === undefined) {
       return undefined
     }
-    values.forEach((value) => found.add(value))
+    declaredValues.forEach((value) => found.add(value))
   }
   return all.length === 0 ? undefined : found
 }
@@ -161,16 +167,18 @@ function values(node: Node, root: Node, spec: OpenApiSpec): Node | undefined {
     .find(isNode)
 }
 
-function compare(
+type Roots = { readonly client: Node; readonly spec: OpenApiSpec }
+
+/** Chaque sorte servie est acceptée par le client ; sinon l'écart est relevé et la comparaison s'arrête là. */
+function kindsAccepted(
   client: Node,
   server: Node,
   path: string,
-  roots: { readonly client: Node; readonly spec: OpenApiSpec },
+  roots: Roots,
   found: string[],
-): void {
-  const { spec } = roots
-  const clientKinds = kinds(client, roots.client, spec)
-  const serverKinds = kinds(server, {}, spec)
+): boolean {
+  const clientKinds = kinds(client, roots.client, roots.spec)
+  const serverKinds = kinds(server, {}, roots.spec)
   if (
     clientKinds.size > 0 &&
     serverKinds.size > 0 &&
@@ -179,28 +187,43 @@ function compare(
     found.push(
       `${path} : ${[...clientKinds].join('|')} côté client, ${[...serverKinds].join('|')} côté serveur`,
     )
+    return false
+  }
+  return true
+}
+
+/** Quand les deux côtés en déclarent, chaque valeur (ou format) servie est attendue par le client. */
+function servedAccepted(
+  client: Node,
+  server: Node,
+  roots: Roots,
+  declared: (variant: Node) => readonly unknown[] | undefined,
+  refused: (served: unknown, expected: ReadonlySet<unknown>) => void,
+): void {
+  const expected = bounded(client, roots.client, roots.spec, declared)
+  const served = bounded(server, {}, roots.spec, declared)
+  if (expected !== undefined && served !== undefined) {
+    for (const value of served) {
+      if (!expected.has(value)) {
+        refused(value, expected)
+      }
+    }
+  }
+}
+
+function compare(client: Node, server: Node, path: string, roots: Roots, found: string[]): void {
+  const { spec } = roots
+  if (!kindsAccepted(client, server, path, roots, found)) {
     return
   }
-  const accepted = bounded(client, roots.client, spec, enumerated)
-  const served = bounded(server, {}, spec, enumerated)
-  if (accepted !== undefined && served !== undefined) {
-    for (const value of served) {
-      if (!accepted.has(value)) {
-        found.push(`${path} : valeur ${String(value)} servie, refusée par le client`)
-      }
-    }
-  }
-  const expectedFormats = bounded(client, roots.client, spec, format)
-  const servedFormats = bounded(server, {}, spec, format)
-  if (expectedFormats !== undefined && servedFormats !== undefined) {
-    for (const served of servedFormats) {
-      if (!expectedFormats.has(served)) {
-        found.push(
-          `${path} : format ${String(served)} servi, ${[...expectedFormats].map(String).join('|')} attendu par le client`,
-        )
-      }
-    }
-  }
+  servedAccepted(client, server, roots, enumerated, (value) => {
+    found.push(`${path} : valeur ${String(value)} servie, refusée par le client`)
+  })
+  servedAccepted(client, server, roots, format, (servedFormat, expected) => {
+    found.push(
+      `${path} : format ${String(servedFormat)} servi, ${[...expected].map(String).join('|')} attendu par le client`,
+    )
+  })
   const clientFields = properties(client, roots.client, spec)
   const serverFields = properties(server, {}, spec)
   if (Object.keys(clientFields).length > 0 || Object.keys(serverFields).length > 0) {
