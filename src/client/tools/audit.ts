@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process'
 import { type AuditException, blockingVulnerabilities } from './auditGate.ts'
 
-// ADR 0050 : aucune exception en cours. cross-spawn 7.1.2 (le 2026-12-16) a corrigé les trois avis exceptés jusqu'au
+// ADR 0050 : aucune exception en cours. cross-spawn 7.1.2, adopté le 2026-12-16, a corrigé les trois avis exceptés jusqu'au
 // 2026-12-13 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f).
 const EXCEPTIONS: readonly AuditException[] = []
 
