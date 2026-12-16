@@ -83,10 +83,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- DATA-05, ADR 0057 (décision 4) : à la compilation aussi, pour l'empreinte SCRAM du mot de passe de seal_app
+         calculée par le pilote (PGConnection.alterUserPassword). -->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
     </dependency>
     <!-- SEC-10 : limitation de débit par seaux à jetons, en mémoire. -->
     <dependency>
