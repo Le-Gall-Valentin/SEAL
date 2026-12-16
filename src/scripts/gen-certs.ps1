@@ -36,6 +36,8 @@ $secrets = [ordered]@{
     'SEAL_PASSWORD_PEPPER' = New-RandomBase64 32
     # Sans + ni / ni =, pour rester sûr dans une URL JDBC ou une ligne de commande.
     'SEAL_DB_PASSWORD' = (New-RandomBase64 32) -replace '[+/=]', ''
+    # DATA-05, ADR 0057 : le rôle limité de l'application, même forme.
+    'SEAL_DB_APP_PASSWORD' = (New-RandomBase64 32) -replace '[+/=]', ''
 }
 
 $path = Join-Path (Get-Location) '.env'

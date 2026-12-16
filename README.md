@@ -53,7 +53,10 @@ docker compose up --build
 possible), crée le certificat dans `certs/`, puis crée `.env` et y génère les secrets. Sous Linux,
 il crée au besoin la base de certificats de Chrome (`~/.pki/nssdb`). Si le navigateur était ouvert,
 redémarrez-le pour qu'il reconnaisse le certificat. Le premier lancement télécharge les images et
-compile SEAL, ce qui prend quelques minutes.
+compile SEAL, ce qui prend quelques minutes. L'application se connecte à la base sous un rôle limité aux
+données (`SEAL_DB_APP_PASSWORD`) ; seules les migrations utilisent le rôle propriétaire. Après une mise à
+jour qui ajoute un secret, relancez `gen-certs` : il complète un `.env` existant sans toucher aux valeurs
+déjà présentes.
 
 Ouvrez ensuite :
 

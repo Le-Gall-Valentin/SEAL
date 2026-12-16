@@ -36,8 +36,10 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: demo
       SEAL_DB_URL: jdbc:postgresql://db:5432/seal
+      # DATA-05, ADR 0057 : les migrations sous le propriétaire, l'application sous le rôle limité seal_app.
       SEAL_DB_USER: seal
       SEAL_DB_PASSWORD: ${SEAL_DB_PASSWORD:?SEAL_DB_PASSWORD est vide, lancez scripts/gen-certs.sh}
+      SEAL_DB_APP_PASSWORD: ${SEAL_DB_APP_PASSWORD:?SEAL_DB_APP_PASSWORD est vide, lancez scripts/gen-certs.sh}
       SEAL_DATA_KEY: ${SEAL_DATA_KEY:?SEAL_DATA_KEY est vide, lancez scripts/gen-certs.sh}
       SEAL_PASSWORD_PEPPER: ${SEAL_PASSWORD_PEPPER:?SEAL_PASSWORD_PEPPER est vide, lancez scripts/gen-certs.sh}
       SEAL_TLS_CERTIFICATE: file:/certs/localhost.pem

@@ -15,8 +15,9 @@ spring:
       prod: tls
   datasource:
     url: ${SEAL_DB_URL:jdbc:postgresql://localhost:5432/seal}
-    username: ${SEAL_DB_USER:seal}
-    password: ${SEAL_DB_PASSWORD:}
+    # DATA-05, ADR 0057 (décision 4) : l'application se connecte sous le rôle limité seal_app, sans droit sur le schéma.
+    username: seal_app
+    password: ${SEAL_DB_APP_PASSWORD:}
     hikari:
       data-source-properties:
         # SEC-21 : le pilote PostgreSQL ne recopie pas le détail du serveur (« Key (email)=(…) already exists »)
@@ -29,6 +30,9 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+    # DATA-05 : seules les migrations touchent au schéma, sous le rôle propriétaire de la base.
+    user: ${SEAL_DB_USER:seal}
+    password: ${SEAL_DB_PASSWORD:}
   session:
     # AUTH-52 : 30 minutes d'inactivité, appliquées que le serveur soit embarqué ou non ; la limite de 12 heures est
     # celle d'AbsoluteSessionTimeoutFilter. Le cookie (AUTH-51) est fixé par SessionCookieConfiguration.

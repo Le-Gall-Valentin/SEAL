@@ -3,12 +3,10 @@ package fr.vlegall.seal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.zaxxer.hikari.HikariDataSource;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,8 +28,13 @@ class SchemaMigrationIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /** DATA-05 : créer et supprimer une base relève du propriétaire, jamais de seal_app. */
     @Autowired
-    private DataSource dataSource;
+    private TestcontainersConfiguration.OwnerJdbc owners;
+
+    private JdbcTemplate owner() {
+        return new JdbcTemplate(owners.dataSource());
+    }
 
     private UUID insertUser(String username) {
         return jdbc.queryForObject(
@@ -56,9 +59,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V11, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V12, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -151,11 +154,11 @@ class SchemaMigrationIT {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("DATA-01 : la V2 recopie dans les tables des contextes les secrets et les codes de la V1 (ADR 0009)")
     void data01VersionTwoCopiesTheVersionOneData() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -204,7 +207,7 @@ class SchemaMigrationIT {
             assertThat(v1.queryForObject("SELECT count(*) FROM key_challenges WHERE user_id = ?", Integer.class, user))
                     .isEqualTo(1);
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -212,11 +215,11 @@ class SchemaMigrationIT {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("AUTH-70 : la V3 vide les sessions, aucune ne portant de version du mot de passe (ADR 0023)")
     void auth70VersionThreeDropsTheSessionsOpenedBefore() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -252,7 +255,7 @@ class SchemaMigrationIT {
             assertThat(v2.queryForObject("SELECT version FROM user_credentials WHERE user_id = ?", Long.class, user))
                     .isEqualTo(1L);
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -294,11 +297,11 @@ class SchemaMigrationIT {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("ADR 0046 (point 4) : la V5 reprend chaque appartenance, présente ou passée, en période")
     void adr0046VersionFiveCopiesMembershipPeriods() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -342,7 +345,7 @@ class SchemaMigrationIT {
                             group))
                     .containsExactly(alice + ":0:-", bob + ":3:7");
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
@@ -351,11 +354,11 @@ class SchemaMigrationIT {
     @DisplayName("GRP-10, ADR 0051 (décision 7) : la V8 supprime les groupes sans CREATE signé, en cascade ; un groupe"
             + " journalisé et les directes restent")
     void grp10VersionEightDropsGroupsWithoutJournal() {
-        jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade");
-        jdbc.execute("CREATE DATABASE seal_upgrade");
-        HikariDataSource main = (HikariDataSource) dataSource;
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
         DriverManagerDataSource upgrade = new DriverManagerDataSource(
-                main.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
                 main.getUsername(),
                 main.getPassword());
         try {
@@ -406,7 +409,7 @@ class SchemaMigrationIT {
                             unsigned))
                     .isZero();
         } finally {
-            jdbc.execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }
     }
 
