@@ -5,6 +5,7 @@ import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
 import org.flywaydb.core.api.MigrationVersion;
@@ -17,9 +18,17 @@ import org.springframework.stereotype.Component;
  * de chaque opération, décodés de ses octets signés ({@link GroupOp#decode}) — le SQL ne sait pas lire l'encodage
  * canonique. Ils bornent la lecture du journal d'un groupe quitté (ADR 0056, décision 30). Une migration Java, donc un
  * bean que Spring Boot passe à Flyway.
+ *
+ * <p>Flyway ne calcule pas d'empreinte d'une migration Java : ce que fait la V13 dépend de {@link GroupOp#decode} pour
+ * le format v1, figé par les vecteurs {@code src/protocol/vectors/group-ops.json} que vérifie {@code GroupOpTest}. Un
+ * nouveau format prend une nouvelle version, jamais une modification de la v1 (PROTOCOL.md, section 12). Les lignes
+ * sont lues par paquets et écrites par lots de {@value #BATCH}, sans tout charger en mémoire (ADR 0057, décision 13).
  */
 @Component
 public class GroupOpColumnsMigration implements JavaMigration {
+
+    /** Taille des paquets lus et des lots d'écritures. */
+    static final int BATCH = 1000;
 
     @Override
     public MigrationVersion getVersion() {
@@ -48,9 +57,21 @@ public class GroupOpColumnsMigration implements JavaMigration {
             alter.execute("ALTER TABLE group_ops ADD COLUMN op_type text, ADD COLUMN targets uuid[]");
         }
         try (Statement select = connection.createStatement();
-                ResultSet rows = select.executeQuery("SELECT conversation_id, seq, op_bytes FROM group_ops");
                 PreparedStatement update = connection.prepareStatement(
                         "UPDATE group_ops SET op_type = ?, targets = ? WHERE conversation_id = ? AND seq = ?")) {
+            select.setFetchSize(BATCH);
+            fill(connection, select.executeQuery("SELECT conversation_id, seq, op_bytes FROM group_ops"), update);
+        }
+        try (Statement constrain = connection.createStatement()) {
+            constrain.execute("ALTER TABLE group_ops ALTER COLUMN op_type SET NOT NULL, ALTER COLUMN targets SET NOT"
+                    + " NULL, ADD CONSTRAINT group_ops_op_type CHECK (op_type IN ('CREATE', 'ADD', 'REMOVE', 'LEAVE',"
+                    + " 'RENAME'))");
+        }
+    }
+
+    private static void fill(Connection connection, ResultSet rows, PreparedStatement update) throws SQLException {
+        try (rows) {
+            int pending = 0;
             while (rows.next()) {
                 GroupOp op = GroupOp.decode(rows.getBytes(3));
                 update.setString(1, op.type().name());
@@ -61,13 +82,12 @@ public class GroupOpColumnsMigration implements JavaMigration {
                 update.setObject(3, rows.getObject(1, UUID.class));
                 update.setLong(4, rows.getLong(2));
                 update.addBatch();
+                if (++pending == BATCH) {
+                    update.executeBatch();
+                    pending = 0;
+                }
             }
             update.executeBatch();
-        }
-        try (Statement constrain = connection.createStatement()) {
-            constrain.execute("ALTER TABLE group_ops ALTER COLUMN op_type SET NOT NULL, ALTER COLUMN targets SET NOT"
-                    + " NULL, ADD CONSTRAINT group_ops_op_type CHECK (op_type IN ('CREATE', 'ADD', 'REMOVE', 'LEAVE',"
-                    + " 'RENAME'))");
         }
     }
 }
