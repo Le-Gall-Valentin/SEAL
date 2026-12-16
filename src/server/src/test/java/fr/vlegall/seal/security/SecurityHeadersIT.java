@@ -23,7 +23,7 @@ class SecurityHeadersIT {
     private static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self'; "
             + "img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://localhost:8443; "
             + "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
-            + "require-trusted-types-for 'script'";
+            + "require-trusted-types-for 'script'; trusted-types 'none'";
 
     @Autowired
     private MockMvc mvc;
@@ -50,7 +50,7 @@ class SecurityHeadersIT {
     }
 
     @Test
-    @DisplayName("TRN-20 : une réponse refusée porte aussi les en-têtes")
+    @DisplayName("TRN-20, TRN-22 : une réponse refusée porte aussi les en-têtes, Trusted Types compris")
     void trn20RefusedResponseCarriesTheSecurityHeaders() throws Exception {
         expectSecurityHeaders(mvc.perform(get("/api/v1/unknown").secure(true)).andExpect(status().isUnauthorized()));
     }

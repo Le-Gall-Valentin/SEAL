@@ -1,8 +1,11 @@
-# SEC-23, ADR 0057 (décision 3) : règles par défaut de gitleaks ; seuls les vecteurs du protocole et leur générateur
-# sont exemptés, car ils portent les clés publiques et secrets de test des RFC (8032, 7748, 5869, 6238).
+# SEC-23, ADR 0057 (décisions 3 et 9) : règles par défaut de gitleaks. Les vecteurs du protocole et leur générateur
+# portent des secrets de test publics (RFC 8032, 7748, 5869, 6238, 9180) et ceux des vecteurs propres à SEAL (coffre,
+# `vault.json`) : seule la règle générique `generic-api-key` y est exemptée ; un jeton, une clé AWS ou une clé PEM
+# y restent détectés.
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Vecteurs de test du protocole (RFC 8032, 7748, 5869, 6238) et leur générateur"
+description = "Vecteurs de test du protocole et leur générateur, règle générique seulement"
+targetRules = ["generic-api-key"]
 paths = ['''^src/protocol/vectors/''', '''^src/protocol/tools/gen_vectors\.py$''']

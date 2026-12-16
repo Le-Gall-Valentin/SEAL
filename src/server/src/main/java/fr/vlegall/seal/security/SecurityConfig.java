@@ -74,13 +74,15 @@ class SecurityConfig {
 
     /**
      * TRN-20, TRN-21 : aucune ressource tierce, aucun script ni style en ligne. TRN-22 (ADR 0057, décision 2) : Trusted
-     * Types appliqué, après une suite de bout en bout sans violation sous le mode rapport.
+     * Types appliqué, après une suite de bout en bout sans violation sous le mode rapport ; aucune politique ne peut être
+     * créée ({@code trusted-types 'none'}, décision 10) : un script injecté ne neutralise pas Trusted Types par une politique
+     * {@code default}.
      */
     static String contentSecurityPolicy(SealProperties seal) {
         return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
                 + "font-src 'self'; connect-src 'self' " + seal.webSocketOrigin() + "; manifest-src 'self'; "
                 + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
-                + "require-trusted-types-for 'script'";
+                + "require-trusted-types-for 'script'; trusted-types 'none'";
     }
 
     /** TRN-20 : en-têtes de la section 12.3 sur les réponses du dispatch d'erreur (ADR 0014, point 1). */
