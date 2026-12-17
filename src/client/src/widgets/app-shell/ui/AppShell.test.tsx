@@ -173,7 +173,15 @@ async function renderAt(
             }}
           >
             <RealtimeApiProvider api={realtime}>
-              <AuthorityApiProvider api={{ fetchAuthority: never, fetchRevocationList: never }}>
+              <AuthorityApiProvider
+                api={{
+                  fetchAuthority: never,
+                  fetchRevocationList: never,
+                  fetchTreeHead: never,
+                  fetchInclusion: never,
+                  fetchConsistency: never,
+                }}
+              >
                 <MessagesApiProvider api={messages}>
                   <KeyStoreProvider api={store}>
                     <PasswordBlocklistProvider api={{ load: () => Promise.resolve([]) }}>

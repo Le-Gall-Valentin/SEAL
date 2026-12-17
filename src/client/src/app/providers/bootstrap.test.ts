@@ -7,7 +7,13 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
   const never = () => Promise.reject(new Error('non attendu'))
   return {
     session: { me: never, reloadCsrf },
-    authority: { fetchAuthority: never, fetchRevocationList: never },
+    authority: {
+      fetchAuthority: never,
+      fetchRevocationList: never,
+      fetchTreeHead: never,
+      fetchInclusion: never,
+      fetchConsistency: never,
+    },
     keys: {
       createChallenge: never,
       publishIdentity: never,

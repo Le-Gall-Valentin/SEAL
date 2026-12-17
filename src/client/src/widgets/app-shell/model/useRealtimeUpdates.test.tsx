@@ -89,7 +89,15 @@ async function mount(preferences: Preferences = DEFAULT_PREFERENCES) {
             api={{ me: () => Promise.resolve(null), reloadCsrf: () => Promise.resolve() }}
           >
             <RealtimeApiProvider api={realtime.api}>
-              <AuthorityApiProvider api={{ fetchAuthority: never, fetchRevocationList: never }}>
+              <AuthorityApiProvider
+                api={{
+                  fetchAuthority: never,
+                  fetchRevocationList: never,
+                  fetchTreeHead: never,
+                  fetchInclusion: never,
+                  fetchConsistency: never,
+                }}
+              >
                 <MessagesApiProvider api={messages}>
                   <KeyStoreProvider api={STORE}>
                     <CurrentPreferencesProvider value={preferences}>

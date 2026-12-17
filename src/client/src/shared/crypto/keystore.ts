@@ -3,7 +3,8 @@
  * extractables ; un script injecté pourrait s'en servir, mais pas les exfiltrer. Trois magasins : la clé de l'Autorité
  * épinglée (KEY-11, une pour l'appareil), les trousseaux et les certificats, chacun sous l'identifiant de son compte ;
  * depuis la version 2, le registre des contacts (KEY-50, ADR 0043 point 11), qui ne garde que des clés publiques ;
- * depuis la version 4, la dernière tête vérifiée du journal de chaque groupe (GRP-13, ADR 0053).
+ * depuis la version 4, la dernière tête vérifiée du journal de chaque groupe (GRP-13, ADR 0053) ;
+ * depuis la version 5, la dernière tête vérifiée du journal de transparence de chaque compte (KEY-15, ADR 0059).
  * L'épinglage et l'écriture d'un certificat restent internes : seuls leur contrôle (KEY-11) et leur vérification
  * (KEY-06) les appellent (ADR 0027, point 12).
  */
@@ -14,7 +15,7 @@ import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
 import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
 
 const DATABASE = 'seal'
-const VERSION = 4
+const VERSION = 5
 const AUTHORITY_KEY = 'ca'
 
 /** Certificat d'identité tel que reçu, avec la signature de l'Autorité (PROTOCOL.md, section 4.2). */
@@ -68,6 +69,16 @@ export interface GroupHead {
   readonly opHash: string
 }
 
+/**
+ * KEY-15, ADR 0059 (décision 2) : la dernière tête vérifiée du journal de transparence, pour le compte `ownerId`. Une
+ * tête relue doit la prolonger : un serveur ne réécrit pas un journal déjà vérifié.
+ */
+export interface TransparencyHead {
+  readonly ownerId: string
+  readonly treeSize: number
+  readonly rootHash: Uint8Array<ArrayBuffer>
+}
+
 interface SealDatabase extends DBSchema {
   authority: { key: string; value: { readonly publicKey: Uint8Array<ArrayBuffer> } }
   keyrings: { key: string; value: StoredKeyring }
@@ -77,6 +88,7 @@ interface SealDatabase extends DBSchema {
   }
   contacts: { key: [string, string]; value: ContactEntry }
   groupHeads: { key: [string, string]; value: GroupHead }
+  transparencyHeads: { key: string; value: TransparencyHead }
 }
 
 export interface KeyStore {
@@ -135,6 +147,9 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
       }
       if (oldVersion < 4) {
         db.createObjectStore('groupHeads', { keyPath: ['ownerId', 'conversationId'] })
+      }
+      if (oldVersion < 5) {
+        db.createObjectStore('transparencyHeads', { keyPath: 'ownerId' })
       }
     },
     // A10 : un autre onglet monte la base de version ; cette connexion cède au lieu de le bloquer sans fin. Les
@@ -264,6 +279,31 @@ export async function pinAuthority(
   }
   await transaction.done
   return Uint8Array.from(kept)
+}
+
+/** KEY-15, ADR 0059 : la dernière tête vérifiée du journal de transparence pour `ownerId`, ou rien. */
+export async function loadTransparencyHead(
+  store: KeyStore,
+  ownerId: string,
+): Promise<TransparencyHead | undefined> {
+  const head = await databaseOf(store).get('transparencyHeads', ownerId)
+  return head === undefined ? undefined : { ...head, rootHash: Uint8Array.from(head.rootHash) }
+}
+
+/**
+ * KEY-15, ADR 0059 : retient `head` si elle est plus grande que la tête retenue, dans une seule transaction ; jamais en
+ * arrière. Réservé à checkTransparency, qui ne l'appelle qu'avec une tête vérifiée qui prolonge la précédente.
+ */
+export async function advanceTransparencyHead(
+  store: KeyStore,
+  head: TransparencyHead,
+): Promise<void> {
+  const transaction = databaseOf(store).transaction('transparencyHeads', 'readwrite')
+  const current = await transaction.store.get(head.ownerId)
+  if (current === undefined || head.treeSize > current.treeSize) {
+    await transaction.store.put({ ...head, rootHash: Uint8Array.from(head.rootHash) })
+  }
+  await transaction.done
 }
 
 /**

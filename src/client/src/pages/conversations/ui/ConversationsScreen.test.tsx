@@ -162,7 +162,13 @@ async function renderAt(
                       <MessagesApiProvider api={MESSAGES}>
                         <KeyStoreProvider api={store}>
                           <AuthorityApiProvider
-                            api={{ fetchAuthority: never, fetchRevocationList: never }}
+                            api={{
+                              fetchAuthority: never,
+                              fetchRevocationList: never,
+                              fetchTreeHead: never,
+                              fetchInclusion: never,
+                              fetchConsistency: never,
+                            }}
                           >
                             <SendMessageApiProvider
                               api={{ transmit: never, typing: () => Promise.resolve() }}

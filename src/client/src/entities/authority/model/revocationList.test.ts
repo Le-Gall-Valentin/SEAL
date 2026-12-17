@@ -46,6 +46,9 @@ function setup(served: ServedCrl = SERVED) {
       calls.count += 1
       return Promise.resolve(served)
     },
+    fetchTreeHead: () => Promise.reject(new Error('non attendu')),
+    fetchInclusion: () => Promise.reject(new Error('non attendu')),
+    fetchConsistency: () => Promise.reject(new Error('non attendu')),
   }
   const store = { loadAuthority: () => Promise.resolve(AUTHORITY) } as unknown as KeyStore
   return { client, api, store, calls }

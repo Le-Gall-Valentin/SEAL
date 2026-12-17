@@ -143,6 +143,9 @@ export function setup(pages: HistoryPage[], options: SetupOptions = {}) {
         signature: 'A'.repeat(86),
       })
     },
+    fetchTreeHead: never,
+    fetchInclusion: never,
+    fetchConsistency: never,
   }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
