@@ -120,6 +120,11 @@
         <Class name="fr.vlegall.seal.mfa.infrastructure.web.TotpController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- GET /api/v1/account/security-events (session complète, titulaire seul, ACC-08, ADR 0058) : SecurityEventsIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.authentication.infrastructure.web.SecurityEventsController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- POST /api/v1/auth/login/totp (session complète qui attend le TOTP, ADR 0055) : SecondFactorIT. -->
     <Match>
         <Class name="fr.vlegall.seal.mfa.infrastructure.web.SecondFactorController"/>

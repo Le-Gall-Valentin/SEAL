@@ -328,6 +328,44 @@
         "tags" : [ "account-settings-controller" ]
       }
     },
+    "/api/v1/account/security-events" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageViewSecurityEventView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "security-events-controller" ]
+      }
+    },
     "/api/v1/account/sessions" : {
       "delete" : {
         "operationId" : "revokeOthers",
@@ -2333,6 +2371,21 @@
           }
         }
       },
+      "PageViewSecurityEventView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityEventView"
+            }
+          },
+          "next" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "PasswordResetConfirmRequest" : {
         "type" : "object",
         "properties" : {
@@ -2722,6 +2775,34 @@
           }
         },
         "required" : [ "challenge", "ikPublic", "signature", "vault" ]
+      },
+      "SecurityEventView" : {
+        "type" : "object",
+        "properties" : {
+          "browser" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ipPrefix" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "os" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
       },
       "SendFriendRequestBody" : {
         "type" : "object",

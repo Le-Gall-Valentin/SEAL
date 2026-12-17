@@ -248,6 +248,9 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/account/blocks/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-08, ADR 0058 : journal de sécurité du compte, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/security-events")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
