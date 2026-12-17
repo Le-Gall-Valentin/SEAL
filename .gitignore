@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 src/certs/
+# QA-09 : configuration que le scan ZAP écrit dans src/.zap à chaque lancement.
+src/.zap/zap.yaml
 src/data/
 *.pem
 *.key

@@ -225,6 +225,27 @@ jobs:
           status=$(curl --cacert "$ca" -s -o /dev/null -w '%{http_code}' -X TRACE https://localhost:8443/)
           [ "$status" = 405 ] || { echo "::error::TRACE répond $status"; exit 1; }
 
+      # QA-09, ADR 0058 (décision 9) : scan passif de base d'OWASP ZAP contre SEAL lancé, par une image épinglée par
+      # empreinte (A03). Toute alerte WARN ou FAIL fait échouer l'étape, sauf exception justifiée dans .zap/rules.tsv.
+      # Le dossier de travail, hors du dépôt, est ouvert en écriture à l'utilisateur zap de l'image.
+      - name: Scan OWASP ZAP de base (QA-09)
+        run: |
+          zap="$RUNNER_TEMP/zap"
+          mkdir -p "$zap"
+          cp .zap/rules.tsv "$zap/"
+          chmod -R a+rwX "$zap"
+          docker run --rm --network host -v "$zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t https://localhost:8443 -c rules.tsv -r zap-report.html
+
+      - name: Rapport ZAP
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-report
+          path: ${{ runner.temp }}/zap/zap-report.html
+          if-no-files-found: ignore
+
       # NR-07, ADR 0049 : le bout en bout fait valider la preuve exportée par le vérificateur indépendant, qui demande
       # Python et cryptography, installée comme dans le job protocol depuis les empreintes de tools/requirements.txt.
       - uses: actions/setup-python@v6

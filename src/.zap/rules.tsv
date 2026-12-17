@@ -1,0 +1,16 @@
+# QA-09, ADR 0058 (décision 9) : règles du scan passif de base de ZAP (zap-baseline.py -c rules.tsv).
+# Toute alerte absente de ce fichier garde son niveau par défaut, WARN : elle fait échouer le scan.
+# Une exception porte sa justification juste au-dessus d'elle ; une alerte qui touche un en-tête de 12.3 passe
+# par un ADR.
+
+# XSRF-TOKEN est lisible par le client par construction : il le recopie dans X-XSRF-TOKEN (AUTH-60, csrf.spa()).
+# Le cookie d'authentification, __Host-seal_sid, est bien HttpOnly (AUTH-51).
+10010	IGNORE	(Cookie No HttpOnly Flag)
+
+# Alertes informatives, qui ne signalent aucune faiblesse : gardées au rapport, sans faire échouer le scan.
+# Cache-Control: no-store est voulu (section 12.3) : rien de SEAL ne doit rester dans un cache.
+10049	INFO	(Non-Storable Content)
+# ZAP remarque une application en JavaScript (React), qu'un robot sans navigateur explore mal.
+10109	INFO	(Modern Web Application)
+# ZAP repère XSRF-TOKEN comme jeton de session : simple constat, le cookie est traité par 10010 et AUTH-60.
+10112	INFO	(Session Management Response Identified)
