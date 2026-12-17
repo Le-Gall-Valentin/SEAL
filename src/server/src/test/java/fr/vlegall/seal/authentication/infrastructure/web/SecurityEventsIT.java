@@ -133,6 +133,40 @@ class SecurityEventsIT {
     }
 
     @Test
+    @DisplayName("ACC-08, QA-05 : 403 pour une session dont le courriel n'est pas encore vérifié")
+    void acc08RefusesAnUnverifiedSession() throws Exception {
+        AuthClient client = new AuthClient(mvc, mail);
+        String name = TestAccount.name("jrn_unv");
+        AuthClient.Registered pending = client.register(name + "@exemple.ca", name);
+
+        mvc.perform(client.from(get(EVENTS)).cookie(pending.session())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ACC-08, SEC-20, ADR 0058 (décision 10) : un User-Agent refusé par le pare-feu ne cache pas la"
+            + " connexion refusée : 401, et l'événement reste au journal")
+    void acc08ControlCharacterUserAgentKeepsTheFailedLogin() throws Exception {
+        TestAccount account = TestAccount.fresh(mvc, mail, "jrn_nel");
+        String nel = "Mozilla/5.0 \u0085 Firefox/133.0";
+
+        failedLogin(account, nel);
+        mvc.perform(new AuthClient(mvc, mail)
+                        .unsafe(
+                                post("/api/v1/auth/login"),
+                                null,
+                                Map.of("login", account.username, "password", AuthClient.PASSWORD))
+                        .header("User-Agent", nel))
+                .andExpect(status().isNoContent());
+
+        List<JsonNode> items = items(page(account, null));
+        assertThat(items).extracting(item -> item.get("type").asString()).startsWith("LOGIN_SUCCEEDED", "LOGIN_FAILED");
+        assertThat(items.get(0).get("detail").isNull())
+                .as("connexion réussie : ni méthode ni fournisseur")
+                .isTrue();
+        assertThat(items.get(1).get("browser").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("ACC-08, SEC-03 : jamais l'événement d'un autre compte, même avec un curseur pris chez lui")
     void acc08NeverShowsAnotherAccountsEvents() throws Exception {
         TestAccount victim = TestAccount.fresh(mvc, mail, "jrn_vic");
@@ -140,8 +174,11 @@ class SecurityEventsIT {
         failedLogin(victim, FIREFOX_LINUX);
         String victimEvent = items(page(victim, null)).getFirst().get("id").asString();
 
-        String plain = events(attacker, null).andReturn().getResponse().getContentAsString();
+        JsonNode own = page(attacker, null);
+        assertThat(items(own)).isNotEmpty();
+        String plain = own.toString();
         String cursor = events(attacker, "before=" + UUID.randomUUID())
+                .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

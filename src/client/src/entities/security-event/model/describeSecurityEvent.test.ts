@@ -16,7 +16,7 @@ function event(type: SecurityEventType, detail: string | null = null): SecurityE
 
 describe('entities/security-event : libellé et pictogramme (ACC-08, ADR 0058)', () => {
   it('ACC-08 : une connexion par mot de passe, ou avec un fournisseur', () => {
-    expect(describeSecurityEvent(event('LOGIN_SUCCEEDED', 'password'))).toEqual({
+    expect(describeSecurityEvent(event('LOGIN_SUCCEEDED', null))).toEqual({
       message: 'login',
       provider: null,
       count: null,

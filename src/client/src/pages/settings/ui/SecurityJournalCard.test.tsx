@@ -18,7 +18,7 @@ const LOGIN: SecurityEvent = {
   ipPrefix: '132.212.18.x',
   browser: 'Firefox',
   os: 'Windows',
-  detail: 'password',
+  detail: null,
 }
 const REFUSED: SecurityEvent = {
   id: '0193a000-0000-7000-8000-000000000002',

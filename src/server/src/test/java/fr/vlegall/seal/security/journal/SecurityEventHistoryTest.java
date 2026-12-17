@@ -31,8 +31,14 @@ class SecurityEventHistoryTest {
                 .isEqualTo("github");
         assertThat(SecurityEventHistory.detail(SecurityEventType.LOGIN_FAILED, Map.of("method", "totp")))
                 .isEqualTo("totp");
+        // 14.2 : la méthode ne sort que pour une connexion échouée ; une connexion réussie ne rend que son fournisseur.
         assertThat(SecurityEventHistory.detail(SecurityEventType.LOGIN_SUCCEEDED, Map.of()))
-                .isEqualTo("password");
+                .isNull();
+        assertThat(SecurityEventHistory.detail(SecurityEventType.LOGIN_SUCCEEDED, Map.of("method", "password")))
+                .isNull();
+        assertThat(SecurityEventHistory.detail(
+                        SecurityEventType.LOGIN_SUCCEEDED, Map.of("method", "oauth", "provider", "google")))
+                .isEqualTo("google");
         assertThat(SecurityEventHistory.detail(SecurityEventType.OAUTH_UNLINKED, Map.of("provider", "google")))
                 .isEqualTo("google");
         assertThat(SecurityEventHistory.detail(SecurityEventType.SESSION_REVOKED, Map.of("sessions", "3")))

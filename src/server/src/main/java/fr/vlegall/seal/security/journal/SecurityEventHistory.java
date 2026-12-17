@@ -115,14 +115,15 @@ public class SecurityEventHistory {
     /** ADR 0058, décision 3 : une seule valeur, par liste blanche ; tout le reste du détail est ignoré. */
     static @Nullable String detail(SecurityEventType type, Map<String, String> details) {
         return switch (type) {
-            case LOGIN_SUCCEEDED, LOGIN_FAILED -> {
+            case LOGIN_FAILED -> {
                 String provider = details.get("provider");
                 if (provider != null) {
                     yield provider;
                 }
                 yield details.getOrDefault("method", PASSWORD);
             }
-            case OAUTH_LINKED, OAUTH_UNLINKED -> details.get("provider");
+            // 14.2 : une connexion réussie ne rend que son fournisseur ; la méthode ne sort que pour un refus.
+            case LOGIN_SUCCEEDED, OAUTH_LINKED, OAUTH_UNLINKED -> details.get("provider");
             case SESSION_REVOKED -> details.get("sessions");
             default -> null;
         };
