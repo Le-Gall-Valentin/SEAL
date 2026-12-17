@@ -9,7 +9,6 @@ import fr.vlegall.seal.identity.domain.model.Account;
 import fr.vlegall.seal.identity.domain.model.AccountStatus;
 import fr.vlegall.seal.identity.domain.model.IdentityException;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +43,11 @@ class SeedDemoAccountHandlerTest {
         assertThat(identity.storedPasswords).containsEntry(ids.getFirst(), "hash:" + PASSWORD);
         assertThat(identity.personalWords)
                 .containsExactly(List.of("alice", "alice"), List.of("bob", "bob"), List.of("carole", "carole"));
-        assertThat(identity.events).contains("registered:" + ids.getFirst().value() + ":alice@seal.test");
+        assertThat(identity.events)
+                .containsExactly(
+                        "registered:" + ids.get(0).value() + ":alice@seal.test",
+                        "registered:" + ids.get(1).value() + ":bob@seal.test",
+                        "registered:" + ids.get(2).value() + ":carole@seal.test");
         assertThat(identity.codes).isEmpty();
         assertThat(identity.mails).isEmpty();
     }
@@ -99,13 +102,13 @@ class SeedDemoAccountHandlerTest {
     }
 
     @Test
-    @DisplayName("OPS-04 : la liste rendue suit l'ordre demandé, sans copie de l'entrée")
+    @DisplayName("OPS-04 : la liste rendue suit l'ordre demandé, un mot de passe haché par compte")
     void ops04ReturnsIdsInOrder() {
         List<UserId> ids = handler.seed(TRIO, PASSWORD);
 
         assertThat(ids)
                 .extracting(id -> identity.accounts.get(id).username().value())
                 .containsExactly("alice", "bob", "carole");
-        assertThat(Map.copyOf(identity.storedPasswords)).hasSize(3);
+        assertThat(identity.storedPasswords).containsOnlyKeys(ids).containsValue("hash:" + PASSWORD);
     }
 }

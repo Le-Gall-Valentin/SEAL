@@ -6,6 +6,8 @@
 # 10010 (Cookie No HttpOnly Flag) reste active : seul XSRF-TOKEN en est exempté, par l'option
 # rules.cookie.ignorelist passée à zap-baseline.py (ADR 0058, décision 9). Ce cookie est lisible par le client par
 # construction : il le recopie dans X-XSRF-TOKEN (AUTH-60, csrf.spa()). __Host-seal_sid doit rester HttpOnly (AUTH-51).
+# ZAP n'a pas de liste par règle : l'option retire aussi XSRF-TOKEN de 10011 (Secure) et 10054 (SameSite). Ces deux
+# attributs restent gardés par CsrfIT (« AUTH-60, ADR 0058 » : Secure et SameSite=Lax).
 
 # Alertes informatives, qui ne signalent aucune faiblesse : gardées au rapport, sans faire échouer le scan.
 # Cache-Control: no-store est voulu (section 12.3) : rien de SEAL ne doit rester dans un cache.

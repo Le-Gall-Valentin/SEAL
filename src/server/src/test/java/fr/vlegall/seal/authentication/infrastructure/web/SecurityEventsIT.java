@@ -139,7 +139,9 @@ class SecurityEventsIT {
         String name = TestAccount.name("jrn_unv");
         AuthClient.Registered pending = client.register(name + "@exemple.ca", name);
 
-        mvc.perform(client.from(get(EVENTS)).cookie(pending.session())).andExpect(status().isForbidden());
+        mvc.perform(client.from(get(EVENTS)).cookie(pending.session()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
