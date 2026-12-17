@@ -60,6 +60,8 @@ export const settingsMessages = defineMessages({
     keysText:
       'Votre clé d’identité publique. Un contact la compare, écran contre écran, avec l’empreinte qu’il voit pour vous.',
     copyFingerprint: 'Copier l’empreinte',
+    // KEY-53, ADR 0059 : maquette Parametres-Tablette.
+    showQr: 'Afficher le QR de votre clé',
     identityKey: 'Clé d’identité · créée le {date}',
     identityBlocks: 'Empreinte de la clé, en blocs de quatre caractères',
     recoveryKey: 'Clé de récupération',
@@ -120,6 +122,7 @@ export const settingsMessages = defineMessages({
     keysText:
       'Your public identity key. A contact compares it, screen to screen, with the fingerprint they see for you.',
     copyFingerprint: 'Copy fingerprint',
+    showQr: 'Show your key QR',
     identityKey: 'Identity key · created on {date}',
     identityBlocks: 'Key fingerprint, in blocks of four characters',
     recoveryKey: 'Recovery key',

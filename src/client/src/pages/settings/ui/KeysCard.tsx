@@ -1,6 +1,12 @@
 import { useId, useState } from 'react'
 import { usePinnedAuthorityFingerprint } from '@/entities/authority'
-import { CopyFingerprintButton, Empreinte, FingerprintBlocks, useFingerprint } from '@/entities/key'
+import {
+  CopyFingerprintButton,
+  Empreinte,
+  FingerprintBlocks,
+  KeyQrButton,
+  useFingerprint,
+} from '@/entities/key'
 import { useOwnIdentity, useRecoveryKeyCreatedAt } from '@/entities/keyring'
 import type { Account } from '@/entities/session'
 import { KeySetupDialog } from '@/features/key-setup'
@@ -49,6 +55,18 @@ export function KeysCard({
           </Heading>
           <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('keysText')}</p>
         </div>
+        {fingerprint !== undefined && own !== undefined && (
+          // KEY-53, ADR 0059 : votre QR, à faire scanner par un contact.
+          <KeyQrButton
+            userId={account.id}
+            username={own.username}
+            fingerprint={fingerprint}
+            label={t('showQr')}
+            eyebrow={t('keysTitle')}
+            iconSize={19}
+            className="-mt-1.5 grid size-11 flex-none place-items-center rounded-[10px] text-ink-2"
+          />
+        )}
         {fingerprint !== undefined && (
           <CopyFingerprintButton
             fingerprint={fingerprint}

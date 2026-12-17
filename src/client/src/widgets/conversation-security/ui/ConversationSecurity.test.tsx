@@ -159,9 +159,15 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
     await expect
       .element(
         screen.getByText(
-          `Comparez ces empreintes en personne avec ${CAMILLE_NAME}, écran contre écran. Si le motif et les blocs correspondent, marquez la clé comme vérifiée.`,
+          `Comparez ces empreintes en personne avec ${CAMILLE_NAME}, écran contre écran, ou scannez son QR. Si le motif et les blocs correspondent, marquez la clé comme vérifiée.`,
         ),
       )
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: `Scanner le QR de ${CAMILLE_NAME}` }))
+      .toBeVisible()
+    await expect
+      .element(mine.getByRole('button', { name: 'Afficher le QR de votre clé' }))
       .toBeVisible()
     await expect
       .element(screen.getByRole('button', { name: 'Marquer comme vérifiée' }))

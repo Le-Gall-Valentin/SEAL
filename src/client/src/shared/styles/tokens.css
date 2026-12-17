@@ -11,6 +11,9 @@
   --qr-bg: #ffffff;
   /* Dialogue-2FA : modules du code QR, #1B1F14 dans les deux thèmes, comme le fond. */
   --qr-fg: #1b1f14;
+  /* Confiance-Cles, KEY-53 : image de la caméra et son texte, identiques dans les deux thèmes. */
+  --camera-bg: #10140a;
+  --camera-fg: #e9eddf;
   --raised: #ffffff;
   --overlay: rgba(14, 18, 11, 0.38);
   --sunken: #f1f3ea;
@@ -77,6 +80,8 @@
   --surface: #151a10;
   --qr-bg: #ffffff;
   --qr-fg: #1b1f14;
+  --camera-bg: #10140a;
+  --camera-fg: #e9eddf;
   --raised: #1b2115;
   --overlay: rgba(0, 0, 0, 0.55);
   --sunken: #11150d;

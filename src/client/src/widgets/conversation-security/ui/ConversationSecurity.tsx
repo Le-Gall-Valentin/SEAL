@@ -3,9 +3,10 @@ import { initialsOf } from '@/entities/account'
 import { useContactKeys } from '@/entities/contact'
 import { firstNameOf, type Member } from '@/entities/conversation'
 import { tintOf } from '@/entities/friend'
-import { CopyFingerprintButton, Empreinte, useFingerprint } from '@/entities/key'
+import { CopyFingerprintButton, Empreinte, KeyQrButton, useFingerprint } from '@/entities/key'
 import { useOwnIdentity } from '@/entities/keyring'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
+import { ScanFingerprintButton } from '@/features/scan-fingerprint'
 import { useVerifyKey } from '@/features/verify-key'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
@@ -128,10 +129,40 @@ export function ConversationSecurity({
         >
           {theirs !== undefined && <Empreinte fingerprint={theirs} size={88} blocks />}
         </KeyCard>
-        <KeyCard member={you} title={t('yourKey')}>
+        <KeyCard
+          member={you}
+          title={t('yourKey')}
+          action={
+            // KEY-53, ADR 0059 : votre QR, que le contact scanne de son côté.
+            mine !== undefined && (
+              <KeyQrButton
+                userId={you.userId}
+                username={you.username}
+                fingerprint={mine}
+                label={t('showQr')}
+                eyebrow={t('title')}
+                className="grid size-9 flex-none place-items-center rounded-[8px] text-ink-2 hover:bg-surface"
+              />
+            )
+          }
+        >
           {mine !== undefined && <Empreinte fingerprint={mine} size={64} blocks />}
         </KeyCard>
         <p className="m-0 text-[13px] leading-[1.45] text-ink-3">{t('compare', { name })}</p>
+        {comparable && (
+          // KEY-53, ADR 0059 (décision 6) : un QR qui correspond vérifie par la même mutation que le bouton suivant ;
+          // monté tant que les empreintes se comparent, pour que le dialogue annonce la vérification qu'il a faite.
+          <ScanFingerprintButton
+            contact={{
+              userId: contact.userId,
+              fingerprint: theirs,
+              firstName: firstNameOf(contact.displayName),
+            }}
+            onVerify={() => verify(contact.userId, key.ikPublic)}
+            available={key.status !== 'verified'}
+            disabled={busy}
+          />
+        )}
         {comparable && key.status !== 'verified' && (
           <button
             type="button"
