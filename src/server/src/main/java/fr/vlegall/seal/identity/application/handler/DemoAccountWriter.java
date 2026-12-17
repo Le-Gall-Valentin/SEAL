@@ -10,11 +10,19 @@ import fr.vlegall.seal.identity.domain.port.out.InitialPasswordPort;
 import fr.vlegall.seal.identity.domain.port.out.SecurityEventPort;
 import fr.vlegall.seal.identity.domain.port.out.UserRepository;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
-/** OPS-04 : écritures d'un compte semé, dans une seule transaction : compte actif, haché préparé, journal (SEC-20). */
+/**
+ * OPS-04 : écritures des comptes semés, dans une seule transaction : comptes actifs, hachés préparés, journal (SEC-20).
+ * Réservé à {@link SeedDemoAccountHandler} (ArchitectureTest).
+ */
 @ApplicationService
 public class DemoAccountWriter {
+
+    /** Un compte vérifié et haché, prêt à écrire. */
+    record NewDemoAccount(Username username, DisplayName displayName, EmailAddress email, PreparedPassword password) {}
 
     private final UserRepository users;
     private final InitialPasswordPort credentials;
@@ -30,10 +38,15 @@ public class DemoAccountWriter {
     }
 
     @Transactional
-    public UserId create(Username username, DisplayName displayName, EmailAddress email, PreparedPassword password) {
-        UserId id = users.createActive(username, displayName, email, clock.instant());
-        credentials.store(id, password);
-        journal.accountRegistered(id, email);
-        return id;
+    public List<UserId> createAll(List<NewDemoAccount> accounts) {
+        Instant now = clock.instant();
+        return accounts.stream()
+                .map(account -> {
+                    UserId id = users.createActive(account.username(), account.displayName(), account.email(), now);
+                    credentials.store(id, account.password());
+                    journal.accountRegistered(id, account.email());
+                    return id;
+                })
+                .toList();
     }
 }

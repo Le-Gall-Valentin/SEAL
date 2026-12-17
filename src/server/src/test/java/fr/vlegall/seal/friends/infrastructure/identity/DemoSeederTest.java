@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,9 +25,13 @@ class DemoSeederTest {
     private final List<String> seeded = new ArrayList<>();
     private final List<String> befriended = new ArrayList<>();
 
-    private final SeedDemoAccountUseCase accounts = (username, displayName, email, password) -> {
-        seeded.add(username + "/" + displayName + "/" + email + "/" + password);
-        return Optional.ofNullable(ids.get(username));
+    private final SeedDemoAccountUseCase accounts = (demo, password) -> {
+        demo.forEach(account ->
+                seeded.add(account.username() + "/" + account.displayName() + "/" + account.email() + "/" + password));
+        return demo.stream()
+                .map(account -> ids.get(account.username()))
+                .filter(java.util.Objects::nonNull)
+                .toList();
     };
     private final SeedFriendshipUseCase friendships = (a, b) -> befriended.add(a + "+" + b);
 

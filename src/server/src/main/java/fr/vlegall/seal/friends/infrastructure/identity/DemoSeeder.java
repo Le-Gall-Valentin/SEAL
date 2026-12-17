@@ -4,8 +4,8 @@ import fr.vlegall.seal.common.DemoSeedProperties;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.friends.application.port.in.SeedFriendshipUseCase;
 import fr.vlegall.seal.identity.application.port.in.SeedDemoAccountUseCase;
+import fr.vlegall.seal.identity.application.port.in.SeedDemoAccountUseCase.DemoAccount;
 import java.util.List;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +29,9 @@ class DemoSeeder implements ApplicationRunner {
     private static final Logger LOG = LoggerFactory.getLogger(DemoSeeder.class);
 
     /** ADR 0058 : les noms de la démonstration, à des adresses du domaine réservé {@code seal.test} (RFC 2606). */
-    record Seed(String username, String displayName) {
-        String email() {
+    record Seed(String username, String displayName) implements DemoAccount {
+        @Override
+        public String email() {
             return username + "@seal.test";
         }
     }
@@ -75,10 +76,7 @@ class DemoSeeder implements ApplicationRunner {
             throw new IllegalStateException(
                     "OPS-04 : SEAL_SEED_DEMO=true exige SEAL_SEED_DEMO_PASSWORD ; lancez scripts/gen-certs.sh");
         }
-        List<UserId> seeded = seeds.stream()
-                .map(seed -> accounts.seed(seed.username(), seed.displayName(), seed.email(), password))
-                .flatMap(Optional::stream)
-                .toList();
+        List<UserId> seeded = accounts.seed(seeds, password);
         for (int i = 0; i < seeded.size(); i++) {
             for (int j = i + 1; j < seeded.size(); j++) {
                 friendships.befriend(seeded.get(i), seeded.get(j));

@@ -86,6 +86,9 @@ final class InMemoryIdentity {
     final Map<UserId, Long> resendsRemaining = new HashMap<>();
     final Deque<String> digits = new ArrayDeque<>(List.of("123456"));
     boolean passwordAccepted = true;
+    /** AUTH-11 compte par compte : les mots personnels (identifiant, partie locale) changent le verdict. */
+    java.util.function.Predicate<List<String>> acceptsWords = words -> true;
+
     final List<List<String>> personalWords = new ArrayList<>();
     final Map<UserId, String> storedPasswords = new HashMap<>();
     /** Mode sudo de la session (AUTH-55) : faux, toute demande de changement de courriel est refusée. */
@@ -388,7 +391,9 @@ final class InMemoryIdentity {
             @Override
             public Optional<PreparedPassword> prepare(String password, List<String> words) {
                 personalWords.add(words);
-                return passwordAccepted ? Optional.of(new PreparedPassword("hash:" + password)) : Optional.empty();
+                return passwordAccepted && acceptsWords.test(words)
+                        ? Optional.of(new PreparedPassword("hash:" + password))
+                        : Optional.empty();
             }
 
             @Override

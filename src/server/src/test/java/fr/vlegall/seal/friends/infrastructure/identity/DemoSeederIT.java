@@ -172,6 +172,48 @@ class DemoSeederIT {
     }
 
     @Test
+    @DisplayName("OPS-04, AUTH-11 : un mot de passe refusé pour le troisième compte seulement n'en crée aucun")
+    void ops04PasswordRefusedForTheLastAccountCreatesNone() {
+        List<DemoSeeder.Seed> seeds = seeds();
+        // Accepté pour alice et bob ; pour carole, une fois son identifiant retiré, il reste moins de 15 caractères.
+        String password = seeds.get(2).username() + "-banquise";
+
+        assertThatThrownBy(() -> seeder(password, seeds).seed()).isInstanceOf(IdentityException.PasswordTooWeak.class);
+        for (DemoSeeder.Seed seed : seeds) {
+            assertThat(jdbc.sql("SELECT count(*) FROM users WHERE username = :name")
+                            .param("name", seed.username())
+                            .query(Long.class)
+                            .single())
+                    .as(seed.username())
+                    .isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("OPS-04, ADR 0058 (décision 7) : une adresse déjà prise fait passer son compte ; les autres sont amis")
+    void ops04TakenAddressSkipsOnlyThatAccount(CapturedOutput output) throws Exception {
+        List<DemoSeeder.Seed> seeds = seeds();
+        AuthClient mallory = new AuthClient(mvc, mail);
+        String squatter = TestAccount.name("squat");
+        mallory.verify(mallory.register(seeds.getFirst().email(), squatter));
+        String password = password();
+
+        seeder(password, seeds).seed();
+
+        assertThat(jdbc.sql("SELECT count(*) FROM users WHERE username = :name")
+                        .param("name", seeds.getFirst().username())
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        Cookie bob = login(new AuthClient(mvc, mail), seeds.get(1).username(), password, 204);
+        assertThat(friendsOf(new AuthClient(mvc, mail), bob))
+                .containsExactly(seeds.get(2).username());
+        assertThat(output.getAll())
+                .contains(seeds.getFirst().username())
+                .doesNotContain(seeds.getFirst().email());
+    }
+
+    @Test
     @DisplayName("OPS-04, AUTH-11 : un mot de passe trop faible fait échouer le semis, sans rien créer")
     void ops04WeakPasswordFails() {
         List<DemoSeeder.Seed> seeds = seeds();

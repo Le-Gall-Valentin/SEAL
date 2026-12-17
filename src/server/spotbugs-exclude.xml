@@ -292,6 +292,17 @@
     </Match>
 
     <!--
+      CRLF_INJECTION_LOGS : le semis des comptes de démonstration ne journalise qu'un identifiant validé par
+      Username.parse (minuscules, chiffres, point et soulignement), jamais l'adresse ni le mot de passe (OPS-04, SEC-21,
+      ADR 0058). Exclusion limitée à cette méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.identity.application.handler.SeedDemoAccountHandler"/>
+        <Method name="seed"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
       CRLF_INJECTION_LOGS : l'échec inattendu d'une trame WebSocket ne journalise que son type, déjà validé par
       WireFrames (minuscules et points, 64 caractères au plus) et assaini par LogValues.sanitize (TRN-14, ADR 0043).
       Exclusion limitée à cette méthode.
