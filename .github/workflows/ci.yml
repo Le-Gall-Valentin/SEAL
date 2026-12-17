@@ -236,7 +236,8 @@ jobs:
           chmod -R a+rwX "$zap"
           docker run --rm --network host -v "$zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
-            zap-baseline.py -t https://localhost:8443 -c rules.tsv -r zap-report.html
+            zap-baseline.py -t https://localhost:8443 -c rules.tsv -r zap-report.html \
+              -z "-config rules.cookie.ignorelist=XSRF-TOKEN"
 
       - name: Rapport ZAP
         if: always()

@@ -3,9 +3,9 @@
 # Une exception porte sa justification juste au-dessus d'elle ; une alerte qui touche un en-tête de 12.3 passe
 # par un ADR.
 
-# XSRF-TOKEN est lisible par le client par construction : il le recopie dans X-XSRF-TOKEN (AUTH-60, csrf.spa()).
-# Le cookie d'authentification, __Host-seal_sid, est bien HttpOnly (AUTH-51).
-10010	IGNORE	(Cookie No HttpOnly Flag)
+# 10010 (Cookie No HttpOnly Flag) reste active : seul XSRF-TOKEN en est exempté, par l'option
+# rules.cookie.ignorelist passée à zap-baseline.py (ADR 0058, décision 9). Ce cookie est lisible par le client par
+# construction : il le recopie dans X-XSRF-TOKEN (AUTH-60, csrf.spa()). __Host-seal_sid doit rester HttpOnly (AUTH-51).
 
 # Alertes informatives, qui ne signalent aucune faiblesse : gardées au rapport, sans faire échouer le scan.
 # Cache-Control: no-store est voulu (section 12.3) : rien de SEAL ne doit rester dans un cache.
