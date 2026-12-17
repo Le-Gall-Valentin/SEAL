@@ -101,12 +101,18 @@ final class InMemoryIdentity {
     /** ACC-07 : date de suppression de chaque compte supprimé. */
     final Map<UserId, Instant> deletions = new HashMap<>();
 
+    /**
+     * Un compte supprimé n'a plus de nom affiché (SEC-24, ADR 0057 décision 15) ; il garde ici son adresse, pour que
+     * les recherches par courriel prouvent qu'elles écartent un compte supprimé au lieu de ne rien trouver d'office.
+     */
     Account add(String username, String email, AccountStatus status) {
         UserId id = new UserId(UUID.randomUUID());
         Account account = new Account(
                 id,
                 Username.parse(username),
-                DisplayName.parse("Nom").orElseThrow(),
+                status == AccountStatus.DELETED
+                        ? null
+                        : DisplayName.parse("Nom").orElseThrow(),
                 EmailAddress.parse(email).orElseThrow(),
                 status);
         accounts.put(id, account);

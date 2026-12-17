@@ -38,9 +38,10 @@ public final class TestRelations {
                 .update();
     }
 
-    /** Compte supprimé (ACC-07), donc plus actif. */
+    /** Compte supprimé (ACC-07), donc plus actif ; adresse et nom affiché effacés comme en production (SEC-24). */
     public static void deactivate(JdbcClient jdbc, UUID user) {
-        jdbc.sql("UPDATE users SET status = 'DELETED', email = NULL, deleted_at = now() WHERE id = ?")
+        jdbc.sql("UPDATE users SET status = 'DELETED', email = NULL, display_name = NULL, deleted_at = now()"
+                        + " WHERE id = ?")
                 .param(user)
                 .update();
     }

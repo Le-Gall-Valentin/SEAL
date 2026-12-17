@@ -433,6 +433,57 @@ class SchemaMigrationIT {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName(
+            "SEC-24, ADR 0057 (décisions 14 et 15) : la V16 efface le nom des comptes déjà supprimés, garde celui des"
+                    + " autres, et refuse un compte non supprimé sans nom")
+    void sec24VersionSixteenErasesDisplayNamesOfDeletedAccounts() {
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("15")
+                    .load()
+                    .migrate();
+            JdbcTemplate v15 = new JdbcTemplate(upgrade);
+            UUID gone = v15.queryForObject(
+                    "INSERT INTO users (username, display_name, status, deleted_at)"
+                            + " VALUES ('parti', 'Paul Parti', 'DELETED', now()) RETURNING id",
+                    UUID.class);
+            UUID active = v15.queryForObject(
+                    "INSERT INTO users (username, display_name, status) VALUES ('reste', 'Rose Reste', 'ACTIVE')"
+                            + " RETURNING id",
+                    UUID.class);
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("16")
+                    .load()
+                    .migrate();
+
+            assertThat(v15.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, gone))
+                    .isNull();
+            assertThat(v15.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, active))
+                    .isEqualTo("Rose Reste");
+            assertThatThrownBy(() -> v15.update("UPDATE users SET display_name = NULL WHERE id = ?", active))
+                    .isInstanceOf(DataAccessException.class)
+                    .hasMessageContaining("users_display_name_until_deleted");
+        } finally {
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("ADR 0046 (point 4) : la V5 reprend chaque appartenance, présente ou passée, en période")
     void adr0046VersionFiveCopiesMembershipPeriods() {
         owner().execute("DROP DATABASE IF EXISTS seal_upgrade");

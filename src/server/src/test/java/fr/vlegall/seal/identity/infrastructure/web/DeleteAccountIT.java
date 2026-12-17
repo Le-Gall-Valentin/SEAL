@@ -257,7 +257,11 @@ class DeleteAccountIT {
                 new UserId(account.id),
                 ExternalIdentity.of(OAuthProvider.GITHUB, "2" + System.nanoTime(), email, true, displayName),
                 Instant.now());
-        assertThat(columnsContaining(displayName)).as("avant la suppression").isNotEmpty();
+        // Le scan doit trouver les deux données avant la suppression, sans quoi son silence ne prouverait rien.
+        assertThat(columnsContaining(displayName))
+                .as("nom affiché, avant la suppression")
+                .isNotEmpty();
+        assertThat(columnsContaining(email)).as("adresse, avant la suppression").isNotEmpty();
 
         deleteAccount(account, account.session, account.username).andExpect(status().isNoContent());
 
@@ -270,7 +274,11 @@ class DeleteAccountIT {
                 .isEqualTo(account.username);
     }
 
-    /** SEC-24 : les colonnes de la base (texte, JSON ou octets) qui contiennent ce texte, sans tenir compte de la casse. */
+    /**
+     * SEC-24 : les colonnes de la base (texte, JSON ou octets) qui contiennent ce texte, sans tenir compte de la casse
+     * pour le texte et le JSON ; dans les octets, tel quel ou en minuscules (UTF-8). {@code strpos} plutôt que
+     * {@code LIKE} : un {@code _} de l'aiguille n'y est pas un joker.
+     */
     private List<String> columnsContaining(String needle) {
         List<String> found = new ArrayList<>();
         jdbc.sql("""
@@ -284,8 +292,10 @@ class DeleteAccountIT {
                 .forEach(column -> {
                     String target = '"' + column.get(0) + "\".\"" + column.get(1) + '"';
                     String test = column.get(2).equals("bytea")
-                            ? "position(convert_to(lower(:needle), 'UTF8') IN %s) > 0".formatted(target)
-                            : "lower(%s::text) LIKE '%%' || lower(:needle) || '%%'".formatted(target);
+                            ? ("position(convert_to(:needle, 'UTF8') IN %1$s) > 0"
+                                            + " OR position(convert_to(lower(:needle), 'UTF8') IN %1$s) > 0")
+                                    .formatted(target)
+                            : "strpos(lower(%s::text), lower(:needle)) > 0".formatted(target);
                     long rows = jdbc.sql("SELECT count(*) FROM \"%s\" WHERE %s".formatted(column.get(0), test))
                             .param("needle", needle)
                             .query(Long.class)
