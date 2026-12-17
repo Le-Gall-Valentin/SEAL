@@ -11,5 +11,14 @@ public final class DataRetention {
     /** Le journal de sécurité est conservé 90 jours (DATA-06) ; la base refuse de purger plus récent (V17). */
     public static final Duration SECURITY_EVENTS = Duration.ofDays(90);
 
+    /** Les purges tournent toutes les 24 heures (ADR 0058, décision 6). */
+    public static final String PURGE_PERIOD = "PT24H";
+
+    /**
+     * La première purge part 5 minutes après le démarrage, pour tourner aussi pendant une démonstration ; le profil
+     * {@code test} la repousse d'une heure, car les tests d'intégration partagent l'horloge (ADR 0058, décision 6).
+     */
+    public static final String FIRST_PURGE_DELAY = "${seal.retention.first-purge-delay:PT5M}";
+
     private DataRetention() {}
 }

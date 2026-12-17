@@ -3,11 +3,13 @@ package fr.vlegall.seal.common.retention;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.vlegall.seal.support.MutableClock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.scheduling.annotation.Scheduled;
 
 class DailyPurgeSchedulerTest {
 
@@ -47,5 +49,15 @@ class DailyPurgeSchedulerTest {
         scheduler.runAll();
 
         assertThat(calls).containsExactly("a@" + NOW, "b@" + NOW);
+    }
+
+    @Test
+    @DisplayName("DATA-06, ADR 0058 (décision 6) : toutes les 24 heures, la première fois 5 minutes après le démarrage")
+    void data06RunsEveryDayFirstAfterFiveMinutes() throws NoSuchMethodException {
+        Scheduled scheduled = DailyPurgeScheduler.class.getMethod("runAll").getAnnotation(Scheduled.class);
+
+        assertThat(Duration.parse(scheduled.fixedDelayString())).isEqualTo(Duration.ofHours(24));
+        // Réglable pour les tests d'intégration, qui partagent l'horloge ; 5 minutes par défaut.
+        assertThat(scheduled.initialDelayString()).isEqualTo("${seal.retention.first-purge-delay:PT5M}");
     }
 }

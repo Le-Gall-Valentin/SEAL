@@ -1,18 +1,28 @@
 package fr.vlegall.seal.common.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.vlegall.seal.support.AuthClient;
+import fr.vlegall.seal.support.MutableClock;
+import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import fr.vlegall.seal.support.TestAccount;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * DATA-06, ADR 0058 (décision 5) : la purge quotidienne efface les codes, liens et défis expirés depuis plus de 24
@@ -32,6 +42,21 @@ class ExpiredCodesPurgeIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private RecordingMailSender mail;
+
+    @Autowired
+    private MutableClock clock;
+
+    @AfterEach
+    void reset() {
+        mail.reset();
+        clock.reset();
+    }
 
     private UUID insertUser() {
         return jdbc.sql("INSERT INTO users (username, display_name) VALUES (?, 'Nom') RETURNING id")
@@ -101,5 +126,40 @@ class ExpiredCodesPurgeIT {
         assertThat(purges)
                 .extracting(DailyPurge::name)
                 .contains("email_codes", "password_reset_tokens", "key_challenges");
+    }
+
+    @Test
+    @DisplayName("DATA-06, ADR 0058 (décision 5) : un code expiré répond 422 CODE_EXPIRED, avant comme après sa purge")
+    void data06ExpiredCodeAnswersTheSameAfterItsPurge() throws Exception {
+        AuthClient client = new AuthClient(mvc, mail);
+        String name = TestAccount.name("prg_ver");
+        AuthClient.Registered pending = client.register(name + "@exemple.ca", name);
+        String code = client.codeSentTo(pending.email());
+        jdbc.sql("UPDATE email_codes SET expires_at = :expiresAt WHERE user_id = :user")
+                .param(
+                        "expiresAt",
+                        OffsetDateTime.ofInstant(clock.instant().minus(Duration.ofHours(25)), ZoneOffset.UTC))
+                .param("user", pending.id())
+                .update();
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(client.unsafe(post("/api/v1/auth/verify-email"), pending.session(), Map.of("code", code)))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("CODE_EXPIRED"));
+            if (attempt == 0) {
+                purge("email_codes");
+                assertThat(remaining("email_codes", pending.id()))
+                        .as("ligne purgée")
+                        .isEmpty();
+            }
+        }
+    }
+
+    private void purge(String name) {
+        purges.stream()
+                .filter(purge -> purge.name().equals(name))
+                .findFirst()
+                .orElseThrow()
+                .purge(clock.instant());
     }
 }

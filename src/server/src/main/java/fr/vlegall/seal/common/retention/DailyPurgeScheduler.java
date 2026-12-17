@@ -26,7 +26,7 @@ public class DailyPurgeScheduler {
         this.clock = clock;
     }
 
-    @Scheduled(fixedDelayString = "PT24H", initialDelayString = "PT5M")
+    @Scheduled(fixedDelayString = DataRetention.PURGE_PERIOD, initialDelayString = DataRetention.FIRST_PURGE_DELAY)
     public void runAll() {
         Instant now = clock.instant();
         for (DailyPurge purge : purges) {
