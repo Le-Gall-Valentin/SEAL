@@ -246,6 +246,14 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
           npx playwright test
 
+      # QA-06, ADR 0057 (décision 6) : la démonstration à trois comptes, après un redémarrage de l'application qui vide
+      # les compteurs de SEC-10, gardés en mémoire ; aucune limite n'est affaiblie.
+      - name: Démonstration (QA-06, QA-07, 16.1)
+        run: |
+          docker compose restart app
+          docker compose up --detach --wait --wait-timeout 300
+          cd client && npm run e2e:demo
+
       - name: Archive de remise (OPS-02)
         run: |
           printf '%%PDF-1.4\n' > ../presentation.pdf

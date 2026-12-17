@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from './support/csp'
 import { confirmRecoveryKey, mailMatch, registerAccount } from './support/account'
+import { sql } from './support/database'
 import { totpCode, totpStep } from './support/totp'
 
 // Écran Paramètres contre SEAL lancé par docker compose (ACC-01 à ACC-03, ADR 0035). La ré-authentification exige
@@ -276,31 +277,8 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   ).toHaveCount(0)
 })
 
-/**
- * CDC 16.1 « Membre fantôme » (GRP-13, ADR 0051) : une écriture directe en base, comme le ferait un serveur compromis,
- * sans opération signée. psql s'exécute dans le conteneur de la base, avec ses propres variables (aucun secret lu ici).
- */
-function sql(statement: string): void {
-  execFileSync(
-    'docker',
-    [
-      'compose',
-      'exec',
-      '-T',
-      'db',
-      'sh',
-      '-c',
-      'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
-    ],
-    {
-      cwd: fileURLToPath(new URL('../..', import.meta.url)),
-      input: statement,
-      encoding: 'utf8',
-      // L'erreur de psql dans celle du test, plutôt que sur la sortie du lanceur.
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  )
-}
+// CDC 16.1 « Membre fantôme » (GRP-13, ADR 0051) : une écriture directe en base, comme le ferait un serveur compromis,
+// sans opération signée (support/database).
 
 test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opération signée rend le groupe compromis et bloque l’envoi', async () => {
   // Le parcours précédent laisse Léa seule dans « Raquette au fjord », Essai l'ayant quitté par LEAVE signé.
