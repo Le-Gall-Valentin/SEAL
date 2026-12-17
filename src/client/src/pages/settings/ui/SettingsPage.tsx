@@ -45,6 +45,7 @@ import {
 } from './icons'
 import { KeysCard } from './KeysCard'
 import { LinkedAccountsCard } from './LinkedAccountsCard'
+import { SecurityJournalCard } from './SecurityJournalCard'
 import { SessionsCard } from './SessionsCard'
 import { TotpCard } from './TotpCard'
 
@@ -111,10 +112,11 @@ export function SettingsPage() {
             <SectionTitle level={wide ? 2 : 1} section={section} />
             {returnError !== null && <ReauthReturnAlert error={returnError} />}
             {section === 'securite' && (
-              // Parametres-Tablette : sessions, double authentification, « Mes clés » (ADR 0054, ADR 0055), puis le
-              // verrouillage automatique (ACC-05, ADR 0056).
+              // Parametres-Tablette : sessions, journal de sécurité (ACC-08, ADR 0058), double authentification,
+              // « Mes clés » (ADR 0054, ADR 0055), puis le verrouillage automatique (ACC-05, ADR 0056).
               <div className="flex flex-col gap-4 lg:gap-5">
                 <SessionsCard headingLevel={wide ? 3 : 2} />
+                <SecurityJournalCard headingLevel={wide ? 3 : 2} />
                 <TotpCard account={account} headingLevel={wide ? 3 : 2} />
                 <KeysCard account={account} headingLevel={wide ? 3 : 2} />
                 <AutoLockCard headingLevel={wide ? 3 : 2} onLockNow={lock} />

@@ -14,6 +14,7 @@ import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { AccountSessionsApiProvider } from '@/entities/account-session'
+import { SecurityEventsApiProvider } from '@/entities/security-event'
 import { type OAuthProviderId, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
@@ -234,10 +235,17 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                             blocked: () => Promise.resolve([]),
                                           }}
                                         >
-                                          <LockProvider>
-                                            {children}
-                                            <LockState />
-                                          </LockProvider>
+                                          <SecurityEventsApiProvider
+                                            api={{
+                                              page: () =>
+                                                Promise.resolve({ items: [], next: null }),
+                                            }}
+                                          >
+                                            <LockProvider>
+                                              {children}
+                                              <LockState />
+                                            </LockProvider>
+                                          </SecurityEventsApiProvider>
                                         </BlocksApiProvider>
                                       </PrivacyApiProvider>
                                     </PreferencesApiProvider>
