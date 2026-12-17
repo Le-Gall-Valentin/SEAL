@@ -125,4 +125,12 @@ public class EmailCodeRepositoryAdapter implements EmailCodeRepository {
                 .param("user", user.value())
                 .update();
     }
+
+    @Override
+    public long purgeExpiredBefore(Instant cutoff) {
+        // DATA-06, ADR 0058 (décision 5) : un code expiré depuis plus de 24 heures ne sert plus à rien.
+        return jdbc.sql("DELETE FROM email_codes WHERE expires_at < :cutoff")
+                .param("cutoff", SqlSupport.utc(cutoff))
+                .update();
+    }
 }

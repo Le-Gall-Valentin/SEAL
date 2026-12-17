@@ -31,6 +31,13 @@ final class InMemoryChallenges implements ChallengeRepository {
     }
 
     @Override
+    public long purgeExpiredBefore(Instant cutoff) {
+        int before = live.size();
+        live.values().removeIf(stored -> stored.expiresAt().isBefore(cutoff));
+        return before - live.size();
+    }
+
+    @Override
     public void forgetAll(UserId user) {
         throw new UnsupportedOperationException("ACC-07 : testé en intégration");
     }

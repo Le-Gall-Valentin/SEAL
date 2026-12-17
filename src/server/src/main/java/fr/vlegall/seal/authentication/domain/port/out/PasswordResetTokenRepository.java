@@ -24,6 +24,9 @@ public interface PasswordResetTokenRepository {
     /** Invalide tous les liens encore valables du compte (ADR 0022, point 4). */
     void consumeAll(UserId user, Instant now);
 
+    /** DATA-06, ADR 0058 (décision 5) : supprime les lignes expirées avant {@code cutoff} ; rend leur nombre. */
+    long purgeExpiredBefore(Instant cutoff);
+
     /** ACC-07 : efface tous les liens de réinitialisation du compte. */
     void forgetAll(UserId user);
 }

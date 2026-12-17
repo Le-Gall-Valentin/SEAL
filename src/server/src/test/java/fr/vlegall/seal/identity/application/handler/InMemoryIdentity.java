@@ -373,6 +373,13 @@ final class InMemoryIdentity {
             public void forgetAll(UserId user) {
                 codes.removeIf(code -> code.user().equals(user));
             }
+
+            @Override
+            public long purgeExpiredBefore(Instant cutoff) {
+                int before = codes.size();
+                codes.removeIf(code -> code.expiresAt().isBefore(cutoff));
+                return before - codes.size();
+            }
         };
     }
 

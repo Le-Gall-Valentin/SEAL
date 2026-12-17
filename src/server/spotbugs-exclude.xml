@@ -287,6 +287,17 @@
     </Match>
 
     <!--
+      CRLF_INJECTION_LOGS : la purge quotidienne ne journalise que le nom de la table, une constante de chaque
+      DailyPurge, un nombre de lignes et le nom simple d'une classe d'exception (DATA-06, ADR 0058). Exclusion limitée à
+      cette méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.common.retention.DailyPurgeScheduler"/>
+        <Method name="runAll"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
       CRLF_INJECTION_LOGS : l'échec inattendu d'une trame WebSocket ne journalise que son type, déjà validé par
       WireFrames (minuscules et points, 64 caractères au plus) et assaini par LogValues.sanitize (TRN-14, ADR 0043).
       Exclusion limitée à cette méthode.
