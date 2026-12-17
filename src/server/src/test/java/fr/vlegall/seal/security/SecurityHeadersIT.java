@@ -36,7 +36,9 @@ class SecurityHeadersIT {
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
                 .andExpect(header().string(
-                                "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))
+                                "Permissions-Policy",
+                                // KEY-53, ADR 0059 : la caméra, pour lire le QR d'une empreinte, à SEAL seul.
+                                "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"))
                 .andExpect(header().string("Cross-Origin-Opener-Policy", "same-origin"))
                 .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"))
                 // QA-09, ADR 0058 : la page ne charge que des ressources de même origine (TRN-21).
