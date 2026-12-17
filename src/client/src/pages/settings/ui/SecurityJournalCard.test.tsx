@@ -29,6 +29,24 @@ const REFUSED: SecurityEvent = {
   os: 'Linux',
   detail: 'password',
 }
+const DEVICE_ONLY: SecurityEvent = {
+  id: '0193a000-0000-7000-8000-000000000005',
+  type: 'LOGOUT',
+  occurredAt: new Date('2026-12-16T10:00:00Z'),
+  ipPrefix: null,
+  browser: 'Firefox',
+  os: 'Linux',
+  detail: null,
+}
+const ADDRESS_ONLY: SecurityEvent = {
+  id: '0193a000-0000-7000-8000-000000000004',
+  type: 'PASSWORD_CHANGED',
+  occurredAt: new Date('2026-12-15T10:00:00Z'),
+  ipPrefix: '10.0.0.x',
+  browser: null,
+  os: null,
+  detail: null,
+}
 const LINKED: SecurityEvent = {
   id: '0193a000-0000-7000-8000-000000000001',
   type: 'OAUTH_LINKED',
@@ -40,6 +58,14 @@ const LINKED: SecurityEvent = {
 }
 
 type Pages = Readonly<Record<string, SecurityEventsPage | Error>>
+
+/** Le texte entier d'une ligne, sans rien avant ni après. */
+function exactly(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp('^' + escaped + '$')
+}
+
+const dateOf = (event: SecurityEvent) => eventDateLabel(event.occurredAt, DEFAULT_DATE_STYLE)
 
 async function renderCard(pages: Pages, delay: Readonly<Record<string, Promise<void>>> = {}) {
   const calls: string[] = []
@@ -69,7 +95,9 @@ async function renderCard(pages: Pages, delay: Readonly<Record<string, Promise<v
 
 describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () => {
   it('ACC-08 : chaque événement avec son libellé, sa date, son appareil et son adresse tronquée', async () => {
-    const { screen } = await renderCard({ first: { items: [LOGIN, REFUSED, LINKED], next: null } })
+    const { screen } = await renderCard({
+      first: { items: [LOGIN, REFUSED, DEVICE_ONLY, ADDRESS_ONLY, LINKED], next: null },
+    })
 
     await expect.element(screen.getByRole('heading', { name: 'Journal de sécurité' })).toBeVisible()
     await expect
@@ -90,7 +118,23 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
       .toMatchTextContent(
         /^Connexion refusée — mot de passe incorrect.*Chrome · Linux · 185\.220\.101\.x$/,
       )
-    await expect.element(rows.nth(2)).toMatchTextContent(/^Compte GitHub lié\d/)
+    // Appareil seul, adresse seule, ni l'un ni l'autre : jamais de « · » orphelin ni d'appareil inventé.
+    await expect
+      .element(rows.nth(2))
+      .toMatchTextContent(exactly(`Déconnexion${dateOf(DEVICE_ONLY)}Firefox · Linux`))
+    await expect
+      .element(rows.nth(3))
+      .toMatchTextContent(exactly(`Mot de passe changé${dateOf(ADDRESS_ONLY)}10.0.0.x`))
+    await expect
+      .element(rows.nth(4))
+      .toMatchTextContent(exactly(`Compte GitHub lié${dateOf(LINKED)}`))
+    // Un refus en rouge, le reste dans la couleur du texte.
+    await expect
+      .element(rows.nth(1).getByText('Connexion refusée — mot de passe incorrect'))
+      .toHaveClass('text-danger')
+    await expect
+      .element(rows.first().getByText('Connexion', { exact: true }))
+      .not.toHaveClass('text-danger')
     await expect
       .element(
         screen.getByText('Début du journal : les événements de plus de 90 jours sont effacés.'),
@@ -164,15 +208,24 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
       first: { items: [LOGIN], next: LOGIN.id },
       [LOGIN.id]: new Error('hors ligne'),
     }
-    const { screen } = await renderCard(pages)
+    const delay: Record<string, Promise<void>> = {}
+    const { screen, calls } = await renderCard(pages, delay)
 
     await screen.getByRole('button', { name: 'Afficher plus' }).click()
     await expect.element(screen.getByRole('alert')).toBeVisible()
     await expect.element(screen.getByText('Connexion', { exact: true })).toBeVisible()
     pages[LOGIN.id] = { items: [LINKED], next: null }
+    let release = () => {}
+    delay[LOGIN.id] = new Promise<void>((resolve) => {
+      release = resolve
+    })
     await screen.getByRole('button', { name: 'Réessayer' }).click()
+    // L'alerte reste pendant la relecture : « Réessayer » est inactif, un double clic n'envoie rien de plus.
+    await expect.element(screen.getByRole('button', { name: 'Réessayer' })).toBeDisabled()
+    release()
 
     await expect.element(screen.getByText('Compte GitHub lié')).toBeVisible()
     await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+    expect(calls).toEqual(['first', LOGIN.id, LOGIN.id])
   })
 })

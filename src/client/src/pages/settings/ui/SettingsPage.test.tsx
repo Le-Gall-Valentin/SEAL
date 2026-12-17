@@ -320,6 +320,21 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       .toBeVisible()
   })
 
+  it('ACC-08, ADR 0058 (décision 1) : dans Sécurité, la carte « Journal de sécurité » suit « Sessions »', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100)
+
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Journal de sécurité' }))
+      .toBeVisible()
+    const titles = screen
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => heading.textContent)
+    const sessions = titles.findIndex((title) => title.startsWith('Sessions'))
+    expect(sessions).toBeGreaterThanOrEqual(0)
+    expect(titles[sessions + 1]).toBe('Journal de sécurité')
+  })
+
   it('KEY-42, ADR 0054 (décision 1) : sous « Se déconnecter », « Se déconnecter et effacer les clés de cet appareil », sur ordinateur et téléphone', async () => {
     for (const [width, height] of [
       [1440, 1100],

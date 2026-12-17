@@ -4,8 +4,11 @@ import { useMessages } from '@/shared/i18n'
 import { settingsMessages } from '../i18n'
 import { SecurityEventRow } from './SecurityEventRow'
 
-/** Etats-Journal : l'erreur de chargement, avec « Réessayer » dans l'alerte. */
-function JournalError({ onRetry }: { readonly onRetry: () => void }) {
+/**
+ * Etats-Journal : l'erreur de chargement, avec « Réessayer » dans l'alerte, inactif pendant la relecture pour qu'un
+ * double clic n'envoie pas deux requêtes.
+ */
+function JournalError({ onRetry, busy }: { readonly onRetry: () => void; readonly busy: boolean }) {
   const t = useMessages(settingsMessages)
   return (
     <div
@@ -30,7 +33,8 @@ function JournalError({ onRetry }: { readonly onRetry: () => void }) {
       <span className="min-w-0 flex-1">{t('journalError')}</span>
       <button
         type="button"
-        className="-my-2.5 -mr-2 min-h-11 flex-none rounded-[8px] bg-transparent px-3 font-sans text-[14px] font-semibold text-danger"
+        disabled={busy}
+        className="-my-2.5 -mr-2 min-h-11 flex-none rounded-[8px] bg-transparent px-3 font-sans text-[14px] font-semibold text-danger disabled:text-ink-3"
         onClick={onRetry}
       >
         {t('journalRetry')}
@@ -68,6 +72,7 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
       )}
       {journal.isError && journal.data === undefined && (
         <JournalError
+          busy={journal.isFetching}
           onRetry={() => {
             void journal.refetch()
           }}
@@ -87,6 +92,7 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
       )}
       {nextFailed && (
         <JournalError
+          busy={journal.isFetchingNextPage}
           onRetry={() => {
             void journal.fetchNextPage()
           }}

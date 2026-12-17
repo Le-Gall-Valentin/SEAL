@@ -1,11 +1,29 @@
 // Dans Chromium : sous Node, TanStack Query se croit côté serveur et ne rejoue jamais rien.
 import { MutationObserver, onlineManager, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
+import { SECURITY_EVENTS_QUERY_KEY } from '@/entities/security-event'
 import { SESSION_QUERY_KEY } from '@/entities/session'
 import { ApiError } from '@/shared/lib'
 import { createQueryClient } from './queryClient'
 
 describe('Racine de composition : client TanStack Query', () => {
+  it('ACC-08, ADR 0058 (décision 10) : toute mutation, réussie ou non, rend le journal de sécurité périmé', async () => {
+    const client = createQueryClient()
+    for (const outcome of ['ok', 'refus'] as const) {
+      client.setQueryData(SECURITY_EVENTS_QUERY_KEY, { pages: [], pageParams: [] })
+      const observer = new MutationObserver(client, {
+        mutationFn: () =>
+          outcome === 'ok' ? Promise.resolve(1) : Promise.reject(new Error('refus')),
+      })
+
+      await observer.mutate().catch(() => undefined)
+
+      await vi.waitFor(() => {
+        expect(client.getQueryState(SECURITY_EVENTS_QUERY_KEY)?.isInvalidated).toBe(true)
+      })
+    }
+  })
+
   it("AUTH-16 : une lecture refusée n'est pas rejouée, l'écran suivant s'affiche sans attendre", async () => {
     let calls = 0
     const observer = new QueryObserver(createQueryClient(), {

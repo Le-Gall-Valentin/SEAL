@@ -17,4 +17,14 @@ describe('entities/security-event : date d’un événement (ACC-08, Parametres-
     expect(eventDateLabel(AT, { language: 'en', timeFormat: 'h24' })).toBe('Dec 17, 2026, 14:05')
     expect(eventDateLabel(AT, { language: 'en', timeFormat: 'h12' })).toBe('Dec 17, 2026, 2:05 PM')
   })
+
+  it('ACC-05 : en 12 h, « 2:05 PM » dans les deux langues, comme le reste de SEAL (Parametres-Telephone-Preferences)', () => {
+    expect(eventDateLabel(AT, { language: 'fr', timeFormat: 'h12' })).toBe('17 déc. 2026, 2:05 PM')
+    expect(eventDateLabel(NIGHT, { language: 'fr', timeFormat: 'h12' })).toBe(
+      '17 déc. 2026, 3:12 AM',
+    )
+    expect(
+      eventDateLabel(new Date(2026, 11, 17, 0, 7), { language: 'en', timeFormat: 'h12' }),
+    ).toBe('Dec 17, 2026, 12:07 AM')
+  })
 })

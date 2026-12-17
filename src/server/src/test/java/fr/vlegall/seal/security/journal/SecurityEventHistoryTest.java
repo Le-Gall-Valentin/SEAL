@@ -49,4 +49,19 @@ class SecurityEventHistoryTest {
         assertThat(SecurityEventHistory.detail(SecurityEventType.RATE_LIMIT_EXCEEDED, Map.of("limit", "LOGIN")))
                 .isNull();
     }
+
+    @Test
+    @DisplayName(
+            "ACC-08, API-03, ADR 0058 (décision 10) : la spécification OpenAPI énumère exactement les types montrés")
+    void acc08OpenApiEnumeratesTheShownTypes() throws NoSuchFieldException {
+        io.swagger.v3.oas.annotations.media.Schema schema =
+                fr.vlegall.seal.authentication.infrastructure.web.SecurityEventsController.SecurityEventView.class
+                        .getDeclaredField("type")
+                        .getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+
+        assertThat(schema).as("@Schema(allowableValues) sur type").isNotNull();
+        assertThat(schema.allowableValues())
+                .containsExactlyInAnyOrderElementsOf(
+                        SecurityEventHistory.SHOWN.stream().map(Enum::name).toList());
+    }
 }

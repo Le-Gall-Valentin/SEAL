@@ -3,4 +3,4 @@
 export { LanguageProvider, useDateStyle, useMessages } from './LanguageProvider'
 export { useDateFormat } from './useDateFormat'
 export { defineMessages, hasMessage, type Language } from './messages'
-export { DEFAULT_DATE_STYLE, type DateStyle, type TimeFormat } from './dateStyle'
+export { DEFAULT_DATE_STYLE, twelveHourClock, type DateStyle, type TimeFormat } from './dateStyle'

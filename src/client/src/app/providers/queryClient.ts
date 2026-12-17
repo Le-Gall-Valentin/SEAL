@@ -5,6 +5,7 @@ import {
   QueryCache,
   QueryClient,
 } from '@tanstack/react-query'
+import { SECURITY_EVENTS_QUERY_KEY } from '@/entities/security-event'
 import { endSession, refreshSession, SESSION_QUERY_KEY } from '@/entities/session'
 import { isMfaRequired, isUnauthenticated } from '@/shared/lib'
 import { listenToFocus } from './focusListener'
@@ -23,6 +24,8 @@ import { listenToFocus } from './focusListener'
  * - AUTH-52, ADR 0043 (point 4) : le retour du réseau ne relit rien de lui-même ; une page laissée ouverte expire. Le
  *   rattrapage passe par la reconnexion du temps réel, sous la garde d'activité.
  * - ADR 0056 (décision 20) : le retour du focus sur la fenêtre relit, pas seulement le retour de l'onglet visible.
+ * - ACC-08, ADR 0058 (décision 10) : toute mutation, réussie ou refusée, peut écrire au journal de sécurité ; le journal
+ *   affiché est relu aussitôt, et celui qui ne l'est pas le sera à sa prochaine ouverture.
  */
 export function createQueryClient(): QueryClient {
   focusManager.setEventListener(listenToFocus)
@@ -43,6 +46,9 @@ export function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       onError: (error) => {
         onError(error)
+      },
+      onSettled: () => {
+        void client.invalidateQueries({ queryKey: SECURITY_EVENTS_QUERY_KEY })
       },
     }),
     defaultOptions: {

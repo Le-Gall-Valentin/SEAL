@@ -6,6 +6,7 @@ import fr.vlegall.seal.common.Page;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.common.web.PageView;
 import fr.vlegall.seal.security.web.CurrentUser;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Instant;
@@ -37,7 +38,30 @@ public class SecurityEventsController {
     /** Un événement, dates en ISO 8601 UTC. */
     public record SecurityEventView(
             UUID id,
+            // API-03, ADR 0058 (décision 10) : la liste blanche des types montrés, comparée par le test de contrat du
+            // client ; SecurityEventHistoryTest la garde égale à celle du journal.
+            @Schema(
+                    allowableValues = {
+                        "ACCOUNT_REGISTERED",
+                        "LOGIN_SUCCEEDED",
+                        "LOGIN_FAILED",
+                        "LOGOUT",
+                        "SESSION_REVOKED",
+                        "PASSWORD_CHANGED",
+                        "PASSWORD_RESET",
+                        "EMAIL_CHANGED",
+                        "TOTP_ENABLED",
+                        "TOTP_DISABLED",
+                        "RECOVERY_CODES_REGENERATED",
+                        "OAUTH_LINKED",
+                        "OAUTH_UNLINKED",
+                        "IDENTITY_KEY_PUBLISHED",
+                        "IDENTITY_KEY_RESET",
+                        "RECOVERY_KEY_REGENERATED",
+                        "RATE_LIMIT_EXCEEDED"
+                    })
             String type,
+
             Instant occurredAt,
             @Nullable String ipPrefix,
             @Nullable String browser,

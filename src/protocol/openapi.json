@@ -2800,7 +2800,8 @@
             "type" : "string"
           },
           "type" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "ACCOUNT_REGISTERED", "LOGIN_SUCCEEDED", "LOGIN_FAILED", "LOGOUT", "SESSION_REVOKED", "PASSWORD_CHANGED", "PASSWORD_RESET", "EMAIL_CHANGED", "TOTP_ENABLED", "TOTP_DISABLED", "RECOVERY_CODES_REGENERATED", "OAUTH_LINKED", "OAUTH_UNLINKED", "IDENTITY_KEY_PUBLISHED", "IDENTITY_KEY_RESET", "RECOVERY_KEY_REGENERATED", "RATE_LIMIT_EXCEEDED" ]
           }
         }
       },
