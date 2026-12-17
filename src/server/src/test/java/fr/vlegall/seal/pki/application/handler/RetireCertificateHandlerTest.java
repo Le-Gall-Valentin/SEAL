@@ -29,6 +29,7 @@ class RetireCertificateHandlerTest {
         return new IssueCertificateHandler(
                         ca,
                         certificates,
+                        new InMemoryTransparencyLog(),
                         count -> {
                             byte[] serial = new byte[count];
                             Arrays.fill(serial, seed);

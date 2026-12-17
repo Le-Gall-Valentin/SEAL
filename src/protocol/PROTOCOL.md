@@ -938,3 +938,40 @@ falsification que s'il la refuse pour la raison annoncée.
     retrait, avec un serveur complice, est cru par les autres membres ;
   - un serveur qui retient une opération (REMOVE par exemple) et sert la vue d'avant n'est pas détecté sans échange
     entre membres ; les messages d'un `groupSeq` plus récent restent alors en attente.
+
+## 13. Journal de transparence (CDC 6 ; KEY-15, ADR 0059)
+
+Chaque certificat émis (émission, renouvellement, remplacement KEY-34) entre, dans la transaction qui l'émet, à la
+fin d'un journal contigu et en ajout seul : la feuille d'index `n` est le n-ième certificat émis. Le journal forme un
+arbre de Merkle de la RFC 9162, section 2.1, comme Certificate Transparency.
+
+```
+feuille   = SHA-256(0x00 || cert_bytes)                 cert_bytes : le SealCertificate encodé (section 4.2)
+nœud      = SHA-256(0x01 || gauche || droite)
+MTH(D[0]) = SHA-256("")                                 arbre vide
+MTH(D[n]) = nœud(MTH(D[0:k]), MTH(D[k:n]))              k : la plus grande puissance de 2 strictement inférieure à n
+Sth = struct("SEAL-sth-v1", u64(treeSize), bytes(rootHash), u64(timestamp))
+signature = Ed25519.sign(clé CA, Sth)
+```
+
+- La preuve d'inclusion d'une feuille est `PATH(m, D[n])` (RFC 9162, 2.1.3.1), celle de cohérence entre deux tailles
+  `PROOF(m, D[n])` (2.1.4.1), pour `0 < m < n` ; les deux se vérifient par les algorithmes de 2.1.3.2 et 2.1.4.2.
+- Routes, session complète comme `/pki/ca` :
+  - `GET /api/v1/pki/log/sth` rend `{treeSize, rootHash, timestamp, signature}`, la tête de l'arbre entier ;
+  - `GET /api/v1/pki/log/inclusion?serial=&treeSize=` rend `{leafIndex, treeSize, path}` dans l'arbre des
+    `treeSize` premières feuilles, celui de la tête que le client vient de lire : un certificat émis entre les deux
+    lectures ne change pas la preuve. 400 `VALIDATION_FAILED` si `treeSize` vaut 0 ou dépasse la taille de l'arbre ;
+    404 `NOT_FOUND` pour un certificat qui n'est pas dans cet arbre ;
+  - `GET /api/v1/pki/log/consistency?from=&to=` rend `{proof}` ; 400 `VALIDATION_FAILED` sauf si
+    `0 < from < to` et `to` au plus la taille de l'arbre (deux tailles égales se comparent sans preuve).
+- Le client vérifie, après la publication de son certificat et à chaque ouverture de session, dans cet ordre :
+  1. la signature de la tête par la clé de l'Autorité épinglée (KEY-11) ;
+  2. que la tête prolonge la dernière tête vérifiée gardée pour ce compte : même taille et même racine, ou une taille
+     plus grande avec une preuve de cohérence valide ; une taille plus petite est refusée ;
+  3. l'inclusion de son certificat courant, feuille `SHA-256(0x00 || cert_bytes)`, dans cette tête.
+
+  Il garde alors cette tête. Un échec bloque SEAL comme un changement d'Autorité ; une panne du réseau ne bloque rien.
+- Vecteurs : `vectors/transparency.json`, avec huit certificats et leurs feuilles, les racines des tailles 0 à 8,
+  toutes les inclusions des arbres de 1, 2, 3, 7 et 8 feuilles, les cohérences 1→8, 2→8, 3→7, 4→8 et 7→8, une tête
+  signée et des falsifications (inclusion, cohérence, tête). Les arbres sont vérifiés contre les vecteurs de la
+  RFC 6962 (huit feuilles de Certificate Transparency) avant chaque génération.

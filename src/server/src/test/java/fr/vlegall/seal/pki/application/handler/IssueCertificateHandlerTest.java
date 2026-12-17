@@ -28,10 +28,31 @@ class IssueCertificateHandlerTest {
 
     private final TestAuthority ca = new TestAuthority();
     private final InMemoryCertificates certificates = new InMemoryCertificates();
+    private final InMemoryTransparencyLog log = new InMemoryTransparencyLog();
 
     private IssueCertificateHandler handler(Instant now) {
         return new IssueCertificateHandler(
-                ca, certificates, count -> Arrays.copyOf(SERIAL, count), Clock.fixed(now, ZoneOffset.UTC));
+                ca, certificates, log, count -> Arrays.copyOf(SERIAL, count), Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName(
+            "KEY-15, ADR 0059 : le certificat émis entre au journal de transparence, feuille SHA-256(0x00 ‖ octets)")
+    void key15IssuedCertificateEntersTheLog() {
+        handler(NOW).issue(SUBJECT, "valentin.dupont", IK).orElseThrow();
+
+        byte[] encoded = certificates.inserted.getFirst().certificate().encode();
+        assertThat(log.serials).containsExactly(SERIAL);
+        assertThat(log.leaves).containsExactly(fr.vlegall.seal.pki.domain.model.MerkleTree.leafHash(encoded));
+    }
+
+    @Test
+    @DisplayName("KEY-15 : une publication devancée n'ajoute aucune feuille")
+    void key15RefusedIssuanceAddsNoLeaf() {
+        handler(NOW).issue(SUBJECT, "valentin.dupont", IK).orElseThrow();
+
+        assertThat(handler(NOW).issue(SUBJECT, "valentin.dupont", IK)).isEmpty();
+        assertThat(log.leaves).hasSize(1);
     }
 
     @Test

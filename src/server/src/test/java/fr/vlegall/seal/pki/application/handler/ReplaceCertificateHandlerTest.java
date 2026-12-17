@@ -27,14 +27,15 @@ class ReplaceCertificateHandlerTest {
 
     private final TestAuthority ca = new TestAuthority();
     private final InMemoryCertificates certificates = new InMemoryCertificates();
+    private final InMemoryTransparencyLog log = new InMemoryTransparencyLog();
     private byte serialSeed = 1;
 
     private IssueCertificateHandler issuer(Instant now) {
-        return new IssueCertificateHandler(ca, certificates, this::nextSerial, Clock.fixed(now, ZoneOffset.UTC));
+        return new IssueCertificateHandler(ca, certificates, log, this::nextSerial, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private ReplaceCertificateHandler replacer(Instant now) {
-        return new ReplaceCertificateHandler(ca, certificates, this::nextSerial, Clock.fixed(now, ZoneOffset.UTC));
+        return new ReplaceCertificateHandler(ca, certificates, log, this::nextSerial, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private byte[] nextSerial(int count) {
@@ -67,6 +68,8 @@ class ReplaceCertificateHandlerTest {
         assertThat(Ed25519.verify(ca.publicKey(), stored.encode(), replaced.signature()))
                 .isTrue();
         assertThat(certificates.findUnrevoked(SUBJECT).orElseThrow().ikPublic()).isEqualTo(NEW_IK);
+        // KEY-15, ADR 0059 : le certificat de remplacement entre lui aussi au journal, après l'ancien.
+        assertThat(log.serials).containsExactly(oldSerial, replaced.serial());
     }
 
     @Test

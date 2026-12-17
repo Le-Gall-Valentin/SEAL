@@ -53,6 +53,7 @@ X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 TOTP_OUTPUT = PROTOCOL_DIR / "vectors" / "totp-rfc6238.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
+TRANSPARENCY_OUTPUT = PROTOCOL_DIR / "vectors" / "transparency.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
 PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
 GROUP_OPS_OUTPUT = PROTOCOL_DIR / "vectors" / "group-ops.json"
@@ -2607,11 +2608,247 @@ def check_unicode_guard() -> None:
         raise AssertionError(f"{step} : un caractère non attribué doit arrêter le générateur (ADR 0006, point 2)")
 
 
+# Journal de transparence (PROTOCOL.md, section 13 ; KEY-15, ADR 0059) : arbre de Merkle de RFC 9162, section 2.1.
+
+def merkle_leaf(cert_bytes: bytes) -> bytes:
+    return sha256(b"\x00" + cert_bytes)
+
+
+def merkle_node(left: bytes, right: bytes) -> bytes:
+    return sha256(b"\x01" + left + right)
+
+
+def split_point(n: int) -> int:
+    """Le plus grand k, puissance de 2, strictement inférieur à n (RFC 9162, 2.1.1)."""
+    k = 1
+    while k * 2 < n:
+        k *= 2
+    return k
+
+
+def merkle_root(leaves: list[bytes]) -> bytes:
+    """MTH(D[n]) sur les empreintes de feuilles ; l'arbre vide vaut SHA-256 de la chaîne vide."""
+    if not leaves:
+        return sha256(b"")
+    if len(leaves) == 1:
+        return leaves[0]
+    k = split_point(len(leaves))
+    return merkle_node(merkle_root(leaves[:k]), merkle_root(leaves[k:]))
+
+
+def merkle_path(index: int, leaves: list[bytes]) -> list[bytes]:
+    """PATH(m, D[n]) : la preuve d'inclusion de la feuille m (RFC 9162, 2.1.3.1)."""
+    if len(leaves) <= 1:
+        return []
+    k = split_point(len(leaves))
+    if index < k:
+        return merkle_path(index, leaves[:k]) + [merkle_root(leaves[k:])]
+    return merkle_path(index - k, leaves[k:]) + [merkle_root(leaves[:k])]
+
+
+def merkle_subproof(m: int, leaves: list[bytes], whole: bool) -> list[bytes]:
+    n = len(leaves)
+    if m == n:
+        return [] if whole else [merkle_root(leaves)]
+    k = split_point(n)
+    if m <= k:
+        return merkle_subproof(m, leaves[:k], whole) + [merkle_root(leaves[k:])]
+    return merkle_subproof(m - k, leaves[k:], False) + [merkle_root(leaves[:k])]
+
+
+def merkle_consistency(first: int, leaves: list[bytes]) -> list[bytes]:
+    """PROOF(m, D[n]) : la preuve de cohérence entre les tailles m et n (RFC 9162, 2.1.4.1), 0 < m < n."""
+    return merkle_subproof(first, leaves, True)
+
+
+def verify_inclusion(leaf: bytes, index: int, size: int, path: list[bytes], root: bytes) -> bool:
+    """RFC 9162, 2.1.3.2."""
+    if index >= size:
+        return False
+    fn, sn, r = index, size - 1, leaf
+    for p in path:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            r = merkle_node(p, r)
+            if not fn & 1:
+                while not (fn & 1 or fn == 0):
+                    fn >>= 1
+                    sn >>= 1
+        else:
+            r = merkle_node(r, p)
+        fn >>= 1
+        sn >>= 1
+    return sn == 0 and r == root
+
+
+def verify_consistency(first: int, second: int, first_root: bytes, second_root: bytes, proof: list[bytes]) -> bool:
+    """RFC 9162, 2.1.4.2, pour 0 < first < second."""
+    if not 0 < first < second or not proof:
+        return False
+    if first & (first - 1) == 0:
+        proof = [first_root] + proof
+    fn, sn = first - 1, second - 1
+    while fn & 1:
+        fn >>= 1
+        sn >>= 1
+    fr = sr = proof[0]
+    for c in proof[1:]:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            fr = merkle_node(c, fr)
+            sr = merkle_node(c, sr)
+            if not fn & 1:
+                while not (fn & 1 or fn == 0):
+                    fn >>= 1
+                    sn >>= 1
+        else:
+            sr = merkle_node(sr, c)
+        fn >>= 1
+        sn >>= 1
+    return fr == first_root and sr == second_root and sn == 0
+
+
+def sth_struct(f: dict) -> dict:
+    return STRUCT("SEAL-sth-v1", U64(int(f["treeSize"])), BYTES(from_b64url(f["rootHash"])), U64(int(f["timestamp"])))
+
+
+STRUCTURES["sth"] = sth_struct
+
+TRANSPARENCY_SIZES = (1, 2, 3, 7, 8)
+TRANSPARENCY_CONSISTENCY = ((1, 8), (2, 8), (3, 7), (4, 8), (7, 8))
+
+
+def transparency_certificates() -> list[bytes]:
+    """Huit certificats encodés, émis dans l'ordre, comme les feuilles 0 à 7 du journal."""
+    certificates = []
+    for index in range(8):
+        fields = certificate_fields(f"compte.{index}")
+        fields["serial"] = b64url(sha256(b"SEAL-transparency-serial" + bytes([index]))[:16])
+        certificates.append(encode(certificate_struct(fields)))
+    return certificates
+
+
+def flipped(data: bytes) -> bytes:
+    return bytes([data[0] ^ 0x01]) + data[1:]
+
+
+def build_transparency() -> str:
+    certificates = transparency_certificates()
+    leaves = [merkle_leaf(cert) for cert in certificates]
+    roots = {size: merkle_root(leaves[:size]) for size in range(9)}
+    inclusion = []
+    for size in TRANSPARENCY_SIZES:
+        for index in range(size):
+            path = merkle_path(index, leaves[:size])
+            if not verify_inclusion(leaves[index], index, size, path, roots[size]):
+                raise AssertionError(f"inclusion {index} dans {size} refusée par le vérificateur de référence")
+            inclusion.append({"treeSize": size, "leafIndex": index, "path": [b64url(p) for p in path]})
+    consistency = []
+    for first, second in TRANSPARENCY_CONSISTENCY:
+        proof = merkle_consistency(first, leaves[:second])
+        if not verify_consistency(first, second, roots[first], roots[second], proof):
+            raise AssertionError(f"cohérence {first} → {second} refusée par le vérificateur de référence")
+        consistency.append({"first": first, "second": second, "proof": [b64url(p) for p in proof]})
+    sth = {"treeSize": "8", "rootHash": b64url(roots[8]), "timestamp": str(RECEIVED_AT)}
+
+    path_2_in_7 = merkle_path(2, leaves[:7])
+    path_5_in_8 = merkle_path(5, leaves[:8])
+    inclusion_forgeries = [
+        ("chemin dont un octet change", 5, 8, [flipped(path_5_in_8[0])] + path_5_in_8[1:], roots[8]),
+        ("index décalé", 6, 8, path_5_in_8, roots[8]),
+        ("taille gonflée, même chemin", 5, 9, path_5_in_8, roots[8]),
+        ("racine d'une autre taille", 2, 7, path_2_in_7, roots[8]),
+        ("index au-delà de la taille", 8, 8, path_5_in_8, roots[8]),
+    ]
+    proof_3_7 = merkle_consistency(3, leaves[:7])
+    consistency_forgeries = [
+        ("preuve dont un octet change", 3, 7, roots[3], roots[7], [flipped(proof_3_7[0])] + proof_3_7[1:]),
+        ("ancienne racine d'une autre taille", 3, 7, roots[2], roots[7], proof_3_7),
+        ("arbre réécrit : nouvelle racine d'un autre contenu", 3, 7, roots[3], merkle_root(leaves[1:8]), proof_3_7),
+        ("tailles inversées", 7, 3, roots[7], roots[3], proof_3_7),
+        ("preuve vide", 3, 7, roots[3], roots[7], []),
+    ]
+    for name, index, size, path, root in inclusion_forgeries:
+        if verify_inclusion(leaves[min(index, 7)], index, size, path, root):
+            raise AssertionError(f"la falsification « {name} » passe la vérification d'inclusion")
+    for name, first, second, first_root, second_root, proof in consistency_forgeries:
+        if verify_consistency(first, second, first_root, second_root, proof):
+            raise AssertionError(f"la falsification « {name} » passe la vérification de cohérence")
+    altered = dict(sth, treeSize="9")
+    document = {
+        "format": "seal-transparency-v1",
+        "subject": "Journal de transparence : PROTOCOL.md, section 13 (KEY-15, ADR 0059, RFC 9162 2.1)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "certificates": [b64url(cert) for cert in certificates],
+        "leafHashes": [b64url(leaf) for leaf in leaves],
+        "roots": [{"treeSize": size, "rootHash": b64url(root)} for size, root in roots.items()],
+        "inclusion": inclusion,
+        "consistency": consistency,
+        "sth": signed("Tête signée de l'arbre de huit feuilles", "sth", sth, "ca"),
+        "inclusionForgeries": [
+            {"name": name, "leafIndex": index, "treeSize": size, "path": [b64url(p) for p in path],
+             "rootHash": b64url(root)}
+            for name, index, size, path, root in inclusion_forgeries
+        ],
+        "consistencyForgeries": [
+            {"name": name, "first": first, "second": second, "firstRoot": b64url(a), "secondRoot": b64url(b),
+             "proof": [b64url(p) for p in proof]}
+            for name, first, second, a, b, proof in consistency_forgeries
+        ],
+        "sthForgeries": [
+            forgery("Tête signée par une autre clé", "sth", sth, sign(SIGNERS["other"], encode(sth_struct(sth))), "ca"),
+            forgery("Taille changée après la signature", "sth", altered,
+                    sign(SIGNERS["ca"], encode(sth_struct(sth))), "ca"),
+        ],
+    }
+    return json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+
+
+# Vecteurs publics de Certificate Transparency (RFC 6962 ; certificate-transparency-go, merkle/testdata) : huit
+# feuilles, leurs racines, un chemin d'inclusion et deux preuves de cohérence. Une implémentation fausse de l'arbre
+# arrête le générateur avant d'écrire quoi que ce soit.
+RFC6962_LEAVES = ("", "00", "10", "2021", "3031", "40414243", "5051525354555657", "606162636465666768696a6b6c6d6e6f")
+RFC6962_ROOTS = {
+    1: "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+    2: "fac54203e7cc696cf0dfcb42c92a1d9dbaf70ad9e621f4bd8d98662f00e3c125",
+    3: "aeb6bcfe274b70a14fb067a5e5578264db0fa9b51af5e0ba159158f329e06e77",
+    4: "d37ee418976dd95753c1c73862b9398fa2a2cf9b4ff0fdfe8b30cd95209614b7",
+    5: "4e3bbb1f7b478dcfe71fb631631519a3bca12c9aefca1612bfce4c13a86264d4",
+    6: "76e67dadbcdf1e10e1b74ddc608abd2f98dfb16fbce75277b5232a127f2087ef",
+    7: "ddb89be403809e325750d3d263cd78929c2942b7942a34b77e122c9594a74c8c",
+    8: "5dc9da79a70659a9ad559cb701ded9a2ab9d823aad2f4960cfe370eff4604328",
+}
+RFC6962_PATH_0_OF_8 = (
+    "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+    "5f083f0a1a33ca076a95279832580db3e0ef4584bdff1f54c8a360f50de3031e",
+    "6b47aaf29ee3c2af9af889bc1fb9254dabd31177f16232dd6aab035ca39bf6e4",
+)
+RFC6962_CONSISTENCY_6_TO_8 = (
+    "0ebc5d3437fbe2db158b9f126a1d118e308181031d0a949f8dededebc558ef6a",
+    "ca854ea128ed050b41b35ffc1b87b8eb2bde461e9e3b5596ece6b9d5975a0ae0",
+    "d37ee418976dd95753c1c73862b9398fa2a2cf9b4ff0fdfe8b30cd95209614b7",
+)
+
+
+def check_rfc6962() -> None:
+    leaves = [merkle_leaf(bytes.fromhex(data)) for data in RFC6962_LEAVES]
+    for size, root in RFC6962_ROOTS.items():
+        if merkle_root(leaves[:size]).hex() != root:
+            raise AssertionError(f"racine de taille {size} différente de RFC 6962")
+    if tuple(p.hex() for p in merkle_path(0, leaves)) != RFC6962_PATH_0_OF_8:
+        raise AssertionError("chemin d'inclusion de la feuille 0 différent de RFC 6962")
+    if tuple(p.hex() for p in merkle_consistency(6, leaves)) != RFC6962_CONSISTENCY_6_TO_8:
+        raise AssertionError("preuve de cohérence 6 → 8 différente de RFC 6962")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Vecteurs de référence de SEAL (PROTOCOL.md).")
     parser.add_argument("--check", action="store_true", help="échoue si un fichier n'est pas à jour")
     check = parser.parse_args().check
     check_unicode_guard()
+    check_rfc6962()
     outputs = [
         (OUTPUT, build(), f"{len(VALID)} cas valides, {len(INVALID)} cas à rejeter"),
         (PASSWORD_OUTPUT, build_password_policy(), f"{len(PASSWORD_CASES)} cas"),
@@ -2627,6 +2864,7 @@ def main() -> int:
         (PROOF_FORGERIES_OUTPUT, build_proof_forgeries(), "preuves falsifiées, une par étape du vérificateur"),
         (GROUP_OPS_OUTPUT, build_group_ops(), "chaîne de six opérations de groupe et falsifications"),
         (FINGERPRINT_OUTPUT, build_fingerprint(), "empreintes de trois clés d'identité, une clé refusée"),
+        (TRANSPARENCY_OUTPUT, build_transparency(), "arbres, preuves, tête signée et falsifications"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]
