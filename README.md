@@ -126,20 +126,26 @@ paramètres (ACC-04).
 
 #### Comptes de démonstration
 
-SEAL ne crée aucun compte d'office : les clés naissent dans le navigateur de chacun, à sa première connexion. Créez
-les trois comptes à la main, chacun dans **son propre navigateur** (par exemple Chrome, Firefox et un second profil de
-Chrome) : deux fenêtres d'un même profil partagent les clés. Les adresses n'ont pas besoin d'exister, Mailpit capture
-tous les courriels.
+`gen-certs` active le semis (`SEAL_SEED_DEMO=true` dans `.env`) : au démarrage, SEAL crée trois comptes actifs, déjà
+amis entre eux (OPS-04). Leur mot de passe commun, tiré au hasard, est celui de `SEAL_SEED_DEMO_PASSWORD` dans
+`src/.env`.
 
-| Personne | Nom affiché | Courriel | Identifiant proposé | Mot de passe |
-| --- | --- | --- | --- | --- |
-| Alice | Alice Martin | `alice@exemple.ca` | `alice` | `phoque-scelle-banquise` |
-| Bob | Bob Gagnon | `bob@exemple.ca` | `bob` | `phoque-scelle-banquise` |
-| Carole | Carole Roy | `carole@exemple.ca` | `carole` | `phoque-scelle-banquise` |
+| Personne | Nom affiché | Identifiant | Courriel |
+| --- | --- | --- | --- |
+| Alice | Alice Martin | `alice` | `alice@seal.test` |
+| Bob | Bob Gagnon | `bob` | `bob@seal.test` |
+| Carole | Carole Roy | `carole` | `carole@seal.test` |
 
-Pour chacun : « Créer un compte », code de vérification lu dans Mailpit (<http://localhost:8025>), puis clé de
-récupération notée et confirmée. Une même adresse IP crée au plus 5 comptes par heure (limite de débit) ;
-`docker compose restart app` remet ce compteur à zéro.
+Le serveur ne crée aucune clé : chacun se connecte dans **son propre navigateur** (par exemple Chrome, Firefox et un
+second profil de Chrome), et ses clés naissent à cette première connexion, avec sa clé de récupération à noter et
+confirmer. Deux fenêtres d'un même profil partagent les clés. Un compte déjà présent est gardé tel quel, avec ses
+amitiés et ses blocages : un redémarrage ne défait rien de la démonstration. Le semis n'agit qu'en profil `demo` ; en
+profil `prod`, `SEAL_SEED_DEMO=true` empêche le démarrage.
+
+Sans semis (`SEAL_SEED_DEMO=false`), créez les comptes à la main : « Créer un compte », code de vérification lu dans
+Mailpit (<http://localhost:8025>), qui capture tous les courriels, puis clé de récupération notée et confirmée. Une
+même adresse IP crée au plus 5 comptes par heure (limite de débit) ; `docker compose restart app` remet ce compteur à
+zéro.
 
 #### Scénario pas à pas
 
@@ -148,7 +154,8 @@ Bob un nouveau certificat. Les manipulations en base se font depuis `chat/src`, 
 `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`, comme le ferait un serveur compromis ;
 les requêtes numérotées sont plus bas.
 
-1. **Amitiés.** Alice, dans Amis, invite `bob` puis `carole` ; chacun accepte dans l'onglet Invitations.
+1. **Amitiés.** Les comptes semés sont déjà amis. Créés à la main, Alice, dans Amis, invite `bob` puis `carole` ;
+   chacun accepte dans l'onglet Invitations.
 2. **Directe scellée.** Alice ouvre la conversation avec Bob depuis Amis et écrit ; chez Bob, le message arrive sans
    recharger, avec le sceau « Signature vérifiée ». Bob répond.
 3. **Groupe à trois.** Alice, « Nouvelle conversation », « Groupe », nomme le groupe « Raquette à trois » et ajoute Bob
@@ -249,6 +256,7 @@ Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `
 | Spécification OpenAPI de `/api/v1` (API-03) : servie en développement sur `/v3/api-docs` à une session complète, versionnée dans `src/protocol/openapi.json`, comparée aux schémas Zod du client par leurs tests de contrat ; à régénérer après un changement d'API | `src/server` | `./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.write=true` |
 | Tests de bout en bout, SEAL lancé par docker compose ; l'un d'eux lance le vérificateur de preuve, qui demande Python 3.12 et `cryptography` (`python3 -m pip install --require-hashes --no-deps -r src/protocol/tools/requirements.txt`, dans un environnement virtuel au besoin, désigné alors par `SEAL_PYTHON`) | `src/client` | `npx playwright test` |
 | Démonstration à trois comptes (QA-06) et attaques de la section 16.1, à part : la suite par défaut crée déjà 5 comptes, la limite d'inscription par IP | `src/client` | `docker compose restart app` (depuis `src`), puis `npm run e2e:demo` (Windows, PowerShell : `$env:SEAL_DEMO='1'; npx playwright test`) |
+| Scan passif de base d'OWASP ZAP (QA-09), SEAL lancé par docker compose ; les exceptions justifiées sont dans `src/.zap/rules.tsv`, et le dossier de travail, temporaire, est ouvert en écriture à l'utilisateur `zap` de l'image | `src` | `zap="$(mktemp -d)" && cp .zap/rules.tsv "$zap" && chmod -R a+rwX "$zap" && docker run --rm --network host -v "$zap:/zap/wrk" ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c zap-baseline.py -t https://localhost:8443 -c rules.tsv -z "-config rules.cookie.ignorelist=XSRF-TOKEN"` |
 | Archive de remise `projet.zip` | `src` | `./scripts/package.sh` (Windows, non testé : `scripts\package.ps1`) |
 
 Le parcours OAuth (Google, GitHub, Microsoft) se teste avec SEAL lancé par docker compose : le fournisseur revient sur

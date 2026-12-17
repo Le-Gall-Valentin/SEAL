@@ -38,6 +38,9 @@ public interface EmailCodeRepository {
 
     void consume(UUID code, Instant now);
 
+    /** DATA-06, ADR 0058 (décision 5) : supprime les lignes expirées avant {@code cutoff} ; rend leur nombre. */
+    long purgeExpiredBefore(Instant cutoff);
+
     /** ACC-07 : efface les codes du compte. */
     void forgetAll(UserId user);
 }

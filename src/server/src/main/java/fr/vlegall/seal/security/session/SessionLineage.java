@@ -1,5 +1,6 @@
 package fr.vlegall.seal.security.session;
 
+import fr.vlegall.seal.security.web.UserAgentHeader;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.Serial;
@@ -33,7 +34,7 @@ public record SessionLineage(
     public static SessionLineage start(HttpServletRequest request) {
         return new SessionLineage(
                 UUID.randomUUID(),
-                UserAgentSummary.of(request.getHeader("User-Agent")),
+                UserAgentSummary.of(UserAgentHeader.of(request)),
                 TruncatedIp.of(request.getRemoteAddr()));
     }
 

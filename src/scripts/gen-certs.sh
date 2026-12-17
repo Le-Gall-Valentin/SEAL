@@ -79,5 +79,9 @@ fill_secret SEAL_PASSWORD_PEPPER "$(random_base64 32)"
 fill_secret SEAL_DB_PASSWORD "$(random_base64 32 | tr -d '+/=')"
 # DATA-05, ADR 0057 : le rôle limité de l'application, même forme.
 fill_secret SEAL_DB_APP_PASSWORD "$(random_base64 32 | tr -d '+/=')"
+# OPS-04, ADR 0058 : comptes de démonstration semés (Alice, Bob et Carole), et leur mot de passe commun, plus de
+# 15 caractères tirés au hasard (AUTH-11).
+fill_secret SEAL_SEED_DEMO true
+fill_secret SEAL_SEED_DEMO_PASSWORD "$(random_base64 18 | tr -d '+/=')"
 
 echo "Prêt : lancez docker compose up --build, puis ouvrez https://localhost:8443"

@@ -1,4 +1,4 @@
-import { DEFAULT_DATE_STYLE, type DateStyle, type Language } from '@/shared/i18n'
+import { DEFAULT_DATE_STYLE, twelveHourClock, type DateStyle, type Language } from '@/shared/i18n'
 import type { MessageStatus } from './receptionRules'
 import type { MessageView } from './verifyIncoming'
 
@@ -45,18 +45,7 @@ function relativeDay(daysAgo: 0 | 1, language: Language): string {
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
-/** AM et PM de la maquette, dans les deux langues (Parametres-Telephone-Preferences). */
-const DAY_PERIOD = new Intl.DateTimeFormat('en', { hour: 'numeric', hour12: true })
-
 const two = (value: number) => String(value).padStart(2, '0')
-
-/** ACC-05 : heure en 12 h, « 2:32 PM » dans les deux langues (Parametres-Telephone-Preferences). */
-function twelveHour(date: Date, seconds: boolean): string {
-  const hours = date.getHours()
-  const tail = seconds ? `:${two(date.getSeconds())}` : ''
-  const period = DAY_PERIOD.formatToParts(date).find((part) => part.type === 'dayPeriod')?.value
-  return `${String(hours % 12 === 0 ? 12 : hours % 12)}:${two(date.getMinutes())}${tail} ${period ?? ''}`
-}
 
 /** Jours de calendrier, à l'heure locale, entre `at` et `now` (0 : le même jour). */
 function daysBetween(at: number, now: number): number {
@@ -77,7 +66,7 @@ const sameYear = (at: number, now: number) =>
 export function clockLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE): string {
   const date = new Date(at)
   if (style.timeFormat === 'h12') {
-    return twelveHour(date, false)
+    return twelveHourClock(date)
   }
   return style.language === 'fr'
     ? `${String(date.getHours())} h ${two(date.getMinutes())}`
@@ -109,7 +98,7 @@ export function sealDateLabel(at: number, style: DateStyle = DEFAULT_DATE_STYLE)
       : FORMATS.en.dateShortYear.format(date)
   const time =
     style.timeFormat === 'h12'
-      ? twelveHour(date, true)
+      ? twelveHourClock(date, true)
       : `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
   return `${day} · ${time}`
 }

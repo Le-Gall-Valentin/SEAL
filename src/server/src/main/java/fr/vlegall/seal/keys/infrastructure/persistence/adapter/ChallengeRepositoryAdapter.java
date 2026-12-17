@@ -47,4 +47,12 @@ public class ChallengeRepositoryAdapter implements ChallengeRepository {
                 .param("user", user.value())
                 .update();
     }
+
+    @Override
+    public long purgeExpiredBefore(Instant cutoff) {
+        // DATA-06, ADR 0058 (décision 5) : un code expiré depuis plus de 24 heures ne sert plus à rien.
+        return jdbc.sql("DELETE FROM key_challenges WHERE expires_at < :cutoff")
+                .param("cutoff", Timestamp.from(cutoff))
+                .update();
+    }
 }

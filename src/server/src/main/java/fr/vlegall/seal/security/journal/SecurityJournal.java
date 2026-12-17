@@ -4,6 +4,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.security.logging.CorrelationIdFilter;
 import fr.vlegall.seal.security.logging.LogValues;
 import fr.vlegall.seal.security.web.ClientAddress;
+import fr.vlegall.seal.security.web.UserAgentHeader;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -104,7 +105,7 @@ public class SecurityJournal {
     }
 
     private static @Nullable String userAgent(HttpServletRequest request) {
-        String userAgent = request.getHeader("User-Agent");
+        String userAgent = UserAgentHeader.of(request);
         return userAgent == null ? null : truncated(LogValues.sanitize(userAgent), USER_AGENT_MAX_LENGTH);
     }
 

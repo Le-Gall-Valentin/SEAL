@@ -15,6 +15,7 @@ import { useMessages } from '@/shared/i18n'
 import { isFormFailure, useNow } from '@/shared/lib'
 import { FormAlert, LoadErrorState } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
+import { GlobeIcon } from './icons'
 
 const NOW_PERIOD_MS = 30_000
 
@@ -42,25 +43,6 @@ function DeviceIcon({ kind }: { readonly kind: 'phone' | 'desktop' }) {
           <path d="M9 20h6M12 16.5V20" />
         </>
       )}
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z" />
     </svg>
   )
 }

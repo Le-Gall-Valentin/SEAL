@@ -114,6 +114,31 @@ test('ACC-03, ACC-02, ACC-01, AUTH-53 : nom affiché, courriel par code, mot de 
   await expect(page.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
 })
 
+test('ACC-08, ADR 0058 : une connexion refusée puis la reconnexion apparaissent dans le journal, adresse tronquée', async ({
+  browser,
+}, testInfo) => {
+  // Une tentative refusée depuis un autre appareil, sans toucher à la session de Léa.
+  const other = await newDevice(browser, testInfo.project.use.baseURL)
+  await signIn(other, NEW_EMAIL, 'mauvais-mot-de-passe-1')
+  await expect(other.getByRole('alert')).toBeVisible()
+  await other.context().close()
+
+  const page = desktop
+  await page.goto('/parametres?section=securite')
+  const journal = page.getByRole('region', { name: 'Journal de sécurité' })
+  await expect(journal).toBeVisible()
+  const rows = journal.getByRole('listitem')
+  await expect(rows.first()).toContainText('Connexion refusée — mot de passe incorrect')
+  await expect(rows.first()).toContainText(/\d+\.\d+\.\d+\.x$/)
+  await expect(rows.nth(1)).toContainText(/^Connexion\d/)
+  await expect(journal.getByText('Mot de passe changé', { exact: true })).toBeVisible()
+  await expect(journal.getByText('Adresse courriel changée', { exact: true })).toBeVisible()
+  await expect(journal.getByText('Compte créé', { exact: true })).toBeVisible()
+  await expect(
+    journal.getByText('Début du journal : les événements de plus de 90 jours sont effacés.'),
+  ).toBeVisible()
+})
+
 test('ACC-03, ADR 0035 : sur téléphone, la liste des sections puis la sous-page Compte, sans barre du bas', async ({
   request,
 }) => {

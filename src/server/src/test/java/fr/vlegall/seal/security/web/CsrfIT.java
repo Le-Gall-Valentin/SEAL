@@ -41,14 +41,16 @@ class CsrfIT {
     }
 
     @Test
-    @DisplayName("AUTH-60 : GET /api/v1/csrf dépose le cookie XSRF-TOKEN lisible par le client")
+    @DisplayName("AUTH-60, ADR 0058 : GET /api/v1/csrf dépose le cookie XSRF-TOKEN lisible par le client, SameSite=Lax")
     void auth60CsrfEndpointSetsTheTokenCookie() throws Exception {
         mvc.perform(get("/api/v1/csrf").secure(true))
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().exists(CSRF_COOKIE))
                 .andExpect(cookie().httpOnly(CSRF_COOKIE, false))
                 .andExpect(cookie().secure(CSRF_COOKIE, true))
-                .andExpect(cookie().path(CSRF_COOKIE, "/"));
+                .andExpect(cookie().path(CSRF_COOKIE, "/"))
+                // QA-09, ADR 0058 : comme __Host-seal_sid (AUTH-51).
+                .andExpect(cookie().sameSite(CSRF_COOKIE, "Lax"));
     }
 
     @Test

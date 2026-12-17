@@ -11,6 +11,10 @@ seal:
   data-protection:
     # ADR 0055 : clé serveur fixe des tests (les octets 32 à 63), sans valeur secrète.
     key: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=
+  retention:
+    # DATA-06, ADR 0058 (décision 6) : les tests lancent eux-mêmes les purges, à l'horloge réglable ; la purge
+    # planifiée attend une heure.
+    first-purge-delay: PT1H
   ws:
     # ADR 0044 : les tests lancent eux-mêmes la ronde, à l'horloge réglable ; la ronde de fond attend une heure.
     sweep-delay: PT1H

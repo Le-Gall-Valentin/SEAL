@@ -151,6 +151,13 @@ final class PasswordFixture {
         public void forgetAll(UserId user) {
             rows.removeIf(row -> row.user().equals(user));
         }
+
+        @Override
+        public long purgeExpiredBefore(Instant cutoff) {
+            int before = rows.size();
+            rows.removeIf(row -> row.expiresAt().isBefore(cutoff));
+            return before - rows.size();
+        }
     };
 
     final PasswordHasher hasher = new PasswordHasher() {

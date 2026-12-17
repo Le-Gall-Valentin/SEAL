@@ -39,6 +39,8 @@ class SecurityHeadersIT {
                                 "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))
                 .andExpect(header().string("Cross-Origin-Opener-Policy", "same-origin"))
                 .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"))
+                // QA-09, ADR 0058 : la page ne charge que des ressources de même origine (TRN-21).
+                .andExpect(header().string("Cross-Origin-Embedder-Policy", "require-corp"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
     }

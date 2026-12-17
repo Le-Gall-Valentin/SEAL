@@ -46,6 +46,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.header.HeaderWriterFilter;
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy;
 import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy;
 import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -97,11 +98,14 @@ class SecurityConfig {
 
     /**
      * AUTH-60 : cookie {@code XSRF-TOKEN} lisible par le client, celui que {@code csrf.spa()} installerait ; déclaré en
-     * bean pour que {@code SessionEstablisher} retire l'ancien jeton à l'ouverture d'une session.
+     * bean pour que {@code SessionEstablisher} retire l'ancien jeton à l'ouverture d'une session. {@code SameSite=Lax},
+     * comme {@code __Host-seal_sid} (AUTH-51, QA-09, ADR 0058).
      */
     @Bean
     CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+        return repository;
     }
 
     /**
@@ -247,6 +251,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/account/blocks")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/account/blocks/*")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // ACC-08, ADR 0058 : journal de sécurité du compte, pour la seule session complète.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/account/security-events")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // AUTH-54, ADR 0055 : sessions du compte, pour la seule session complète.
                         .requestMatchers(HttpMethod.GET, "/api/v1/account/sessions")
@@ -419,6 +426,8 @@ class SecurityConfig {
                         .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY))
                         .crossOriginOpenerPolicy(coop -> coop.policy(CrossOriginOpenerPolicy.SAME_ORIGIN))
                         .crossOriginResourcePolicy(corp -> corp.policy(CrossOriginResourcePolicy.SAME_ORIGIN))
+                        // QA-09, ADR 0058 : aucune ressource tierce (TRN-21), COOP et COEP isolent la page.
+                        .crossOriginEmbedderPolicy(coep -> coep.policy(CrossOriginEmbedderPolicy.REQUIRE_CORP))
                         .frameOptions(frame -> frame.deny()));
         return http.build();
     }

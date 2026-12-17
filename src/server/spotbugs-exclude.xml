@@ -120,6 +120,11 @@
         <Class name="fr.vlegall.seal.mfa.infrastructure.web.TotpController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- GET /api/v1/account/security-events (session complète, titulaire seul, ACC-08, ADR 0058) : SecurityEventsIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.authentication.infrastructure.web.SecurityEventsController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- POST /api/v1/auth/login/totp (session complète qui attend le TOTP, ADR 0055) : SecondFactorIT. -->
     <Match>
         <Class name="fr.vlegall.seal.mfa.infrastructure.web.SecondFactorController"/>
@@ -265,17 +270,6 @@
     </Match>
 
     <!--
-      SERVLET_HEADER_USER_AGENT : le User-Agent ne sert qu'à afficher au titulaire du compte le navigateur et le système
-      de ses sessions (AUTH-54, ADR 0055) ; aucune décision de sécurité n'en dépend. Il est réduit à une liste fermée de
-      noms par UserAgentSummary, sans jamais être gardé ni journalisé tel quel. Exclusion limitée à cette méthode.
-    -->
-    <Match>
-        <Class name="fr.vlegall.seal.security.session.SessionLineage"/>
-        <Method name="start"/>
-        <Bug pattern="SERVLET_HEADER_USER_AGENT"/>
-    </Match>
-
-    <!--
       CRLF_INJECTION_LOGS : un secret TOTP illisible avec SEAL_DATA_KEY ne journalise que l'UUID du compte, tiré de la
       session (chiffres hexadécimaux et tirets) ; ni secret ni code (AUTH-41, SEC-21, ADR 0055). Exclusion limitée à cette
       méthode.
@@ -283,6 +277,28 @@
     <Match>
         <Class name="fr.vlegall.seal.mfa.infrastructure.crypto.DataKeySecretSealer"/>
         <Method name="open"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
+      CRLF_INJECTION_LOGS : la purge quotidienne ne journalise que le nom de la table, une constante de chaque
+      DailyPurge, un nombre de lignes et le nom simple d'une classe d'exception (DATA-06, ADR 0058). Exclusion limitée à
+      cette méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.common.retention.DailyPurgeScheduler"/>
+        <Method name="runAll"/>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
+
+    <!--
+      CRLF_INJECTION_LOGS : le semis des comptes de démonstration ne journalise qu'un identifiant validé par
+      Username.parse (minuscules, chiffres, point et soulignement), jamais l'adresse ni le mot de passe (OPS-04, SEC-21,
+      ADR 0058). Exclusion limitée à cette méthode.
+    -->
+    <Match>
+        <Class name="fr.vlegall.seal.identity.application.handler.SeedDemoAccountHandler"/>
+        <Method name="seed"/>
         <Bug pattern="CRLF_INJECTION_LOGS"/>
     </Match>
 
@@ -298,13 +314,13 @@
     </Match>
 
     <!--
-      SERVLET_HEADER_USER_AGENT : l'agent peut être falsifié, et SEAL ne s'en sert pour aucune décision. Il est
-      rangé assaini et tronqué à 512 caractères dans security_events (SEC-20, colonne user_agent du CDC), comme
-      simple indication (ADR 0011). Exclusion limitée à cette méthode.
+      SERVLET_HEADER_USER_AGENT : l'agent peut être falsifié, et SEAL ne s'en sert pour aucune décision. Il n'est lu
+      qu'ici : rangé assaini et tronqué à 512 caractères dans security_events (SEC-20, colonne user_agent du CDC), et
+      réduit à une liste fermée de noms par UserAgentSummary pour les sessions (AUTH-54, ADR 0055) et le journal
+      consultable (ACC-08, ADR 0058), comme simple indication (ADR 0011). Exclusion limitée à cette classe.
     -->
     <Match>
-        <Class name="fr.vlegall.seal.security.journal.SecurityJournal"/>
-        <Method name="userAgent"/>
+        <Class name="fr.vlegall.seal.security.web.UserAgentHeader"/>
         <Bug pattern="SERVLET_HEADER_USER_AGENT"/>
     </Match>
 </FindBugsFilter>

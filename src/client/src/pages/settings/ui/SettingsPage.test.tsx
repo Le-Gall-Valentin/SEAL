@@ -14,6 +14,7 @@ import { type Locator, page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { type LoginMethods, LoginMethodsApiProvider } from '@/entities/account'
 import { AccountSessionsApiProvider } from '@/entities/account-session'
+import { SecurityEventsApiProvider } from '@/entities/security-event'
 import { type OAuthProviderId, OAuthProvidersApiProvider } from '@/entities/oauth-provider'
 import { PasswordBlocklistProvider } from '@/entities/password'
 import { KeysApiProvider, KeyStoreProvider } from '@/entities/keyring'
@@ -234,10 +235,17 @@ function Providers({ fakes, children }: { readonly fakes: Fakes; readonly childr
                                             blocked: () => Promise.resolve([]),
                                           }}
                                         >
-                                          <LockProvider>
-                                            {children}
-                                            <LockState />
-                                          </LockProvider>
+                                          <SecurityEventsApiProvider
+                                            api={{
+                                              page: () =>
+                                                Promise.resolve({ items: [], next: null }),
+                                            }}
+                                          >
+                                            <LockProvider>
+                                              {children}
+                                              <LockState />
+                                            </LockProvider>
+                                          </SecurityEventsApiProvider>
                                         </BlocksApiProvider>
                                       </PrivacyApiProvider>
                                     </PreferencesApiProvider>
@@ -310,6 +318,21 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     await expect
       .element(screen.getByRole('heading', { level: 3, name: 'Comptes liés' }))
       .toBeVisible()
+  })
+
+  it('ACC-08, ADR 0058 (décision 1) : dans Sécurité, la carte « Journal de sécurité » suit « Sessions »', async () => {
+    const { screen } = await renderAt('/parametres?section=securite', 1440, 1100)
+
+    await expect
+      .element(screen.getByRole('heading', { level: 3, name: 'Journal de sécurité' }))
+      .toBeVisible()
+    const titles = screen
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => heading.textContent)
+    const sessions = titles.findIndex((title) => title.startsWith('Sessions'))
+    expect(sessions).toBeGreaterThanOrEqual(0)
+    expect(titles[sessions + 1]).toBe('Journal de sécurité')
   })
 
   it('KEY-42, ADR 0054 (décision 1) : sous « Se déconnecter », « Se déconnecter et effacer les clés de cet appareil », sur ordinateur et téléphone', async () => {

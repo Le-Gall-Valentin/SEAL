@@ -126,6 +126,11 @@ seal:
   # KEY-10 : clé de l'Autorité et autres données générées par SEAL. Le Dockerfile fixe SEAL_DATA_DIR=/data (volume
   # app-data) ; en local, depuis src/server, ../data désigne src/data, hors de Git et de projet.zip.
   data-dir: ${SEAL_DATA_DIR:../data}
+  # OPS-04, ADR 0058 (décision 7) : Alice, Bob et Carole, semés au démarrage du profil demo seulement ; en profil prod,
+  # enabled empêche le démarrage. Le mot de passe, tiré par scripts/gen-certs.sh, est soumis à AUTH-11.
+  seed-demo:
+    enabled: ${SEAL_SEED_DEMO:false}
+    password: ${SEAL_SEED_DEMO_PASSWORD:}
   compromised-passwords:
     # AUTH-12, ADR 0055 (décision 11) : Pwned Passwords par k-anonymat ; 3 secondes pour répondre, puis l'action
     # continue et la panne est écrite en WARN.
