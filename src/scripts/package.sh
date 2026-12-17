@@ -56,8 +56,10 @@ rm -f projet.zip
 entries=$(unzip -Z1 projet.zip)
 unexpected=$(printf '%s\n' "$entries" | grep -Ev '^chat/(README\.md|presentation\.pdf|src/.*)$' || true)
 [ -z "$unexpected" ] || fail "entrées inattendues dans l'archive : $unexpected"
+# SEC-22 : les mêmes motifs que .gitignore, car src/docs, hors de Git, n'est filtré ni par Git ni par gitleaks.
 forbidden=$(printf '%s\n' "$entries" \
-  | grep -E '(^|/)(node_modules|target)/|^chat/src/(certs|data)/|(^|/)\.env$' || true)
+  | grep -E '(^|/)(node_modules|target)/|^chat/src/(certs|data)/|(^|/)\.env(\.[^/]+)?$|\.(pem|key|p8|p12)$' \
+  | grep -Ev '(^|/)\.env\.example$' || true)
 [ -z "$forbidden" ] || fail "fichiers interdits dans l'archive : $forbidden"
 for required in chat/README.md chat/presentation.pdf chat/src/docs/THREAT_MODEL.md chat/src/client/package.json \
   chat/src/server/pom.xml; do
