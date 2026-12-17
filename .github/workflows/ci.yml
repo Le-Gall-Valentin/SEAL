@@ -257,6 +257,8 @@ jobs:
       - name: Archive de remise (OPS-02)
         run: |
           printf '%%PDF-1.4\n' > ../presentation.pdf
+          # src/docs/ est hors de Git (CDC 17) : sur le runner, un modèle de menace factice tient sa place.
+          mkdir -p docs && printf '# Modèle de menace\n' > docs/THREAT_MODEL.md
           ./scripts/package.sh
           unzip -Z1 ../projet.zip | grep -E '^chat/[^/]+$'
 
