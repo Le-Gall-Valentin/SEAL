@@ -77,7 +77,8 @@ class DatabaseRolesIT {
 
     @Test
     @DisplayName("DATA-05 : seal_app ne crée, ne modifie, ne vide ni ne supprime aucune table, historique des"
-            + " migrations compris, et ne crée ni objet temporaire ni large object")
+            + " migrations compris, ne crée ni objet temporaire, ni large object, ni extension, et ne lit ni n'écrit"
+            + " aucun fichier du serveur")
     void data05LimitedRoleCannotTouchTheSchema() {
         for (String statement : List.of(
                 "CREATE TABLE zz_intrus (id int)",
@@ -90,6 +91,11 @@ class DatabaseRolesIT {
                 "DO $$ BEGIN PERFORM lo_creat(-1); END $$",
                 "DO $$ BEGIN PERFORM lo_create(0); END $$",
                 "DO $$ BEGIN PERFORM lo_from_bytea(0, '\\x00'::bytea); END $$",
+                "CREATE EXTENSION pgcrypto",
+                "COPY users TO '/tmp/zz_intrus'",
+                "COPY users (username) FROM '/etc/hostname'",
+                "DO $$ BEGIN PERFORM pg_read_file('/etc/hostname'); END $$",
+                "DO $$ BEGIN PERFORM pg_read_binary_file('/etc/hostname'); END $$",
                 "UPDATE flyway_schema_history SET success = true",
                 "DELETE FROM flyway_schema_history")) {
             refused(() -> jdbc.sql(statement).update());
