@@ -39,6 +39,7 @@ final class ErrorDispatchHeadersFilter implements Filter {
             httpResponse.setHeader("Permissions-Policy", SecurityConfig.PERMISSIONS_POLICY);
             httpResponse.setHeader("Cross-Origin-Opener-Policy", "same-origin");
             httpResponse.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+            httpResponse.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
             httpResponse.setHeader("X-Frame-Options", "DENY");
             httpResponse.setHeader("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
             httpResponse.setHeader("Pragma", "no-cache");

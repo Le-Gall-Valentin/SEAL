@@ -54,6 +54,8 @@ class ErrorDispatchIT {
         assertThat(response.headers().firstValue("Cross-Origin-Opener-Policy")).contains("same-origin");
         assertThat(response.headers().firstValue("Cross-Origin-Resource-Policy"))
                 .contains("same-origin");
+        assertThat(response.headers().firstValue("Cross-Origin-Embedder-Policy"))
+                .contains("require-corp");
         assertThat(response.headers().firstValue("Cache-Control"))
                 .hasValueSatisfying(cache -> assertThat(cache).contains("no-store"));
     }
