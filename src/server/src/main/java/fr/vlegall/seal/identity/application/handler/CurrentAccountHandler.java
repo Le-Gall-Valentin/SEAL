@@ -57,7 +57,7 @@ public class CurrentAccountHandler implements CurrentAccountQuery {
         return new AccountView(
                 account.id(),
                 account.username(),
-                account.displayName(),
+                Objects.requireNonNull(account.displayName(), "nom affiché d'un compte non supprimé"),
                 email,
                 account.status(),
                 verification,

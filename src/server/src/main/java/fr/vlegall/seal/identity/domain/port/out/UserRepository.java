@@ -94,6 +94,9 @@ public interface UserRepository {
      */
     boolean lockActive(UserId id);
 
-    /** ACC-07, ADR 0055 (décision 9) : statut {@code DELETED}, adresse libérée, date de suppression. */
+    /**
+     * ACC-07, ADR 0055 (décision 9) : statut {@code DELETED}, adresse libérée, nom affiché effacé (SEC-24, ADR 0057
+     * décision 14), date de suppression.
+     */
     void markDeleted(UserId id, Instant deletedAt);
 }

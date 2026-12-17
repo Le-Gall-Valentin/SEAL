@@ -52,6 +52,7 @@ class UpdateProfileHandlerTest {
                     .isInstanceOfSatisfying(
                             SealException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNAUTHENTICATED));
         }
-        assertThat(identity.accounts.get(deleted.id()).displayName()).isEqualTo(name("Nom"));
+        // SEC-24 : le nom effacé à la suppression ne revient pas.
+        assertThat(identity.accounts.get(deleted.id()).displayName()).isNull();
     }
 }

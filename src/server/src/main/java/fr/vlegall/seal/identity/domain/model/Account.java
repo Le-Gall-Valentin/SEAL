@@ -7,22 +7,25 @@ import org.jspecify.annotations.Nullable;
 /**
  * Compte, tel que le contexte {@code identity} le connaît.
  *
+ * @param displayName {@code null} seulement pour un compte supprimé (SEC-24, ADR 0057 décision 14)
  * @param email {@code null} seulement pour un compte supprimé
  */
 public record Account(
         UserId id,
         Username username,
-        DisplayName displayName,
+        @Nullable DisplayName displayName,
         @Nullable EmailAddress email,
         AccountStatus status) {
 
     public Account {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(username, "username");
-        Objects.requireNonNull(displayName, "displayName");
         Objects.requireNonNull(status, "status");
         if (email == null && status != AccountStatus.DELETED) {
             throw new IllegalArgumentException("seul un compte supprimé n'a pas de courriel");
+        }
+        if (displayName == null && status != AccountStatus.DELETED) {
+            throw new IllegalArgumentException("seul un compte supprimé n'a pas de nom affiché");
         }
     }
 

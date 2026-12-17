@@ -122,6 +122,119 @@ l'identifiant, puis crée le compte. Si le courriel vérifié du fournisseur app
 liaison n'est faite : connectez-vous par votre méthode habituelle (AUTH-33), puis liez le fournisseur depuis les
 paramètres (ACC-04).
 
+### Démonstration
+
+#### Comptes de démonstration
+
+SEAL ne crée aucun compte d'office : les clés naissent dans le navigateur de chacun, à sa première connexion. Créez
+les trois comptes à la main, chacun dans **son propre navigateur** (par exemple Chrome, Firefox et un second profil de
+Chrome) : deux fenêtres d'un même profil partagent les clés. Les adresses n'ont pas besoin d'exister, Mailpit capture
+tous les courriels.
+
+| Personne | Nom affiché | Courriel | Identifiant proposé | Mot de passe |
+| --- | --- | --- | --- | --- |
+| Alice | Alice Martin | `alice@exemple.ca` | `alice` | `phoque-scelle-banquise` |
+| Bob | Bob Gagnon | `bob@exemple.ca` | `bob` | `phoque-scelle-banquise` |
+| Carole | Carole Roy | `carole@exemple.ca` | `carole` | `phoque-scelle-banquise` |
+
+Pour chacun : « Créer un compte », code de vérification lu dans Mailpit (<http://localhost:8025>), puis clé de
+récupération notée et confirmée. Une même adresse IP crée au plus 5 comptes par heure (limite de débit) ;
+`docker compose restart app` remet ce compteur à zéro.
+
+#### Scénario pas à pas
+
+L'ordre est celui de `e2e/demo.spec.ts` : les attaques en base passent avant le changement de clé de Bob, qui donne à
+Bob un nouveau certificat. Les manipulations en base se font depuis `chat/src`, dans
+`docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`, comme le ferait un serveur compromis ;
+les requêtes numérotées sont plus bas.
+
+1. **Amitiés.** Alice, dans Amis, invite `bob` puis `carole` ; chacun accepte dans l'onglet Invitations.
+2. **Directe scellée.** Alice ouvre la conversation avec Bob depuis Amis et écrit ; chez Bob, le message arrive sans
+   recharger, avec le sceau « Signature vérifiée ». Bob répond.
+3. **Groupe à trois.** Alice, « Nouvelle conversation », « Groupe », nomme le groupe « Raquette à trois » et ajoute Bob
+   et Carole ; son message arrive scellé chez les deux.
+4. **Altération en base.** Requête 1 : un octet du chiffré du premier message d'Alice change. Bob recharge sa
+   conversation avec Alice : « Message altéré — contenu masqué » ; sa réponse reste scellée.
+5. **Certificat falsifié.** Requête 2 : un octet de la signature de l'Autorité sur le certificat de Bob change, sa
+   clé reste la sienne. Alice recharge sa conversation avec Bob : la réponse de Bob devient « Signature invalide —
+   contenu masqué », et si elle écrit, « Clé indisponible : un membre n’a pas de clé utilisable pour l’instant. ».
+   Requête 2 une seconde fois pour revenir.
+6. **Substitution de clé.** Requête 3 : dans le certificat de Bob, sa clé d'identité devient celle de Carole. Alice
+   recharge : mêmes refus qu'à l'étape 5. Bob recharge : « Identité SEAL modifiée ». Requête 4 pour revenir.
+7. **Empreintes.** Alice clique sur la pastille de clé de Bob, compare les 16 blocs avec ceux de Bob (Paramètres ›
+   Sécurité, « Mes clés »), puis « Marquer comme vérifiée ».
+8. **Changement de clé.** Bob se connecte dans un navigateur neuf. Sous « Clé de récupération perdue ? », il choisit
+   « Réinitialiser mon identité… », confirme par « Réinitialiser », puis note et confirme sa nouvelle clé de
+   récupération. Alice veut lui écrire : l'envoi est refusé, « La clé de Bob a changé : acceptez-la avant d’écrire. »,
+   le texte reste dans le champ. Elle compare les nouveaux blocs, « Marquer comme vérifiée », et le message part.
+9. **Écoute réseau.** `SELECT envelope FROM messages;` : la base ne contient que du chiffré.
+10. **Membre fantôme.** Carole quitte « Raquette à trois » (« Infos du groupe », « Quitter le groupe »), puis la
+    requête 5 la remet dans le groupe sans opération signée. Alice recharge le groupe : « Intégrité du groupe
+    compromise », envoi bloqué.
+
+#### Scénarios d'attaque (CDC, section 16.1)
+
+Chaque scénario a son test automatique, lancé par la CI.
+
+| Attaque | Mise en scène | Résultat attendu | Test |
+| --- | --- | --- | --- |
+| Écoute réseau | Capture Wireshark sur l'interface locale, port 8443, puis `SELECT envelope FROM messages;` | Seul TLS 1.3 circule ; la base ne contient que du chiffré | Étape CI « TLS 1.3 seul » ; `e2e/demo.spec.ts` « 16.1 Écoute réseau » |
+| Altération en base | Requête 1, puis Bob recharge la conversation | « Message altéré — contenu masqué » | `e2e/demo.spec.ts` « 16.1 Altération en base » |
+| Rejeu | Renvoyer une enveloppe déjà acceptée sur la WebSocket | `DUPLICATE_MESSAGE` ; le client l'ignore de toute façon | `MessagesWebSocketIT` « 16.1 Rejeu, IDOR » |
+| Certificat falsifié | Requête 2, puis Alice recharge ; requête 2 de nouveau pour revenir | « Signature invalide — contenu masqué » ; « Clé indisponible : un membre n’a pas de clé utilisable pour l’instant. » à l'envoi | `e2e/demo.spec.ts` « 16.1 Certificat falsifié » |
+| Substitution de clé par le serveur | Requête 3, puis Alice et Bob rechargent ; requête 4 pour revenir | Chez Alice, les refus du certificat falsifié ; chez Bob, « Identité SEAL modifiée » | `e2e/demo.spec.ts` « 16.1 Substitution de clé » et « KEY-52, KEY-34, KEY-51 » |
+| Membre fantôme | Carole quitte le groupe, puis requête 5 | « Intégrité du groupe compromise », envoi bloqué | `e2e/settings.spec.ts` « GRP-13, 16.1 Membre fantôme » |
+| XSS stockée | Envoyer `<img src=x onerror=alert(1)>` | Affiché comme texte ; la CSP bloquerait tout script | `e2e/settings.spec.ts` « SEC-02 » ; `e2e/csp.spec.ts` |
+| CSRF | Formulaire POST depuis une autre origine | 403 | `CsrfIT` « Attaque CSRF (16.1) » |
+| Détournement de WebSocket | Ouvrir `/ws` depuis une autre origine | Poignée de main refusée (403) | `WebSocketHandshakeIT` « TRN-11, 16.1 » |
+| Force brute | Six connexions échouées | 429 | `LoginIT` « AUTH-22 » |
+| IDOR | Lire les messages d'une conversation dont on n'est pas membre | 404 | `MessagesWebSocketIT` « 16.1 Rejeu, IDOR » ; un test 401, 403 et 404 par point d'API |
+| Fixation de session | Comparer l'identifiant de session avant et après connexion | Différent | `LoginIT` « AUTH-20 » ; `SessionMigrationAttackIT` |
+| Non-répudiation | Exporter une preuve (sceau d'un message, carte « Message scellé », « Exporter une preuve ») et la passer à `python3 src/protocol/tools/verify_proof.py`, puis la modifier | Valide, puis invalide | `e2e/settings.spec.ts` « NR-04, NR-06, NR-07 » ; `protocol/tools/test_verify_proof.py` |
+
+Requêtes en base, à coller dans `psql` :
+
+```sql
+-- 1. Altération : le premier caractère base64url du chiffré du premier message d'Alice devient le suivant de
+--    l'alphabet, soit un octet modifié.
+UPDATE messages SET envelope = jsonb_set(envelope, '{ciphertext}', to_jsonb(
+  translate(left(envelope->>'ciphertext', 1),
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
+    'BCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_A')
+  || substr(envelope->>'ciphertext', 2)))
+WHERE id = (SELECT m.id FROM messages m JOIN users u ON u.id = m.sender_id
+            WHERE u.username = 'alice' ORDER BY m.server_received_at LIMIT 1);
+
+-- 2. Certificat falsifié : le premier octet de la signature de l'Autorité sur le certificat de Bob change ; la même
+--    requête, relancée, le rétablit.
+UPDATE identity_certificates SET signature = set_byte(signature, 0, get_byte(signature, 0) # 1)
+WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL;
+
+-- 3. Substitution : la clé d'identité de Bob, dans son certificat, devient celle de Carole.
+UPDATE identity_certificates
+SET cert_bytes = overlay(cert_bytes PLACING (SELECT ik_public FROM identity_certificates
+    WHERE user_id = (SELECT id FROM users WHERE username = 'carole') AND revoked_at IS NULL)
+  FROM position(ik_public IN cert_bytes) FOR 32)
+WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL;
+
+-- 4. Retour au certificat de Bob.
+UPDATE identity_certificates
+SET cert_bytes = overlay(cert_bytes PLACING ik_public FROM position((SELECT ik_public FROM identity_certificates
+    WHERE user_id = (SELECT id FROM users WHERE username = 'carole') AND revoked_at IS NULL) IN cert_bytes) FOR 32)
+WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL;
+
+-- 5. Membre fantôme : Carole, partie, est remise dans « Raquette à trois » sans opération signée.
+UPDATE conversation_members SET left_at = NULL, left_seq = NULL,
+  last_read_seq = (SELECT coalesce(max(server_seq), 0) FROM messages WHERE conversation_id = conversation_members.conversation_id)
+WHERE conversation_id IN (SELECT id FROM conversations WHERE name = 'Raquette à trois')
+  AND user_id = (SELECT id FROM users WHERE username = 'carole');
+UPDATE membership_periods SET left_seq = NULL
+WHERE conversation_id IN (SELECT id FROM conversations WHERE name = 'Raquette à trois')
+  AND user_id = (SELECT id FROM users WHERE username = 'carole');
+```
+
+Le modèle de menace complet, avec les mesures et leurs preuves, est dans `src/docs/THREAT_MODEL.md`.
+
 ## Développement
 
 Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `.nvmrc`).
@@ -135,6 +248,7 @@ Il faut JDK 25 et Node.js 24 LTS (`sdk env` et `nvm use` lisent `.sdkmanrc` et `
 | Typage, lint, formatage et tests du client | `src/client` | `npm run lint && npm test` |
 | Spécification OpenAPI de `/api/v1` (API-03) : servie en développement sur `/v3/api-docs` à une session complète, versionnée dans `src/protocol/openapi.json`, comparée aux schémas Zod du client par leurs tests de contrat ; à régénérer après un changement d'API | `src/server` | `./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.write=true` |
 | Tests de bout en bout, SEAL lancé par docker compose ; l'un d'eux lance le vérificateur de preuve, qui demande Python 3.12 et `cryptography` (`python3 -m pip install --require-hashes --no-deps -r src/protocol/tools/requirements.txt`, dans un environnement virtuel au besoin, désigné alors par `SEAL_PYTHON`) | `src/client` | `npx playwright test` |
+| Démonstration à trois comptes (QA-06) et attaques de la section 16.1, à part : la suite par défaut crée déjà 5 comptes, la limite d'inscription par IP | `src/client` | `docker compose restart app` (depuis `src`), puis `npm run e2e:demo` (Windows, PowerShell : `$env:SEAL_DEMO='1'; npx playwright test`) |
 | Archive de remise `projet.zip` | `src` | `./scripts/package.sh` (Windows, non testé : `scripts\package.ps1`) |
 
 Le parcours OAuth (Google, GitHub, Microsoft) se teste avec SEAL lancé par docker compose : le fournisseur revient sur

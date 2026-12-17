@@ -21,9 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * ACC-07, ADR 0055 (décisions 9 et 10). Une seule transaction : le compte passe en {@code DELETED} (identifiant
- * réservé, adresse libérée), et chaque contexte efface ce qu'il en garde — mot de passe, liaisons OAuth, TOTP, codes de
- * secours, sous-clés, coffre, certificat révoqué au motif 5, amitiés, invitations, blocages. Tout ou rien : un refus ou
- * une erreur n'efface rien. Les messages envoyés restent, chiffrés. Les sessions se ferment après la validation.
+ * réservé, adresse libérée, nom affiché effacé : SEC-24, ADR 0057 décision 14), et chaque contexte efface ce qu'il en
+ * garde — mot de passe, liaisons OAuth, TOTP, codes de secours, sous-clés, coffre, certificat révoqué au motif 5,
+ * amitiés, invitations, blocages. Tout ou rien : un refus ou une erreur n'efface rien. Les messages envoyés restent,
+ * chiffrés. Les sessions se ferment après la validation.
  */
 @ApplicationService
 public class DeleteAccountHandler implements DeleteAccountUseCase {

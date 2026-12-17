@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Les migrations V1 à V15 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
+ * Les migrations V1 à V16 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
  * PostgreSQL 18.
  */
 @SealIntegrationTest
@@ -70,9 +70,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V15, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V16, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("15");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("16");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -426,6 +426,57 @@ class SchemaMigrationIT {
                                     + " AND column_name IN ('op_type', 'targets') AND is_nullable = 'NO'",
                             Integer.class))
                     .isEqualTo(2);
+        } finally {
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName(
+            "SEC-24, ADR 0057 (décisions 14 et 15) : la V16 efface le nom des comptes déjà supprimés, garde celui des"
+                    + " autres, et refuse un compte non supprimé sans nom")
+    void sec24VersionSixteenErasesDisplayNamesOfDeletedAccounts() {
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("15")
+                    .load()
+                    .migrate();
+            JdbcTemplate v15 = new JdbcTemplate(upgrade);
+            UUID gone = v15.queryForObject(
+                    "INSERT INTO users (username, display_name, status, deleted_at)"
+                            + " VALUES ('parti', 'Paul Parti', 'DELETED', now()) RETURNING id",
+                    UUID.class);
+            UUID active = v15.queryForObject(
+                    "INSERT INTO users (username, display_name, status) VALUES ('reste', 'Rose Reste', 'ACTIVE')"
+                            + " RETURNING id",
+                    UUID.class);
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("16")
+                    .load()
+                    .migrate();
+
+            assertThat(v15.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, gone))
+                    .isNull();
+            assertThat(v15.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, active))
+                    .isEqualTo("Rose Reste");
+            assertThatThrownBy(() -> v15.update("UPDATE users SET display_name = NULL WHERE id = ?", active))
+                    .isInstanceOf(DataAccessException.class)
+                    .hasMessageContaining("users_display_name_until_deleted");
         } finally {
             owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }

@@ -13,6 +13,8 @@ Set-Location $root
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git est introuvable' }
 if (-not (Test-Path README.md)) { throw 'README.md manquant à la racine du dépôt' }
 if (-not (Test-Path presentation.pdf)) { throw 'presentation.pdf manquant à la racine du dépôt' }
+# CDC 17 : le modèle de menace et les ADR vivent dans src/docs/, hors de Git, et entrent dans l'archive.
+if (-not (Test-Path src/docs/THREAT_MODEL.md)) { throw 'src/docs/THREAT_MODEL.md manquant (gardé hors de Git, livré dans l''archive)' }
 
 $status = git status --porcelain --untracked-files=all -- src README.md
 if ($status) {
@@ -53,9 +55,13 @@ try {
 }
 $unexpected = $entries | Where-Object { $_ -notmatch '^chat/(README\.md|presentation\.pdf|src/.*)$' }
 if ($unexpected) { throw "Entrées inattendues dans l'archive : $unexpected" }
-$forbidden = $entries | Where-Object { $_ -match '(^|/)(node_modules|target)/|^chat/src/(certs|data)/|(^|/)\.env$' }
+# SEC-22 : les mêmes motifs que .gitignore, car src/docs, hors de Git, n'est filtré ni par Git ni par gitleaks.
+$forbidden = $entries | Where-Object {
+    $_ -match '(^|/)(node_modules|target)/|^chat/src/(certs|data)/|(^|/)\.env(\.[^/]+)?$|\.(pem|key|p8|p12)$' -and
+    $_ -notmatch '(^|/)\.env\.example$'
+}
 if ($forbidden) { throw "Fichiers interdits dans l'archive : $forbidden" }
-foreach ($required in 'chat/README.md', 'chat/presentation.pdf', 'chat/src/client/package.json', 'chat/src/server/pom.xml') {
+foreach ($required in 'chat/README.md', 'chat/presentation.pdf', 'chat/src/docs/THREAT_MODEL.md', 'chat/src/client/package.json', 'chat/src/server/pom.xml') {
     if ($entries -notcontains $required) { throw "$required manque dans l'archive" }
 }
 
