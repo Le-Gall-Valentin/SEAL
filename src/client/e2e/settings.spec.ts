@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url'
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from './support/csp'
 import { confirmRecoveryKey, mailMatch, registerAccount } from './support/account'
+import {
+  befriend,
+  createGroup,
+  type Frame,
+  recordFrames,
+  securityPanel,
+} from './support/conversation'
 import { sql } from './support/database'
+import { newDevice, ownBlocks, resetIdentity, signIn, theirBlocks } from './support/identity'
 import { totpCode, totpStep } from './support/totp'
 
 // Écran Paramètres contre SEAL lancé par docker compose (ACC-01 à ACC-03, ADR 0035). La ré-authentification exige
@@ -27,14 +35,9 @@ let phone: Page
 /** KEY-30 : la clé de récupération du téléphone, notée à l'inscription puis régénérée (KEY-35). */
 let phoneRecoveryKey = ''
 
-async function newPage(browser: Browser, baseURL: string | undefined): Promise<Page> {
-  const context = await browser.newContext(baseURL === undefined ? {} : { baseURL })
-  return context.newPage()
-}
-
 test.beforeAll(async ({ browser }, testInfo) => {
-  desktop = await newPage(browser, testInfo.project.use.baseURL)
-  phone = await newPage(browser, testInfo.project.use.baseURL)
+  desktop = await newDevice(browser, testInfo.project.use.baseURL)
+  phone = await newDevice(browser, testInfo.project.use.baseURL)
 })
 
 test.afterAll(async () => {
@@ -181,15 +184,7 @@ test('FRD-01, FRD-04, FRD-11, ADR 0038 : inviter, voir le compteur, accepter, re
 
 test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage, rechargement, départ', async () => {
   // Le parcours précédent a retiré l'amitié : les deux comptes redeviennent amis.
-  await desktop.goto('/amis')
-  await desktop.getByLabel('Identifiant').fill(PHONE_USERNAME)
-  await desktop.getByRole('button', { name: 'Envoyer l’invitation' }).click()
-  await expect(desktop.getByRole('status')).toContainText(
-    `Invitation envoyée à @${PHONE_USERNAME}.`,
-  )
-  await phone.goto('/amis?onglet=invitations')
-  await phone.getByRole('button', { name: 'Accepter — Léa Tremblay-Roy' }).click()
-  await expect(phone.getByText('Aucune invitation reçue.')).toBeVisible()
+  await befriend(desktop, 'Léa Tremblay-Roy', phone, PHONE_USERNAME)
 
   // CNV-01 : la directe s'ouvre depuis Amis, à l'adresse de la conversation.
   await desktop.goto('/amis')
@@ -205,16 +200,9 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
   ).toBeVisible()
 
   // CNV-03, GRP-01 : un groupe à deux, depuis « Nouvelle conversation ».
-  await desktop.getByRole('button', { name: 'Nouvelle conversation' }).first().click()
-  const dialog = desktop.getByRole('dialog', { name: 'Nouvelle conversation' })
-  await dialog.getByRole('radio', { name: 'Groupe' }).click()
-  await dialog.getByLabel('Nom du groupe').fill('Raquette du dimanche')
-  await dialog.getByRole('combobox', { name: 'Membres' }).fill('essai')
-  await dialog.getByRole('option', { name: /Essai Téléphone/u }).click()
-  await dialog.getByRole('button', { name: 'Créer le groupe (2)' }).click()
-  await expect(
-    desktop.getByRole('heading', { level: 2, name: 'Raquette du dimanche' }),
-  ).toBeVisible()
+  await createGroup(desktop, 'Raquette du dimanche', [
+    { search: 'essai', displayName: 'Essai Téléphone' },
+  ])
   await expect(
     desktop.getByText(
       'Vous ne voyez que les messages envoyés depuis votre arrivée dans le groupe.',
@@ -291,10 +279,11 @@ test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opérati
   sql(
     // Le pointeur suit le dernier message : seule la liste des membres est faussée, pas le compte des non-lus.
     `UPDATE conversation_members SET left_at = NULL, left_seq = NULL,
-         last_read_seq = (SELECT coalesce(max(server_seq), 0) FROM messages WHERE conversation_id = '${group}')
-       WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');
+         last_read_seq = (SELECT coalesce(max(server_seq), 0) FROM messages WHERE conversation_id = :'grp')
+       WHERE conversation_id = :'grp' AND user_id = (SELECT id FROM users WHERE username = :'member');
      UPDATE membership_periods SET left_seq = NULL
-       WHERE conversation_id = '${group}' AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}');`,
+       WHERE conversation_id = :'grp' AND user_id = (SELECT id FROM users WHERE username = :'member');`,
+    { grp: group, member: PHONE_USERNAME },
   )
 
   await desktop.reload()
@@ -344,12 +333,8 @@ test('CNV-04, ADR 0041 : en thème sombre, l’écran Conversations prend les je
 test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arrive scellé sans recharger, puis se relit', async () => {
   // 16.1 : la XSS stockée reste du texte ; QA-07 : le texte clair ne passe jamais dans une trame.
   const text = 'Bonjour <img src=x onerror=alert(1)>, tout est scellé ?'
-  const frames: string[] = []
-  desktop.on('websocket', (socket) => {
-    socket.on('framesent', (frame) => {
-      frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
-    })
-  })
+  const frames: Frame[] = []
+  recordFrames(desktop, frames)
   // Le téléphone attend sur la liste ; son utilisateur vient d'agir (AUTH-52, ADR 0043 point 4).
   await phone.goto('/')
   await expect(phone.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
@@ -366,10 +351,10 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arriv
   const own = desktop.getByRole('log')
   await expect(own.getByText(text, { exact: true })).toBeVisible()
   await expect(own.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
-  expect(frames.some((frame) => frame.includes('msg.send'))).toBe(true)
-  expect(frames.filter((frame) => frame.includes('Bonjour') || frame.includes('scellé'))).toEqual(
-    [],
-  )
+  expect(frames.some(({ payload }) => payload.includes('msg.send'))).toBe(true)
+  expect(
+    frames.filter(({ payload }) => payload.includes('Bonjour') || payload.includes('scellé')),
+  ).toEqual([])
 
   // MSG-27, CNV-04 : sans recharger, le téléphone voit l'aperçu et la pastille des non-lus.
   await expect(phone.getByRole('link', { name: 'Conversations, 1 non lu' })).toBeVisible()
@@ -394,15 +379,12 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arriv
 test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte une preuve que le vérificateur valide', async () => {
   // Le téléphone a ouvert le message au test précédent, après une action : ses accusés DELIVERED et READ sont partis.
   // ADR 0049 (décision 14) : la CEK ne part jamais vers le réseau, ni par une requête ni par une trame WebSocket.
-  const sent: string[] = []
+  const bodies: string[] = []
   desktop.on('request', (request) => {
-    sent.push(request.postData() ?? '')
+    bodies.push(request.postData() ?? '')
   })
-  desktop.on('websocket', (socket) => {
-    socket.on('framesent', (frame) => {
-      sent.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
-    })
-  })
+  const frames: Frame[] = []
+  recordFrames(desktop, frames)
   await desktop.goto('/')
   await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
   await desktop.mouse.move(20, 20)
@@ -428,6 +410,10 @@ test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte u
   try {
     await download.saveAs(file)
     const proof = JSON.parse(await readFile(file, 'utf8')) as { readonly cek: string }
+    const sent = [
+      ...bodies,
+      ...frames.filter(({ direction }) => direction === 'sent').map(({ payload }) => payload),
+    ]
     expect(sent.filter((body) => body.includes(proof.cek))).toEqual([])
 
     // NR-07, KEY-10 : le vérificateur indépendant valide la preuve sous l'empreinte de l'Autorité, prise hors du fichier.
@@ -452,7 +438,7 @@ test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte u
 
 /** Un appareil neuf du téléphone : contexte vide, donc IndexedDB vide (KEY-33). */
 async function phoneOnNewDevice(browser: Browser, baseURL: string | undefined): Promise<Page> {
-  const page = await newPage(browser, baseURL)
+  const page = await newDevice(browser, baseURL)
   await login(page)
   return page
 }
@@ -467,24 +453,6 @@ async function restore(page: Page, key: string) {
   await page.getByRole('button', { name: 'Restaurer mes clés' }).click()
 }
 
-/** Les 16 blocs d'une grille d'empreinte (FingerprintBlocks), séparés par des espaces. */
-async function blocksOf(grid: ReturnType<Page['locator']>): Promise<string> {
-  return grid.evaluate((element) =>
-    Array.from(element.children, (cell) => cell.textContent).join(' '),
-  )
-}
-
-/** Paramètres › Sécurité du téléphone : les blocs de « Mes clés », tels qu'Essai les montre à Léa. */
-async function ownBlocks(page: Page): Promise<string> {
-  await page.goto('/parametres?section=securite')
-  const card = page.getByRole('region', { name: 'Mes clés' })
-  const grid = card.getByRole('group', {
-    name: 'Empreinte de la clé, en blocs de quatre caractères',
-  })
-  await expect(grid).toBeVisible()
-  return blocksOf(grid)
-}
-
 /** Ouvre la directe avec Essai sur l'ordinateur, rechargée : la clé du contact se relit sur le serveur. */
 async function openDirect(page: Page) {
   await page.goto('/')
@@ -492,30 +460,13 @@ async function openDirect(page: Page) {
   await expect(page.getByRole('heading', { level: 2, name: 'Essai Téléphone' })).toBeVisible()
 }
 
-function securityPanel(page: Page) {
-  const name = 'Sécurité de la conversation'
-  return page.getByRole('complementary', { name }).or(page.getByRole('dialog', { name }))
-}
-
-/** La clé d'Essai telle que l'ordinateur la voit, dans le panneau « Sécurité de la conversation ». */
-async function theirBlocks(page: Page): Promise<string> {
-  const card = securityPanel(page).getByRole('group', { name: /^Clé de .Essai Téléphone.$/u })
-  const grid = card.locator('[translate="no"]')
-  await expect(grid).toBeVisible()
-  return blocksOf(grid)
-}
-
 test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que le téléphone écrit, sans rien envoyer', async () => {
   await desktop.goto('/')
   await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
   await desktop.mouse.move(30, 30)
   // L'écoute précède le chargement : la socket naît avec la page.
-  const frames: string[] = []
-  phone.on('websocket', (socket) => {
-    socket.on('framesent', (frame) => {
-      frames.push(typeof frame.payload === 'string' ? frame.payload : frame.payload.toString())
-    })
-  })
+  const recorded: Frame[] = []
+  recordFrames(phone, recorded)
   await phone.goto('/')
   await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
 
@@ -529,6 +480,9 @@ test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que 
     desktop.getByRole('link', { name: /Essai Téléphone/u }).getByText('écrit…'),
   ).toBeVisible()
   // QA-07 : la trame ne porte que la conversation, jamais le texte.
+  const frames = recorded
+    .filter(({ direction }) => direction === 'sent')
+    .map(({ payload }) => payload)
   const typings = frames
     .map((frame) => JSON.parse(frame) as { type: string; payload: Record<string, unknown> })
     .filter((frame) => frame.type === 'typing')
@@ -588,7 +542,7 @@ test('KEY-52, ADR 0054 (décision 6) : Léa compare l’empreinte d’Essai, éc
     .getByRole('button', { name: /^Clé de .Essai. non vérifiée — comparer les empreintes$/u })
     .click()
   await expect(securityPanel(desktop)).toBeVisible()
-  expect(await theirBlocks(desktop)).toBe(shown)
+  expect(await theirBlocks(desktop, 'Essai Téléphone')).toBe(shown)
 
   await securityPanel(desktop).getByRole('button', { name: 'Marquer comme vérifiée' }).click()
   await expect(
@@ -673,16 +627,8 @@ test('KEY-34, KEY-51, KEY-52 : Essai réinitialise son identité ; chez Léa, l�
 }, testInfo) => {
   const device = await phoneOnNewDevice(browser, testInfo.project.use.baseURL)
   try {
-    await expect(
-      device.getByRole('heading', { name: 'Clé de récupération perdue ?' }),
-    ).toBeVisible()
-    await device.getByRole('button', { name: 'Réinitialiser mon identité…' }).click()
-    await device
-      .getByRole('alertdialog', { name: 'Réinitialiser votre identité ?' })
-      .getByRole('button', { name: 'Réinitialiser', exact: true })
-      .click()
     // Les parcours suivants restaurent Essai avec cette nouvelle clé.
-    phoneRecoveryKey = await confirmRecoveryKey(device)
+    phoneRecoveryKey = await resetIdentity(device)
     await expect(device.getByRole('heading', { level: 1, name: 'Conversations' })).toBeVisible()
     const shown = await ownBlocks(device)
 
@@ -705,7 +651,7 @@ test('KEY-34, KEY-51, KEY-52 : Essai réinitialise son identité ; chez Léa, l�
         .getByRole('alert')
         .getByText(/^La clé de .Essai. a changé$/u),
     ).toBeVisible()
-    expect(await theirBlocks(desktop)).toBe(shown)
+    expect(await theirBlocks(desktop, 'Essai Téléphone')).toBe(shown)
 
     await securityPanel(desktop).getByRole('button', { name: 'Marquer comme vérifiée' }).click()
     await expect(
@@ -725,10 +671,7 @@ let essai: Page
 
 /** Identifiant et mot de passe d'Essai, puis « Se connecter » ; l'écran suivant dépend du compte. */
 async function submitCredentials(page: Page) {
-  await page.goto('/connexion')
-  await page.getByLabel('Identifiant ou courriel').fill(`${PHONE_USERNAME}@exemple.ca`)
-  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD)
-  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await signIn(page, `${PHONE_USERNAME}@exemple.ca`, PASSWORD)
 }
 
 async function logout(page: Page) {
@@ -902,14 +845,7 @@ test('FRD-12, ADR 0056 (décision 6) : Léa bloque Essai ; l’invitation d’Es
   await expect(desktop.getByRole('heading', { name: 'Pas encore d’amis' })).toBeVisible()
 
   // L'amitié est refaite par une invitation, pour le parcours suivant.
-  await desktop.getByLabel('Identifiant').fill(PHONE_USERNAME)
-  await desktop.getByRole('button', { name: 'Envoyer l’invitation' }).click()
-  await expect(desktop.getByRole('status')).toContainText(
-    `Invitation envoyée à @${PHONE_USERNAME}.`,
-  )
-  await essai.goto('/amis?onglet=invitations')
-  await essai.getByRole('button', { name: 'Accepter — Léa Tremblay-Roy' }).click()
-  await expect(essai.getByText('Aucune invitation reçue.')).toBeVisible()
+  await befriend(desktop, 'Léa Tremblay-Roy', essai, PHONE_USERNAME)
 })
 
 test('ACC-07, ADR 0055 (décision 10) : Essai, membre d’un groupe, supprime son compte ; Léa ne le voit plus', async () => {
@@ -918,23 +854,18 @@ test('ACC-07, ADR 0055 (décision 10) : Essai, membre d’un groupe, supprime so
   // serveur honnête est d'abord rétabli, comme avant l'attaque simulée.
   sql(
     `UPDATE conversation_members SET left_at = now(), left_seq = joined_seq
-       WHERE left_at IS NULL AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}')
+       WHERE left_at IS NULL AND user_id = (SELECT id FROM users WHERE username = :'member')
          AND conversation_id IN (SELECT id FROM conversations WHERE type = 'GROUP');
      UPDATE membership_periods SET left_seq = joined_seq
-       WHERE left_seq IS NULL AND user_id = (SELECT id FROM users WHERE username = '${PHONE_USERNAME}')
+       WHERE left_seq IS NULL AND user_id = (SELECT id FROM users WHERE username = :'member')
          AND conversation_id IN (SELECT id FROM conversations WHERE type = 'GROUP');`,
+    { member: PHONE_USERNAME },
   )
 
   // Léa crée un groupe avec Essai : la suppression devra d'abord le quitter, par un LEAVE signé.
-  await desktop.goto('/')
-  await desktop.getByRole('button', { name: 'Nouvelle conversation' }).first().click()
-  const dialog = desktop.getByRole('dialog', { name: 'Nouvelle conversation' })
-  await dialog.getByRole('radio', { name: 'Groupe' }).click()
-  await dialog.getByLabel('Nom du groupe').fill('Groupe d’adieu')
-  await dialog.getByRole('combobox', { name: 'Membres' }).fill('essai')
-  await dialog.getByRole('option', { name: /Essai Téléphone/u }).click()
-  await dialog.getByRole('button', { name: 'Créer le groupe (2)' }).click()
-  await expect(desktop.getByRole('heading', { level: 2, name: 'Groupe d’adieu' })).toBeVisible()
+  await createGroup(desktop, 'Groupe d’adieu', [
+    { search: 'essai', displayName: 'Essai Téléphone' },
+  ])
 
   await essai.goto('/parametres?section=zone-dangereuse')
   await essai.getByRole('button', { name: 'Supprimer le compte…' }).click()
