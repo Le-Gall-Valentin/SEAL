@@ -53,6 +53,24 @@ class ArchitectureTest {
     }
 
     @Test
+    @DisplayName("OPS-04, ADR 0058 : les comptes et amitiés semés ne sont atteints que par le semeur du profil demo")
+    void seedUseCasesAreReachedOnlyByTheDemoSeeder() {
+        noClasses()
+                .that()
+                .doNotHaveFullyQualifiedName("fr.vlegall.seal.friends.infrastructure.identity.DemoSeeder")
+                .and()
+                .resideOutsideOfPackage("..application.handler..")
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName("fr.vlegall.seal.identity.application.port.in.SeedDemoAccountUseCase")
+                .orShould()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName("fr.vlegall.seal.friends.application.port.in.SeedFriendshipUseCase")
+                .because("aucun point d'API ne crée de compte actif ni d'amitié sans invitation (OPS-04)")
+                .check(CLASSES);
+    }
+
+    @Test
     @DisplayName("ADR 0008, règles 1 et 2 : couches du domaine et de l'application")
     void layersPointDownwards() {
         ContextRules.domainIgnoresFrameworks(ROOT).check(CLASSES);

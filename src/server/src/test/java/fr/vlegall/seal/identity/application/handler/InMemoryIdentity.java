@@ -398,6 +398,11 @@ final class InMemoryIdentity {
         };
     }
 
+    SeedDemoAccountHandler seedDemoAccountHandler() {
+        return new SeedDemoAccountHandler(
+                users(), credentials(), new DemoAccountWriter(users(), credentials(), journal(), clock));
+    }
+
     RegisterHandler registerHandler() {
         return new RegisterHandler(
                 users(), credentials(), new PendingAccountWriter(users(), credentials(), journal(), codeDelivery()));

@@ -38,6 +38,10 @@ $secrets = [ordered]@{
     'SEAL_DB_PASSWORD' = (New-RandomBase64 32) -replace '[+/=]', ''
     # DATA-05, ADR 0057 : le rôle limité de l'application, même forme.
     'SEAL_DB_APP_PASSWORD' = (New-RandomBase64 32) -replace '[+/=]', ''
+    # OPS-04, ADR 0058 : comptes de démonstration semés (Alice, Bob et Carole), et leur mot de passe commun, plus de
+    # 15 caractères tirés au hasard (AUTH-11).
+    'SEAL_SEED_DEMO' = 'true'
+    'SEAL_SEED_DEMO_PASSWORD' = (New-RandomBase64 18) -replace '[+/=]', ''
 }
 
 $path = Join-Path (Get-Location) '.env'

@@ -126,20 +126,26 @@ paramètres (ACC-04).
 
 #### Comptes de démonstration
 
-SEAL ne crée aucun compte d'office : les clés naissent dans le navigateur de chacun, à sa première connexion. Créez
-les trois comptes à la main, chacun dans **son propre navigateur** (par exemple Chrome, Firefox et un second profil de
-Chrome) : deux fenêtres d'un même profil partagent les clés. Les adresses n'ont pas besoin d'exister, Mailpit capture
-tous les courriels.
+`gen-certs` active le semis (`SEAL_SEED_DEMO=true` dans `.env`) : au démarrage, SEAL crée trois comptes actifs, déjà
+amis entre eux (OPS-04). Leur mot de passe commun, tiré au hasard, est celui de `SEAL_SEED_DEMO_PASSWORD` dans
+`src/.env`.
 
-| Personne | Nom affiché | Courriel | Identifiant proposé | Mot de passe |
-| --- | --- | --- | --- | --- |
-| Alice | Alice Martin | `alice@exemple.ca` | `alice` | `phoque-scelle-banquise` |
-| Bob | Bob Gagnon | `bob@exemple.ca` | `bob` | `phoque-scelle-banquise` |
-| Carole | Carole Roy | `carole@exemple.ca` | `carole` | `phoque-scelle-banquise` |
+| Personne | Nom affiché | Identifiant | Courriel |
+| --- | --- | --- | --- |
+| Alice | Alice Martin | `alice` | `alice@seal.test` |
+| Bob | Bob Gagnon | `bob` | `bob@seal.test` |
+| Carole | Carole Roy | `carole` | `carole@seal.test` |
 
-Pour chacun : « Créer un compte », code de vérification lu dans Mailpit (<http://localhost:8025>), puis clé de
-récupération notée et confirmée. Une même adresse IP crée au plus 5 comptes par heure (limite de débit) ;
-`docker compose restart app` remet ce compteur à zéro.
+Le serveur ne crée aucune clé : chacun se connecte dans **son propre navigateur** (par exemple Chrome, Firefox et un
+second profil de Chrome), et ses clés naissent à cette première connexion, avec sa clé de récupération à noter et
+confirmer. Deux fenêtres d'un même profil partagent les clés. Un compte déjà présent est gardé tel quel, avec ses
+amitiés et ses blocages : un redémarrage ne défait rien de la démonstration. Le semis n'agit qu'en profil `demo` ; en
+profil `prod`, `SEAL_SEED_DEMO=true` empêche le démarrage.
+
+Sans semis (`SEAL_SEED_DEMO=false`), créez les comptes à la main : « Créer un compte », code de vérification lu dans
+Mailpit (<http://localhost:8025>), qui capture tous les courriels, puis clé de récupération notée et confirmée. Une
+même adresse IP crée au plus 5 comptes par heure (limite de débit) ; `docker compose restart app` remet ce compteur à
+zéro.
 
 #### Scénario pas à pas
 
@@ -148,7 +154,8 @@ Bob un nouveau certificat. Les manipulations en base se font depuis `chat/src`, 
 `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`, comme le ferait un serveur compromis ;
 les requêtes numérotées sont plus bas.
 
-1. **Amitiés.** Alice, dans Amis, invite `bob` puis `carole` ; chacun accepte dans l'onglet Invitations.
+1. **Amitiés.** Les comptes semés sont déjà amis. Créés à la main, Alice, dans Amis, invite `bob` puis `carole` ;
+   chacun accepte dans l'onglet Invitations.
 2. **Directe scellée.** Alice ouvre la conversation avec Bob depuis Amis et écrit ; chez Bob, le message arrive sans
    recharger, avec le sceau « Signature vérifiée ». Bob répond.
 3. **Groupe à trois.** Alice, « Nouvelle conversation », « Groupe », nomme le groupe « Raquette à trois » et ajoute Bob
