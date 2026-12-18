@@ -175,8 +175,8 @@ class EnvelopeReaderTest {
     @DisplayName("MSG-50 : une enveloppe X-Wing est lue, encapsulations de 1 120 octets")
     void msg50XWingEnvelopeIsRead() {
         JsonNode message = ProtocolVectors.xwing().value("message");
-        Instant receivedAt =
-                Instant.ofEpochMilli(message.get("serverReceivedAt").asLong());
+        Instant receivedAt = Instant.ofEpochMilli(
+                Long.parseLong(message.get("serverReceivedAt").asString()));
 
         VisibleEnvelope envelope = EnvelopeReader.read(message.get("envelope"), receivedAt);
 
@@ -192,8 +192,8 @@ class EnvelopeReaderTest {
     @DisplayName(
             "MSG-50 : une enveloppe dont un enc n'a pas la taille de sa suite est refusée ; le reste, seul le client le voit")
     void msg50EncSizeFollowsTheSuite(JsonNode forgery) {
-        Instant receivedAt = Instant.ofEpochMilli(
-                ProtocolVectors.xwing().value("message").get("serverReceivedAt").asLong());
+        Instant receivedAt = Instant.ofEpochMilli(Long.parseLong(
+                ProtocolVectors.xwing().value("message").get("serverReceivedAt").asString()));
         if ("integrity_failed".equals(forgery.get("status").asString())) {
             assertRefused(forgery.get("envelope"), receivedAt);
         } else {
@@ -210,8 +210,8 @@ class EnvelopeReaderTest {
     @DisplayName(
             "MSG-50 : une suite signée différente de l'enveloppe ne se voit pas du serveur, qui ne lit pas SignedPayload")
     void msg50SignedSuiteIsLeftToTheClient(JsonNode forgery) {
-        Instant receivedAt = Instant.ofEpochMilli(
-                ProtocolVectors.xwing().value("message").get("serverReceivedAt").asLong());
+        Instant receivedAt = Instant.ofEpochMilli(Long.parseLong(
+                ProtocolVectors.xwing().value("message").get("serverReceivedAt").asString()));
 
         VisibleEnvelope envelope = EnvelopeReader.read(forgery.get("envelope"), receivedAt);
 

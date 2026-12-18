@@ -2222,9 +2222,10 @@ def signed_token(envelope: dict, signer: bytes = CA_SEED) -> dict:
     )
 
 
-def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) -> dict:
-    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête ou la signature varient, le jeton suit."""
-    fields = signed_payload_fields()
+def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED, payload_changes: dict | None = None) -> dict:
+    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête, les champs signés ou la signature varient, le
+    jeton suit."""
+    fields = signed_payload_fields(**(payload_changes or {}))
     payload = encode(signed_payload_struct(fields))
     header = dict(message_header(), **header_changes)
     envelope = seal_message(header, payload, sign(signature_seed, payload), fields["recipientIds"], label,
@@ -2232,6 +2233,7 @@ def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) 
     return dict(proof_document(), envelope=envelope, timestampToken=signed_token(envelope))
 
 
+UNKNOWN_SUITE = "SEAL1-MLKEM-A256GCM-ED25519"  # MSG-50 : suite bien formée qu'aucune implémentation ne connaît
 OUTSIDER_SEED = sha256(b"SEAL vecteurs, preuve : tiers hors des destinataires")
 OUTSIDER_ID = uuid_v7(SENT_AT, bytes(range(0xD0, 0xDA)))
 OUTSIDER_SERIAL = bytes(range(0x60, 0x70))
@@ -2281,6 +2283,10 @@ def build_proof_forgeries() -> str:
         ("un octet du chiffré inversé : l'enveloppe n'est plus celle horodatée", 1, dict(base, envelope=altered), None),
         ("CEK d'un autre message", 2, dict(base, cek=b64url(bytes(32))), None),
         ("messageId de l'en-tête différent du messageId signé", 3, resealed("en-tête", {"messageId": other_message}), None),
+        # MSG-50 : la suite signée est celle de l'enveloppe, et une suite connue.
+        ("suite X25519 signée, enveloppe annoncée en X-Wing", 3, resealed("suite", {"suite": XWING_SUITE}), None),
+        ("suite inconnue, signée et annoncée par l'enveloppe", 3,
+         resealed("suite inconnue", {"suite": UNKNOWN_SUITE}, payload_changes={"suite": UNKNOWN_SUITE}), None),
         ("certificat de l'émetteur révoqué avant serverReceivedAt, liste fournie", 4, base, revoking_crl),
         ("SignedPayload signé par une autre clé que l'IK du certificat", 5, resealed("signature", {}, OTHER_SEED), None),
         ("accusé READ signé par Bob pour un autre SignedPayload", 6,
@@ -2867,36 +2873,62 @@ XWING_EK_IDS = {USER_ID: bytes(range(0xE0, 0xF0)), VICTIM_ID: bytes(range(0xF0, 
 XWING_MESSAGE_ID = uuid_v7(SENT_AT, bytes(range(0xE0, 0xEA)))
 
 
-def xwing_keys(seed: bytes):
+XWING_LABEL = b"\\.//^\\"  # draft-connolly-cfrg-xwing-kem-11, 5.3 : XWingLabel, les 6 octets 5c 2e 2f 2f 5e 5c
+
+
+def xwing_parts(seed: bytes):
     """draft-connolly-cfrg-xwing-kem-11, 5.2 : graine étendue par SHAKE256 en 96 octets, 64 pour ML-KEM-768 (d ‖ z),
     32 pour X25519 ; clé publique pk_M ‖ pk_X de 1 216 octets."""
-    from cryptography.hazmat.primitives import hpke, serialization
+    from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import mlkem, x25519
 
     expanded = hashlib.shake_256(seed).digest(96)
     ml = mlkem.MLKEM768PrivateKey.from_seed_bytes(expanded[:64])
     x = x25519.X25519PrivateKey.from_private_bytes(expanded[64:96])
     raw = (serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    public = ml.public_key().public_bytes(*raw) + x.public_key().public_bytes(*raw)
+    return ml, x, ml.public_key().public_bytes(*raw) + x.public_key().public_bytes(*raw)
+
+
+def xwing_keys(seed: bytes):
+    from cryptography.hazmat.primitives import hpke
+
+    ml, x, public = xwing_parts(seed)
     return hpke.MLKEM768X25519PrivateKey(ml, x), public
 
 
+def xwing_decapsulate(seed: bytes, ct: bytes) -> bytes:
+    """draft-connolly-cfrg-xwing-kem-11, 5.4 : ss = SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ XWingLabel)."""
+    from cryptography.hazmat.primitives.asymmetric import x25519
+
+    ml, x, public = xwing_parts(seed)
+    ct_m, ct_x = ct[:1088], ct[1088:]
+    ss_m = ml.decapsulate(ct_m)
+    ss_x = x.exchange(x25519.X25519PublicKey.from_public_bytes(ct_x))
+    return hashlib.sha3_256(ss_m + ss_x + ct_x + public[1184:] + XWING_LABEL).digest()
+
+
 def xwing_open(seed: bytes, enc: bytes, wrapped: bytes, info: bytes, aad: bytes) -> bytes | None:
+    """HPKE X-Wing de cryptography, mode base avec AAD. L'API publique `hpke.Suite.decrypt` ne prend pas d'AAD : on
+    appelle la fonction interne qu'elle enveloppe, épinglée avec cryptography 50.0.2 (tools/requirements.txt)."""
+    from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.bindings._rust import openssl as rust_openssl
     from cryptography.hazmat.primitives import hpke
 
     suite = hpke.Suite(hpke.KEM.MLKEM768_X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.AES_256_GCM)
     try:
         return rust_openssl.hpke._decrypt_with_aad(suite, enc + wrapped, xwing_keys(seed)[0], info=info, aad=aad)
-    except Exception:  # InvalidTag : encapsulation altérée ou d'une autre clé
+    except InvalidTag:  # encapsulation altérée ou d'une autre clé : ML-KEM rejette implicitement, l'AEAD refuse
         return None
 
 
 def check_xwing_draft() -> dict:
-    """La dérivation de clé de ce fichier, contrôlée sur le premier vecteur officiel du brouillon."""
+    """La dérivation de clé et la décapsulation de ce fichier, contrôlées sur le premier vecteur officiel du brouillon."""
     vector = json.loads(XWING_DRAFT_VECTOR.read_text(encoding="ascii"))
-    if xwing_keys(bytes.fromhex(vector["seed"]))[1].hex() != vector["pk"]:
+    seed = bytes.fromhex(vector["seed"])
+    if xwing_keys(seed)[1].hex() != vector["pk"]:
         raise SystemExit("gen_vectors.py : la clé publique X-Wing diffère du vecteur du brouillon")
+    if xwing_decapsulate(seed, bytes.fromhex(vector["ct"])).hex() != vector["ss"]:
+        raise SystemExit("gen_vectors.py : la décapsulation X-Wing diffère du vecteur du brouillon")
     return vector
 
 
@@ -3029,7 +3061,7 @@ def build_xwing(write_requests: bool = False) -> str:
             "nonce": b64url(nonce), "plaintext": b64url(plaintext), "aad": b64url(aad),
             "infos": {r: b64url(infos[r]) for r in recipients},
             "eseeds": {r: request["eseed"] for r, request in zip(recipients, requests)},
-            "serverReceivedAt": RECEIVED_AT, "body": MESSAGE_BODY,
+            "serverReceivedAt": str(RECEIVED_AT), "body": MESSAGE_BODY,
             "envelope": envelope,
             "envelopeHash": b64url(envelope_hash(envelope)),
         },

@@ -113,6 +113,19 @@ python3 tools/gen_vectors.py           # réécrit les fichiers de vectors/
 python3 tools/gen_vectors.py --check   # échoue si un fichier n'est pas à jour (CI)
 ```
 
+Une exception : `cryptography` n'offre pas d'encapsulation X-Wing à aléa fixé. Les encapsulations de
+`vectors/xwing.json` (MSG-50, ADR 0060) sont donc produites une fois par la bibliothèque du client, à partir d'un
+aléa que fixe `gen_vectors.py`, puis figées dans `tools/xwing-wraps.json` ; chaque génération les rouvre par
+`cryptography` et échoue si l'une ne redonne pas sa CEK. Le générateur contrôle aussi sa propre dérivation de clé et
+sa décapsulation X-Wing sur le vecteur officiel du brouillon. Quand le message X-Wing change, la génération s'arrête
+après avoir écrit les requêtes (`tools/xwing-requests.json`) ; on fige alors leurs encapsulations, puis on relance :
+
+```bash
+python3 tools/gen_vectors.py                  # écrit xwing-requests.json et s'arrête
+(cd ../client && node tools/xwing-wraps.ts)   # écrit xwing-wraps.json
+python3 tools/gen_vectors.py                  # rouvre les encapsulations figées et écrit les vecteurs
+```
+
 ## 3. Mots de passe (AUTH-11)
 
 Client et serveur DOIVENT appliquer la même politique : le client affiche les règles en direct, le
@@ -264,7 +277,8 @@ Le serveur ramène `createdAt` et `expiresAt` à la milliseconde, comme la signa
 d'une autre taille que celle de son `kem`. Un compte a au plus trois
 sous-clés non expirées pour son certificat courant : au-delà, la publication est refusée (403, ADR 0025,
 point 15) ; celles d'un ancien certificat ne comptent pas. Le serveur ne vérifie de
-`ekPublic` que sa longueur : l'émetteur rejette un secret partagé nul (RFC 9180).
+`ekPublic` que sa longueur. Sous la suite X25519, l'émetteur rejette un secret partagé nul (RFC 9180) ; sous X-Wing,
+la bibliothèque refuse à l'encapsulation une clé ML-KEM dont un coefficient dépasse le modulo (FIPS 203, 7.2).
 
 X-Wing (MSG-50, ADR 0060) suit draft-connolly-cfrg-xwing-kem-11 : la clé privée est une graine de 32 octets, étendue
 par SHAKE256 en 96 octets (64 pour ML-KEM-768, 32 pour X25519). À partir de la version qui la prend en charge,
@@ -604,7 +618,7 @@ destinataires signés ; destinataires non triés, pourtant signés.
 - `recipients` : la graine, la clé publique de 1 216 octets et l'`ekId` d'Alice et de Bob, dérivées de « SEAL
   vecteurs, graine X-Wing : … » ;
 - `message` : comme en `envelope.json`, plus l'aléa de 64 octets (`eseeds`) de chaque encapsulation, l'enveloppe et
-  son empreinte (6.7) ;
+  son empreinte (6.7) ; `serverReceivedAt` en chaîne décimale ;
 - `forgeries` : enveloppes refusées dès l'étape 1 ou 3 (encapsulation altérée, `enc` de 32 octets sous X-Wing,
   suite X25519 annoncée sur des encapsulations X-Wing, sous-clé X25519 désignée sous X-Wing), avec leur statut ;
 - `signedForgeries` : enveloppes bien formées que le serveur accepte, car il ne relit pas `SignedPayload`, et que le
@@ -875,7 +889,8 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   sa signature. Il ne lit que les formes écrites par SEAL (UUID en minuscules, entiers qui ne sont pas des booléens).
 - `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, égalé par la preuve que
   construit le client et accepté par le vérificateur ; `vectors/proof-forgeries.json` en donne une falsification par
-  étape (jeton, déchiffrement, champs signés, certificat révoqué selon la liste fournie, signature, accusé pour un autre
+  étape (jeton, déchiffrement, champs signés dont la suite, suite inconnue, certificat révoqué selon la liste fournie,
+  signature, accusé pour un autre
   `SignedPayload`, antidaté, d'un non-destinataire ou de l'émetteur), que le
   vérificateur doit refuser à cette étape-là (`tools/test_verify_proof.py`, lancé par la CI).
 - Usage : `python3 tools/verify_proof.py seal-preuve-….json --ca-fingerprint EMPREINTE [--crl liste.json]`.

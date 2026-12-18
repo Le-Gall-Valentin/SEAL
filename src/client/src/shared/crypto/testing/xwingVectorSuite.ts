@@ -55,7 +55,7 @@ export function describeXWingVectors(
       'sign',
       'verify',
     ])
-    const createdAt = number(message, 'serverReceivedAt') - 86_400_000
+    const createdAt = decimal(message, 'serverReceivedAt') - 86_400_000
     return createKeyring(
       {
         userId: bobId,
@@ -98,7 +98,7 @@ export function describeXWingVectors(
   async function read(forged: unknown) {
     return openMessage(authorityStore(authorityPublicKey), await bobKeyring(), forged, {
       senderCertificate: vectorCertificate(record(sender['certificate'])),
-      receivedAt: number(message, 'serverReceivedAt'),
+      receivedAt: decimal(message, 'serverReceivedAt'),
       senderRevokedAt: null,
     })
   }
