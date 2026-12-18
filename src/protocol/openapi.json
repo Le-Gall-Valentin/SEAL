@@ -1691,6 +1691,93 @@
         "tags" : [ "pki-controller" ]
       }
     },
+    "/api/v1/pki/log/consistency" : {
+      "get" : {
+        "operationId" : "consistency",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConsistencyView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transparency-controller" ]
+      }
+    },
+    "/api/v1/pki/log/inclusion" : {
+      "get" : {
+        "operationId" : "inclusion",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "serial",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "treeSize",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InclusionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transparency-controller" ]
+      }
+    },
+    "/api/v1/pki/log/sth" : {
+      "get" : {
+        "operationId" : "sth",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SthView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transparency-controller" ]
+      }
+    },
     "/api/v1/users/{userId}/keys" : {
       "get" : {
         "operationId" : "keys",
@@ -1872,6 +1959,17 @@
           }
         },
         "required" : [ "displayName", "username" ]
+      },
+      "ConsistencyView" : {
+        "type" : "object",
+        "properties" : {
+          "proof" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
       },
       "ConversationView" : {
         "type" : "object",
@@ -2114,6 +2212,25 @@
             }
           },
           "next" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "InclusionView" : {
+        "type" : "object",
+        "properties" : {
+          "leafIndex" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "path" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "treeSize" : {
             "type" : "integer",
             "format" : "int64"
           }
@@ -2870,6 +2987,25 @@
           }
         },
         "required" : [ "op" ]
+      },
+      "SthView" : {
+        "type" : "object",
+        "properties" : {
+          "rootHash" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "treeSize" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "SubkeyView" : {
         "type" : "object",

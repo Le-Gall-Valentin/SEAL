@@ -33,6 +33,7 @@ import { totpLoginApi } from '@/features/totp-login'
 import { totpSetupApi } from '@/features/totp-setup'
 import { accountSessionsApi } from '@/entities/account-session'
 import { securityEventsApi } from '@/entities/security-event'
+import { browserCamera } from '@/features/scan-fingerprint'
 import { verifyEmailApi } from '@/features/verify-email'
 import { startDirectApi } from '@/features/start-direct-conversation'
 import { leaveGroupApi } from '@/features/leave-group'
@@ -72,6 +73,7 @@ const apis: Apis = {
   totpSetup: totpSetupApi,
   accountSessions: accountSessionsApi,
   securityEvents: securityEventsApi,
+  camera: browserCamera,
   passwordReset: passwordResetApi,
   logout: logoutApi,
   loginMethods: loginMethodsApi,

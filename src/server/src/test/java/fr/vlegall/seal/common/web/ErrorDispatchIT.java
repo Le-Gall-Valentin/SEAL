@@ -50,7 +50,8 @@ class ErrorDispatchIT {
         assertThat(response.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         assertThat(response.headers().firstValue("X-Frame-Options")).contains("DENY");
         assertThat(response.headers().firstValue("Referrer-Policy")).contains("no-referrer");
-        assertThat(response.headers().firstValue("Permissions-Policy")).isPresent();
+        assertThat(response.headers().firstValue("Permissions-Policy"))
+                .contains("camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
         assertThat(response.headers().firstValue("Cross-Origin-Opener-Policy")).contains("same-origin");
         assertThat(response.headers().firstValue("Cross-Origin-Resource-Policy"))
                 .contains("same-origin");

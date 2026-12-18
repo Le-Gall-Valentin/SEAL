@@ -8,7 +8,16 @@ export { Drawer } from './Drawer'
 export { FailureAlert } from './FailureAlert'
 export { ErrorText, FieldError, FieldLabel } from './Field'
 export { FormAlert } from './FormAlert'
-export { CopyIcon, CrossIcon, KeyIcon, PlusIcon, SearchIcon } from './icons'
+export {
+  AlertIcon,
+  CameraIcon,
+  CopyIcon,
+  CrossIcon,
+  KeyIcon,
+  PlusIcon,
+  QrIcon,
+  SearchIcon,
+} from './icons'
 export { LoadErrorState } from './LoadErrorState'
 export { LockIcon } from './LockIcon'
 export { DialogBody, DialogFooter, ModalDialog } from './ModalDialog'

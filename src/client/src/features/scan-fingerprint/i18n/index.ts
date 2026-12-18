@@ -1,0 +1,1 @@
+export { scanFingerprintMessages } from './messages'

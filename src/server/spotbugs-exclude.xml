@@ -120,6 +120,11 @@
         <Class name="fr.vlegall.seal.mfa.infrastructure.web.TotpController"/>
         <Bug pattern="SPRING_ENDPOINT"/>
     </Match>
+    <!-- /api/v1/pki/log : sth, inclusion, consistency (session complète, KEY-15, ADR 0059) : TransparencyLogIT. -->
+    <Match>
+        <Class name="fr.vlegall.seal.pki.infrastructure.web.TransparencyController"/>
+        <Bug pattern="SPRING_ENDPOINT"/>
+    </Match>
     <!-- GET /api/v1/account/security-events (session complète, titulaire seul, ACC-08, ADR 0058) : SecurityEventsIT. -->
     <Match>
         <Class name="fr.vlegall.seal.authentication.infrastructure.web.SecurityEventsController"/>

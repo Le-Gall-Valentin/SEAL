@@ -59,6 +59,7 @@ import {
 import { type ITotpLoginApi, TotpLoginApiProvider } from '@/features/totp-login'
 import { AccountSessionsApiProvider, type IAccountSessionsApi } from '@/entities/account-session'
 import { type ISecurityEventsApi, SecurityEventsApiProvider } from '@/entities/security-event'
+import { CameraProvider, type ICamera } from '@/features/scan-fingerprint'
 import { type ITotpSetupApi, TotpSetupApiProvider } from '@/features/totp-setup'
 import { type IVerifyEmailApi, VerifyEmailApiProvider } from '@/features/verify-email'
 import { type IStartDirectApi, StartDirectApiProvider } from '@/features/start-direct-conversation'
@@ -83,6 +84,8 @@ export interface Apis {
   readonly totpSetup: ITotpSetupApi
   readonly accountSessions: IAccountSessionsApi
   readonly securityEvents: ISecurityEventsApi
+  /** KEY-53, ADR 0059 : la caméra qui lit le QR d'une empreinte. */
+  readonly camera: ICamera
   readonly passwordReset: IPasswordResetApi
   readonly logout: ILogoutApi
   readonly loginMethods: ILoginMethodsApi
@@ -159,6 +162,7 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
     (inner) => (
       <SecurityEventsApiProvider api={apis.securityEvents}>{inner}</SecurityEventsApiProvider>
     ),
+    (inner) => <CameraProvider api={apis.camera}>{inner}</CameraProvider>,
     (inner) => (
       <PasswordResetApiProvider api={apis.passwordReset}>{inner}</PasswordResetApiProvider>
     ),

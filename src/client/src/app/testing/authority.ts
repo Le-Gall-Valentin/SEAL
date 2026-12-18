@@ -21,6 +21,9 @@ export function servingAuthority(view: AuthorityView = VECTOR_AUTHORITY): IAutho
     fetchAuthority: () => Promise.resolve(view),
     fetchRevocationList: () =>
       Promise.reject(new Error('liste de révocation non servie dans ce test')),
+    fetchTreeHead: () => Promise.reject(new Error('journal non servi dans ce test')),
+    fetchInclusion: () => Promise.reject(new Error('journal non servi dans ce test')),
+    fetchConsistency: () => Promise.reject(new Error('journal non servi dans ce test')),
   }
 }
 

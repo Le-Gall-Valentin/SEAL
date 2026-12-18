@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router'
-import { useAuthorityCheck } from '@/entities/authority'
+import { useAuthorityCheck, useTransparencyCheck } from '@/entities/authority'
 import { type KeyOwner, useKeyStatus } from '@/entities/keyring'
 import {
   destinationFor,
@@ -10,6 +10,7 @@ import {
 } from '@/entities/session'
 import { KeySetupDialog } from '@/features/key-setup'
 import { AuthorityChangedPage } from '@/pages/authority-changed'
+import { CertificateUnloggedPage } from '@/pages/certificate-unlogged'
 import { IdentityChangedPage } from '@/pages/identity-changed'
 import { RestoreKeysPage } from '@/pages/restore-keys'
 import { LogoutButton } from '@/features/logout'
@@ -89,7 +90,7 @@ function KeyGateFor({ owner }: { readonly owner: KeyOwner }) {
     case undefined:
       return keys.waiting ? <KeysWaitingPage /> : null
     case 'ready':
-      return <Outlet />
+      return <TransparencyGate ownerId={owner.userId} />
     case 'setup':
       return <KeySetupDialog owner={owner} onDone={keys.reread} waiting={<KeysWaitingPage />} />
     case 'restore':
@@ -100,6 +101,16 @@ function KeyGateFor({ owner }: { readonly owner: KeyOwner }) {
     case 'foreign':
       return <IdentityChangedPage />
   }
+}
+
+/**
+ * KEY-15, ADR 0059 (décision 7) : avec un trousseau complet, donc après la publication du certificat et à chaque
+ * entrée dans la zone du compte, le certificat de l'appareil doit figurer au journal de transparence. Seul un verdict
+ * « unlogged » bloque : une panne ou une réponse lente laissent l'écran, et le contrôle reprend à la relecture (A10).
+ */
+function TransparencyGate({ ownerId }: { readonly ownerId: string }) {
+  const check = useTransparencyCheck(ownerId)
+  return check.data === 'unlogged' ? <CertificateUnloggedPage /> : <Outlet />
 }
 
 /** Écrans réservés aux anonymes : connexion, inscription, Identifiant-OAuth, mot de passe oublié. */

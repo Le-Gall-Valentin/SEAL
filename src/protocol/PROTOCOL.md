@@ -300,6 +300,12 @@ autre : SHA-256 de la clé brute, sans structure.
 `vectors/fingerprint.json` donne, pour trois clés (l'IK et la CA de `identity.json`, puis l'autre clé), les octets
 canoniques et l'empreinte attendue, et une clé de 31 octets que toute implémentation DOIT refuser.
 
+**QR de l'empreinte (KEY-53, ADR 0059 décision 5).** Le QR de « Mes clés » et de « Votre clé » porte le texte
+`SEAL-fpr-v1:<userId>:<empreinte>`, l'`userId` en UUID minuscule et l'empreinte en 64 caractères hexadécimaux
+minuscules, rien d'autre (niveau de correction M). Le lecteur refuse tout autre texte (casse, espaces, saut de ligne,
+champ en trop) ; un QR valide d'un autre compte que le contact ouvert ne vérifie rien. Le QR est lu et comparé sur
+l'appareil : aucune image ne quitte le navigateur.
+
 ## 5. Coffre de clés (KEY-30 à KEY-33, ADR 0027)
 
 Le trousseau est sauvegardé chiffré sur le serveur, qui ne peut pas le lire (CDC, section 6.4). La clé de coffre
@@ -938,3 +944,45 @@ falsification que s'il la refuse pour la raison annoncée.
     retrait, avec un serveur complice, est cru par les autres membres ;
   - un serveur qui retient une opération (REMOVE par exemple) et sert la vue d'avant n'est pas détecté sans échange
     entre membres ; les messages d'un `groupSeq` plus récent restent alors en attente.
+
+## 13. Journal de transparence (CDC 6 ; KEY-15, ADR 0059)
+
+Chaque certificat émis (émission, renouvellement, remplacement KEY-34) entre, dans la transaction qui l'émet, à la
+fin d'un journal contigu et en ajout seul : la feuille d'index `n` est le n-ième certificat émis. Le journal forme un
+arbre de Merkle de la RFC 9162, section 2.1, comme Certificate Transparency.
+
+```
+feuille   = SHA-256(0x00 || cert_bytes)                 cert_bytes : le SealCertificate encodé (section 4.2)
+nœud      = SHA-256(0x01 || gauche || droite)
+MTH(D[0]) = SHA-256("")                                 arbre vide
+MTH(D[n]) = nœud(MTH(D[0:k]), MTH(D[k:n]))              k : la plus grande puissance de 2 strictement inférieure à n
+Sth = struct("SEAL-sth-v1", u64(treeSize), bytes(rootHash), u64(timestamp))
+signature = Ed25519.sign(clé CA, Sth)
+```
+
+- La preuve d'inclusion d'une feuille est `PATH(m, D[n])` (RFC 9162, 2.1.3.1), celle de cohérence entre deux tailles
+  `PROOF(m, D[n])` (2.1.4.1), pour `0 < m < n` ; les deux se vérifient par les algorithmes de 2.1.3.2 et 2.1.4.2.
+- Routes, session complète comme `/pki/ca` :
+  - `GET /api/v1/pki/log/sth` rend `{treeSize, rootHash, timestamp, signature}`, la tête de l'arbre entier ;
+  - `GET /api/v1/pki/log/inclusion?serial=&treeSize=` rend `{leafIndex, treeSize, path}` dans l'arbre des
+    `treeSize` premières feuilles, celui de la tête que le client vient de lire : un certificat émis entre les deux
+    lectures ne change pas la preuve. 400 `VALIDATION_FAILED` si `treeSize` vaut 0 ou dépasse la taille de l'arbre ;
+    404 `NOT_FOUND` pour un certificat qui n'est pas dans cet arbre ;
+  - `GET /api/v1/pki/log/consistency?from=&to=` rend `{proof}` ; 400 `VALIDATION_FAILED` sauf si
+    `0 < from < to` et `to` au plus la taille de l'arbre (deux tailles égales se comparent sans preuve).
+- Le client vérifie, après la publication de son certificat et à chaque ouverture de session, dans cet ordre :
+  1. la signature de la tête par la clé de l'Autorité épinglée (KEY-11) ;
+  2. que la tête prolonge la dernière tête vérifiée gardée pour ce compte : même taille et même racine, ou une taille
+     plus grande avec une preuve de cohérence valide ; une taille plus petite est refusée ;
+  3. l'inclusion de son certificat courant, feuille `SHA-256(0x00 || cert_bytes)`, dans cette tête.
+
+  Il garde alors cette tête, par une comparaison-échange : si un autre onglet a retenu entre-temps une tête de même
+  taille avec une autre racine, l'échec est prononcé ; s'il l'a avancée, le contrôle recommence une fois. Un échec
+  bloque SEAL comme un changement d'Autorité. Seules une panne du réseau, une réponse 5xx ou un 429 ne bloquent
+  rien ; tout autre refus du serveur et toute réponse hors du schéma valent un échec (ADR 0059, décisions 10 et 11).
+- Le serveur ne signe ni ne prouve rien sur un journal qui n'est pas contigu (une ligne retirée en base) : 500
+  `INTERNAL_ERROR`, sans tête (décision 12).
+- Vecteurs : `vectors/transparency.json`, avec huit certificats et leurs feuilles, les racines des tailles 0 à 8,
+  toutes les inclusions des arbres de 1, 2, 3, 7 et 8 feuilles, les cohérences 1→8, 2→8, 3→7, 4→8 et 7→8, une tête
+  signée et des falsifications (inclusion, cohérence, tête). Les arbres sont vérifiés contre les vecteurs de la
+  RFC 6962 (huit feuilles de Certificate Transparency) avant chaque génération.

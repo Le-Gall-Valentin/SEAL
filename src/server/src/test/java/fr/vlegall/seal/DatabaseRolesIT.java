@@ -118,6 +118,20 @@ class DatabaseRolesIT {
     }
 
     @Test
+    @DisplayName("KEY-15, ADR 0059 : seal_app lit le journal de transparence, sans pouvoir en modifier ni effacer une"
+            + " feuille")
+    void key15TransparencyLogIsAppendOnly() {
+        refused(() ->
+                jdbc.sql("UPDATE transparency_log SET leaf_hash = leaf_hash").update());
+        refused(() -> jdbc.sql("DELETE FROM transparency_log").update());
+        refused(() -> jdbc.sql("TRUNCATE transparency_log").update());
+        assertThat(jdbc.sql("SELECT count(*) >= 0 FROM transparency_log")
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("DATA-05, SEC-20 : seal_app ajoute au journal de sécurité et le lit, sans pouvoir le modifier ni"
             + " l'effacer")
     void data05SecurityJournalIsAppendOnly() {

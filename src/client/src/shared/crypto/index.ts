@@ -93,6 +93,13 @@ export {
 export { type TimestampExpectation, verifyTimestampToken } from './timestamp'
 export { type ServedCrl, type VerifiedCrl, verifyCrl } from './crl'
 export {
+  checkTransparency,
+  type ServedInclusion,
+  type ServedTreeHead,
+  type TransparencyCheck,
+  type TransparencySource,
+} from './transparency'
+export {
   type ReceiptKind,
   type ReceiptRequest,
   type RecipientCertificate,

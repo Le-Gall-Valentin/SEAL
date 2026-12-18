@@ -6,6 +6,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.pki.application.port.in.CertificateDetails;
 import fr.vlegall.seal.pki.domain.model.AuthorityKey;
+import fr.vlegall.seal.pki.domain.model.MerkleTree;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import java.time.Clock;
@@ -28,10 +29,31 @@ class IssueCertificateHandlerTest {
 
     private final TestAuthority ca = new TestAuthority();
     private final InMemoryCertificates certificates = new InMemoryCertificates();
+    private final InMemoryTransparencyLog log = new InMemoryTransparencyLog();
 
     private IssueCertificateHandler handler(Instant now) {
         return new IssueCertificateHandler(
-                ca, certificates, count -> Arrays.copyOf(SERIAL, count), Clock.fixed(now, ZoneOffset.UTC));
+                ca, certificates, log, count -> Arrays.copyOf(SERIAL, count), Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName(
+            "KEY-15, ADR 0059 : le certificat émis entre au journal de transparence, feuille SHA-256(0x00 ‖ octets)")
+    void key15IssuedCertificateEntersTheLog() {
+        handler(NOW).issue(SUBJECT, "valentin.dupont", IK).orElseThrow();
+
+        byte[] encoded = certificates.inserted.getFirst().certificate().encode();
+        assertThat(log.serials).containsExactly(SERIAL);
+        assertThat(log.leaves).containsExactly(MerkleTree.leafHash(encoded));
+    }
+
+    @Test
+    @DisplayName("KEY-15 : une publication devancée n'ajoute aucune feuille")
+    void key15RefusedIssuanceAddsNoLeaf() {
+        handler(NOW).issue(SUBJECT, "valentin.dupont", IK).orElseThrow();
+
+        assertThat(handler(NOW).issue(SUBJECT, "valentin.dupont", IK)).isEmpty();
+        assertThat(log.leaves).hasSize(1);
     }
 
     @Test
@@ -76,6 +98,13 @@ class IssueCertificateHandlerTest {
         assertThat(certificates.revoked)
                 .containsExactly(new InMemoryCertificates.Revocation(SERIAL, later, RevocationReason.SUPERSEDED));
         assertThat(certificates.inserted).hasSize(2);
+        // KEY-12, KEY-15 : le certificat renouvelé entre au journal, après le premier.
+        assertThat(log.leaves)
+                .containsExactly(
+                        MerkleTree.leafHash(
+                                certificates.inserted.get(0).certificate().encode()),
+                        MerkleTree.leafHash(
+                                certificates.inserted.get(1).certificate().encode()));
     }
 
     @Test

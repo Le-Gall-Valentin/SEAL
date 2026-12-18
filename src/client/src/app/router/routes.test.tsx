@@ -72,6 +72,7 @@ function fakeApis(account: Account | null): Apis {
     totpSetup: { setup: never, enable: never, disable: never, regenerateRecoveryCodes: never },
     accountSessions: { sessions: never, revoke: never, revokeOthers: never },
     securityEvents: { page: never },
+    camera: { open: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: () => Promise.resolve() },
     loginMethods: {

@@ -7,7 +7,13 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
   const never = () => Promise.reject(new Error('non attendu'))
   return {
     session: { me: never, reloadCsrf },
-    authority: { fetchAuthority: never, fetchRevocationList: never },
+    authority: {
+      fetchAuthority: never,
+      fetchRevocationList: never,
+      fetchTreeHead: never,
+      fetchInclusion: never,
+      fetchConsistency: never,
+    },
     keys: {
       createChallenge: never,
       publishIdentity: never,
@@ -29,6 +35,7 @@ function apisWith(reloadCsrf: () => Promise<void>): Apis {
     totpSetup: { setup: never, enable: never, disable: never, regenerateRecoveryCodes: never },
     accountSessions: { sessions: never, revoke: never, revokeOthers: never },
     securityEvents: { page: never },
+    camera: { open: never },
     passwordReset: { request: never, inspect: never, confirm: never },
     logout: { logout: never },
     loginMethods: { loginMethods: never },

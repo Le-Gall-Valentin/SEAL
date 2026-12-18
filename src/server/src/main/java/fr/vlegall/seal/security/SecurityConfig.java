@@ -61,7 +61,8 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 @EnableWebSecurity
 class SecurityConfig {
 
-    static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+    // KEY-53, ADR 0059 : la caméra, pour lire le QR d'une empreinte, à SEAL seul ; le reste fermé.
+    static final String PERMISSIONS_POLICY = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()";
 
     /**
      * SEC-01, A06 : 16 Kio au plus pour un corps sous {@code /api/v1/auth/} (ADR 0019, point 5), sous
@@ -309,6 +310,9 @@ class SecurityConfig {
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-13, ADR 0049 (décision 7) : liste de révocation, session complète comme /pki/ca.
                         .requestMatchers(HttpMethod.GET, "/api/v1/pki/crl")
+                        .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
+                        // KEY-15, ADR 0059 : journal de transparence, session complète comme /pki/ca.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/pki/log/*")
                         .hasAuthority(SealAuthorities.ACCOUNT_ACTIVE)
                         // KEY-03, KEY-04, ADR 0025 (point 9) : défi et publication de l'identité, session complète.
                         .requestMatchers(HttpMethod.POST, "/api/v1/keys/challenge")

@@ -54,6 +54,21 @@ vi.mock('@/entities/keyring', async (importOriginal) => {
   }
 })
 
+// KEY-15 : le verdict du contrôle du journal, choisi par chaque test ; le contrôle est testé dans shared/crypto. Le vrai
+// hook useTransparencyCheck reste, avec son blocage qui tient pour la page.
+const transparency = vi.hoisted(() => ({
+  verdict: (): Promise<'logged' | 'unlogged'> => Promise.resolve('logged'),
+  owners: [] as string[],
+}))
+
+vi.mock('@/shared/crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/crypto')>()),
+  checkTransparency: (_store: unknown, ownerId: string) => {
+    transparency.owners.push(ownerId)
+    return transparency.verdict()
+  },
+}))
+
 vi.mock('@/features/key-setup', () => ({
   KeySetupDialog: ({ onDone }: { readonly onDone: () => void }) => (
     <button type="button" onClick={onDone}>
@@ -355,6 +370,9 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
       authority: {
         fetchAuthority: () => new Promise(() => undefined),
         fetchRevocationList: () => new Promise(() => undefined),
+        fetchTreeHead: () => new Promise(() => undefined),
+        fetchInclusion: () => new Promise(() => undefined),
+        fetchConsistency: () => new Promise(() => undefined),
       },
     })
 
@@ -368,6 +386,9 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE), {
       authority: {
         fetchRevocationList: () => new Promise(() => undefined),
+        fetchTreeHead: () => new Promise(() => undefined),
+        fetchInclusion: () => new Promise(() => undefined),
+        fetchConsistency: () => new Promise(() => undefined),
         fetchAuthority: () => {
           calls += 1
           return calls === 1
@@ -387,6 +408,9 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
     let calls = 0
     const authority: IAuthorityApi = {
       fetchRevocationList: () => new Promise(() => undefined),
+      fetchTreeHead: () => new Promise(() => undefined),
+      fetchInclusion: () => new Promise(() => undefined),
+      fetchConsistency: () => new Promise(() => undefined),
       fetchAuthority: () => {
         calls += 1
         return Promise.resolve(VECTOR_AUTHORITY)
@@ -408,6 +432,9 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
       let calls = 0
       const authority: IAuthorityApi = {
         fetchRevocationList: () => new Promise(() => undefined),
+        fetchTreeHead: () => new Promise(() => undefined),
+        fetchInclusion: () => new Promise(() => undefined),
+        fetchConsistency: () => new Promise(() => undefined),
         fetchAuthority: () => {
           calls += 1
           return calls === 1 ? Promise.resolve(VECTOR_AUTHORITY) : second()
@@ -585,5 +612,74 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
       .element(screen.getByRole('heading', { level: 1, name: 'Autorité SEAL modifiée' }))
       .toBeVisible()
     expect(keys.owners).toEqual([])
+  })
+})
+
+describe('KEY-15, ADR 0059 (décision 7) : certificat hors du journal de transparence', () => {
+  afterEach(() => {
+    transparency.verdict = () => Promise.resolve('logged')
+    transparency.owners.length = 0
+  })
+
+  it('KEY-15 : un certificat hors du journal bloque, avec « Se déconnecter » pour seule issue', async () => {
+    transparency.verdict = () => Promise.resolve('unlogged')
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+
+    await expect
+      .element(
+        screen.getByRole('heading', {
+          level: 1,
+          name: 'Certificat hors du journal de transparence',
+        }),
+      )
+      .toBeVisible()
+    expect(screen.getByRole('button').elements()).toHaveLength(1)
+    await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
+    await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
+    expect(transparency.owners).toContain(ACTIVE.id)
+  })
+
+  it('KEY-15 : le blocage tient pour la page, même si une relecture au retour du focus le dément', async () => {
+    transparency.verdict = () => Promise.resolve('unlogged')
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Certificat hors du journal de transparence',
+    })
+    await expect.element(heading).toBeVisible()
+
+    transparency.verdict = () => Promise.resolve('logged')
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await expect.element(heading).toBeVisible()
+    await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
+    focusManager.setFocused(undefined)
+  })
+
+  it('KEY-15 : un certificat inclus laisse l’accueil', async () => {
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+
+    await expect.element(screen.getByText('Accueil')).toBeVisible()
+  })
+
+  it.each([
+    ['injoignable', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['sans réponse', () => new Promise<never>(() => undefined)],
+  ])('KEY-15, A10 : un journal %s ne bloque pas : l’accueil s’affiche', async (_name, verdict) => {
+    transparency.verdict = verdict
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+
+    await expect.element(screen.getByText('Accueil')).toBeVisible()
+  })
+
+  it('KEY-15 : le journal ne se lit qu’avec un trousseau complet', async () => {
+    keys.status = () => Promise.resolve('setup')
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+
+    await expect.element(screen.getByRole('button', { name: 'Dialogue de la clé' })).toBeVisible()
+    expect(transparency.owners).toEqual([])
+    keys.status = () => Promise.resolve('ready')
   })
 })

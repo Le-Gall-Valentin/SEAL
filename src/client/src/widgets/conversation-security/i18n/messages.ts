@@ -13,8 +13,10 @@ export const conversationSecurityMessages = defineMessages({
     theirKey: 'Clé de {name}',
     yourKey: 'Votre clé',
     copy: 'Copier l’empreinte',
+    // KEY-53, ADR 0059 : maquette Securite-Ordinateur.
+    showQr: 'Afficher le QR de votre clé',
     compare:
-      'Comparez ces empreintes en personne avec {name}, écran contre écran. Si le motif et les blocs correspondent, marquez la clé comme vérifiée.',
+      'Comparez ces empreintes en personne avec {name}, écran contre écran, ou scannez son QR. Si le motif et les blocs correspondent, marquez la clé comme vérifiée.',
     markVerified: 'Marquer comme vérifiée',
     acceptUnverified: 'Accepter sans vérifier',
   },
@@ -29,8 +31,9 @@ export const conversationSecurityMessages = defineMessages({
     theirKey: '{name}’s key',
     yourKey: 'Your key',
     copy: 'Copy fingerprint',
+    showQr: 'Show your key QR',
     compare:
-      'Compare these fingerprints in person with {name}, screen to screen. If the pattern and the blocks match, mark the key as verified.',
+      'Compare these fingerprints in person with {name}, screen to screen, or scan their QR. If the pattern and the blocks match, mark the key as verified.',
     markVerified: 'Mark as verified',
     acceptUnverified: 'Accept without verifying',
   },

@@ -557,6 +557,80 @@ test('MSG-10, ADR 0056 (décision 8) : hors ligne, le message attend « En atten
   await expect(phone.getByRole('log').getByText('Écrit sans réseau')).toBeVisible()
 })
 
+/** KEY-53 : l'image du QR de « Mes clés » d'une page, telle qu'un autre appareil la filmerait (PNG en base64). */
+async function ownQrImage(page: Page): Promise<string> {
+  await page.goto('/parametres?section=securite')
+  await page.getByRole('button', { name: 'Afficher le QR de votre clé' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Faire scanner votre clé' })
+  // Le SVG affiché, sérialisé : une capture d'écran à densité 1 donnerait des modules de trois pixels, flous.
+  const svg = await dialog
+    .getByRole('img', { name: 'QR de l’empreinte de votre clé' })
+    .evaluate((element) => new XMLSerializer().serializeToString(element))
+  await dialog.getByRole('button', { name: 'Fermer' }).last().click()
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+/**
+ * KEY-53 : la caméra de la page filme désormais l'image donnée, comme si on la tenait devant l'objectif. Seul
+ * `getUserMedia` est remplacé : le décodage par jsqr, la comparaison et la vérification sont ceux de SEAL.
+ */
+async function filmQr(page: Page, qr: string) {
+  await page.evaluate((source) => {
+    const image = new Image()
+    image.src = source
+    navigator.mediaDevices.getUserMedia = async () => {
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = 480
+      canvas.height = 360
+      const context = canvas.getContext('2d')
+      const draw = () => {
+        if (context !== null) {
+          context.fillStyle = '#808080'
+          context.fillRect(0, 0, 480, 360)
+          context.drawImage(image, 112, 52, 256, 256)
+        }
+      }
+      draw()
+      setInterval(draw, 100)
+      return canvas.captureStream(10)
+    }
+  }, qr)
+}
+
+test('KEY-53, ADR 0059 : Essai scanne le QR de Léa et vérifie sa clé ; son propre QR ne vérifie rien', async () => {
+  const lea = await ownQrImage(desktop)
+  const own = await ownQrImage(phone)
+
+  await phone.goto('/')
+  await phone.getByRole('link', { name: /Léa Tremblay-Roy/u }).click()
+  await phone
+    .getByRole('button', { name: /^Clé de .Léa. non vérifiée — comparer les empreintes$/u })
+    .click()
+  await expect(securityPanel(phone)).toBeVisible()
+
+  // Le QR d'Essai lui-même, valide mais d'un autre compte que Léa : rien n'est vérifié.
+  await filmQr(phone, own)
+  await securityPanel(phone)
+    .getByRole('button', { name: /^Scanner le QR de .Léa.$/u })
+    .click()
+  const scan = phone.getByRole('dialog', { name: /^Scanner le QR de .Léa.$/u })
+  await expect(scan.getByRole('alert')).toContainText(/Ce QR n’est pas celui de .Léa./u)
+  await scan.getByRole('button', { name: 'Fermer' }).first().click()
+  await expect(scan).toBeHidden()
+
+  // Le QR de Léa : sa clé est vérifiée, comme par « Marquer comme vérifiée ».
+  await filmQr(phone, lea)
+  await securityPanel(phone)
+    .getByRole('button', { name: /^Scanner le QR de .Léa.$/u })
+    .click()
+  await expect(scan.getByRole('status')).toContainText(/Clé de .Léa. vérifiée/u)
+  await scan.getByRole('button', { name: 'Terminé' }).click()
+  await expect(
+    securityPanel(phone).getByRole('button', { name: 'Marquer comme vérifiée' }),
+  ).toBeHidden()
+})
+
 test('KEY-52, ADR 0054 (décision 6) : Léa compare l’empreinte d’Essai, écran contre écran, puis marque sa clé vérifiée', async () => {
   const shown = await ownBlocks(phone)
   expect(shown).toMatch(/^([0-9A-F]{4} ){15}[0-9A-F]{4}$/u)

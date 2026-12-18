@@ -70,6 +70,11 @@ public final class ProtocolVectors {
         return read("group-ops.json");
     }
 
+    /** vectors/transparency.json : journal de transparence (PROTOCOL.md, section 13 ; KEY-15, ADR 0059). */
+    public static ProtocolVectors transparency() {
+        return read("transparency.json");
+    }
+
     /** vectors/fingerprint.json : empreinte de la clé d'identité (PROTOCOL.md, section 4.6 ; KEY-52). */
     public static ProtocolVectors fingerprint() {
         return read("fingerprint.json");

@@ -83,3 +83,35 @@ export function CopyIcon({ size = 18, strokeWidth = 1.7, className }: IconProps)
     </StrokeIcon>
   )
 }
+
+/** « Afficher le QR » d'une empreinte (Parametres-Tablette, Securite-Ordinateur ; KEY-53, ADR 0059). */
+export function QrIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <path d="M14 14h2.5v2.5M20 14v.01M14 20h.01M17 20h3v-3" />
+    </StrokeIcon>
+  )
+}
+
+/** « Scanner le QR » d'un contact et l'absence de caméra (Securite-Ordinateur, Confiance-Cles ; KEY-53). */
+export function CameraIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <path d="M4.5 8.5A1.5 1.5 0 0 1 6 7h2l1.5-2h5L16 7h2a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 19H6a1.5 1.5 0 0 1-1.5-1.5z" />
+      <circle cx="12" cy="12.5" r="3.2" />
+    </StrokeIcon>
+  )
+}
+
+/** Échec ou refus : un cercle et un point d'exclamation (Alert, issues de Confiance-Cles). */
+export function AlertIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.2M12 16.2h.01" />
+    </StrokeIcon>
+  )
+}

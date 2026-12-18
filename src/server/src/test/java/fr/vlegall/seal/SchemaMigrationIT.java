@@ -8,7 +8,9 @@ import fr.vlegall.seal.conversations.domain.model.ConversationId;
 import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.GroupOpType;
 import fr.vlegall.seal.conversations.infrastructure.persistence.migration.GroupOpColumnsMigration;
+import fr.vlegall.seal.pki.domain.model.MerkleTree;
 import fr.vlegall.seal.support.SealIntegrationTest;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +28,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Les migrations V1 à V17 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
+ * Les migrations V1 à V18 (schéma de la section 13 du CDC, tables par contexte, rôle limité) s'appliquent sur
  * PostgreSQL 18.
  */
 @SealIntegrationTest
@@ -70,9 +72,9 @@ class SchemaMigrationIT {
     }
 
     @Test
-    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V17, validées par Hibernate")
+    @DisplayName("DATA-01 : le schéma vient des migrations Flyway V1 à V18, validées par Hibernate")
     void data01SchemaComesFromFlyway() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("17");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                                 + "AND table_name IN ('users', 'messages', 'spring_session', 'spring_session_attributes')",
@@ -426,6 +428,78 @@ class SchemaMigrationIT {
                                     + " AND column_name IN ('op_type', 'targets') AND is_nullable = 'NO'",
                             Integer.class))
                     .isEqualTo(2);
+        } finally {
+            owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("KEY-15, ADR 0059 : la V18 journalise les certificats déjà émis, dans l'ordre d'émission, sans trou")
+    void key15VersionEighteenLogsExistingCertificates() {
+        owner().execute("DROP DATABASE IF EXISTS seal_upgrade");
+        owner().execute("CREATE DATABASE seal_upgrade");
+        DriverManagerDataSource main = owners.dataSource();
+        DriverManagerDataSource upgrade = new DriverManagerDataSource(
+                main.getUrl().replaceFirst("/[^/?]+(\\?|$)", "/seal_upgrade$1"),
+                main.getUsername(),
+                main.getPassword());
+        try {
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("17")
+                    .load()
+                    .migrate();
+            JdbcTemplate v17 = new JdbcTemplate(upgrade);
+            UUID alice = v17.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('alice', 'Alice') RETURNING id", UUID.class);
+            UUID bob = v17.queryForObject(
+                    "INSERT INTO users (username, display_name) VALUES ('bob', 'Bob') RETURNING id", UUID.class);
+            // Émis le 2, puis le 1 (révoqué), puis deux le 3 : l'ordre suit not_before, puis le numéro de série.
+            Object[][] certificates = {
+                {new byte[] {9}, bob, "2026-12-02T00:00:00Z", null},
+                {new byte[] {8}, alice, "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"},
+                {new byte[] {7}, alice, "2026-12-03T00:00:00Z", null},
+                {new byte[] {5}, bob, "2026-12-03T00:00:00Z", "2026-12-04T00:00:00Z"},
+            };
+            for (Object[] row : certificates) {
+                byte[] serial = (byte[]) row[0];
+                Timestamp notBefore = Timestamp.from(Instant.parse((String) row[2]));
+                v17.update(
+                        "INSERT INTO identity_certificates (serial, user_id, ik_public, not_before, not_after,"
+                                + " cert_bytes, signature, revoked_at, revocation_reason) VALUES (?, ?, ?, ?, ?, ?, ?,"
+                                + " ?, ?)",
+                        serial,
+                        row[1],
+                        new byte[32],
+                        notBefore,
+                        notBefore,
+                        new byte[] {serial[0], 42},
+                        new byte[64],
+                        row[3] == null ? null : Timestamp.from(Instant.parse((String) row[3])),
+                        row[3] == null ? null : 4);
+            }
+
+            Flyway.configure()
+                    .dataSource(upgrade)
+                    .locations("classpath:db/migration")
+                    .javaMigrations(new GroupOpColumnsMigration())
+                    .target("18")
+                    .load()
+                    .migrate();
+
+            List<Map<String, Object>> log =
+                    v17.queryForList("SELECT leaf_index, serial, leaf_hash FROM transparency_log ORDER BY leaf_index");
+            assertThat(log).extracting(row -> row.get("leaf_index")).containsExactly(0L, 1L, 2L, 3L);
+            assertThat(log)
+                    .extracting(row -> ((byte[]) row.get("serial"))[0])
+                    .containsExactly((byte) 8, (byte) 9, (byte) 5, (byte) 7);
+            for (Map<String, Object> row : log) {
+                byte serial = ((byte[]) row.get("serial"))[0];
+                assertThat((byte[]) row.get("leaf_hash")).isEqualTo(MerkleTree.leafHash(new byte[] {serial, 42}));
+            }
         } finally {
             owner().execute("DROP DATABASE IF EXISTS seal_upgrade WITH (FORCE)");
         }

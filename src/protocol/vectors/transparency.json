@@ -1,0 +1,441 @@
+{
+  "format": "seal-transparency-v1",
+  "subject": "Journal de transparence : PROTOCOL.md, section 13 (KEY-15, ADR 0059, RFC 9162 2.1)",
+  "generator": "src/protocol/tools/gen_vectors.py",
+  "certificates": [
+    "AAAADFNFQUwtY2VydC12MQAAABCBvtAzkeqWVyofuNYbbOLhAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuMAAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABDUE2_jUaFboGxoJEsHJHIUAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuMQAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABBZAHfn8261BqQ3gP2ey4M7AAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuMgAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABDISBqvsp4IOGsWsvuvcmLcAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuMwAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABAlTj6NBpJdkHrSAL6xUCg8AAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuNAAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABAaiy7uJWgapYQd0IKWUYIOAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuNQAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABBSHlyV1hNV5pfjzeLGcrIkAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuNgAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD",
+    "AAAADFNFQUwtY2VydC12MQAAABCzsOSxeQa958WDkmcrnR6OAAAACCH-Md-hVKJhAZL3of__cACAAAAAAAChHAAAAAhjb21wdGUuNwAAACA9QBfD6EOJWpK3CqdNG368nJgszy7ElozAzVXxKvRmDAAAAaGzThAAAAABqa_KvAAD"
+  ],
+  "leafHashes": [
+    "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4",
+    "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE",
+    "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+    "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+    "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+    "gS6jiMI9iR8t8LwtqNtN-yUIKXeopISWO0zNXz1qU8A",
+    "PA7bWIAecRrrPgh6qRkEC0lFUmbPBLCWae2HCUG8Nwg",
+    "S9XOy_azDdLb5g7lZF1RKW4gdkdcBIJOIOyPLS-3fSo"
+  ],
+  "roots": [
+    {
+      "treeSize": 0,
+      "rootHash": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
+    },
+    {
+      "treeSize": 1,
+      "rootHash": "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4"
+    },
+    {
+      "treeSize": 2,
+      "rootHash": "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo"
+    },
+    {
+      "treeSize": 3,
+      "rootHash": "YzTPqw6DaUJX8MAjKvJKCI5pvMp3I7cL8-gGZLUtOEE"
+    },
+    {
+      "treeSize": 4,
+      "rootHash": "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+    },
+    {
+      "treeSize": 5,
+      "rootHash": "m4cCo2JrrCAi1GPmgnJdDiqld5BoPIsNwlp4a9CCsrs"
+    },
+    {
+      "treeSize": 6,
+      "rootHash": "WMnf2Ltn6HqsuU1NTlFWTgaSiPvpZg8CwIT9Md5aN1M"
+    },
+    {
+      "treeSize": 7,
+      "rootHash": "JO4R1DS7cqGN9i_ArK0d3GOgJRgtkKRk2k_avf8qfDQ"
+    },
+    {
+      "treeSize": 8,
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    }
+  ],
+  "inclusion": [
+    {
+      "treeSize": 1,
+      "leafIndex": 0,
+      "path": []
+    },
+    {
+      "treeSize": 2,
+      "leafIndex": 0,
+      "path": [
+        "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE"
+      ]
+    },
+    {
+      "treeSize": 2,
+      "leafIndex": 1,
+      "path": [
+        "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4"
+      ]
+    },
+    {
+      "treeSize": 3,
+      "leafIndex": 0,
+      "path": [
+        "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE",
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc"
+      ]
+    },
+    {
+      "treeSize": 3,
+      "leafIndex": 1,
+      "path": [
+        "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4",
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc"
+      ]
+    },
+    {
+      "treeSize": 3,
+      "leafIndex": 2,
+      "path": [
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 0,
+      "path": [
+        "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE",
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 1,
+      "path": [
+        "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4",
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 2,
+      "path": [
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 3,
+      "path": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 4,
+      "path": [
+        "gS6jiMI9iR8t8LwtqNtN-yUIKXeopISWO0zNXz1qU8A",
+        "PA7bWIAecRrrPgh6qRkEC0lFUmbPBLCWae2HCUG8Nwg",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 5,
+      "path": [
+        "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "PA7bWIAecRrrPgh6qRkEC0lFUmbPBLCWae2HCUG8Nwg",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 7,
+      "leafIndex": 6,
+      "path": [
+        "WjmZFxrfWDbm5DGRX9H_zRXY5B5e6pXt9dvKXPvu_hM",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 0,
+      "path": [
+        "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE",
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 1,
+      "path": [
+        "8FXSZ6gYnwRjGFNZS6Ck--ZnwWtp7nPDeGeR82cy5I4",
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 2,
+      "path": [
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 3,
+      "path": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 4,
+      "path": [
+        "gS6jiMI9iR8t8LwtqNtN-yUIKXeopISWO0zNXz1qU8A",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 5,
+      "path": [
+        "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 6,
+      "path": [
+        "S9XOy_azDdLb5g7lZF1RKW4gdkdcBIJOIOyPLS-3fSo",
+        "WjmZFxrfWDbm5DGRX9H_zRXY5B5e6pXt9dvKXPvu_hM",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    },
+    {
+      "treeSize": 8,
+      "leafIndex": 7,
+      "path": [
+        "PA7bWIAecRrrPgh6qRkEC0lFUmbPBLCWae2HCUG8Nwg",
+        "WjmZFxrfWDbm5DGRX9H_zRXY5B5e6pXt9dvKXPvu_hM",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    }
+  ],
+  "consistency": [
+    {
+      "first": 1,
+      "second": 8,
+      "proof": [
+        "i7HloqRNtQhHHNI3bv4uLs7EvS9R14HFv3TXjqcq5wE",
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "first": 2,
+      "second": 8,
+      "proof": [
+        "eqKmeuPw7vvxhvcdLz0jO5jeVysw5JVCU0c07LqAjRg",
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "first": 3,
+      "second": 7,
+      "proof": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "first": 4,
+      "second": 8,
+      "proof": [
+        "ttgMdTxHFjmQWInHf1hR0QDIQMa4b3FE7HRlrQs1-3U"
+      ]
+    },
+    {
+      "first": 7,
+      "second": 8,
+      "proof": [
+        "PA7bWIAecRrrPgh6qRkEC0lFUmbPBLCWae2HCUG8Nwg",
+        "S9XOy_azDdLb5g7lZF1RKW4gdkdcBIJOIOyPLS-3fSo",
+        "WjmZFxrfWDbm5DGRX9H_zRXY5B5e6pXt9dvKXPvu_hM",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ]
+    }
+  ],
+  "sth": {
+    "name": "T\u00eate sign\u00e9e de l'arbre de huit feuilles",
+    "fields": {
+      "treeSize": "8",
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw",
+      "timestamp": "1794009661500"
+    },
+    "signer": "ca",
+    "encoded": "AAAAC1NFQUwtc3RoLXYxAAAAAAAAAAgAAAAgaHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumwAAAGhs08APA",
+    "signature": "Mq6HgNlWX17gfSDtKepYpOyVlSjDtNg1kMVnZcZOIhTqkqxF5RVLLLZVmZ7XalrOMyyZvaMzTqwBGq6_QVt0Dg"
+  },
+  "inclusionForgeries": [
+    {
+      "name": "chemin dont un octet change",
+      "leafIndex": 5,
+      "treeSize": 8,
+      "path": [
+        "L1QxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ],
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    },
+    {
+      "name": "index d\u00e9cal\u00e9",
+      "leafIndex": 6,
+      "treeSize": 8,
+      "path": [
+        "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ],
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    },
+    {
+      "name": "taille gonfl\u00e9e, m\u00eame chemin",
+      "leafIndex": 5,
+      "treeSize": 9,
+      "path": [
+        "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ],
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    },
+    {
+      "name": "racine d'une autre taille",
+      "leafIndex": 2,
+      "treeSize": 7,
+      "path": [
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ],
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    },
+    {
+      "name": "index au-del\u00e0 de la taille",
+      "leafIndex": 8,
+      "treeSize": 8,
+      "path": [
+        "LlQxIcIQ6k-DrPXixMmx6tnMMsZd4dZxH1tbgE7lFeM",
+        "8Nwd8XrIzXcN0mra-22_c6a-19xD6iWR3KaXGi1KDN0",
+        "KhZ6mqhHJf_A-HvSibj2uiqN51wuvKLq4A9X3munV4M"
+      ],
+      "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw"
+    }
+  ],
+  "consistencyForgeries": [
+    {
+      "name": "preuve dont un octet change",
+      "first": 3,
+      "second": 7,
+      "firstRoot": "YzTPqw6DaUJX8MAjKvJKCI5pvMp3I7cL8-gGZLUtOEE",
+      "secondRoot": "JO4R1DS7cqGN9i_ArK0d3GOgJRgtkKRk2k_avf8qfDQ",
+      "proof": [
+        "LmSz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "name": "ancienne racine d'une autre taille",
+      "first": 3,
+      "second": 7,
+      "firstRoot": "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+      "secondRoot": "JO4R1DS7cqGN9i_ArK0d3GOgJRgtkKRk2k_avf8qfDQ",
+      "proof": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "name": "arbre r\u00e9\u00e9crit : nouvelle racine d'un autre contenu",
+      "first": 3,
+      "second": 7,
+      "firstRoot": "YzTPqw6DaUJX8MAjKvJKCI5pvMp3I7cL8-gGZLUtOEE",
+      "secondRoot": "H4wAViY42B7E2lkizw-Au7WR1EMwAOWCIO3lJh7Is7g",
+      "proof": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "name": "tailles invers\u00e9es",
+      "first": 7,
+      "second": 3,
+      "firstRoot": "JO4R1DS7cqGN9i_ArK0d3GOgJRgtkKRk2k_avf8qfDQ",
+      "secondRoot": "YzTPqw6DaUJX8MAjKvJKCI5pvMp3I7cL8-gGZLUtOEE",
+      "proof": [
+        "L2Sz7TsSRj0gAB6QoUhXHZD5DHR_3b-aWD3JA69XOfc",
+        "PSZ8y-N_sf1j7v5hGQ2hNTSoH_-fezv0KIjqQQF5riE",
+        "dZY_B79MzVDZpDlTOJQJmIYzVrNECJ0DEUqGjAO5ovo",
+        "8dKb3-7SfjDdwdV5FzaSxZG5inItOk6e-2KGEQQUhJk"
+      ]
+    },
+    {
+      "name": "preuve vide",
+      "first": 3,
+      "second": 7,
+      "firstRoot": "YzTPqw6DaUJX8MAjKvJKCI5pvMp3I7cL8-gGZLUtOEE",
+      "secondRoot": "JO4R1DS7cqGN9i_ArK0d3GOgJRgtkKRk2k_avf8qfDQ",
+      "proof": []
+    }
+  ],
+  "sthForgeries": [
+    {
+      "name": "T\u00eate sign\u00e9e par une autre cl\u00e9",
+      "structure": "sth",
+      "fields": {
+        "treeSize": "8",
+        "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw",
+        "timestamp": "1794009661500"
+      },
+      "verifier": "ca",
+      "signature": "teMpWraT7ZR6LnyLtKcouHyO4fuQsFIbIsK_NFGHHSfbBG_yCsdue0wjEjmcdD0DX6osPdnto796FhxtHPRuAg"
+    },
+    {
+      "name": "Taille chang\u00e9e apr\u00e8s la signature",
+      "structure": "sth",
+      "fields": {
+        "treeSize": "9",
+        "rootHash": "aHcZIjKN7dZJv4_vdKUfX38L_Jr7wFocgWYehqxVumw",
+        "timestamp": "1794009661500"
+      },
+      "verifier": "ca",
+      "signature": "Mq6HgNlWX17gfSDtKepYpOyVlSjDtNg1kMVnZcZOIhTqkqxF5RVLLLZVmZ7XalrOMyyZvaMzTqwBGq6_QVt0Dg"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import fr.vlegall.seal.pki.domain.port.out.RandomBytes;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogAppender;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -22,9 +23,13 @@ public class IssueCertificateHandler implements IssueCertificateUseCase {
     private final Clock clock;
 
     public IssueCertificateHandler(
-            AuthoritySigner signer, CertificateRepository certificates, RandomBytes random, Clock clock) {
+            AuthoritySigner signer,
+            CertificateRepository certificates,
+            TransparencyLogAppender log,
+            RandomBytes random,
+            Clock clock) {
         this.certificates = certificates;
-        this.signing = new CertificateSigning(signer, certificates, random);
+        this.signing = new CertificateSigning(signer, certificates, log, random);
         this.clock = clock;
     }
 

@@ -9,6 +9,8 @@ import {
   KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
+  loadTransparencyHead,
+  swapTransparencyHead,
   pinAuthority,
   saveCertificate,
 } from './keystore'
@@ -399,6 +401,71 @@ describe('GRP-13, ADR 0053 décision 1 : dernière tête vérifiée du journal d
 
     const reopened = await freshStore(name)
     await expect(reopened.loadGroupHead(USER_ID, GROUP)).resolves.toEqual(head(4))
+  })
+})
+
+describe('KEY-15, ADR 0059 : dernière tête vérifiée du journal de transparence, par compte local', () => {
+  const head = (treeSize: number, fill: number) => ({
+    ownerId: USER_ID,
+    treeSize,
+    rootHash: new Uint8Array(32).fill(fill),
+  })
+
+  it('KEY-15, ADR 0059 (décision 11) : la tête avance seulement depuis celle lue au départ, et reste propre à son compte', async () => {
+    const store = await freshStore()
+
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toBeUndefined()
+    await expect(swapTransparencyHead(store, undefined, head(5, 1))).resolves.toBe('advanced')
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 4))).resolves.toBe('advanced')
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(8, 4))
+    await expect(loadTransparencyHead(store, OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-15 : un autre onglet a retenu la même taille avec une autre racine : divergence, rien n’est écrit', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(5, 1))
+    await swapTransparencyHead(store, head(5, 1), head(8, 4))
+
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 7))).resolves.toBe('diverged')
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(8, 4))
+  })
+
+  it('KEY-15 : un autre onglet a déjà retenu la même tête : rien à écrire', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(8, 4))
+
+    await expect(swapTransparencyHead(store, undefined, head(8, 4))).resolves.toBe('advanced')
+  })
+
+  it('KEY-15 : un autre onglet a retenu une autre taille : la tête a bougé, rien n’est écrit', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(9, 4))
+
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 2))).resolves.toBe('moved')
+    await expect(swapTransparencyHead(store, undefined, head(3, 2))).resolves.toBe('moved')
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(9, 4))
+  })
+
+  it('KEY-15 : une base de version 4 passe en version 5 sans perdre ses têtes de groupe', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const legacy = await openDB(name, 4, {
+      upgrade(db) {
+        db.createObjectStore('authority')
+        db.createObjectStore('keyrings', { keyPath: 'userId' })
+        db.createObjectStore('certificates', { keyPath: 'userId' })
+        db.createObjectStore('contacts', { keyPath: ['ownerId', 'userId'] })
+        db.createObjectStore('groupHeads', { keyPath: ['ownerId', 'conversationId'] })
+      },
+    })
+    const group = { ownerId: USER_ID, conversationId: OTHER_ID, seq: 2, opHash: 'a'.repeat(43) }
+    await legacy.put('groupHeads', group)
+    legacy.close()
+
+    const store = await freshStore(name)
+    await swapTransparencyHead(store, undefined, head(2, 9))
+
+    await expect(store.loadGroupHead(USER_ID, OTHER_ID)).resolves.toEqual(group)
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(2, 9))
   })
 })
 
