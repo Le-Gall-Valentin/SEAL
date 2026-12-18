@@ -7,7 +7,7 @@
 import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core'
 import { KEM, type Kem } from './identity'
 import { CEK_BYTES } from './protocol'
-import { XWING, xwingKeyPair } from './xwing'
+import { withXWingPair, XWING } from './xwing'
 
 const SUITES: Record<Kem, CipherSuite> = {
   [KEM]: new CipherSuite({
@@ -96,16 +96,15 @@ export async function openCek(
   aad: Uint8Array,
 ): Promise<Uint8Array<ArrayBuffer>> {
   try {
-    const recipientKey =
+    const open = async (recipientKey: CryptoKeyPair) =>
+      new Uint8Array(await SUITES[recipient.kem].open({ recipientKey, enc, info }, wrappedCek, aad))
+    const cek =
       recipient.kem === KEM
-        ? {
+        ? await open({
             privateKey: recipient.privateKey,
             publicKey: await importPublic(KEM, recipient.publicKey),
-          }
-        : await xwingKeyPair(recipient.seed)
-    const cek = new Uint8Array(
-      await SUITES[recipient.kem].open({ recipientKey, enc, info }, wrappedCek, aad),
-    )
+          })
+        : await withXWingPair(recipient.seed, open)
     if (cek.length !== CEK_BYTES) {
       cek.fill(0)
       throw new HpkeOpenError()

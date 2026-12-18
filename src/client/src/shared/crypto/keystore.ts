@@ -1,6 +1,8 @@
 /**
  * Trousseau de l'appareil dans IndexedDB (KEY-40, ADR 0027) : IndexedDB clone les CryptoKey sans les rendre
- * extractables ; un script injecté pourrait s'en servir, mais pas les exfiltrer. Trois magasins : la clé de l'Autorité
+ * extractables ; un script injecté pourrait s'en servir, mais pas les exfiltrer. Exception (MSG-50, ADR 0060,
+ * décisions 6 et 14) : la graine X-Wing n'est qu'une suite d'octets scellée par `seedKey` ; un script injecté peut la
+ * faire déchiffrer et l'emporter, puis ouvrir hors ligne les messages de sa sous-clé. Trois magasins : la clé de l'Autorité
  * épinglée (KEY-11, une pour l'appareil), les trousseaux et les certificats, chacun sous l'identifiant de son compte ;
  * depuis la version 2, le registre des contacts (KEY-50, ADR 0043 point 11), qui ne garde que des clés publiques ;
  * depuis la version 4, la dernière tête vérifiée du journal de chaque groupe (GRP-13, ADR 0053) ;
