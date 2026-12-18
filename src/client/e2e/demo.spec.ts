@@ -265,6 +265,44 @@ test('16.1 Substitution de clé par le serveur @demo : la clé de Carole dans le
   }
 })
 
+test('16.1 Certificat émis hors du journal @demo : la ligne du certificat de Bob retirée du journal de transparence, SEAL se bloque chez lui', async () => {
+  // KEY-15, ADR 0059 (décision 9) : comme un serveur qui aurait émis le certificat de Bob sans le journaliser. Le
+  // propriétaire de la base passe outre le REVOKE de seal_app ; la ligne revient ensuite à sa place, à l'identique.
+  const bobSerial = `(SELECT serial FROM identity_certificates
+                      WHERE user_id = (SELECT id FROM users WHERE username = :'bob') AND revoked_at IS NULL)`
+  const users = { bob: BOB.username }
+  // Un SELECT sur la suppression : psql -At ne rend alors que l'index, sans l'étiquette « DELETE 1 ».
+  const index = sql(
+    `WITH gone AS (DELETE FROM transparency_log WHERE serial = ${bobSerial} RETURNING leaf_index)
+     SELECT leaf_index FROM gone`,
+    users,
+  )
+  expect(index).toMatch(/^\d+$/u)
+  try {
+    await bob.reload()
+    await expect(
+      bob.getByRole('heading', { name: 'Certificat hors du journal de transparence' }),
+    ).toBeVisible()
+    await expect(bob.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
+  } finally {
+    sql(
+      `INSERT INTO transparency_log (leaf_index, serial, leaf_hash, appended_at)
+       SELECT :'index', serial, sha256('\\x00'::bytea || cert_bytes), now() FROM identity_certificates
+       WHERE serial = ${bobSerial}`,
+      { ...users, index },
+    )
+  }
+  // Journal rétabli à l'identique : la même tête qu'avant l'attaque, et le blocage se lève au rechargement. Les autres
+  // pages, qui ont pu relire le journal pendant l'attaque, rechargent aussi.
+  for (const page of [alice, bob, carole]) {
+    await page.reload()
+  }
+  await expect(
+    bob.getByRole('heading', { name: 'Certificat hors du journal de transparence' }),
+  ).toHaveCount(0)
+  await openConversation(bob, new RegExp(ALICE.displayName, 'u'))
+})
+
 test('QA-06, KEY-52, KEY-34, KEY-51 @demo : Alice vérifie la clé de Bob ; Bob en change ; l’envoi attend sa nouvelle vérification', async ({
   browser,
 }, testInfo) => {
