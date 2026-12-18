@@ -13,8 +13,9 @@ type EraseKeysVariant = 'nav' | 'list' | 'outlined'
 const VARIANTS: Readonly<Record<EraseKeysVariant, string>> = {
   nav: 'mt-1 w-full justify-center rounded-[10px] bg-transparent px-2.5 py-2 text-center text-[13.5px] leading-[1.3]',
   list: 'justify-center rounded-[10px] bg-transparent px-3 py-2 text-center text-[14px] leading-[1.3]',
+  // Le libellé long passe à la ligne : hauteur minimale de 44 px, texte à gauche de l'icône.
   outlined:
-    'h-11 rounded-[10px] bg-surface pr-4 pl-3 text-[14.5px] inset-ring inset-ring-line-strong',
+    'rounded-[10px] bg-surface py-2 pr-4 pl-3 text-left text-[14.5px] leading-[1.3] inset-ring inset-ring-line-strong',
 }
 
 interface EraseKeysButtonProps {
