@@ -278,7 +278,9 @@ Le modèle de menace complet, avec les mesures et leurs preuves, est dans `src/d
 
 - Réalisées : journal de sécurité consultable (ACC-08), purge quotidienne (DATA-06), comptes de démonstration
   (OPS-04), scan OWASP ZAP (QA-09), QR de l'empreinte lu par la caméra (KEY-53), journal de transparence des
-  certificats en arbre de Merkle, où chaque client vérifie le sien (KEY-15).
+  certificats en arbre de Merkle, où chaque client vérifie le sien (KEY-15), chiffrement hybride post-quantique
+  X-Wing des messages, signatures maintenues en Ed25519 (MSG-50, MSG-51), et TLS 1.3 avec l'échange hybride
+  X25519MLKEM768 (TRN-04).
 - Non réalisée : l'export du certificat au format X.509 (KEY-16), faute de demande de l'enseignant.
 
 ## Développement
