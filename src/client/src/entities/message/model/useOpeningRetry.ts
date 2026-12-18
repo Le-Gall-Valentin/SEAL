@@ -26,17 +26,23 @@ export function useOpeningRetry(
 ): OpeningRetry {
   const delay = useRef(FIRST_DELAY_MS)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
+  // Démonté, une ouverture encore en cours ne programme plus rien ; remis à zéro à chaque montage (StrictMode).
+  const disposed = useRef(false)
+  useEffect(() => {
+    disposed.current = false
+    return () => {
+      disposed.current = true
       if (timer.current !== null) {
         clearTimeout(timer.current)
         timer.current = null
       }
-    },
-    [],
-  )
+    }
+  }, [])
   const failed = useCallback(
     (error: unknown) => {
+      if (disposed.current) {
+        return
+      }
       if (error instanceof DeferredOpening || error instanceof StaleRevocationListError) {
         gate.run(key, retry)
         return
