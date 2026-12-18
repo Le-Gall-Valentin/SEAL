@@ -300,6 +300,12 @@ autre : SHA-256 de la clé brute, sans structure.
 `vectors/fingerprint.json` donne, pour trois clés (l'IK et la CA de `identity.json`, puis l'autre clé), les octets
 canoniques et l'empreinte attendue, et une clé de 31 octets que toute implémentation DOIT refuser.
 
+**QR de l'empreinte (KEY-53, ADR 0059 décision 5).** Le QR de « Mes clés » et de « Votre clé » porte le texte
+`SEAL-fpr-v1:<userId>:<empreinte>`, l'`userId` en UUID minuscule et l'empreinte en 64 caractères hexadécimaux
+minuscules, rien d'autre (niveau de correction M). Le lecteur refuse tout autre texte (casse, espaces, saut de ligne,
+champ en trop) ; un QR valide d'un autre compte que le contact ouvert ne vérifie rien. Le QR est lu et comparé sur
+l'appareil : aucune image ne quitte le navigateur.
+
 ## 5. Coffre de clés (KEY-30 à KEY-33, ADR 0027)
 
 Le trousseau est sauvegardé chiffré sur le serveur, qui ne peut pas le lire (CDC, section 6.4). La clé de coffre
@@ -970,7 +976,12 @@ signature = Ed25519.sign(clé CA, Sth)
      plus grande avec une preuve de cohérence valide ; une taille plus petite est refusée ;
   3. l'inclusion de son certificat courant, feuille `SHA-256(0x00 || cert_bytes)`, dans cette tête.
 
-  Il garde alors cette tête. Un échec bloque SEAL comme un changement d'Autorité ; une panne du réseau ne bloque rien.
+  Il garde alors cette tête, par une comparaison-échange : si un autre onglet a retenu entre-temps une tête de même
+  taille avec une autre racine, l'échec est prononcé ; s'il l'a avancée, le contrôle recommence une fois. Un échec
+  bloque SEAL comme un changement d'Autorité. Seules une panne du réseau, une réponse 5xx ou un 429 ne bloquent
+  rien ; tout autre refus du serveur et toute réponse hors du schéma valent un échec (ADR 0059, décisions 10 et 11).
+- Le serveur ne signe ni ne prouve rien sur un journal qui n'est pas contigu (une ligne retirée en base) : 500
+  `INTERNAL_ERROR`, sans tête (décision 12).
 - Vecteurs : `vectors/transparency.json`, avec huit certificats et leurs feuilles, les racines des tailles 0 à 8,
   toutes les inclusions des arbres de 1, 2, 3, 7 et 8 feuilles, les cohérences 1→8, 2→8, 3→7, 4→8 et 7→8, une tête
   signée et des falsifications (inclusion, cohérence, tête). Les arbres sont vérifiés contre les vecteurs de la

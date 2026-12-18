@@ -9,8 +9,8 @@ import {
   KeyStoreBlockedError,
   openKeyStore,
   ownCertificateSerial,
-  advanceTransparencyHead,
   loadTransparencyHead,
+  swapTransparencyHead,
   pinAuthority,
   saveCertificate,
 } from './keystore'
@@ -411,17 +411,39 @@ describe('KEY-15, ADR 0059 : dernière tête vérifiée du journal de transparen
     rootHash: new Uint8Array(32).fill(fill),
   })
 
-  it('KEY-15 : une tête retenue se relit, ne recule jamais, et reste propre à son compte', async () => {
+  it('KEY-15, ADR 0059 (décision 11) : la tête avance seulement depuis celle lue au départ, et reste propre à son compte', async () => {
     const store = await freshStore()
 
     await expect(loadTransparencyHead(store, USER_ID)).resolves.toBeUndefined()
-    await advanceTransparencyHead(store, head(5, 1))
-    await advanceTransparencyHead(store, head(3, 2))
-    await advanceTransparencyHead(store, head(5, 3))
-    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(5, 1))
-    await advanceTransparencyHead(store, head(8, 4))
+    await expect(swapTransparencyHead(store, undefined, head(5, 1))).resolves.toBe('advanced')
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 4))).resolves.toBe('advanced')
     await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(8, 4))
     await expect(loadTransparencyHead(store, OTHER_ID)).resolves.toBeUndefined()
+  })
+
+  it('KEY-15 : un autre onglet a retenu la même taille avec une autre racine : divergence, rien n’est écrit', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(5, 1))
+    await swapTransparencyHead(store, head(5, 1), head(8, 4))
+
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 7))).resolves.toBe('diverged')
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(8, 4))
+  })
+
+  it('KEY-15 : un autre onglet a déjà retenu la même tête : rien à écrire', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(8, 4))
+
+    await expect(swapTransparencyHead(store, undefined, head(8, 4))).resolves.toBe('advanced')
+  })
+
+  it('KEY-15 : un autre onglet a retenu une autre taille : la tête a bougé, rien n’est écrit', async () => {
+    const store = await freshStore()
+    await swapTransparencyHead(store, undefined, head(9, 4))
+
+    await expect(swapTransparencyHead(store, head(5, 1), head(8, 2))).resolves.toBe('moved')
+    await expect(swapTransparencyHead(store, undefined, head(3, 2))).resolves.toBe('moved')
+    await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(9, 4))
   })
 
   it('KEY-15 : une base de version 4 passe en version 5 sans perdre ses têtes de groupe', async () => {
@@ -440,7 +462,7 @@ describe('KEY-15, ADR 0059 : dernière tête vérifiée du journal de transparen
     legacy.close()
 
     const store = await freshStore(name)
-    await advanceTransparencyHead(store, head(2, 9))
+    await swapTransparencyHead(store, undefined, head(2, 9))
 
     await expect(store.loadGroupHead(USER_ID, OTHER_ID)).resolves.toEqual(group)
     await expect(loadTransparencyHead(store, USER_ID)).resolves.toEqual(head(2, 9))

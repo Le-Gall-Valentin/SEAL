@@ -1,8 +1,9 @@
+import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { fingerprintQrPayload } from '@/entities/key'
 import { CameraProvider } from '../model/cameraPort'
-import { type FakeCamera, failingCamera, qrCamera } from '../model/testing/qrCamera'
+import { deferredCamera, type FakeCamera, failingCamera, qrCamera } from '../model/testing/qrCamera'
 import { ScanFingerprintButton } from './ScanFingerprintButton'
 
 const BOB = {
@@ -99,6 +100,79 @@ describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 00
     await expect
       .element(dialog.getByRole('alert'))
       .toMatchTextContent(bob('Ce QR ne correspond pas à la clé de '))
+  })
+
+  it('A10, ADR 0059 (décision 13) : une panne du stockage après un QR qui correspond n’accuse pas le QR', async () => {
+    const camera = await qrCamera(fingerprintQrPayload(BOB.userId, BOB.fingerprint))
+    const { dialog } = await open(
+      camera,
+      vi.fn(() => Promise.reject(new Error('IndexedDB'))),
+    )
+
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toHaveTextContent('Une erreur inattendue est survenue. Réessayez.')
+    await expect.element(dialog.getByText(/ne correspond pas/)).not.toBeInTheDocument()
+    await dialog.getByRole('button', { name: 'Réessayer' }).click()
+    await expect.poll(() => camera.opened.length).toBe(2)
+  })
+
+  it('A10 : la caméra perdue pendant la lecture est annoncée comme absente, sans attente sans fin', async () => {
+    const camera = await qrCamera('https://exemple.ca')
+    const { dialog } = await open(camera)
+    await expect
+      .element(dialog.getByRole('status'))
+      .toHaveTextContent('Ce QR n’est pas une empreinte SEAL.')
+
+    camera.opened[0]?.getVideoTracks()[0]?.dispatchEvent(new Event('ended'))
+
+    await expect.element(dialog.getByText('Aucune caméra sur cet appareil')).toBeVisible()
+    expect(stopped(camera)).toBe(true)
+  })
+
+  it('ADR 0059 (décision 4) : la caméra qui répond après « Annuler » s’arrête aussitôt', async () => {
+    const real = await qrCamera('https://exemple.ca')
+    const camera = deferredCamera(real)
+    const { dialog } = await open(camera)
+
+    await dialog.getByRole('button', { name: 'Annuler' }).click()
+    camera.answer()
+
+    await expect.poll(() => real.opened.length).toBe(1)
+    await expect.poll(() => stopped(real)).toBe(true)
+  })
+
+  it('ADR 0059 (décision 4) : sous StrictMode, une seule caméra reste allumée', async () => {
+    const camera = await qrCamera('https://exemple.ca')
+    const screen = await render(
+      <StrictMode>
+        <CameraProvider api={camera}>
+          <ScanFingerprintButton contact={BOB} onVerify={vi.fn(() => Promise.resolve(true))} />
+        </CameraProvider>
+      </StrictMode>,
+    )
+    await screen.getByRole('button', { name: bob('Scanner le QR de ') }).click()
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('Ce QR n’est pas une empreinte SEAL.')
+
+    const live = camera.opened.filter((stream) =>
+      stream.getTracks().some((track) => track.readyState === 'live'),
+    )
+    expect(live).toHaveLength(1)
+  })
+
+  it('ADR 0059 : pendant l’enregistrement, le cadre reste, occupé, et seul « Annuler » désactivé s’affiche', async () => {
+    const camera = await qrCamera(fingerprintQrPayload(BOB.userId, BOB.fingerprint))
+    const { dialog } = await open(
+      camera,
+      vi.fn(() => new Promise<boolean>(() => undefined)),
+    )
+
+    await expect.element(dialog.getByRole('button', { name: 'Annuler' })).toBeDisabled()
+    await expect
+      .element(dialog.getByRole('img', { name: 'Image de la caméra' }))
+      .toHaveAttribute('aria-busy', 'true')
   })
 
   it('KEY-53 : caméra refusée, ou absente', async () => {

@@ -3,5 +3,5 @@
 export { browserCamera } from './api/browserCamera'
 export { type ICamera } from './api/ICamera'
 export { CameraProvider } from './model/cameraPort'
-export { type ScannedContact } from './ui/ScanFingerprintDialog'
+export { type ScannedContact } from './model/matchScannedKey'
 export { ScanFingerprintButton } from './ui/ScanFingerprintButton'

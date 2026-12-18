@@ -8,6 +8,13 @@ export type ScannerState = 'starting' | 'scanning' | 'denied' | 'unavailable'
 /** Largeur des images décodées : assez pour un QR de 45 modules, assez petite pour une image par trame. */
 const DECODE_WIDTH = 640
 
+/**
+ * Intervalle entre deux décodages : jsQR prend de quelques à près de deux cents millisecondes par image sur le fil
+ * principal ; à ce rythme, l'interface reste fluide et « Annuler » répond, et un QR présenté est lu en moins d'une
+ * seconde.
+ */
+export const SCAN_INTERVAL_MS = 150
+
 /** L'erreur de `getUserMedia` : un refus de l'utilisateur ou de la politique, sinon une caméra introuvable. */
 function stateOf(error: unknown): ScannerState {
   return error instanceof DOMException &&
@@ -17,10 +24,11 @@ function stateOf(error: unknown): ScannerState {
 }
 
 /**
- * KEY-53, ADR 0059 (décision 4) : tant que `active`, la caméra filme dans `videoRef` et chaque trame passe à `jsqr` ;
- * `onText` reçoit chaque QR lu et rend vrai pour continuer. Faux arrête la caméra sur-le-champ, avant la trame
- * suivante : une décision n'est prise qu'une fois. Les pistes s'arrêtent aussi quand `active` tombe, au démontage et
- * sur une erreur : la caméra ne reste jamais allumée derrière le dialogue.
+ * KEY-53, ADR 0059 (décision 4) : tant que `active`, la caméra filme dans `videoRef` et une image toutes les
+ * `SCAN_INTERVAL_MS` passe à `jsqr` ; `onText` reçoit chaque QR lu et rend vrai pour continuer. Faux arrête la caméra
+ * sur-le-champ, avant l'image suivante : une décision n'est prise qu'une fois. Les pistes s'arrêtent aussi quand
+ * `active` tombe, au démontage et sur une erreur ; une caméra perdue en cours de lecture (piste terminée) rend
+ * l'état `unavailable` (A10). L'état part de `starting` à chaque montage : le dialogue remonte la lecture à chaque essai.
  */
 export function useQrScanner(
   active: boolean,
@@ -39,12 +47,12 @@ export function useQrScanner(
     }
     let stopped = false
     let stream: MediaStream | null = null
-    let frame = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
     // L'élément vidéo est rendu avec `active` : le même sert à l'ouverture et au nettoyage.
     const video = videoRef.current
     const stop = () => {
       stopped = true
-      cancelAnimationFrame(frame)
+      clearTimeout(timer)
       stream?.getTracks().forEach((track) => {
         track.stop()
       })
@@ -57,8 +65,13 @@ export function useQrScanner(
       }
       if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
         const scale = Math.min(1, DECODE_WIDTH / video.videoWidth)
-        canvas.width = Math.round(video.videoWidth * scale)
-        canvas.height = Math.round(video.videoHeight * scale)
+        const width = Math.round(video.videoWidth * scale)
+        const height = Math.round(video.videoHeight * scale)
+        // Réaffecter la taille réalloue le canevas : seulement quand la vidéo en change.
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width
+          canvas.height = height
+        }
         context.drawImage(video, 0, 0, canvas.width, canvas.height)
         const text = decodeQr(context.getImageData(0, 0, canvas.width, canvas.height))
         if (text !== null && !onTextRef.current(text)) {
@@ -66,7 +79,7 @@ export function useQrScanner(
           return
         }
       }
-      frame = requestAnimationFrame(read)
+      timer = setTimeout(read, SCAN_INTERVAL_MS)
     }
     camera.open().then(
       (opened) => {
@@ -77,13 +90,21 @@ export function useQrScanner(
           return
         }
         stream = opened
+        opened.getVideoTracks().forEach((track) => {
+          track.addEventListener('ended', () => {
+            if (!stopped) {
+              stop()
+              setState('unavailable')
+            }
+          })
+        })
         if (video !== null) {
           video.srcObject = opened
           // A10 : une lecture refusée par le navigateur laisse l'image figée ; la lecture des trames continue.
           void video.play().catch(() => undefined)
         }
         setState('scanning')
-        frame = requestAnimationFrame(read)
+        read()
       },
       (error: unknown) => {
         if (!stopped) {

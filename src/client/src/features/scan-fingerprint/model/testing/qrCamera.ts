@@ -51,3 +51,18 @@ export async function qrCamera(text: string): Promise<FakeCamera> {
 export function failingCamera(name: 'NotAllowedError' | 'NotFoundError'): FakeCamera {
   return { opened: [], open: () => Promise.reject(new DOMException('caméra', name)) }
 }
+
+/** Une caméra qui répond quand le test le décide, pour fermer le dialogue avant son ouverture. */
+export function deferredCamera(camera: FakeCamera): FakeCamera & { readonly answer: () => void } {
+  let answer: () => void = () => undefined
+  const pending = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  return {
+    opened: camera.opened,
+    open: () => pending.then(() => camera.open()),
+    answer: () => {
+      answer()
+    },
+  }
+}

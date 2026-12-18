@@ -6,13 +6,12 @@ import { tintOf } from '@/entities/friend'
 import { CopyFingerprintButton, Empreinte, KeyQrButton, useFingerprint } from '@/entities/key'
 import { useOwnIdentity } from '@/entities/keyring'
 import { useAcceptKeyChange } from '@/features/accept-key-change'
-import { ScanFingerprintButton } from '@/features/scan-fingerprint'
 import { useVerifyKey } from '@/features/verify-key'
 import { useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Avatar, CrossIcon, Drawer, KeyIcon } from '@/shared/ui'
 import { conversationSecurityMessages } from '../i18n'
-import { CheckIcon } from './icons'
+import { KeyActions } from './KeyActions'
 
 interface ConversationSecurityProps {
   /** L'utilisateur de la session, tel que la conversation le connaît (« Votre clé »). */
@@ -150,43 +149,23 @@ export function ConversationSecurity({
         </KeyCard>
         <p className="m-0 text-[13px] leading-[1.45] text-ink-3">{t('compare', { name })}</p>
         {comparable && (
-          // KEY-53, ADR 0059 (décision 6) : un QR qui correspond vérifie par la même mutation que le bouton suivant ;
-          // monté tant que les empreintes se comparent, pour que le dialogue annonce la vérification qu'il a faite.
-          <ScanFingerprintButton
+          <KeyActions
             contact={{
               userId: contact.userId,
               fingerprint: theirs,
               firstName: firstNameOf(contact.displayName),
             }}
-            onVerify={() => verify(contact.userId, key.ikPublic)}
-            available={key.status !== 'verified'}
-            disabled={busy}
-          />
-        )}
-        {comparable && key.status !== 'verified' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
+            verified={key.status === 'verified'}
+            changed={key.status === 'changed'}
+            busy={busy}
+            onScanned={() => verify(contact.userId, key.ikPublic)}
+            onVerify={() => {
               run(verify)
             }}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent text-[14.5px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-55"
-          >
-            <CheckIcon />
-            {t('markVerified')}
-          </button>
-        )}
-        {comparable && key.status === 'changed' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
+            onAccept={() => {
               run(accept)
             }}
-            className="-mt-2 h-11 rounded-[10px] text-[14px] font-semibold text-ink-2 disabled:opacity-55"
-          >
-            {t('acceptUnverified')}
-          </button>
+          />
         )}
       </div>
     </>

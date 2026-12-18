@@ -1,6 +1,5 @@
-import { LogoutButton } from '@/features/logout'
 import { useMessages } from '@/shared/i18n'
-import { StateCard, StatePage } from '@/shared/ui'
+import { BlockedPage } from '@/widgets/blocked-page'
 import { authorityChangedPageMessages } from '../i18n'
 
 /**
@@ -9,14 +8,5 @@ import { authorityChangedPageMessages } from '../i18n'
  */
 export function AuthorityChangedPage() {
   const t = useMessages(authorityChangedPageMessages)
-  return (
-    <StatePage>
-      <StateCard
-        heading="h1"
-        title={t('title')}
-        text={t('text')}
-        actions={<LogoutButton variant="outlined" />}
-      />
-    </StatePage>
-  )
+  return <BlockedPage title={t('title')} text={t('text')} />
 }

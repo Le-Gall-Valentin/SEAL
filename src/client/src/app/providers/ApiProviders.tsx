@@ -160,10 +160,9 @@ export function ApiProviders({ apis, children }: ApiProvidersProps) {
       <AccountSessionsApiProvider api={apis.accountSessions}>{inner}</AccountSessionsApiProvider>
     ),
     (inner) => (
-      <SecurityEventsApiProvider api={apis.securityEvents}>
-        <CameraProvider api={apis.camera}>{inner}</CameraProvider>
-      </SecurityEventsApiProvider>
+      <SecurityEventsApiProvider api={apis.securityEvents}>{inner}</SecurityEventsApiProvider>
     ),
+    (inner) => <CameraProvider api={apis.camera}>{inner}</CameraProvider>,
     (inner) => (
       <PasswordResetApiProvider api={apis.passwordReset}>{inner}</PasswordResetApiProvider>
     ),

@@ -3,7 +3,8 @@ import { isolate } from '@/shared/lib'
 import { useMessages } from '@/shared/i18n'
 import { CameraIcon } from '@/shared/ui'
 import { scanFingerprintMessages } from '../i18n'
-import { type ScannedContact, ScanFingerprintDialog } from './ScanFingerprintDialog'
+import type { ScannedContact } from '../model/matchScannedKey'
+import { ScanFingerprintDialog } from './ScanFingerprintDialog'
 
 /**
  * KEY-53, Securite-Ordinateur : « Scanner le QR de … », sous l'explication et au-dessus de « Marquer comme vérifiée » ;

@@ -105,3 +105,13 @@ export function CameraIcon({ size = 18, strokeWidth = 1.7, className }: IconProp
     </StrokeIcon>
   )
 }
+
+/** Échec ou refus : un cercle et un point d'exclamation (Alert, issues de Confiance-Cles). */
+export function AlertIcon({ size = 18, strokeWidth = 1.7, className }: IconProps) {
+  return (
+    <StrokeIcon size={size} strokeWidth={strokeWidth} className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.2M12 16.2h.01" />
+    </StrokeIcon>
+  )
+}

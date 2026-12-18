@@ -54,28 +54,20 @@ vi.mock('@/entities/keyring', async (importOriginal) => {
   }
 })
 
-// KEY-15 : le verdict du journal de transparence, choisi par chaque test ; le contrôle est testé dans sa tranche.
+// KEY-15 : le verdict du contrôle du journal, choisi par chaque test ; le contrôle est testé dans shared/crypto. Le vrai
+// hook useTransparencyCheck reste, avec son blocage qui tient pour la page.
 const transparency = vi.hoisted(() => ({
   verdict: (): Promise<'logged' | 'unlogged'> => Promise.resolve('logged'),
   owners: [] as string[],
 }))
 
-vi.mock('@/entities/authority', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/entities/authority')>()
-  const { useQuery } = await import('@tanstack/react-query')
-  return {
-    ...actual,
-    useTransparencyCheck: (ownerId: string) => {
-      transparency.owners.push(ownerId)
-      return useQuery({
-        queryKey: ['transparency', ownerId],
-        queryFn: () => transparency.verdict(),
-        gcTime: 0,
-        retry: false,
-      })
-    },
-  }
-})
+vi.mock('@/shared/crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/crypto')>()),
+  checkTransparency: (_store: unknown, ownerId: string) => {
+    transparency.owners.push(ownerId)
+    return transparency.verdict()
+  },
+}))
 
 vi.mock('@/features/key-setup', () => ({
   KeySetupDialog: ({ onDone }: { readonly onDone: () => void }) => (
@@ -645,6 +637,25 @@ describe('KEY-15, ADR 0059 (décision 7) : certificat hors du journal de transpa
     await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
     await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
     expect(transparency.owners).toContain(ACTIVE.id)
+  })
+
+  it('KEY-15 : le blocage tient pour la page, même si une relecture au retour du focus le dément', async () => {
+    transparency.verdict = () => Promise.resolve('unlogged')
+    const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Certificat hors du journal de transparence',
+    })
+    await expect.element(heading).toBeVisible()
+
+    transparency.verdict = () => Promise.resolve('logged')
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await expect.element(heading).toBeVisible()
+    await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
+    focusManager.setFocused(undefined)
   })
 
   it('KEY-15 : un certificat inclus laisse l’accueil', async () => {

@@ -70,7 +70,7 @@ export function KeyQrButton({
                   aria-label={t('qrLabel')}
                 />
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex shrink-0 grow basis-auto flex-col gap-2">
                 <span className="font-mono text-[13px] text-ink-3">@{username}</span>
                 <FingerprintBlocks fingerprint={fingerprint} label={t('qrBlocks')} />
               </div>

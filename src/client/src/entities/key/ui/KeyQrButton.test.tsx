@@ -1,5 +1,6 @@
 import jsQR from 'jsqr'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { KeyQrButton } from './KeyQrButton'
 
@@ -44,6 +45,14 @@ describe('entities/key : « Faire scanner votre clé » (KEY-53, ADR 0059, Confi
     await expect.element(dialog).toBeVisible()
     await expect.element(dialog.getByText('Mes clés')).toBeVisible()
     await expect.element(dialog.getByText('@valentin.dupont')).toBeVisible()
+    // ADR 0059 (décision 14) : le QR porte l'UUID du compte, pas l'identifiant (nom d'utilisateur).
+    await expect
+      .element(
+        dialog.getByText(
+          'Votre contact scanne ce QR depuis votre conversation, dans « Sécurité de la conversation ». Il ne porte que le numéro de votre compte et l’empreinte de votre clé : rien de secret.',
+        ),
+      )
+      .toBeVisible()
     await expect
       .element(
         dialog.getByRole('group', {
@@ -59,5 +68,37 @@ describe('entities/key : « Faire scanner votre clé » (KEY-53, ADR 0059, Confi
 
     await dialog.getByRole('button', { name: 'Fermer' }).last().click()
     await expect.element(dialog).not.toBeInTheDocument()
+  })
+
+  describe('KEY-53 : sur téléphone', () => {
+    afterEach(async () => {
+      await page.viewport(1280, 800)
+    })
+
+    it('check-ui : à 390 px, le QR et les blocs tiennent dans le dialogue, sans défilement horizontal', async () => {
+      await page.viewport(390, 844)
+      const screen = await render(
+        <KeyQrButton
+          userId={USER}
+          username="valentin.dupont"
+          fingerprint={FINGERPRINT}
+          label="Afficher le QR de votre clé"
+          eyebrow="Mes clés"
+          className=""
+        />,
+      )
+
+      await screen.getByRole('button', { name: 'Afficher le QR de votre clé' }).click()
+
+      const dialog = screen.getByRole('dialog').element()
+      await expect.element(screen.getByRole('img', { name: /QR/ })).toBeVisible()
+      const right = dialog.getBoundingClientRect().right
+      for (const element of dialog.querySelectorAll('*')) {
+        expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(right + 0.5)
+      }
+      for (const element of [dialog, ...dialog.querySelectorAll('*')]) {
+        expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1)
+      }
+    })
   })
 })

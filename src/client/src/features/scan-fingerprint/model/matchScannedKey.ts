@@ -1,5 +1,12 @@
 import { parseFingerprintQr } from '@/entities/key'
 
+/** Le contact dont on lit le QR : son compte, l'empreinte affichée pour lui, son prénom. */
+export interface ScannedContact {
+  readonly userId: string
+  readonly fingerprint: string
+  readonly firstName: string
+}
+
 /** Ce qu'une lecture apprend face au contact ouvert (ADR 0059, décisions 5 et 6). */
 export type ScanMatch = 'match' | 'mismatch' | 'other_account' | 'invalid'
 
@@ -9,7 +16,7 @@ export type ScanMatch = 'match' | 'mismatch' | 'other_account' | 'invalid'
  */
 export function matchScannedKey(
   text: string,
-  expected: { readonly userId: string; readonly fingerprint: string },
+  expected: Pick<ScannedContact, 'userId' | 'fingerprint'>,
 ): ScanMatch {
   const scanned = parseFingerprintQr(text)
   if (scanned === null) {

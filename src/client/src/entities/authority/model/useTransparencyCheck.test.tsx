@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
 import { KeyStoreProvider } from '@/entities/keyring/@x/authority'
+import { ApiError } from '@/shared/lib'
 import type { KeyStore, TransparencyCheck, TransparencySource } from '@/shared/crypto'
 import type { IAuthorityApi } from '../api/IAuthorityApi'
 import { AuthorityApiProvider } from './authorityApiPort'
@@ -101,5 +102,13 @@ describe('KEY-15, ADR 0059 : contrôle du journal de transparence pour le compte
 
     await expect.poll(() => result.current.isError).toBe(true)
     expect(result.current.data).toBeUndefined()
+  })
+  it('KEY-15, ADR 0059 (décision 10) : un refus du serveur pendant le contrôle bloque', async () => {
+    crypto.verdicts = [new ApiError(400, 'VALIDATION_FAILED')]
+    const { wrapper } = setUp()
+
+    const { result } = await renderHook(() => useTransparencyCheck(OWNER), { wrapper })
+
+    await expect.poll(() => result.current.data).toBe('unlogged')
   })
 })

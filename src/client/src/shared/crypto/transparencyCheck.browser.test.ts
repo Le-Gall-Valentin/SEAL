@@ -3,12 +3,12 @@ import { deleteDB } from 'idb'
 import { toBase64Url } from './base64url'
 import { encodeCertificate } from './identity'
 import {
-  advanceTransparencyHead,
   type KeyStore,
   loadTransparencyHead,
   openKeyStore,
   pinAuthority,
   saveCertificate,
+  swapTransparencyHead,
 } from './keystore'
 import {
   checkTransparency,
@@ -58,11 +58,14 @@ async function tree() {
   const own = await leafHash(encodeCertificate(certificate))
   const last = await leafHash(new Uint8Array([8]))
   const root2 = await node(other, own)
+  const evil = await leafHash(new Uint8Array([66]))
   return {
     other,
     own,
     last,
+    evil,
     root2,
+    root3evil: await node(root2, evil),
     root3: await node(root2, last),
     path2: [other],
     path3: [other, last],
@@ -148,7 +151,11 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
 
   it('KEY-15 : une tête plus grande qui prolonge la tête retenue, preuve de cohérence vérifiée : logged', async () => {
     const { store, ca, log } = await setUp()
-    await advanceTransparencyHead(store, { ownerId: USER_ID, treeSize: 2, rootHash: log.root2 })
+    await swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize: 2,
+      rootHash: log.root2,
+    })
 
     const result = await checkTransparency(
       store,
@@ -169,7 +176,11 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
 
   it('KEY-15 : même tête que la retenue : logged, sans preuve de cohérence', async () => {
     const { store, ca, log } = await setUp()
-    await advanceTransparencyHead(store, { ownerId: USER_ID, treeSize: 3, rootHash: log.root3 })
+    await swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize: 3,
+      rootHash: log.root3,
+    })
 
     await expect(
       checkTransparency(
@@ -191,7 +202,7 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
     async (_name, keptSize, keptRoot, size, root) => {
       const { store, ca, log } = await setUp()
       const kept = { ownerId: USER_ID, treeSize: keptSize, rootHash: log[keptRoot] }
-      await advanceTransparencyHead(store, kept)
+      await swapTransparencyHead(store, undefined, kept)
 
       await expect(
         checkTransparency(
@@ -209,7 +220,11 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
 
   it('KEY-15 : une preuve de cohérence fausse (journal réécrit) : unlogged', async () => {
     const { store, ca, log } = await setUp()
-    await advanceTransparencyHead(store, { ownerId: USER_ID, treeSize: 2, rootHash: log.root2 })
+    await swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize: 2,
+      rootHash: log.root2,
+    })
 
     await expect(
       checkTransparency(
@@ -277,5 +292,62 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
         source({ head: () => ca.sign(3, log.root3), inclusion: down }),
       ),
     ).rejects.toThrow('Failed to fetch')
+  })
+  it('KEY-15, ADR 0059 (décision 11) : deux onglets qui lisent deux histoires de même taille : l’un des deux bloque', async () => {
+    const { store, ca, log } = await setUp()
+    await swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize: 2,
+      rootHash: log.root2,
+    })
+    const view = (root: Uint8Array, last: Uint8Array) =>
+      source({
+        head: () => ca.sign(3, root),
+        consistency: () => Promise.resolve([toBase64Url(last)]),
+        inclusion: () => Promise.resolve(proof(1, 3, [log.other, last])),
+      })
+
+    const verdicts = await Promise.all([
+      checkTransparency(store, USER_ID, view(log.root3, log.last)),
+      checkTransparency(store, USER_ID, view(log.root3evil, log.evil)),
+    ])
+
+    expect(verdicts.toSorted()).toEqual(['logged', 'unlogged'])
+  })
+
+  it('KEY-15 : un autre onglet a avancé la tête pendant le contrôle : le contrôle recommence depuis elle', async () => {
+    const { store, ca, log } = await setUp()
+    await swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize: 2,
+      rootHash: log.root2,
+    })
+    let heads = 0
+
+    const verdict = await checkTransparency(
+      store,
+      USER_ID,
+      source({
+        head: async () => {
+          heads += 1
+          if (heads === 1) {
+            // Pendant cette lecture, un autre onglet retient la tête de taille 3.
+            await swapTransparencyHead(
+              store,
+              { ownerId: USER_ID, treeSize: 2, rootHash: log.root2 },
+              { ownerId: USER_ID, treeSize: 3, rootHash: log.root3 },
+            )
+            return ca.sign(2, log.root2)
+          }
+          return ca.sign(3, log.root3)
+        },
+        consistency: () => Promise.reject(new Error('inattendu')),
+        inclusion: (_serial, treeSize) =>
+          Promise.resolve(treeSize === 2 ? proof(1, 2, log.path2) : proof(1, 3, log.path3)),
+      }),
+    )
+
+    expect(verdict).toBe('logged')
+    expect(heads).toBe(2)
   })
 })

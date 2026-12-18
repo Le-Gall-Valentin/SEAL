@@ -2,7 +2,7 @@ import { fromBase64Url, toBase64Url } from './base64url'
 import { bytes, struct, u64 } from './canonical'
 import { verifyEd25519 } from './ed25519'
 import { encodeCertificate } from './identity'
-import { advanceTransparencyHead, type KeyStore, loadTransparencyHead } from './keystore'
+import { type KeyStore, loadTransparencyHead, swapTransparencyHead } from './keystore'
 
 /** KEY-15 : tête de l'arbre, telle que le serveur la sert ; `timestamp` remis en millisecondes (ADR 0059). */
 export interface ServedTreeHead {
@@ -81,6 +81,15 @@ function equal(left: Uint8Array, right: Uint8Array): boolean {
 }
 
 const odd = (value: number) => value % 2 === 1
+
+/** Exact pour tout entier sûr, là où `Math.log2` arrondit au-delà de 2^48. */
+function isPowerOfTwo(value: number): boolean {
+  let rest = value
+  while (rest > 1 && !odd(rest)) {
+    rest /= 2
+  }
+  return rest === 1
+}
 const half = (value: number) => Math.floor(value / 2)
 
 /**
@@ -137,7 +146,7 @@ export async function verifyConsistency(
     return false
   }
   // Une première taille puissance de 2 est un sous-arbre entier : sa racine ouvre le chemin.
-  const path = Number.isInteger(Math.log2(first)) ? [firstRoot, ...proof] : [...proof]
+  const path = isPowerOfTwo(first) ? [firstRoot, ...proof] : [...proof]
   let fn = first - 1
   let sn = second - 1
   while (odd(fn)) {
@@ -199,9 +208,11 @@ function decoded(values: readonly string[]): Uint8Array[] | undefined {
 }
 
 /**
- * KEY-15, ADR 0059 (décision 2) : la tête servie est signée par l'Autorité épinglée, prolonge la dernière tête retenue
- * pour ce compte (plus grande avec une preuve de cohérence, ou identique), et contient le certificat enregistré sur
- * l'appareil, celui de l'IK qui signe. La tête n'est retenue qu'après ces trois contrôles.
+ * KEY-15, ADR 0059 (décisions 2 et 11) : la tête servie est signée par l'Autorité épinglée, prolonge la dernière tête
+ * retenue pour ce compte (plus grande avec une preuve de cohérence, ou identique), et contient le certificat enregistré
+ * sur l'appareil, celui de l'IK qui signe. La tête n'est retenue qu'après ces trois contrôles, par une
+ * comparaison-échange : une autre histoire retenue entre-temps par un autre onglet bloque ; une tête avancée par un
+ * autre onglet fait recommencer le contrôle une fois.
  */
 export async function checkTransparency(
   store: KeyStore,
@@ -213,36 +224,50 @@ export async function checkTransparency(
   if (authority === undefined || certificate === undefined) {
     throw new TypeError('KEY-15 : Autorité épinglée et certificat enregistré attendus')
   }
-  const head = await verifySignedTreeHead(await source.head(), authority)
-  if (head === undefined || head.treeSize === 0) {
-    return 'unlogged'
+  const leaf = await leafHash(encodeCertificate(certificate))
+  const serial = toBase64Url(certificate.serial)
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    // La tête gardée se lit avant la tête servie : c'est elle que la comparaison-échange attend.
+    const kept = await loadTransparencyHead(store, ownerId)
+    const head = await verifySignedTreeHead(await source.head(), authority)
+    if (head === undefined || head.treeSize === 0) {
+      return 'unlogged'
+    }
+    if (kept !== undefined && !(await prolongs(kept, head, source))) {
+      return 'unlogged'
+    }
+    if (!(await includes(source, serial, leaf, head))) {
+      return 'unlogged'
+    }
+    const swap = await swapTransparencyHead(store, kept, {
+      ownerId,
+      treeSize: head.treeSize,
+      rootHash: Uint8Array.from(head.rootHash),
+    })
+    if (swap !== 'moved') {
+      return swap === 'advanced' ? 'logged' : 'unlogged'
+    }
   }
-  const kept = await loadTransparencyHead(store, ownerId)
-  if (kept !== undefined && !(await prolongs(kept, head, source))) {
-    return 'unlogged'
-  }
-  const served = await source.inclusion(toBase64Url(certificate.serial), head.treeSize)
+  throw new Error(
+    'KEY-15 : la tête gardée change sans cesse ; contrôle repris à la prochaine lecture',
+  )
+}
+
+/** Vrai si le serveur prouve la feuille `leaf` du certificat `serial` sous la racine de `head`. */
+async function includes(
+  source: TransparencySource,
+  serial: string,
+  leaf: Uint8Array,
+  head: TreeHead,
+): Promise<boolean> {
+  const served = await source.inclusion(serial, head.treeSize)
   const path = served === undefined ? undefined : decoded(served.path)
-  if (
-    served === undefined ||
-    path === undefined ||
-    served.treeSize !== head.treeSize ||
-    !(await verifyInclusion(
-      await leafHash(encodeCertificate(certificate)),
-      served.leafIndex,
-      head.treeSize,
-      path,
-      head.rootHash,
-    ))
-  ) {
-    return 'unlogged'
-  }
-  await advanceTransparencyHead(store, {
-    ownerId,
-    treeSize: head.treeSize,
-    rootHash: Uint8Array.from(head.rootHash),
-  })
-  return 'logged'
+  return (
+    served !== undefined &&
+    path !== undefined &&
+    served.treeSize === head.treeSize &&
+    (await verifyInclusion(leaf, served.leafIndex, head.treeSize, path, head.rootHash))
+  )
 }
 
 /** Vrai si `head` prolonge `kept` : identique, ou plus grande avec une preuve de cohérence valide. */

@@ -290,20 +290,42 @@ export async function loadTransparencyHead(
   return head === undefined ? undefined : { ...head, rootHash: Uint8Array.from(head.rootHash) }
 }
 
+/** KEY-15 : issue d'une avance de la tête gardée (ADR 0059, décision 11). */
+export type HeadSwap = 'advanced' | 'diverged' | 'moved'
+
+const sameHead = (left: TransparencyHead, right: TransparencyHead) =>
+  left.treeSize === right.treeSize &&
+  left.rootHash.length === right.rootHash.length &&
+  left.rootHash.every((value, index) => value === right.rootHash[index])
+
 /**
- * KEY-15, ADR 0059 : retient `head` si elle est plus grande que la tête retenue, dans une seule transaction ; jamais en
- * arrière. Réservé à checkTransparency, qui ne l'appelle qu'avec une tête vérifiée qui prolonge la précédente.
+ * KEY-15, ADR 0059 (décision 11) : comparaison-échange, dans une seule transaction. Si la tête gardée est encore
+ * `expected` (lue au début du contrôle), `next` la remplace : `advanced`. Si un autre onglet a retenu entre-temps la
+ * même taille que `next`, même racine : `advanced` sans rien écrire ; autre racine : `diverged`, deux histoires pour
+ * une taille. Toute autre tête : `moved`, et le contrôle recommence depuis elle. Réservé à checkTransparency.
  */
-export async function advanceTransparencyHead(
+export async function swapTransparencyHead(
   store: KeyStore,
-  head: TransparencyHead,
-): Promise<void> {
+  expected: TransparencyHead | undefined,
+  next: TransparencyHead,
+): Promise<HeadSwap> {
   const transaction = databaseOf(store).transaction('transparencyHeads', 'readwrite')
-  const current = await transaction.store.get(head.ownerId)
-  if (current === undefined || head.treeSize > current.treeSize) {
-    await transaction.store.put({ ...head, rootHash: Uint8Array.from(head.rootHash) })
+  const current = await transaction.store.get(next.ownerId)
+  let outcome: HeadSwap
+  if (
+    current === undefined
+      ? expected === undefined
+      : expected !== undefined && sameHead(current, expected)
+  ) {
+    await transaction.store.put({ ...next, rootHash: Uint8Array.from(next.rootHash) })
+    outcome = 'advanced'
+  } else if (current !== undefined && current.treeSize === next.treeSize) {
+    outcome = sameHead(current, next) ? 'advanced' : 'diverged'
+  } else {
+    outcome = 'moved'
   }
   await transaction.done
+  return outcome
 }
 
 /**
