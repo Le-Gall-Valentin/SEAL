@@ -1,4 +1,5 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { allPages } from '@/shared/lib'
 import { newestFirst, sortFriends } from './friends'
 import { useFriendsApi } from './friendsPort'
@@ -21,6 +22,28 @@ export function useFriends({ enabled = true }: { readonly enabled?: boolean } = 
     queryFn: async ({ signal }) =>
       sortFriends(await allPages((after) => api.friends(after, signal))),
   })
+}
+
+/**
+ * CNV-02, ADR 0061 (décision 4) : l'amitié avec `userId`, relue du serveur, pour dire pourquoi une directe refuse
+ * l'envoi.
+ */
+export function useIsFriend(): (userId: string) => Promise<boolean> {
+  const api = useFriendsApi()
+  const client = useQueryClient()
+  return useCallback(
+    async (userId) => {
+      const friends = await client.query({
+        queryKey: FRIENDS_KEY,
+        queryFn: async ({ signal }) =>
+          sortFriends(await allPages((after) => api.friends(after, signal))),
+        staleTime: 0,
+      })
+      const wanted = userId.toLowerCase()
+      return friends.some((friend) => friend.userId.toLowerCase() === wanted)
+    },
+    [api, client],
+  )
 }
 
 /**

@@ -76,6 +76,8 @@ export interface SendDeps {
   readonly transmit: (envelope: EnvelopeWire, senderSeq: number) => Promise<SendAck>
   /** KEY-34 : l'identité de cet appareil a été remplacée ailleurs. */
   readonly identityReplaced: () => void
+  /** CNV-02, ADR 0061 (décision 4) : l'amitié avec ce compte, relue du serveur. */
+  readonly isFriend: (userId: string) => Promise<boolean>
   readonly choose?: typeof chooseSubkey
   readonly seal?: typeof sealMessage
 }
@@ -85,7 +87,7 @@ const RECOVERABLE = new Set<string>(['DUPLICATE_MESSAGE', 'RECIPIENTS_MISMATCH',
 
 type Prepared =
   | { readonly ok: true; readonly recipients: readonly ChosenSubkey[]; readonly serial: string }
-  | { readonly ok: false; readonly reason: 'key_unavailable' | 'identity_replaced' }
+  | { readonly ok: false; readonly reason: 'key_unavailable' | 'identity_replaced' | 'not_friends' }
   | { readonly ok: false; readonly reason: 'key_change_unaccepted'; readonly userId: string }
 
 /** CDC 7.5 étapes 1 et 2, KEY-20, KEY-51 : la sous-clé vérifiée de chaque membre, émetteur compris. */
@@ -99,7 +101,12 @@ async function prepare(deps: SendDeps, target: SendTarget, fresh: boolean): Prom
   for (const memberId of target.memberIds) {
     const served = await deps.userKeys(memberId, fresh)
     if (served === undefined) {
-      return { ok: false, reason: 'key_unavailable' }
+      // ADR 0061 (décision 4) : API-02 réserve les clés aux amis ; en directe, un refus hors amitié dit NOT_FRIENDS.
+      const notFriend =
+        target.type === 'DIRECT' &&
+        memberId.toLowerCase() !== own &&
+        !(await deps.isFriend(memberId))
+      return { ok: false, reason: notFriend ? 'not_friends' : 'key_unavailable' }
     }
     if (memberId.toLowerCase() === own && compareOwnKeys(deps.keyring, served).kind === 'foreign') {
       return { ok: false, reason: 'identity_replaced' }
