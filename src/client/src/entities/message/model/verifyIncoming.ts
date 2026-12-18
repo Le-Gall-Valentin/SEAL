@@ -57,6 +57,8 @@ interface SignedPart {
   readonly body: string
   /** NR-04 : SHA-256 du `SignedPayload` vérifié, que signent les accusés de ce message. */
   readonly payloadHash: Uint8Array
+  /** ADR 0061 (décision 3) : l'identifiant du certificat vérifié de l'émetteur, qui nomme un ancien membre. */
+  readonly senderUsername: string
 }
 
 /** Un message ouvert : les étapes de 7.7 propres au message ; destinataires et séquence se jugent à la présentation. */
@@ -91,6 +93,11 @@ export interface MessageView {
   readonly payloadHash: Uint8Array | null
   /** NR-04 : destinataires signés, pour juger « Distribué » et « Lu » de ses propres messages ; sinon `null`. */
   readonly recipientIds: readonly string[] | null
+  /**
+   * ADR 0061 (décision 3) : l'identifiant que porte le certificat vérifié de l'émetteur (signé par l'Autorité), pour
+   * nommer un ancien membre ; absent tant que la signature n'est pas vérifiée.
+   */
+  readonly senderUsername?: string
 }
 
 /** CDC 7.7 : états dont le contenu, bien signé, s'affiche (sous un avertissement ambre hors de `verified`). */
@@ -226,6 +233,7 @@ export async function openEntry(
       groupSeq: message.groupSeq,
       body: message.body,
       payloadHash: message.payloadHash,
+      senderUsername: senderCertificate.username,
     },
   }
 }
@@ -314,6 +322,7 @@ export function present(
       signerIkPublic: status === 'key_changed' ? (entry.signed?.senderKey.ikPublic ?? null) : null,
       payloadHash: entry.signed?.payloadHash ?? null,
       recipientIds: entry.signed?.recipientIds ?? null,
+      ...(entry.signed === null ? {} : { senderUsername: entry.signed.senderUsername }),
     }
   })
 }

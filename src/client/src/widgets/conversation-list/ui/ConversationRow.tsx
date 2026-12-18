@@ -133,7 +133,15 @@ function PreviewLine({
   const t = useMessages(conversationListMessages)
   const group = conversation.type === 'GROUP'
   const senderName = useSenderName()
-  const preview = previewOf(view, me, group, (userId) => senderName(conversation, userId))
+  // ADR 0061 (décision 3) : un ancien membre se nomme par l'identifiant de son certificat vérifié.
+  const preview = previewOf(
+    view,
+    me,
+    group,
+    (userId) =>
+      senderName(conversation, userId) ??
+      (view.senderUsername === undefined ? undefined : `@${view.senderUsername}`),
+  )
   const base =
     'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
   if (preview.kind === 'state') {

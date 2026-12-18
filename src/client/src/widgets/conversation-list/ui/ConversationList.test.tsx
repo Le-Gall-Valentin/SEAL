@@ -159,6 +159,23 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(mathisRow.getByText('sam.')).toBeVisible()
   })
 
+  it('ADR 0061 (décision 3) : dans un groupe, l’aperçu d’un ancien membre se signe « @identifiant » du certificat', async () => {
+    const ski = { ...SKI, lastEnvelope: envelope(25) }
+    previews.map = new Map([
+      [
+        SKI.id,
+        { ...preview('verified', 'ancien', 'Salut à tous'), senderUsername: 'carole_audit' },
+      ],
+    ])
+    const screen = await show(() => Promise.resolve({ items: [ski], next: null }))
+
+    const skiRow = screen.getByRole('link', { name: /Ski du dimanche/ })
+    await expect.element(skiRow).toBeVisible()
+    expect(skiRow.element().textContent.replace(/[⁨⁩]/g, '')).toContain(
+      '@carole_audit : Salut à tous',
+    )
+  })
+
   it('7.7 : l’aperçu d’un message en anomalie garde son texte, en ambre comme l’avertissement du fil', async () => {
     previews.map = new Map([[MATHIS.id, preview('replayed', 'u2', 'Tu peux relire ?')]])
     const screen = await show(() =>

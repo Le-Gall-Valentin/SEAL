@@ -201,8 +201,16 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
         signerIkPublic: null,
         payloadHash: new Uint8Array(32),
         recipientIds: [ME, BOB],
+        senderUsername: 'bob',
       },
     ])
+  })
+
+  it('ADR 0061 (décision 3) : l’identifiant de l’auteur vient du seul certificat vérifié, jamais d’un refus', async () => {
+    const refusedEntry = await openEntry(deps({ status: 'signature_invalid' }), item(1), CONV)
+
+    expect(present([refusedEntry], VIEW)[0]?.senderUsername).toBeUndefined()
+    expect(pendingView(item(2)).senderUsername).toBeUndefined()
   })
 
   it('NR-04 : un message refusé ou en attente n’a ni empreinte à accuser ni destinataires', async () => {

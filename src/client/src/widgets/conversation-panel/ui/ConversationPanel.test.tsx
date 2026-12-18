@@ -127,6 +127,11 @@ vi.mock('@/features/accept-key-change', async (original) => ({
     return Promise.resolve(true)
   },
 }))
+// NR-03 : l'export de la preuve a ses propres tests ; ici, le sceau seul (ADR 0061, décision 3).
+vi.mock('@/features/export-proof', async (original) => ({
+  ...(await original<typeof import('@/features/export-proof')>()),
+  ExportProofButton: () => null,
+}))
 vi.mock('@/features/verify-key', async (original) => ({
   ...(await original<typeof import('@/features/verify-key')>()),
   useObservedContactKey: (owner: string, contactId: string | undefined) => {
@@ -502,6 +507,25 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
     await expect.element(log.getByText('Bonjour à tous.')).toBeVisible()
     expect(log.getByText('Compte supprimé', { exact: true }).elements()).toHaveLength(1)
+  })
+
+  it('ADR 0061 (décision 3), CNV-07 : le message vérifié d’un ancien membre est signé « @identifiant » du certificat', async () => {
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u7', 'Salut à tous, Carole ici', 'verified', { senderUsername: 'carole_audit' }),
+        ],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [{ userId: 'u7', joinedSeq: 0, leftSeq: 1, deleted: false }],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('@carole_audit', { exact: true })).toBeVisible()
+    await log.getByRole('button', { name: 'Signature vérifiée' }).click()
+    await expect.element(screen.getByText('Auteur authentifié · @carole_audit')).toBeVisible()
   })
 
   it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
