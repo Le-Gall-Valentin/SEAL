@@ -9,16 +9,13 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * TRN-02, ADR 0024 (point 5) : les adresses des écrans du client, ouvertes directement ou rechargées, renvoient le
- * client compilé, sur l'origine unique. C'est une liste fermée, lue par GET : toute autre adresse garde son
- * comportement.
+ * client compilé, sur l'origine unique, par GET seulement. Les écrans nommés sont publics par la sécurité ; toute autre
+ * adresse de page l'est aussi, par le motif de {@link ClientPages} et {@link ClientPageMatcher} (ADR 0061, décision 5).
  */
 @Controller
 public class ClientRoutesController {
 
     public static final String LOGIN = "/connexion";
-
-    /** ADR 0061 (décision 5) : nom de la méthode qui sert toute autre page, reconnue par {@link ClientPageMatcher}. */
-    static final String OTHER_PAGE = "otherPage";
 
     private static final String REGISTER = "/inscription";
     public static final String VERIFY_EMAIL = "/verification-courriel";
@@ -90,7 +87,8 @@ public class ClientRoutesController {
 
     /**
      * ADR 0061 (décision 5) : toute autre adresse de page rend le même client, qui redirige une route inconnue vers
-     * l'accueil ; {@link ClientPages} écarte l'API, les fichiers et l'administration, que la sécurité refuse déjà.
+     * l'accueil. Le motif laisse passer un fichier hors du premier segment ({@code /amis/x.js}), que la sécurité refuse
+     * déjà ; s'il arrivait ici, {@link ClientPages} le rendrait introuvable, jamais le client (défense en profondeur).
      */
     @GetMapping(ClientPages.PATTERN)
     String otherPage(HttpServletRequest request) throws NoResourceFoundException {

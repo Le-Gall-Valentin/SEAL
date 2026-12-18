@@ -12,6 +12,8 @@ import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.SealIntegrationTest;
 import jakarta.servlet.http.Cookie;
+import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -83,6 +85,20 @@ class ClientRoutesIT {
         mvc.perform(get("/nimporte/quoi").secure(true).cookie(full))
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl(INDEX));
+        // ADR 0061 (décision 5) : un fichier inconnu hors du premier segment reste refusé, jamais le client.
+        mvc.perform(get("/amis/x.js").secure(true).cookie(full))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl(null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/param%C3%A8tres", "/amis/%C3%A9t%C3%A9/x"})
+    @DisplayName("ADR 0061 (décision 5), TRN-02 : une adresse de page accentuée rend aussi le client")
+    void adr0061AccentedPageAddressesServeTheClient(String path) throws Exception {
+        mvc.perform(get(URI.create(path)).secure(true))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl(INDEX))
+                .andExpect(header().exists("Content-Security-Policy"));
     }
 
     @ParameterizedTest
@@ -127,7 +143,7 @@ class ClientRoutesIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/connexion", "/mot-de-passe/nouveau"})
+    @ValueSource(strings = {"/connexion", "/mot-de-passe/nouveau", "/nimporte/quoi"})
     @DisplayName("A01 : un POST, même avec son jeton CSRF, n'est pas servi")
     void a01PostIsNotServed(String path) throws Exception {
         AuthClient client = new AuthClient(mvc, mail);
@@ -141,8 +157,10 @@ class ClientRoutesIT {
     @ValueSource(strings = {"HEAD", "OPTIONS"})
     @DisplayName("A01 : les écrans ne se lisent que par GET ; HEAD et OPTIONS restent refusés en 401")
     void a01OnlyGetServesTheScreens(String method) throws Exception {
-        mvc.perform(request(HttpMethod.valueOf(method), "/connexion").secure(true))
-                .andExpect(status().isUnauthorized())
-                .andExpect(forwardedUrl(null));
+        for (String path : List.of("/connexion", "/nimporte/quoi")) {
+            mvc.perform(request(HttpMethod.valueOf(method), path).secure(true))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(forwardedUrl(null));
+        }
     }
 }
