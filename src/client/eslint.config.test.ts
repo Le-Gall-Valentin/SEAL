@@ -945,12 +945,14 @@ describe('API-03, ADR 0057 (décision 12) : aide de contrat OpenAPI', () => {
   )
 })
 
-describe('QA-10, ADR 0057 (avenant) : un composant de ui/ tient en 150 lignes', () => {
-  const component = (lines: number) =>
-    `export function Big() {\n${Array.from({ length: lines }, (_, index) => `  const v${String(index)} = ${String(index)}\n`).join('')}  return v0\n}\n`
+describe('QA-10, ADR 0057 (avenant) : un composant tient en 150 lignes', () => {
+  // `lines` déclarations, plus la signature, le return et l'accolade : `lines + 3` lignes.
+  const body = (lines: number) =>
+    `${Array.from({ length: lines }, (_, index) => `  const v${String(index)} = ${String(index)}\n`).join('')}  return v0\n`
+  const component = (lines: number) => `export function Big() {\n${body(lines)}}\n`
 
-  it('QA-10 : au-delà de 150 lignes, un composant de ui/ est refusé', async () => {
-    expect(await ruleIds('src/widgets/panel/ui/Big.tsx', component(150))).toContain(
+  it('QA-10 : à 151 lignes, un composant est refusé', async () => {
+    expect(await ruleIds('src/widgets/panel/ui/Big.tsx', component(148))).toContain(
       'max-lines-per-function',
     )
   })
@@ -962,8 +964,26 @@ describe('QA-10, ADR 0057 (avenant) : un composant de ui/ tient en 150 lignes', 
     )
   })
 
-  it('QA-10 : un test, ou un fichier hors de ui/, n’est pas concerné', async () => {
-    for (const file of ['src/widgets/panel/ui/Big.test.tsx', 'src/widgets/panel/model/big.ts']) {
+  it('QA-10 : un composant fléché ou enveloppé par memo est compté de même', async () => {
+    const forms = [
+      `export const Big = () => {\n${body(148)}}\n`,
+      `import { memo } from 'react'\nexport const Big = memo(() => {\n${body(148)}})\n`,
+    ]
+    for (const code of forms) {
+      expect(await ruleIds('src/widgets/panel/ui/Big.tsx', code)).toContain(
+        'max-lines-per-function',
+      )
+    }
+  })
+
+  it('QA-10 : un .tsx hors de ui/ est compté aussi, pour que la règle ne se contourne pas', async () => {
+    for (const file of ['src/widgets/panel/model/Big.tsx', 'src/app/layouts/Big.tsx']) {
+      expect(await ruleIds(file, component(148))).toContain('max-lines-per-function')
+    }
+  })
+
+  it('QA-10 : un test, ou un hook en .ts, n’est pas concerné', async () => {
+    for (const file of ['src/widgets/panel/ui/Big.test.tsx', 'src/widgets/panel/model/useBig.ts']) {
       expect(await ruleIds(file, component(200))).not.toContain('max-lines-per-function')
     }
   })

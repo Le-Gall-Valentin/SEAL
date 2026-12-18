@@ -592,10 +592,11 @@ export default defineConfig(
     rules: { 'seal/no-jsx-literal-text': 'error' },
   },
 
-  // QA-10, ADR 0057 (avenant) : un composant de ui/ fait une chose et tient en 150 lignes, lignes vides et commentaires
-  // non comptés ; au-delà, il se découpe en composants ou en hooks de model/. Les tests en sont exemptés.
+  // QA-10, ADR 0057 (avenant) : un composant fait une chose et tient en 150 lignes, lignes vides et commentaires non
+  // comptés ; au-delà, il se découpe en composants ou en hooks de model/. Tout .tsx y est soumis, pour qu'un composant
+  // ne s'y soustraie pas en sortant de ui/ ; les tests en sont exemptés.
   {
-    files: ['src/**/ui/**/*.tsx'],
+    files: ['src/**/*.tsx'],
     ignores: ['src/**/*.test.tsx'],
     rules: {
       'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
