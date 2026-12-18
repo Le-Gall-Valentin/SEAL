@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
 /**
- * WCAG 2.4.3 : l'élément qui avait le focus disparaît avec l'action d'une confirmation (ligne retirée, bloquée) ; le
+ * FRD-11, FRD-12, GRP-03, GRP-04, WCAG 2.4.3 : l'élément qui avait le focus disparaît avec l'action d'une confirmation (ligne retirée, bloquée) ; le
  * focus passe alors à `target` (un titre) une fois la confirmation fermée, car l'écran reste inerte tant que la fenêtre
  * modale est ouverte (ses effets, ceux d'un enfant, la ferment avant celui-ci). `closed(done)` dit, à la fermeture,
  * si le focus doit partir ; `anyOpen` vaut vrai tant qu'une confirmation est ouverte.

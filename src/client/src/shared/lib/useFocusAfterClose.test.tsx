@@ -45,8 +45,8 @@ function Screen() {
   )
 }
 
-describe('shared/lib : focus rendu au titre après une confirmation (WCAG 2.4.3)', () => {
-  it('WCAG 2.4.3 : une action faite rend le focus au titre une fois la confirmation fermée', async () => {
+describe('FRD-11, FRD-12, GRP-03, GRP-04 : focus rendu au titre après une confirmation (WCAG 2.4.3)', () => {
+  it('FRD-12, GRP-04 : une action faite rend le focus au titre une fois la confirmation fermée', async () => {
     const screen = await render(<Screen />)
     await screen.getByRole('button', { name: 'Ouvrir' }).click()
 
@@ -55,7 +55,7 @@ describe('shared/lib : focus rendu au titre après une confirmation (WCAG 2.4.3)
     await expect.element(screen.getByRole('heading', { name: 'Titre' })).toHaveFocus()
   })
 
-  it('WCAG 2.4.3 : une annulation laisse le focus où il est', async () => {
+  it('FRD-12, GRP-04 : une annulation laisse le focus où il est', async () => {
     const screen = await render(<Screen />)
     await screen.getByRole('button', { name: 'Ouvrir' }).click()
 

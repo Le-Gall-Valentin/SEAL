@@ -450,6 +450,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     await expect
       .element(screen.getByRole('button', { name: 'Ajouter des membres' }))
       .not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: /^Retirer / })).not.toBeInTheDocument()
     await expect.element(screen.getByRole('button', { name: 'Quitter le groupe' })).toBeVisible()
   })
 
