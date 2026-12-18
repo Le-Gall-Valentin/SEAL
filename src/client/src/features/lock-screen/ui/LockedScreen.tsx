@@ -21,17 +21,17 @@ export function LockedScreen({
     >
       <div className="flex flex-col items-center px-5.5 pt-8 pb-6 text-center">
         <Phoque variant="sleeping" size={96} />
-        <h1 id={titleId} className="m-0 mt-3 text-[18px] font-bold tracking-[-0.01em]">
+        <h1 id={titleId} className="m-0 mt-3 fs-[18px] font-bold tracking-[-0.01em]">
           {t('title')}
         </h1>
-        <p className="m-0 mt-1.5 max-w-65 text-[14px] leading-[1.45] text-pretty text-ink-2">
+        <p className="m-0 mt-1.5 max-w-65 fs-[14px] leading-[1.45] text-pretty text-ink-2">
           {t('text')}
         </p>
         <button
           ref={unlockRef}
           type="button"
           onClick={onUnlock}
-          className="mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-[14.5px] font-semibold text-on-accent hover:bg-accent-hover"
+          className="mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 fs-[14.5px] font-semibold text-on-accent hover:bg-accent-hover"
         >
           {t('unlock')}
         </button>

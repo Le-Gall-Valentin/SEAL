@@ -38,11 +38,11 @@ export function ExportProofButton({ conversationId, me, view }: ExportProofButto
               setBusy(false)
             })
         }}
-        className="mt-1 cursor-pointer rounded-md border border-bg/40 px-2.5 py-1 text-[12.5px] font-semibold text-bg hover:bg-bg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bg"
+        className="mt-1 cursor-pointer rounded-md border border-bg/40 px-2.5 py-1 fs-[12.5px] font-semibold text-bg hover:bg-bg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bg"
       >
         {t('exportProof')}
       </button>
-      <p role="status" className="m-0 mt-1.5 text-[12.5px] empty:mt-0">
+      <p role="status" className="m-0 mt-1.5 fs-[12.5px] empty:mt-0">
         {failed ? t('exportFailed') : ''}
       </p>
     </div>

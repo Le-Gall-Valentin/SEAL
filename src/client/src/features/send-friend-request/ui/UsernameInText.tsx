@@ -13,7 +13,7 @@ export function UsernameInText({ text, username }: UsernameInTextProps) {
   return (
     <>
       {text.slice(0, at)}
-      <span className="font-mono text-[12.5px] text-ink">{username}</span>
+      <span className="font-mono fs-[12.5px] text-ink">{username}</span>
       {text.slice(at + username.length)}
     </>
   )

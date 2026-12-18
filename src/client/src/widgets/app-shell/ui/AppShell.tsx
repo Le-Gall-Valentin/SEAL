@@ -206,7 +206,7 @@ function useCountedEntries(): Record<'friends' | 'conversations', CountedEntry> 
 }
 
 const BADGE =
-  'absolute grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent'
+  'absolute grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 fs-[11px] font-bold text-on-accent'
 
 /** Ordinateur et tablette : rail vertical à gauche. */
 function Rail() {
@@ -263,7 +263,7 @@ function RailLink({ to, text, name, icon, end, badge }: DestinationProps) {
       end={end}
       aria-label={name}
       className={({ isActive }) =>
-        `relative grid size-13 place-items-center rounded-[14px] no-underline lg:flex lg:h-auto lg:min-h-15 lg:w-19 lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:text-[10.5px] lg:font-semibold ${
+        `relative grid size-13 place-items-center rounded-[14px] no-underline lg:flex lg:h-auto lg:min-h-15 lg:w-19 lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:fs-[10.5px] lg:font-semibold ${
           isActive ? 'bg-accent-soft-2 text-accent-text lg:bg-accent-soft' : 'text-ink-3'
         }`
       }
@@ -314,7 +314,7 @@ function BottomBar() {
             end={end}
             aria-label={entry !== null && entry.badge !== null ? entry.name : undefined}
             className={({ isActive }) =>
-              `group flex flex-col items-center justify-center gap-0.75 text-[11px] font-semibold no-underline ${
+              `group flex flex-col items-center justify-center gap-0.75 fs-[11px] font-semibold no-underline ${
                 isActive ? 'text-accent-text' : 'text-ink-3'
               }`
             }

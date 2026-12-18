@@ -84,7 +84,7 @@ export function ReauthDialog({
         <DialogBody>
           {methods.failed && <FailureAlert failure={{ kind: 'unexpected' }} />}
           {methods.loaded && (
-            <p id={descriptionId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+            <p id={descriptionId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
               {byCode
                 ? t(unlocking ? 'lockTotpIntro' : 'totpIntro')
                 : passwordSet
@@ -120,7 +120,7 @@ export function ReauthDialog({
           {totp && passwordSet && (
             <button
               type="button"
-              className="-ml-3 inline-flex min-h-11 items-center self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
+              className="-ml-3 inline-flex min-h-11 items-center self-start rounded-[10px] px-3 font-sans fs-[14px] font-semibold text-accent-text"
               onClick={byCode ? reauth.choosePassword : reauth.chooseTotp}
             >
               {byCode ? t('usePassword') : t('useTotp')}

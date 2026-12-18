@@ -10,7 +10,7 @@ export function SecondaryButton({ onClick, children }: SecondaryButtonProps) {
   return (
     <button
       type="button"
-      className="h-11 rounded-[10px] bg-surface px-4 font-sans text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+      className="h-11 rounded-[10px] bg-surface px-4 font-sans fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
       onClick={onClick}
     >
       {children}

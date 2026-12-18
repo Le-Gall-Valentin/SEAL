@@ -36,7 +36,7 @@ export function AddFriendAside({
   return (
     <aside aria-label={title} className="sticky top-4 w-88 flex-none">
       <section className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-5 inset-ring inset-ring-line">
-        <h2 className="m-0 text-[16px] font-bold">{title}</h2>
+        <h2 className="m-0 fs-[16px] font-bold">{title}</h2>
         {children}
       </section>
     </aside>

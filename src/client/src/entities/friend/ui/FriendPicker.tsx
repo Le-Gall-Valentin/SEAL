@@ -113,7 +113,7 @@ export function FriendPicker({
     <div className="flex flex-col gap-2">
       <span
         id={labelId}
-        className={`text-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase ${labelHidden ? 'sr-only' : ''}`}
+        className={`fs-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase ${labelHidden ? 'sr-only' : ''}`}
       >
         {label}
       </span>
@@ -153,20 +153,20 @@ export function FriendPicker({
               setActive(0)
             }}
             onKeyDown={onKeyDown}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none aria-disabled:opacity-55"
+            className="h-full min-w-0 flex-1 bg-transparent fs-[15px] text-ink outline-none aria-disabled:opacity-55"
           />
         </span>
       </div>
-      <div className="flex flex-col gap-0.5 text-[12px] text-ink-3">
+      <div className="flex flex-col gap-0.5 fs-[12px] text-ink-3">
         <span>{t('pickerHint')}</span>
         <span>{t('pickerKeys')}</span>
       </div>
       {loading ? null : failed ? (
         <LoadErrorState heading="h3" onRetry={onRetry ?? (() => undefined)} />
       ) : friends.length === 0 ? (
-        <p className="text-[13px] text-ink-3">{t('pickerNoFriends')}</p>
+        <p className="fs-[13px] text-ink-3">{t('pickerNoFriends')}</p>
       ) : allExcluded ? (
-        <p className="text-[13px] text-ink-3">{t('pickerAllMembers')}</p>
+        <p className="fs-[13px] text-ink-3">{t('pickerAllMembers')}</p>
       ) : showList ? (
         <FriendOptions
           id={listId}
@@ -180,7 +180,7 @@ export function FriendPicker({
       ) : null}
       {/* Région live toujours présente, même vide (une annonce n'est lue que si son conteneur existait déjà) ; vide,
           elle annule l'écart de la colonne. */}
-      <p role="status" className="text-[13px] text-ink-3 empty:-mt-2">
+      <p role="status" className="fs-[13px] text-ink-3 empty:-mt-2">
         {noMatch ? t('pickerNoMatch', { query: isolate(query) }) : ''}
       </p>
     </div>

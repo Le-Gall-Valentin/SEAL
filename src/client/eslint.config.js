@@ -345,6 +345,12 @@ const SINK_SYNTAX = [
     message: RAW_HTML,
   },
   { selector: "Property[key.name='dangerouslySetInnerHTML']", message: RAW_HTML },
+  // ACC-05, ADR 0062 (décision 1) : une taille de police fixe échapperait au réglage « Taille du texte ».
+  ...['Literal[value', 'TemplateElement[value.raw'].map((attribute) => ({
+    selector: `${attribute}=/(^|\\s|:)text-\\[[0-9.]+px\\]/]`,
+    message:
+      'Taille de police par fs-[Npx], jamais text-[Npx] : elle suit la taille du texte (ACC-05, ADR 0062).',
+  })),
   {
     selector: "JSXAttribute[name.name='style']",
     message:

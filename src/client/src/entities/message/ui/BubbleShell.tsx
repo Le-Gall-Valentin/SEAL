@@ -45,7 +45,7 @@ export function BubbleShell({
   return (
     <div className={`relative max-w-full bubble-edge ${mine ? 'self-end' : 'self-start'}`}>
       <div
-        className={`relative box-border max-w-full px-3 pb-1.5 text-[15px] leading-[1.42] ${placeholder ? 'pt-2.5' : 'pt-2'} ${mine ? 'bg-bubble-out' : 'bg-bubble-in'} ${RADIUS[side][shapeOf(first, last)]} ${clip}`}
+        className={`relative box-border max-w-full px-3 pb-1.5 fs-[15px] leading-[1.42] ${placeholder ? 'pt-2.5' : 'pt-2'} ${mine ? 'bg-bubble-out' : 'bg-bubble-in'} ${RADIUS[side][shapeOf(first, last)]} ${clip}`}
       >
         {first && (
           <span
@@ -73,7 +73,7 @@ export function BubbleMeta({
 }) {
   return (
     <span
-      className={`flex items-center justify-end gap-1.25 text-[11.5px] whitespace-nowrap text-ink-3 ${spaced ? 'mt-1.5' : 'mt-0.5'}`}
+      className={`flex items-center justify-end gap-1.25 fs-[11.5px] whitespace-nowrap text-ink-3 ${spaced ? 'mt-1.5' : 'mt-0.5'}`}
     >
       {children}
     </span>

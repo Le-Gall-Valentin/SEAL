@@ -3,7 +3,7 @@ import { useMessages } from '@/shared/i18n'
 import { appShellMessages } from '../i18n'
 
 const BANNER =
-  'flex h-10 items-center justify-center gap-2 rounded-[10px] px-3 text-center text-[13.5px] font-medium'
+  'flex h-10 items-center justify-center gap-2 rounded-[10px] px-3 text-center fs-[13.5px] font-medium'
 
 /**
  * TRN-15, ADR 0044 (décision 6), maquette Etats « Connexion temps réel » : bandeau discret en haut de l'écran.

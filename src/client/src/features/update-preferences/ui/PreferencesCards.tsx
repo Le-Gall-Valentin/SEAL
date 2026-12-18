@@ -92,9 +92,9 @@ function LoadedPreferencesCards({
             change({ textSize })
           }}
           options={[
-            { value: 'small', label: t('small'), textClassName: 'text-[12.5px]' },
-            { value: 'normal', label: t('normal'), textClassName: 'text-[14px]' },
-            { value: 'large', label: t('large'), textClassName: 'text-[16px]' },
+            { value: 'small', label: t('small'), textClassName: 'fs-[12.5px]' },
+            { value: 'normal', label: t('normal'), textClassName: 'fs-[14px]' },
+            { value: 'large', label: t('large'), textClassName: 'fs-[16px]' },
           ]}
         />
         <SegmentedControl
@@ -131,7 +131,7 @@ function LoadedPreferencesCards({
               { value: 'ctrlEnter', label: t('ctrlEnter') },
             ]}
           />
-          <span id={sendHelpId} className="text-[13px] leading-[1.4] text-ink-3">
+          <span id={sendHelpId} className="fs-[13px] leading-[1.4] text-ink-3">
             {t(preferences.sendWith === 'ctrlEnter' ? 'sendHelpCtrl' : 'sendHelp')}
           </span>
         </div>
@@ -176,7 +176,7 @@ function LoadedPreferencesCards({
               { value: 'hide', label: t('hide') },
             ]}
           />
-          <span id={previewHelpId} className="text-[13px] leading-[1.4] text-ink-3">
+          <span id={previewHelpId} className="fs-[13px] leading-[1.4] text-ink-3">
             {t('previewHelp')}
           </span>
           {!notifications.preview && (
@@ -203,10 +203,10 @@ function HiddenPreviewSample({
       <img src="/favicon.svg" alt="" width={32} height={32} className="flex-none" />
       <figcaption className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="flex items-baseline gap-2">
-          <span className="flex-1 text-[13px] font-bold">{brand}</span>
-          <span className="text-[12px] text-ink-3">{now}</span>
+          <span className="flex-1 fs-[13px] font-bold">{brand}</span>
+          <span className="fs-[12px] text-ink-3">{now}</span>
         </span>
-        <span className="text-[14px] text-ink-2">{text}</span>
+        <span className="fs-[14px] text-ink-2">{text}</span>
       </figcaption>
     </figure>
   )
@@ -225,7 +225,7 @@ function withSample(label: string, sample: string) {
   return (
     <span className="inline-flex items-center gap-2">
       {label}
-      <span className="font-mono text-[12px] font-normal text-ink-3">{sample}</span>
+      <span className="font-mono fs-[12px] font-normal text-ink-3">{sample}</span>
     </span>
   )
 }
@@ -246,7 +246,7 @@ function Card({
       aria-labelledby={id}
       className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-5"
     >
-      <Heading id={id} className="m-0 text-[16px] font-bold">
+      <Heading id={id} className="m-0 fs-[16px] font-bold">
         {title}
       </Heading>
       {children}

@@ -29,16 +29,14 @@ export function EmailCard({ account, onReauthRequired, headingLevel = 3 }: Email
     >
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <Heading id={titleId} className="m-0 text-[16px] font-bold">
+          <Heading id={titleId} className="m-0 fs-[16px] font-bold">
             {t('title')}
           </Heading>
-          <p className="mt-1 mb-0 font-mono text-[13px] wrap-anywhere text-ink-3">
-            {account.email}
-          </p>
+          <p className="mt-1 mb-0 font-mono fs-[13px] wrap-anywhere text-ink-3">{account.email}</p>
         </div>
         <button
           type="button"
-          className="h-9 flex-none rounded-[8px] bg-surface px-3 font-sans text-[14px] font-semibold text-ink inset-ring inset-ring-line-strong"
+          className="h-9 flex-none rounded-[8px] bg-surface px-3 font-sans fs-[14px] font-semibold text-ink inset-ring inset-ring-line-strong"
           onClick={() => {
             setChanged(false)
             setOpen(true)
@@ -47,7 +45,7 @@ export function EmailCard({ account, onReauthRequired, headingLevel = 3 }: Email
           {t('open')}
         </button>
       </div>
-      <span role="status" className="mt-3 text-[13px] font-semibold text-accent-text empty:mt-0">
+      <span role="status" className="mt-3 fs-[13px] font-semibold text-accent-text empty:mt-0">
         {changed ? t('changed') : ''}
       </span>
       <ChangeEmailDialog

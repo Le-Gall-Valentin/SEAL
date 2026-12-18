@@ -57,7 +57,7 @@ export function KeyQrButton({
       {open && (
         <ModalDialog open onClose={close} closable title={t('qrTitle')} eyebrow={eyebrow}>
           <DialogBody>
-            <p className="m-0 text-[14.5px] leading-[1.45] text-ink-2">{t('qrText')}</p>
+            <p className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">{t('qrText')}</p>
             <div className="flex flex-wrap items-center gap-5">
               <div className="size-42 flex-none rounded-[14px] bg-qr-bg p-2 inset-ring inset-ring-line-strong">
                 <QRCodeSVG
@@ -71,7 +71,7 @@ export function KeyQrButton({
                 />
               </div>
               <div className="flex shrink-0 grow basis-auto flex-col gap-2">
-                <span className="font-mono text-[13px] text-ink-3">@{username}</span>
+                <span className="font-mono fs-[13px] text-ink-3">@{username}</span>
                 <FingerprintBlocks fingerprint={fingerprint} label={t('qrBlocks')} />
               </div>
             </div>
@@ -79,7 +79,7 @@ export function KeyQrButton({
               <button
                 type="button"
                 onClick={close}
-                className="h-11 rounded-[10px] bg-surface px-4 font-sans text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+                className="h-11 rounded-[10px] bg-surface px-4 font-sans fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
               >
                 {t('close')}
               </button>

@@ -66,7 +66,7 @@ export function ChangeEmailDialog({
           }}
         >
           <DialogBody>
-            <p id={introId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+            <p id={introId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
               {t('addressIntro')}
             </p>
             <FormAlert failure={change.sendFailure} />
@@ -98,11 +98,11 @@ export function ChangeEmailDialog({
           }}
         >
           <DialogBody>
-            <p id={introId} className="m-0 text-[14.5px] leading-[1.45] wrap-anywhere text-ink-2">
+            <p id={introId} className="m-0 fs-[14.5px] leading-[1.45] wrap-anywhere text-ink-2">
               {t('codeIntro', { email: change.target })}
             </p>
             <FormAlert failure={change.confirmFailure ?? change.sendFailure} />
-            <p role="status" className="m-0 text-[13px] wrap-anywhere text-ink-2 empty:hidden">
+            <p role="status" className="m-0 fs-[13px] wrap-anywhere text-ink-2 empty:hidden">
               {change.resentTo !== null && t('sent', { email: change.resentTo })}
             </p>
             {change.codeFailure !== null && (
@@ -121,7 +121,7 @@ export function ChangeEmailDialog({
             <button
               type="button"
               disabled={!change.canResend}
-              className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold whitespace-nowrap text-accent-text disabled:opacity-55"
+              className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans fs-[14px] font-semibold whitespace-nowrap text-accent-text disabled:opacity-55"
               onClick={change.resend}
             >
               <svg

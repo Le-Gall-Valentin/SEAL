@@ -73,20 +73,20 @@ function SessionRow({
         <DeviceIcon kind={deviceKind(session.os)} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-        <span className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+        <span className="flex flex-wrap items-center gap-2 fs-[15px] font-semibold">
           {label}
           {session.current && (
-            <span className="inline-flex h-5.5 items-center gap-1.25 rounded-full bg-accent-soft-2 px-2 text-[12px] font-semibold text-accent-text inset-ring inset-ring-accent-line">
+            <span className="inline-flex h-5.5 items-center gap-1.25 rounded-full bg-accent-soft-2 px-2 fs-[12px] font-semibold text-accent-text inset-ring inset-ring-accent-line">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
               {t('thisSession')}
             </span>
           )}
         </span>
-        <span className="flex flex-wrap items-center gap-1.25 text-[13px] text-ink-3">
+        <span className="flex flex-wrap items-center gap-1.25 fs-[13px] text-ink-3">
           {session.ip !== null && (
             <>
               <GlobeIcon />
-              <span className="font-mono text-[12px]">{session.ip}</span>
+              <span className="font-mono fs-[12px]">{session.ip}</span>
               {' · '}
             </>
           )}
@@ -123,10 +123,10 @@ export function SessionsCard({ headingLevel }: { readonly headingLevel: 2 | 3 })
       className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <Heading id={`${id}-titre`} className="m-0 text-[16px] font-bold">
+        <Heading id={`${id}-titre`} className="m-0 fs-[16px] font-bold">
           {t('sessionsTitle')}
         </Heading>
-        <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('sessionsText')}</p>
+        <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">{t('sessionsText')}</p>
       </div>
       {revocation.failure !== null && (
         <FormAlert

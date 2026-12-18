@@ -115,10 +115,15 @@ describe('ADR 0024 : thème sombre de la maquette', () => {
 describe('ACC-05 : taille du texte et densité (ADR 0056)', () => {
   const GLOBAL_CSS = readFileSync(resolve(STYLES, '../../app/styles/global.css'), 'utf-8')
 
-  it('ACC-05 : « Petite » et « Grande » mettent l’interface à l’échelle ; « Normale » ne change rien', () => {
-    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='small'\] body\s*\{\s*zoom: 0\.9;/)
-    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='large'\] body\s*\{\s*zoom: 1\.15;/)
-    expect(GLOBAL_CSS).not.toContain("data-text-size='normal'")
+  it('ACC-05, ADR 0062 : « Petite » et « Grande » ne changent que le texte, sans zoom ; « Normale » vaut 1', () => {
+    expect(GLOBAL_CSS).toMatch(/:root\s*\{\s*--text-scale: 1;/)
+    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='small'\]\s*\{\s*--text-scale: 0\.9;/)
+    expect(GLOBAL_CSS).toMatch(/:root\[data-text-size='large'\]\s*\{\s*--text-scale: 1\.15;/)
+    expect(GLOBAL_CSS).toMatch(
+      /@utility fs-\*\s*\{\s*font-size: calc\(--value\(\[length\]\) \* var\(--text-scale\)\);/,
+    )
+    expect(GLOBAL_CSS).toContain('font-size: calc(16px * var(--text-scale));')
+    expect(GLOBAL_CSS).not.toContain('zoom')
   })
 
   it('ACC-05 : « Compacte » resserre le fil des messages', () => {

@@ -33,7 +33,7 @@ export function ResetIdentityConfirm({ open, onCancel, onConfirm }: ResetIdentit
         }}
       >
         <DialogBody>
-          <p id={textId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+          <p id={textId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
             {t('confirmText')}
           </p>
         </DialogBody>

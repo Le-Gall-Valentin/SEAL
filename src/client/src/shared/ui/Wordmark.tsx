@@ -12,14 +12,14 @@ export function Wordmark({ variant }: WordmarkProps) {
   const t = useMessages(brandMessages)
   return variant === 'panel' ? (
     <span className="flex items-baseline gap-0.75">
-      <span className="text-[34px] leading-none font-extrabold tracking-[-0.05em]">
+      <span className="fs-[34px] leading-none font-extrabold tracking-[-0.05em]">
         {t('wordmark')}
       </span>
       <Sceau variant="verified" size={10} decorative />
     </span>
   ) : (
     <span className="flex items-baseline gap-0.5">
-      <span className="text-[26px] leading-none font-extrabold tracking-[-0.05em] sm:text-[28px]">
+      <span className="fs-[26px] leading-none font-extrabold tracking-[-0.05em] sm:fs-[28px]">
         {t('wordmark')}
       </span>
       <Sceau variant="verified" size={8} decorative />

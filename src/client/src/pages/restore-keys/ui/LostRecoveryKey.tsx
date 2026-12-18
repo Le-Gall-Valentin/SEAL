@@ -15,13 +15,13 @@ export function LostRecoveryKey({ onConfirmed }: LostRecoveryKeyProps) {
   const [confirming, setConfirming] = useState(false)
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2 border-t border-line pt-4">
-      <h2 id={headingId} className="m-0 text-[14.5px] font-[650]">
+      <h2 id={headingId} className="m-0 fs-[14.5px] font-[650]">
         {t('lostTitle')}
       </h2>
-      <p className="m-0 text-[13px] leading-[1.45] text-ink-2">{t('lostText')}</p>
+      <p className="m-0 fs-[13px] leading-[1.45] text-ink-2">{t('lostText')}</p>
       <button
         type="button"
-        className="mt-1 h-11 self-start rounded-[10px] bg-transparent px-3.5 font-sans text-[14px] font-semibold text-danger inset-ring inset-ring-danger-line"
+        className="mt-1 h-11 self-start rounded-[10px] bg-transparent px-3.5 font-sans fs-[14px] font-semibold text-danger inset-ring inset-ring-danger-line"
         onClick={() => {
           setConfirming(true)
         }}

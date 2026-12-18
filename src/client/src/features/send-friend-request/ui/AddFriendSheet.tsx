@@ -50,7 +50,7 @@ export function AddFriendSheet({ open, onClose, onAccept, answering }: AddFriend
           <div className="flex items-start pt-5 pr-3 pb-3 pl-6">
             <h2
               id={titleId}
-              className="m-0 flex-1 pt-2 text-[20px] leading-[1.2] font-bold tracking-[-0.015em]"
+              className="m-0 flex-1 pt-2 fs-[20px] leading-[1.2] font-bold tracking-[-0.015em]"
             >
               {t('title')}
             </h2>

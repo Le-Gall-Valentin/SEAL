@@ -36,7 +36,7 @@ export function RecoveryCodesDialog({ onClose, onReauthRequired }: RecoveryCodes
         >
           <DialogBody>
             {dialog.failure !== null && <FailureView failure={dialog.failure} />}
-            <p className="m-0 text-[14.5px] leading-[1.45] text-ink-2">{t('regenerateText')}</p>
+            <p className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">{t('regenerateText')}</p>
           </DialogBody>
           <DialogFooter
             onCancel={onClose}
@@ -53,7 +53,7 @@ export function RecoveryCodesDialog({ onClose, onReauthRequired }: RecoveryCodes
           <div className="flex justify-end gap-2 border-t border-line px-6 pt-4 pb-5">
             <button
               type="button"
-              className="h-11 rounded-[10px] bg-accent px-4 text-[14.5px] font-semibold text-on-accent"
+              className="h-11 rounded-[10px] bg-accent px-4 fs-[14.5px] font-semibold text-on-accent"
               onClick={onClose}
             >
               {t('saved')}

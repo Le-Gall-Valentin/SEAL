@@ -67,7 +67,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
         <div className="flex justify-end gap-2 border-t border-line px-6 pt-4 pb-5">
           <button
             type="button"
-            className="h-11 rounded-[10px] bg-accent px-4 text-[14.5px] font-semibold text-on-accent"
+            className="h-11 rounded-[10px] bg-accent px-4 fs-[14.5px] font-semibold text-on-accent"
             onClick={onClose}
           >
             {t('saved')}
@@ -96,7 +96,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
         <div className="flex flex-col gap-4.5 px-6 pb-5.5">
           {dialog.setupFailure !== null && <FailureView failure={dialog.setupFailure} />}
           {dialog.failure !== null && <FailureView failure={dialog.failure} />}
-          <p className="m-0 text-[14.5px] leading-[1.45] text-ink-2">{t('scan')}</p>
+          <p className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">{t('scan')}</p>
           {enrollment !== undefined && (
             <div className="flex flex-wrap items-center gap-5">
               <div className="size-42 flex-none rounded-[14px] bg-qr-bg p-2 inset-ring inset-ring-line-strong">
@@ -111,10 +111,10 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
                 />
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <span className="text-[13px] text-ink-3">{t('orKey')}</span>
+                <span className="fs-[13px] text-ink-3">{t('orKey')}</span>
                 <span
                   aria-label={t('keyLabel', { key: secretLines(enrollment.secret).join(' ') })}
-                  className="flex flex-col font-mono text-[15px] leading-[1.55] tracking-[0.04em] text-ink"
+                  className="flex flex-col font-mono fs-[15px] leading-[1.55] tracking-[0.04em] text-ink"
                 >
                   {secretLines(enrollment.secret).map((line) => (
                     <span key={line}>{line}</span>
@@ -122,7 +122,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
                 </span>
                 <button
                   type="button"
-                  className="-ml-2.5 inline-flex min-h-11 items-center gap-1.5 self-start rounded-[8px] px-2.5 text-[14px] font-semibold text-accent-text"
+                  className="-ml-2.5 inline-flex min-h-11 items-center gap-1.5 self-start rounded-[8px] px-2.5 fs-[14px] font-semibold text-accent-text"
                   onClick={() => {
                     // A10 : un refus du presse-papiers ne change rien à l'écran.
                     void navigator.clipboard.writeText(enrollment.secret).catch(() => undefined)
@@ -131,12 +131,12 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
                   <CopyIcon size={17} />
                   {t('copyKey')}
                 </button>
-                <span className="font-mono text-[11.5px] text-ink-3">{t('parameters')}</span>
+                <span className="font-mono fs-[11.5px] text-ink-3">{t('parameters')}</span>
               </div>
             </div>
           )}
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-ink-2">{t('code')}</span>
+            <span className="fs-[13px] font-semibold text-ink-2">{t('code')}</span>
             <CodeInput
               label={t('code')}
               boxLabel={(index) => t('codeBox', { index })}
@@ -151,7 +151,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
           <button
             type="button"
             disabled={dialog.pending}
-            className="h-11 rounded-[10px] bg-surface px-4 text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
+            className="h-11 rounded-[10px] bg-surface px-4 fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
             onClick={onClose}
           >
             {t('cancel')}
@@ -159,7 +159,7 @@ export function TotpEnableDialog({ onClose, onReauthRequired }: TotpEnableDialog
           <button
             type="submit"
             disabled={!dialog.canEnable}
-            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent pr-4 pl-3 text-[14.5px] font-semibold text-on-accent disabled:opacity-55"
+            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent pr-4 pl-3 fs-[14.5px] font-semibold text-on-accent disabled:opacity-55"
           >
             <ShieldCheckIcon />
             {t('verifyAndEnable')}

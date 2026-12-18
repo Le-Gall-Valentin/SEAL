@@ -58,7 +58,7 @@ export function MessageThread({
   const typists = useTypists(conversation.id)
   const group = conversation.type === 'GROUP'
   const arrival = group && !hasOlder && (
-    <p className="m-0 max-w-96 self-center rounded-full bg-sunken px-3 py-1.5 text-center text-[12.5px] text-ink-2">
+    <p className="m-0 max-w-96 self-center rounded-full bg-sunken px-3 py-1.5 text-center fs-[12.5px] text-ink-2">
       {t('arrival')}
     </p>
   )
@@ -78,8 +78,8 @@ export function MessageThread({
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-6 py-8 text-center">
         {arrival}
         <div className="flex flex-col items-center">
-          <p className="m-0 text-[15px] font-semibold">{t('emptyTitle')}</p>
-          <p className="m-0 mt-1 text-[13.5px] text-ink-3">{t('emptyText')}</p>
+          <p className="m-0 fs-[15px] font-semibold">{t('emptyTitle')}</p>
+          <p className="m-0 mt-1 fs-[13.5px] text-ink-3">{t('emptyText')}</p>
         </div>
       </div>
     )
@@ -116,7 +116,7 @@ export function MessageThread({
           item.kind === 'day' ? (
             <li
               key={item.key}
-              className={`${DAY_MARGIN[variant]} mb-1 flex items-center gap-3 text-[11px] font-semibold tracking-[0.07em] text-ink-3 uppercase`}
+              className={`${DAY_MARGIN[variant]} mb-1 flex items-center gap-3 fs-[11px] font-semibold tracking-[0.07em] text-ink-3 uppercase`}
             >
               <span className="h-px flex-1 bg-line" />
               {item.label}

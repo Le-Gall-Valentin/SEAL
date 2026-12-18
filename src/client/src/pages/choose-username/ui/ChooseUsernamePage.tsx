@@ -36,7 +36,7 @@ export function ChooseUsernamePage() {
     <AuthLayout variant="waving">
       <div className="flex flex-col gap-4.5 sm:gap-5">
         <header className="flex flex-col gap-1.5">
-          <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
+          <h1 className="m-0 fs-[26px] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
             {t('title')}
           </h1>
           <p className="m-0 leading-[1.45] text-ink-3">

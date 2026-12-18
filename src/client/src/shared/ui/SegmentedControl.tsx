@@ -56,7 +56,7 @@ export function SegmentedControl<Value extends string>({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-[13px] font-semibold text-ink-2">
+      <span id={labelId} className="fs-[13px] font-semibold text-ink-2">
         {label}
       </span>
       <div
@@ -84,7 +84,7 @@ export function SegmentedControl<Value extends string>({
               }}
               onKeyDown={onKeyDown}
               className={`inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-[9px] font-sans font-semibold disabled:opacity-55 ${
-                option.textClassName ?? 'text-[13.5px]'
+                option.textClassName ?? 'fs-[13.5px]'
               } ${checked ? 'bg-raised text-ink shadow-seg inset-ring inset-ring-line-strong' : 'text-ink-2'}`}
             >
               {option.label}

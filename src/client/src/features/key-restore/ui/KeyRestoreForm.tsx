@@ -37,7 +37,7 @@ export function KeyRestoreForm({ owner, onRestored }: KeyRestoreFormProps) {
         />
         <PrimaryButton disabled={!restore.canSubmit}>{t('submit')}</PrimaryButton>
       </form>
-      <div className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 text-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-accent-line">
+      <div className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 fs-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-accent-line">
         <svg
           width="18"
           height="18"

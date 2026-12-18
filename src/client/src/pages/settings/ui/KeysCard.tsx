@@ -50,10 +50,10 @@ export function KeysCard({
     >
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Heading id={`${id}-titre`} className="m-0 text-[16px] font-bold">
+          <Heading id={`${id}-titre`} className="m-0 fs-[16px] font-bold">
             {t('keysTitle')}
           </Heading>
-          <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('keysText')}</p>
+          <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">{t('keysText')}</p>
         </div>
         {fingerprint !== undefined && own !== undefined && (
           // KEY-53, ADR 0059 : votre QR, à faire scanner par un contact.
@@ -80,19 +80,19 @@ export function KeysCard({
         <div className="flex flex-wrap items-start gap-5 rounded-[14px] bg-sunken p-4 inset-ring inset-ring-line">
           <Empreinte fingerprint={fingerprint} size={96} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <span className="text-[13px] text-ink-3">
+            <span className="fs-[13px] text-ink-3">
               {t('identityKey', { date: DATE.format(own.createdAt) })}
             </span>
             <FingerprintBlocks fingerprint={fingerprint} label={t('identityBlocks')} />
-            <span className="font-mono text-[13px] text-ink-3">@{own.username}</span>
+            <span className="font-mono fs-[13px] text-ink-3">@{own.username}</span>
           </div>
         </div>
       )}
       <div className="flex min-h-11 items-center gap-3">
         <KeyIcon size={20} className="flex-none text-ink-2" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[14.5px] font-semibold">{t('recoveryKey')}</span>
-          <span className="text-[13px] leading-[1.35] text-ink-3">
+          <span className="fs-[14.5px] font-semibold">{t('recoveryKey')}</span>
+          <span className="fs-[13px] leading-[1.35] text-ink-3">
             {recovery.createdAt === undefined
               ? t('recoveryText')
               : t('recoveryTextDated', { date: DATE.format(recovery.createdAt) })}
@@ -103,7 +103,7 @@ export function KeysCard({
           onClick={() => {
             setRegenerating(true)
           }}
-          className="-mr-1.5 min-h-11 flex-none rounded-[8px] px-3 text-[14px] font-semibold text-ink-2"
+          className="-mr-1.5 min-h-11 flex-none rounded-[8px] px-3 fs-[14px] font-semibold text-ink-2"
         >
           {t('regenerate')}
         </button>
@@ -115,8 +115,8 @@ export function KeysCard({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="flex flex-col gap-0.5">
-              <span className="text-[14.5px] font-semibold">{t('authority')}</span>
-              <span className="text-[13px] leading-[1.35] text-ink-3">{t('authorityText')}</span>
+              <span className="fs-[14.5px] font-semibold">{t('authority')}</span>
+              <span className="fs-[13px] leading-[1.35] text-ink-3">{t('authorityText')}</span>
             </span>
             <FingerprintBlocks fingerprint={authority} label={t('authorityBlocks')} />
           </span>

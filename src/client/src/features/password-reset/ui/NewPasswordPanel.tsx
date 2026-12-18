@@ -11,7 +11,7 @@ function Title({ children }: { readonly children?: ReactNode }) {
   const t = useMessages(passwordResetMessages)
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">{t('title')}</h1>
+      <h1 className="m-0 fs-[26px] leading-[1.15] font-bold tracking-[-0.02em]">{t('title')}</h1>
       {children}
     </header>
   )
@@ -32,7 +32,7 @@ export function NewPasswordPanel({ token, linkId }: NewPasswordPanelProps) {
       <>
         <Title />
         <Alert variant="error">{t('deadLink')}</Alert>
-        <p className="m-0 text-center text-[13px]">
+        <p className="m-0 text-center fs-[13px]">
           <Link to={ROUTES.FORGOT_PASSWORD} className="font-semibold no-underline">
             {t('requestNew')}
           </Link>
@@ -66,7 +66,7 @@ export function NewPasswordPanel({ token, linkId }: NewPasswordPanelProps) {
       <Title>
         <p className="m-0 leading-[1.45] text-ink-3">
           {t('forAccount')}{' '}
-          <span className="font-mono text-[14px] wrap-anywhere text-ink-2">{`@${panel.account.username}`}</span>
+          <span className="font-mono fs-[14px] wrap-anywhere text-ink-2">{`@${panel.account.username}`}</span>
           {t('period')} {minutes === 1 ? t('expiresInOne') : t('expiresInMany', { count: minutes })}
         </p>
       </Title>
@@ -93,7 +93,7 @@ export function NewPasswordPanel({ token, linkId }: NewPasswordPanelProps) {
         />
         <div
           role="note"
-          className="flex gap-2.5 rounded-[14px] bg-warning-soft px-3.5 py-3 text-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-warning-line"
+          className="flex gap-2.5 rounded-[14px] bg-warning-soft px-3.5 py-3 fs-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-warning-line"
         >
           <svg
             width="18"

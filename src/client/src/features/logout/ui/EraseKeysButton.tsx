@@ -11,11 +11,11 @@ import { useEraseKeys } from '../model/useEraseKeys'
 type EraseKeysVariant = 'nav' | 'list' | 'outlined'
 
 const VARIANTS: Readonly<Record<EraseKeysVariant, string>> = {
-  nav: 'mt-1 w-full justify-center rounded-[10px] bg-transparent px-2.5 py-2 text-center text-[13.5px] leading-[1.3]',
-  list: 'justify-center rounded-[10px] bg-transparent px-3 py-2 text-center text-[14px] leading-[1.3]',
+  nav: 'mt-1 w-full justify-center rounded-[10px] bg-transparent px-2.5 py-2 text-center fs-[13.5px] leading-[1.3]',
+  list: 'justify-center rounded-[10px] bg-transparent px-3 py-2 text-center fs-[14px] leading-[1.3]',
   // Le libellé long passe à la ligne : hauteur minimale de 44 px, texte à gauche de l'icône.
   outlined:
-    'rounded-[10px] bg-surface py-2 pr-4 pl-3 text-left text-[14.5px] leading-[1.3] inset-ring inset-ring-line-strong',
+    'rounded-[10px] bg-surface py-2 pr-4 pl-3 text-left fs-[14.5px] leading-[1.3] inset-ring inset-ring-line-strong',
 }
 
 interface EraseKeysButtonProps {
@@ -64,11 +64,11 @@ export function EraseKeysButton({ variant }: EraseKeysButtonProps) {
           }}
         >
           <DialogBody>
-            <p id={textId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+            <p id={textId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
               {t('eraseText')}
             </p>
             {erasing.waiting && (
-              <p role="status" className="m-0 text-[13.5px] leading-[1.45] text-ink-2">
+              <p role="status" className="m-0 fs-[13.5px] leading-[1.45] text-ink-2">
                 {t('eraseWaiting')}
               </p>
             )}

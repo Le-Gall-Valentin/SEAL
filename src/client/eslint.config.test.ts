@@ -460,6 +460,23 @@ describe('ADR 0012, point 2 : puits XSS, styles en ligne et fuites, interdits pa
     await expectPermitted(SHARED_UI, "export const B = () => <div className='box' />\n")
   })
 
+  it('ACC-05, ADR 0062 : une taille de police passe par fs-[Npx], jamais par text-[Npx]', async () => {
+    await expectForbidden(
+      SHARED_UI,
+      "export const B = () => <p className='text-[14px] text-ink' />\n",
+      'no-restricted-syntax',
+    )
+    await expectForbidden(
+      SHARED_UI,
+      "export const SIZES = { small: 'px-3 text-[13.5px]' } as const\n",
+      'no-restricted-syntax',
+    )
+    await expectPermitted(
+      SHARED_UI,
+      "export const B = () => <p className='fs-[14px] text-ink' />\n",
+    )
+  })
+
   it("ADR 0016 : une valeur arbitraire de Tailwind n'est qu'une dimension, jamais une couleur, une URL ni une propriété", async () => {
     for (const className of [
       'bg-[#ff0000]',
@@ -488,7 +505,7 @@ describe('ADR 0012, point 2 : puits XSS, styles en ligne et fuites, interdits pa
       'export const B = (x: string) => <div className={`${x} bg-[#fff]`} />\n',
     )
     for (const className of [
-      'h-[236px] bg-surface text-[14.5px] inset-ring inset-ring-line',
+      'h-[236px] bg-surface fs-[14.5px] inset-ring inset-ring-line',
       'rounded-[18px] tracking-[-0.01em] w-[min(100%,380px)] max-h-[calc(100vh-2rem)]',
       'w-[var(--sidebar-width)] h-(--header-height) grid-cols-[repeat(3,1fr)] translate-x-[-50%]',
       'md:h-[44px] hover:w-[clamp(200px,50%,400px)]',

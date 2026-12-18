@@ -12,7 +12,7 @@ interface FriendMenuProps {
 }
 
 const ITEM =
-  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[15px] hover:bg-sunken focus:bg-sunken focus:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent'
+  'flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left fs-[15px] hover:bg-sunken focus:bg-sunken focus:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent'
 
 /**
  * Menu « Plus d’actions » d'une ligne (Amis-Ordinateur) : « Envoyer un message » (CNV-01, ADR 0041), « Retirer des

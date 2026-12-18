@@ -13,7 +13,7 @@ interface NoticeProps {
 export function Notice({ variant, title, border = 'accent', children }: NoticeProps) {
   return (
     <div
-      className={`flex gap-3 rounded-[14px] bg-accent-soft px-3.5 py-3 text-[13px] inset-ring ${border === 'olive' ? 'leading-[1.35] inset-ring-olive-line' : 'leading-[1.4] inset-ring-accent-line'}`}
+      className={`flex gap-3 rounded-[14px] bg-accent-soft px-3.5 py-3 fs-[13px] inset-ring ${border === 'olive' ? 'leading-[1.35] inset-ring-olive-line' : 'leading-[1.4] inset-ring-accent-line'}`}
     >
       <svg
         width="18"

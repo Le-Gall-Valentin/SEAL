@@ -16,7 +16,7 @@ export function FingerprintBlocks({
       role={label === undefined ? undefined : 'group'}
       aria-label={label}
       translate="no"
-      className="grid grid-cols-[repeat(4,auto)] justify-start gap-x-3 gap-y-0.5 font-mono text-[13px] leading-[1.6] text-ink-2 tabular-nums"
+      className="grid grid-cols-[repeat(4,auto)] justify-start gap-x-3 gap-y-0.5 font-mono fs-[13px] leading-[1.6] text-ink-2 tabular-nums"
     >
       {fingerprintBlocks(fingerprint).map((block, index) => (
         // Les 16 blocs sont fixes et ordonnés : leur rang est leur identité.

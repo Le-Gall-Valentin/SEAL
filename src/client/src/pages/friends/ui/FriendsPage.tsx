@@ -67,7 +67,7 @@ export function FriendsPage() {
         <h1
           ref={title}
           tabIndex={-1}
-          className="m-0 text-[26px] font-bold tracking-[-0.025em] outline-none"
+          className="m-0 fs-[26px] font-bold tracking-[-0.025em] outline-none"
         >
           {t('title')}
         </h1>

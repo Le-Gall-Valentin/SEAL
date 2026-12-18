@@ -65,7 +65,7 @@ export function TotpLoginPanel({ recovery, onRecoveryChange }: TotpLoginPanelPro
             onChange={(event) => {
               panel.setRecoveryCode(event.target.value)
             }}
-            className="h-14 rounded-[10px] bg-surface px-4 text-center font-mono text-[20px] font-medium text-ink inset-ring inset-ring-line-strong outline-none placeholder:text-ink-3 focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3"
+            className="h-14 rounded-[10px] bg-surface px-4 text-center font-mono fs-[20px] font-medium text-ink inset-ring inset-ring-line-strong outline-none placeholder:text-ink-3 focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3"
           />
         ) : (
           <CodeInput
@@ -82,7 +82,7 @@ export function TotpLoginPanel({ recovery, onRecoveryChange }: TotpLoginPanelPro
       {panel.recovery ? (
         <button
           type="button"
-          className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
+          className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans fs-[14px] font-semibold text-accent-text"
           onClick={panel.chooseApp}
         >
           {t('useApp')}
@@ -90,14 +90,14 @@ export function TotpLoginPanel({ recovery, onRecoveryChange }: TotpLoginPanelPro
       ) : (
         <button
           type="button"
-          className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
+          className="-ml-3 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 font-sans fs-[14px] font-semibold text-accent-text"
           onClick={panel.chooseRecovery}
         >
           <KeyIcon />
           {t('useRecovery')}
         </button>
       )}
-      <p className="m-0 text-[13px] leading-[1.4] text-ink-3">
+      <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">
         {t('recoveryHintStart')} <span className="font-mono text-ink-2">{t('recoveryFormat')}</span>{' '}
         {t('recoveryHintEnd')}
       </p>

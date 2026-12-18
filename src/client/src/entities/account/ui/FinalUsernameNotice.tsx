@@ -5,7 +5,7 @@ import { accountMessages } from '../i18n'
 export function FinalUsernameNotice() {
   const t = useMessages(accountMessages)
   return (
-    <div className="flex gap-3 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 text-[13px] leading-[1.35]">
+    <div className="flex gap-3 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 fs-[13px] leading-[1.35]">
       <svg
         width="18"
         height="18"

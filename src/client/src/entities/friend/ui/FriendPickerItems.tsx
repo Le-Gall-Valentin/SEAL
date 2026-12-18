@@ -14,7 +14,7 @@ export function SelectedFriend({
   readonly onRemove: () => void
 }) {
   return (
-    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft pr-0.5 pl-1 text-[13px] font-medium">
+    <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft pr-0.5 pl-1 fs-[13px] font-medium">
       <Avatar initials={initialsOf(friend.displayName)} tint={tintOf(friend.userId)} size={24} />
       {/* ACC-03 : des marques combinantes empilées restent dans le jeton. */}
       <span className="min-w-0 truncate">{friend.displayName}</span>
@@ -50,7 +50,7 @@ export function FriendOptions({
 }) {
   return (
     <>
-      <span className="px-2 pt-1.5 pb-0.5 text-[11px] font-bold tracking-[0.08em] text-ink-3 uppercase">
+      <span className="px-2 pt-1.5 pb-0.5 fs-[11px] font-bold tracking-[0.08em] text-ink-3 uppercase">
         {title}
       </span>
       <ul id={id} role="listbox" aria-label={label} className="flex flex-col gap-0.5">
@@ -108,7 +108,7 @@ function FriendOption({
         <span className="truncate font-semibold">
           <Highlighted text={friend.displayName} range={nameMatch} />
         </span>
-        <span className="truncate font-mono text-[12px] text-ink-3">
+        <span className="truncate font-mono fs-[12px] text-ink-3">
           @<Highlighted text={friend.username} range={usernameMatch} />
         </span>
       </span>

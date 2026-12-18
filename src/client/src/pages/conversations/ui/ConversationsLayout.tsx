@@ -55,7 +55,7 @@ export function PanelFailure({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-11 items-center rounded-[10px] bg-surface px-4 text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+          className="inline-flex h-11 items-center rounded-[10px] bg-surface px-4 fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
         >
           {backLabel}
         </button>

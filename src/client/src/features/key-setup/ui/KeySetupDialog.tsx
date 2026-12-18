@@ -33,15 +33,15 @@ type KeySetupDialogProps = {
 )
 
 const HEADER = 'flex flex-col gap-1 px-6 pt-6 pb-3'
-const STEP = 'text-[12px] font-semibold tracking-[0.08em] text-ink-3 uppercase'
-const TITLE = 'm-0 text-[20px] leading-[1.2] font-bold tracking-[-0.015em]'
+const STEP = 'fs-[12px] font-semibold tracking-[0.08em] text-ink-3 uppercase'
+const TITLE = 'm-0 fs-[20px] leading-[1.2] font-bold tracking-[-0.015em]'
 const BODY = 'flex flex-col gap-4 px-6 pb-[22px]'
-const TEXT = 'm-0 text-[14.5px] leading-[1.45] text-ink-2'
+const TEXT = 'm-0 fs-[14.5px] leading-[1.45] text-ink-2'
 const FOOTER = 'flex justify-end gap-2 border-t border-line px-6 pt-4 pb-5'
 /** Anneau de focus de la maquette (« Terminer ») : 2 px de --focus-ring, à 2 px du bouton. */
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring'
-const PRIMARY = `h-11 rounded-[10px] bg-accent px-4 font-sans text-[14.5px] font-semibold text-on-accent disabled:opacity-55 ${FOCUS_RING}`
+const PRIMARY = `h-11 rounded-[10px] bg-accent px-4 font-sans fs-[14.5px] font-semibold text-on-accent disabled:opacity-55 ${FOCUS_RING}`
 
 /**
  * KEY-02, KEY-30 : Dialogue-Cle-Recuperation, en deux étapes, sur le fond seul (ADR 0029) ; à la première connexion,
@@ -165,8 +165,8 @@ function ShowStep({ setup, titleId, textId, cancel }: StepProps) {
           {setup.groups.map((code, index) => (
             // Les groupes sont des positions fixes de la clé (KEY-30) : l'index est leur identité.
             <li key={index} className="flex flex-col items-center gap-0.5">
-              <span className="font-mono text-[11px] text-ink-3">{index + 1}</span>
-              <span className="font-mono text-[19px] font-medium tracking-[0.08em] text-ink">
+              <span className="font-mono fs-[11px] text-ink-3">{index + 1}</span>
+              <span className="font-mono fs-[19px] font-medium tracking-[0.08em] text-ink">
                 {code}
               </span>
             </li>
@@ -176,7 +176,7 @@ function ShowStep({ setup, titleId, textId, cancel }: StepProps) {
           <button
             type="button"
             onClick={setup.download}
-            className={`inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 font-sans text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong ${FOCUS_RING}`}
+            className={`inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 font-sans fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong ${FOCUS_RING}`}
           >
             <svg
               width="18"
@@ -196,7 +196,7 @@ function ShowStep({ setup, titleId, textId, cancel }: StepProps) {
         </div>
         <div
           role="note"
-          className="flex gap-2.5 rounded-[14px] bg-warning-soft px-3.5 py-3 text-[13.5px] leading-[1.4] text-ink-2 inset-ring inset-ring-warning-line"
+          className="flex gap-2.5 rounded-[14px] bg-warning-soft px-3.5 py-3 fs-[13.5px] leading-[1.4] text-ink-2 inset-ring inset-ring-warning-line"
         >
           <svg
             width="18"
@@ -275,7 +275,7 @@ function VerifyStep({
         </div>
         <div role="status" className="empty:hidden">
           {setup.confirmed && (
-            <div className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 text-[14px] font-semibold text-accent-text inset-ring inset-ring-accent-line">
+            <div className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 fs-[14px] font-semibold text-accent-text inset-ring inset-ring-accent-line">
               <svg
                 width="18"
                 height="18"
@@ -296,7 +296,7 @@ function VerifyStep({
           )}
         </div>
         {setup.confirmed && setup.failure === null && (
-          <p className="m-0 text-[13.5px] leading-[1.45] text-ink-3">
+          <p className="m-0 fs-[13.5px] leading-[1.45] text-ink-3">
             {/* KEY-35, ADR 0054 (décision 11) : après une régénération, les autres appareils demanderont la clé. */}
             {[
               t('savedText'),
@@ -360,7 +360,7 @@ function GroupInput({ label, value, onChange, error, inputRef }: GroupInputProps
         translate="no"
         aria-invalid={invalid}
         aria-describedby={invalid ? errorId : undefined}
-        className="h-12 w-full min-w-0 rounded-[10px] bg-surface text-center font-mono text-[18px] font-medium tracking-[0.1em] text-ink uppercase inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent aria-invalid:inset-ring-danger"
+        className="h-12 w-full min-w-0 rounded-[10px] bg-surface text-center font-mono fs-[18px] font-medium tracking-[0.1em] text-ink uppercase inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent aria-invalid:inset-ring-danger"
       />
       <FieldError id={errorId} error={error} />
     </div>

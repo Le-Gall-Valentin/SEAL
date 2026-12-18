@@ -17,7 +17,7 @@ function OAuthAccountsNote() {
     return null
   }
   return (
-    <p className="m-0 text-[13px] leading-[1.4] text-ink-3">
+    <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">
       {providers.length === 1
         ? t('oauthOne', { provider: name(first) })
         : t('oauthMany', { providers: joinWithOr(providers.map(name), t('or')) })}
@@ -32,14 +32,14 @@ export function ForgotPasswordPage() {
     <AuthLayout variant="searching">
       <div className="flex flex-col gap-4.5 sm:gap-5">
         <header className="flex flex-col gap-1.5">
-          <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
+          <h1 className="m-0 fs-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
             {t('title')}
           </h1>
           <p className="m-0 leading-[1.45] text-ink-3">{t('subtitle')}</p>
         </header>
         <ForgotPasswordForm />
         <OAuthAccountsNote />
-        <p className="m-0 text-center text-[13px]">
+        <p className="m-0 text-center fs-[13px]">
           <Link to={ROUTES.LOGIN} className="font-semibold no-underline">
             {t('back')}
           </Link>

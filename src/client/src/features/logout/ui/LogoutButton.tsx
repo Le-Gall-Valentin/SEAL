@@ -13,9 +13,9 @@ type LogoutVariant = 'quiet' | 'outlined'
 
 const VARIANTS: Readonly<Record<LogoutVariant, string>> = {
   quiet:
-    'flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-transparent font-sans text-[14.5px] font-semibold text-ink-2 disabled:opacity-55',
+    'flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-transparent font-sans fs-[14.5px] font-semibold text-ink-2 disabled:opacity-55',
   outlined:
-    'inline-flex h-11 items-center gap-2 self-start rounded-[10px] bg-surface pr-4 pl-3 font-sans text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55',
+    'inline-flex h-11 items-center gap-2 self-start rounded-[10px] bg-surface pr-4 pl-3 font-sans fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55',
 }
 
 interface LogoutButtonProps {

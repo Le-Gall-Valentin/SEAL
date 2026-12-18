@@ -24,6 +24,8 @@
     background: var(--bg);
     color: var(--ink);
     font-family: var(--sans);
+    /* ACC-05, ADR 0062 : la taille de base, dont hérite un texte sans taille propre, suit aussi la taille du texte. */
+    font-size: calc(16px * var(--text-scale));
   }
 
   /* Le reset de Tailwind retire le soulignement des liens ; la maquette garde celui du navigateur. */
@@ -37,13 +39,24 @@
   }
 }
 
-/* ACC-05, ADR 0056 (décision 14) : taille du texte, l'interface entière à l'échelle (Parametres-Telephone-Preferences). */
-:root[data-text-size='small'] body {
-  zoom: 0.9;
+/*
+ * ACC-05, ADR 0062 (décision 1) : la taille du texte ne change que le texte. Toute taille de police passe par
+ * fs-[Npx] ; marges, icônes et colonnes ne bougent pas.
+ */
+:root {
+  --text-scale: 1;
 }
 
-:root[data-text-size='large'] body {
-  zoom: 1.15;
+:root[data-text-size='small'] {
+  --text-scale: 0.9;
+}
+
+:root[data-text-size='large'] {
+  --text-scale: 1.15;
+}
+
+@utility fs-* {
+  font-size: calc(--value([length]) * var(--text-scale));
 }
 
 /* ACC-05, ADR 0056 (décision 14) : densité compacte, le fil des messages resserré. */

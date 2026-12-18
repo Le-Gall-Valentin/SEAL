@@ -129,7 +129,7 @@ export function ModalDialog({
               className={`flex min-w-0 flex-1 flex-col gap-1 ${!closeButton ? 'pt-2.5' : danger ? 'pt-0.5' : 'pt-1'}`}
             >
               {eyebrow !== undefined && (
-                <span className="text-[12px] font-semibold tracking-[0.08em] text-ink-3 uppercase">
+                <span className="fs-[12px] font-semibold tracking-[0.08em] text-ink-3 uppercase">
                   {eyebrow}
                 </span>
               )}
@@ -137,13 +137,13 @@ export function ModalDialog({
                   repris par la marge, laisse la place aux accents. */}
               <h2
                 id={titleId}
-                className="-my-1 overflow-hidden py-1 text-[20px] leading-[1.2] font-bold tracking-[-0.015em] wrap-anywhere"
+                className="-my-1 overflow-hidden py-1 fs-[20px] leading-[1.2] font-bold tracking-[-0.015em] wrap-anywhere"
               >
                 {title}
               </h2>
               {subtitle !== undefined && (
                 <span
-                  className={`text-[14px] font-semibold ${danger ? 'text-danger' : 'text-ink-3'}`}
+                  className={`fs-[14px] font-semibold ${danger ? 'text-danger' : 'text-ink-3'}`}
                 >
                   {subtitle}
                 </span>
@@ -237,7 +237,7 @@ export function DialogFooter({
       <button
         type="button"
         disabled={!cancelable}
-        className="h-11 rounded-[10px] bg-surface px-4 font-sans text-[14.5px] font-semibold whitespace-nowrap text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
+        className="h-11 rounded-[10px] bg-surface px-4 font-sans fs-[14.5px] font-semibold whitespace-nowrap text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
         onClick={onCancel}
       >
         {t('cancel')}
@@ -246,7 +246,7 @@ export function DialogFooter({
         <button
           type="submit"
           disabled={!canSubmit}
-          className={`inline-flex h-11 items-center gap-2 rounded-[10px] px-4 font-sans text-[14.5px] font-semibold whitespace-nowrap disabled:opacity-55 ${submitIcon === undefined ? '' : 'pl-3'} ${danger ? 'bg-danger text-on-danger' : 'bg-accent text-on-accent'}`}
+          className={`inline-flex h-11 items-center gap-2 rounded-[10px] px-4 font-sans fs-[14.5px] font-semibold whitespace-nowrap disabled:opacity-55 ${submitIcon === undefined ? '' : 'pl-3'} ${danger ? 'bg-danger text-on-danger' : 'bg-accent text-on-accent'}`}
         >
           {submitIcon}
           {submitLabel}

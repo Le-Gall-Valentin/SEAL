@@ -19,15 +19,15 @@ export function Switch({ label, description, checked, onChange, disabled = false
   return (
     <div className={`flex gap-3 ${description === undefined ? 'items-center' : 'items-start'}`}>
       {description === undefined ? (
-        <span id={labelId} className="min-w-0 flex-1 text-[15px] font-semibold">
+        <span id={labelId} className="min-w-0 flex-1 fs-[15px] font-semibold">
           {label}
         </span>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span id={labelId} className="text-[15px] font-semibold">
+          <span id={labelId} className="fs-[15px] font-semibold">
             {label}
           </span>
-          <span id={descriptionId} className="text-[13px] leading-[1.4] text-ink-3">
+          <span id={descriptionId} className="fs-[13px] leading-[1.4] text-ink-3">
             {description}
           </span>
         </div>

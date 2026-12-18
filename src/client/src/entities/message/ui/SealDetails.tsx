@@ -56,9 +56,9 @@ export function SealDetails({
         id={id}
         role="group"
         aria-label={t('sealTitle')}
-        className={`absolute bottom-full z-10 mb-2 box-border flex w-72.5 max-w-[calc(100vw-32px)] flex-col gap-1.75 rounded-xl bg-ink px-3.5 py-3 text-[13px] leading-[1.35] text-bg ${mine ? 'right-0' : 'left-0'}`}
+        className={`absolute bottom-full z-10 mb-2 box-border flex w-72.5 max-w-[calc(100vw-32px)] flex-col gap-1.75 rounded-xl bg-ink px-3.5 py-3 fs-[13px] leading-[1.35] text-bg ${mine ? 'right-0' : 'left-0'}`}
       >
-        <div className="flex items-center gap-2 text-[13.5px] font-[650]">
+        <div className="flex items-center gap-2 fs-[13.5px] font-[650]">
           <Sceau variant="verified" size={16} />
           {t('sealTitle')}
         </div>
@@ -83,7 +83,7 @@ export function SealDetails({
             </svg>
             <span>
               {t('sealAuthor')}{' '}
-              <span className="font-mono text-[12.5px] whitespace-nowrap">@{authorUsername}</span>
+              <span className="font-mono fs-[12.5px] whitespace-nowrap">@{authorUsername}</span>
             </span>
           </div>
         )}
@@ -92,7 +92,7 @@ export function SealDetails({
             <circle cx="8" cy="8" r="5.8" />
             <path d="M8 4.8V8l2.2 1.5" />
           </svg>
-          <span className="font-mono text-[12.5px]">{sealDateLabel(receivedAt, style)}</span>
+          <span className="font-mono fs-[12.5px]">{sealDateLabel(receivedAt, style)}</span>
         </div>
         {actions}
       </div>

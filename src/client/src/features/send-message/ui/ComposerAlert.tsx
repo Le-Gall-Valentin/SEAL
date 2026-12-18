@@ -37,7 +37,7 @@ export function ComposerAlert({
     }
   })()
   return (
-    <p role="alert" className="m-0 mt-2 px-2 text-[12.5px] leading-[1.4] text-danger">
+    <p role="alert" className="m-0 mt-2 px-2 fs-[12.5px] leading-[1.4] text-danger">
       {text}
     </p>
   )

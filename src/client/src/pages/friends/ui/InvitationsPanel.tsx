@@ -16,9 +16,9 @@ interface InvitationsPanelProps {
 
 const CARD = 'm-0 list-none rounded-[18px] bg-surface p-0 inset-ring inset-ring-line'
 const EMPTY =
-  'm-0 rounded-[18px] bg-surface px-4 py-3.5 text-[14px] text-ink-3 inset-ring inset-ring-line'
+  'm-0 rounded-[18px] bg-surface px-4 py-3.5 fs-[14px] text-ink-3 inset-ring inset-ring-line'
 const TITLE =
-  'm-0 mb-2.5 flex items-center gap-2 text-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase'
+  'm-0 mb-2.5 flex items-center gap-2 fs-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase'
 
 /** Onglet Invitations d'Amis-Tablette : « Reçues » puis « Envoyées », la plus récente d'abord. */
 export function InvitationsPanel({
@@ -39,7 +39,7 @@ export function InvitationsPanel({
         <h2 id={receivedId} className={TITLE}>
           {t('received')}
           {received.length > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold tracking-normal text-on-accent">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 fs-[11px] font-bold tracking-normal text-on-accent">
               {received.length}
             </span>
           )}
