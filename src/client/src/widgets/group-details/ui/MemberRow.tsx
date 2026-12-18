@@ -16,6 +16,10 @@ const KEY_STATE = {
   changed: { text: 'keyChanged', color: 'text-warning' },
 } as const
 
+/** KEY-52, ADR 0054 (décision 7) : la clé d'un membre vue par l'appareil, ou rien tant qu'elle n'est pas connue. */
+export type MemberIdentity =
+  (Pick<ContactKey, 'ikPublic'> & { readonly status?: ContactKey['status'] }) | undefined
+
 /**
  * GRP-04 : un membre d'un groupe (Conv-Ordinateur, Conv-Tablette) : « Vous », « Admin », « Pas dans vos amis », et
  * « Retirer » pour l'administrateur. KEY-52, ADR 0054 (décision 7) : le motif de 30 px de sa clé et son état, en
@@ -36,8 +40,7 @@ export function MemberRow({
   /** Absent : l'appelant ne peut pas le retirer (GRP-03). */
   readonly onRemove: (() => void) | undefined
   /** La clé du membre vue par l'appareil ; la vôtre, sans état. */
-  readonly identity:
-    (Pick<ContactKey, 'ikPublic'> & { readonly status?: ContactKey['status'] }) | undefined
+  readonly identity: MemberIdentity
 }) {
   const t = useMessages(groupDetailsMessages)
   const fingerprint = useFingerprint(identity?.ikPublic)

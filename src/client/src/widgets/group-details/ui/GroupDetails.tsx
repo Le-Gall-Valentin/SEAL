@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import {
   canAdd,
   canLeave,
@@ -16,12 +16,17 @@ import { RenameGroupDialog } from '@/features/rename-group'
 import { useContactKeys } from '@/entities/contact'
 import { useOwnIdentity } from '@/entities/keyring'
 import { useMessages } from '@/shared/i18n'
-import { CrossIcon, Drawer, LoadErrorState } from '@/shared/ui'
+import { useFocusAfterClose } from '@/shared/lib'
+import { Drawer } from '@/shared/ui'
 import { groupDetailsMessages } from '../i18n'
 import { GroupSummary } from './GroupSummary'
-import { LeaveIcon, PersonPlusIcon, ShieldIcon } from './icons'
-import { MemberRow } from './MemberRow'
-import { LinkButton } from './parts'
+import {
+  EncryptionNotice,
+  LeaveButton,
+  MemberList,
+  MembersHeading,
+  PanelHeader,
+} from './DetailsParts'
 
 interface GroupDetailsProps {
   readonly me: string
@@ -62,19 +67,12 @@ export function GroupDetails({
       ? served
       : { ...served, members: served.members.filter((member) => journal.has(member.userId)) }
   const titleId = useId()
-  const membersRef = useRef<HTMLHeadingElement>(null)
   const friends = useFriends()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [removing, setRemoving] = useState<Member | null>(null)
   // WCAG 2.4.3 : quand le déclencheur d'un dialogue a disparu (ligne retirée, « Renommer » après un rôle perdu), le
-  // focus passe au titre des membres une fois le dialogue fermé, car le reste de l'écran est inerte jusque-là.
-  const focusMembersOnClose = useRef(false)
-  useEffect(() => {
-    if (dialog === null && removing === null && focusMembersOnClose.current) {
-      focusMembersOnClose.current = false
-      membersRef.current?.focus()
-    }
-  }, [dialog, removing])
+  // focus passe au titre des membres une fois le dialogue fermé.
+  const { target: membersRef, closed } = useFocusAfterClose(dialog !== null || removing !== null)
   const count = conversation.members.length
   // KEY-52, ADR 0054 (décision 7) : la clé de chaque membre vue par l'appareil, et la vôtre.
   const keys = useContactKeys(
@@ -89,21 +87,18 @@ export function GroupDetails({
   // ADR 0052 (décision 5) : l'ajout, et son aide, ne s'offrent que sur un groupe vérifié.
   const adding = verified && canAdd(conversation)
 
+  const closeDialog = () => {
+    setDialog(null)
+  }
+
   const content = (
     <>
-      <div className="flex min-h-16 items-center gap-2 border-b border-line py-2 pr-2 pl-5">
-        <h2 id={titleId} className="m-0 flex-1 text-[16px] font-bold">
-          {t('title')}
-        </h2>
-        <button
-          type="button"
-          aria-label={aside ? t('closePanel') : t('close')}
-          onClick={onClose}
-          className="grid size-11 place-items-center rounded-[10px] text-ink-2"
-        >
-          <CrossIcon />
-        </button>
-      </div>
+      <PanelHeader
+        titleId={titleId}
+        title={t('title')}
+        closeLabel={aside ? t('closePanel') : t('close')}
+        onClose={onClose}
+      />
       <div className="flex flex-col gap-5 overflow-y-auto p-5">
         <GroupSummary
           me={me}
@@ -116,82 +111,50 @@ export function GroupDetails({
               : undefined
           }
         />
-        {aside && (
-          <p className="m-0 flex gap-2.5 rounded-[14px] border border-line bg-accent-soft px-3 py-2.5 text-[13px] leading-[1.4] text-accent-text">
-            <ShieldIcon />
-            {t('encryption')}
-          </p>
-        )}
+        {aside && <EncryptionNotice text={t('encryption')} />}
         <section className="flex flex-col gap-1.5" aria-labelledby={`${titleId}-members`}>
-          <div className="flex items-center justify-between gap-2">
-            <h3
-              id={`${titleId}-members`}
-              ref={membersRef}
-              tabIndex={-1}
-              className="m-0 text-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase outline-none"
-            >
-              {count === 1 ? t('membersOne') : t('members', { count: String(count) })}
-            </h3>
-            {adding && (
-              <LinkButton
-                onClick={() => {
-                  setDialog('add')
-                }}
-              >
-                {aside && <PersonPlusIcon />}
-                {t('add')}
-              </LinkButton>
-            )}
-          </div>
+          <MembersHeading
+            id={`${titleId}-members`}
+            headingRef={membersRef}
+            title={count === 1 ? t('membersOne') : t('members', { count: String(count) })}
+            add={
+              adding
+                ? {
+                    label: t('add'),
+                    withIcon: aside,
+                    onClick: () => {
+                      setDialog('add')
+                    },
+                  }
+                : undefined
+            }
+          />
           {!aside && adding && (
             <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>
           )}
-          {friendIds !== null ? (
-            <ul className="m-0 flex list-none flex-col p-0">
-              {conversation.members.map((member) => (
-                <MemberRow
-                  key={member.userId}
-                  member={member}
-                  isMe={member.userId === me}
-                  friend={friendIds.has(member.userId)}
-                  identity={
-                    member.userId === me
-                      ? own && { ikPublic: own.ikPublic }
-                      : keys.get(member.userId)
-                  }
-                  onRemove={
-                    verified && canRemove(conversation, me, member.userId)
-                      ? () => {
-                          setRemoving(member)
-                        }
-                      : undefined
-                  }
-                />
-              ))}
-            </ul>
-          ) : (
-            friends.isError && (
-              <LoadErrorState
-                heading="h3"
-                onRetry={() => {
-                  void friends.refetch()
-                }}
-              />
-            )
-          )}
+          <MemberList
+            me={me}
+            members={conversation.members}
+            friendIds={friendIds}
+            identityOf={(userId) =>
+              userId === me ? own && { ikPublic: own.ikPublic } : keys.get(userId)
+            }
+            removable={(userId) => verified && canRemove(conversation, me, userId)}
+            onRemove={setRemoving}
+            failed={friends.isError}
+            onRetry={() => {
+              void friends.refetch()
+            }}
+          />
         </section>
         {canLeave(conversation) && (
           // CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit seulement.
-          <button
-            type="button"
+          <LeaveButton
+            label={t('leave')}
             onClick={() => {
               setDialog('leave')
             }}
-            className="inline-flex min-h-11 items-center gap-2 self-center text-[14px] font-semibold text-danger"
-          >
-            <LeaveIcon />
-            {t('leave')}
-          </button>
+          />
         )}
       </div>
       <RenameGroupDialog
@@ -200,7 +163,7 @@ export function GroupDetails({
         open={dialog === 'rename'}
         onClose={() => {
           // Un refus FORBIDDEN relit le groupe : « Renommer » a pu disparaître avec le rôle.
-          focusMembersOnClose.current = !canRename(conversation, me)
+          closed(!canRename(conversation, me))
           setDialog(null)
         }}
       />
@@ -208,16 +171,14 @@ export function GroupDetails({
         me={me}
         conversation={conversation}
         open={dialog === 'add'}
-        onClose={() => {
-          setDialog(null)
-        }}
+        onClose={closeDialog}
       />
       <RemoveMemberDialog
         me={me}
         conversation={conversation}
         member={removing}
         onClose={(removed) => {
-          focusMembersOnClose.current = removed
+          closed(removed)
           setRemoving(null)
         }}
       />
