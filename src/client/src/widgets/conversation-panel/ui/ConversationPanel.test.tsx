@@ -511,6 +511,24 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(log.getByText('Compte supprimé', { exact: true }).elements()).toHaveLength(1)
   })
 
+  it('ACC-07, ADR 0061 (décision 3) : un compte supprimé n’est jamais nommé par l’identifiant de son certificat', async () => {
+    fake.reset(
+      thread({
+        messages: [view(1, 'u9', 'Bonjour à tous.', 'verified', { senderUsername: 'fantome' })],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [{ userId: 'u9', joinedSeq: 0, leftSeq: 1, deleted: true }],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('Compte supprimé', { exact: true })).toBeVisible()
+    await log.getByRole('button', { name: 'Signature vérifiée' }).click()
+    await expect.element(screen.getByText('Message scellé')).toBeVisible()
+    expect(screen.getByText(/fantome/).elements()).toHaveLength(0)
+  })
+
   it('ADR 0061 (décision 3), CNV-07 : le message vérifié d’un ancien membre est signé « @identifiant » du certificat', async () => {
     fake.reset(
       thread({
