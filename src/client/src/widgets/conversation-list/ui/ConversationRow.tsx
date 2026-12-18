@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import {
   type Conversation,
   ConversationAvatar,
+  isDeletedAccount,
   useConversationTitle,
   useSenderName,
   useTypists,
@@ -140,7 +141,9 @@ function PreviewLine({
     group,
     (userId) =>
       senderName(conversation, userId) ??
-      (view.senderUsername === undefined ? undefined : `@${view.senderUsername}`),
+      (view.senderUsername === undefined || isDeletedAccount(conversation, userId)
+        ? undefined
+        : `@${view.senderUsername}`),
   )
   const base =
     'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'

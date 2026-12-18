@@ -69,10 +69,18 @@ export function MessageGroup({
     userId === null ? undefined : senderName(conversation, userId)
   const usernameOf = (userId: string | null) =>
     userId === null ? undefined : memberOf(conversation, userId)?.username
-  /** ADR 0061 (décision 3) : le nom d'un membre, sinon l'identifiant vérifié d'un ancien membre. */
-  const labelOf = (view: MessageView) =>
-    nameOf(view.senderId) ??
-    (view.senderUsername === undefined ? undefined : `@${view.senderUsername}`)
+  /**
+   * ADR 0061 (décision 3) : l'identifiant vérifié d'un ancien membre ; jamais celui d'un compte supprimé, qui reste
+   * « Compte supprimé » sans identifiant (ACC-07, ADR 0055 décision 14).
+   */
+  const formerOf = (view: MessageView) =>
+    view.senderId === null || isDeletedAccount(conversation, view.senderId)
+      ? undefined
+      : view.senderUsername
+  const labelOf = (view: MessageView) => {
+    const former = formerOf(view)
+    return nameOf(view.senderId) ?? (former === undefined ? undefined : `@${former}`)
+  }
   return (
     <li
       className={`${THREAD_GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
@@ -104,7 +112,7 @@ export function MessageGroup({
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}
               receipt={receipts.get(view.messageId)}
-              authorUsername={usernameOf(view.senderId) ?? view.senderUsername}
+              authorUsername={usernameOf(view.senderId) ?? formerOf(view)}
               sealActions={
                 view.status === 'verified' ? (
                   <ExportProofButton conversationId={conversation.id} me={me} view={view} />
