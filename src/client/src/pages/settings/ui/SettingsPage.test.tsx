@@ -734,6 +734,26 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
     },
   )
 
+  it.each([
+    [1440, 900],
+    [820, 1180],
+  ])(
+    'ADR 0062 (décision 2), Parametres-Ordinateur : à %i × %i, la colonne des sections tient dans l’écran, « Se déconnecter » visible',
+    async (width, height) => {
+      const { screen } = await renderAt('/parametres?section=preferences', width, height)
+      await expect
+        .element(screen.getByRole('heading', { level: 2, name: 'Préférences' }))
+        .toBeVisible()
+      // Le contenu de Préférences dépasse l'écran ; la colonne, elle, tient dans sa hauteur.
+      const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' }).element()
+      const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true }).element()
+      expect(sections.getBoundingClientRect().height).toBeLessThanOrEqual(height)
+      expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
+      // La page défile, la colonne reste en place.
+      expect(getComputedStyle(sections).position).toBe('sticky')
+    },
+  )
+
   it('ACC-05, Parametres-Tablette : « Préférences » entre Sécurité et Zone dangereuse, ses cartes en niveau 3', async () => {
     const { router, screen } = await renderAt('/parametres', 1440, 1100)
 

@@ -297,9 +297,11 @@ const NAV_OTHER = 'text-ink-2'
 function SectionsNav({ section }: { readonly section: SettingsSection }) {
   const t = useMessages(settingsMessages)
   return (
+    // ADR 0062 (décision 2), Parametres-Ordinateur : la colonne reste à la hauteur de l'écran, « Se déconnecter » en
+    // bas ; seul le contenu défile avec la page.
     <nav
       aria-label={t('sections')}
-      className="flex w-58 flex-none flex-col gap-3 border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
+      className="sticky top-0 flex h-screen w-58 flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
     >
       <h1 className="m-0 flex min-h-11 items-center px-2 fs-[20px] font-bold tracking-[-0.025em] lg:min-h-0">
         {t('title')}
