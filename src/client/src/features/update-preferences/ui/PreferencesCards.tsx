@@ -180,21 +180,35 @@ function LoadedPreferencesCards({
             {t('previewHelp')}
           </span>
           {!notifications.preview && (
-            // L'exemple de la maquette : une notification masquée.
-            <figure className="m-0 mt-1.5 flex items-center gap-2.5 rounded-[14px] bg-sunken px-3 py-2.5 inset-ring inset-ring-line">
-              <img src="/favicon.svg" alt="" width={32} height={32} className="flex-none" />
-              <figcaption className="flex min-w-0 flex-1 flex-col gap-px">
-                <span className="flex items-baseline gap-2">
-                  <span className="flex-1 text-[13px] font-bold">{t('brand')}</span>
-                  <span className="text-[12px] text-ink-3">{t('now')}</span>
-                </span>
-                <span className="text-[14px] text-ink-2">{t('newMessage')}</span>
-              </figcaption>
-            </figure>
+            <HiddenPreviewSample brand={t('brand')} now={t('now')} text={t('newMessage')} />
           )}
         </div>
       </Card>
     </div>
+  )
+}
+
+/** L'exemple de la maquette Parametres-Telephone-Preferences : une notification dont l'aperçu est masqué. */
+function HiddenPreviewSample({
+  brand,
+  now,
+  text,
+}: {
+  readonly brand: string
+  readonly now: string
+  readonly text: string
+}) {
+  return (
+    <figure className="m-0 mt-1.5 flex items-center gap-2.5 rounded-[14px] bg-sunken px-3 py-2.5 inset-ring inset-ring-line">
+      <img src="/favicon.svg" alt="" width={32} height={32} className="flex-none" />
+      <figcaption className="flex min-w-0 flex-1 flex-col gap-px">
+        <span className="flex items-baseline gap-2">
+          <span className="flex-1 text-[13px] font-bold">{brand}</span>
+          <span className="text-[12px] text-ink-3">{now}</span>
+        </span>
+        <span className="text-[14px] text-ink-2">{text}</span>
+      </figcaption>
+    </figure>
   )
 }
 
