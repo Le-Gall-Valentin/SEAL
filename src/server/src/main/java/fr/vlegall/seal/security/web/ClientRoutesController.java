@@ -1,8 +1,11 @@
 package fr.vlegall.seal.security.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * TRN-02, ADR 0024 (point 5) : les adresses des écrans du client, ouvertes directement ou rechargées, renvoient le
@@ -13,6 +16,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class ClientRoutesController {
 
     public static final String LOGIN = "/connexion";
+
+    /** ADR 0061 (décision 5) : nom de la méthode qui sert toute autre page, reconnue par {@link ClientPageMatcher}. */
+    static final String OTHER_PAGE = "otherPage";
+
     private static final String REGISTER = "/inscription";
     public static final String VERIFY_EMAIL = "/verification-courriel";
     private static final String FORGOT_PASSWORD = "/mot-de-passe/oublie";
@@ -78,6 +85,19 @@ public class ClientRoutesController {
         TWO_FACTOR
     })
     String client() {
+        return "forward:/index.html";
+    }
+
+    /**
+     * ADR 0061 (décision 5) : toute autre adresse de page rend le même client, qui redirige une route inconnue vers
+     * l'accueil ; {@link ClientPages} écarte l'API, les fichiers et l'administration, que la sécurité refuse déjà.
+     */
+    @GetMapping(ClientPages.PATTERN)
+    String otherPage(HttpServletRequest request) throws NoResourceFoundException {
+        if (!ClientPages.matches(request)) {
+            String path = request.getRequestURI();
+            throw new NoResourceFoundException(HttpMethod.GET, path, path);
+        }
         return "forward:/index.html";
     }
 }

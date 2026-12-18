@@ -12,6 +12,7 @@ import fr.vlegall.seal.security.session.SessionLineageFilter;
 import fr.vlegall.seal.security.session.TotpRequirement;
 import fr.vlegall.seal.security.session.UnusableAccountFilter;
 import fr.vlegall.seal.security.session.UsableAccounts;
+import fr.vlegall.seal.security.web.ClientPageMatcher;
 import fr.vlegall.seal.security.web.ClientRoutesController;
 import fr.vlegall.seal.security.web.OAuthRoutes;
 import fr.vlegall.seal.security.web.ProblemDetailsSecurityHandler;
@@ -136,13 +137,18 @@ class SecurityConfig {
             ApplicationEventPublisher events,
             TotpRequirement totp,
             RevokedLineages revokedLineages,
-            UsableAccounts usableAccounts) {
+            UsableAccounts usableAccounts,
+            ClientPageMatcher clientPages) {
         http.authorizeHttpRequests(requests -> requests
                         // Le client React compilé, servi par Spring sur l'origine unique (TRN-02).
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg")
                         .permitAll()
                         // TRN-02, ADR 0024 (point 5) : adresses des écrans, qui renvoient ce même client.
                         .requestMatchers(HttpMethod.GET, ClientRoutesController.PATHS.toArray(String[]::new))
+                        .permitAll()
+                        // ADR 0061 (décision 5) : toute autre adresse de page rend le même client, sans donnée ; jamais
+                        // l'API, un fichier ou l'administration (ClientPages).
+                        .requestMatchers(clientPages)
                         .permitAll()
                         // AUTH-60 : jeton CSRF rechargé par le client.
                         .requestMatchers(HttpMethod.GET, "/api/v1/csrf")

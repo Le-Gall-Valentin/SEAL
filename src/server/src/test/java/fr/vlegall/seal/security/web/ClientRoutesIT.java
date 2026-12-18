@@ -21,7 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** ADR 0024, point 5 : le serveur renvoie le client pour les seules adresses de ses écrans, lues par GET. */
+/**
+ * ADR 0024 (point 5), ADR 0061 (décision 5) : le serveur renvoie le client pour les adresses de pages lues par GET,
+ * jamais pour l'API, un fichier ou l'administration.
+ */
 @SealIntegrationTest
 class ClientRoutesIT {
 
@@ -77,6 +80,9 @@ class ClientRoutesIT {
         mvc.perform(get("/connexion").secure(true).cookie(full))
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl(INDEX));
+        mvc.perform(get("/nimporte/quoi").secure(true).cookie(full))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl(INDEX));
     }
 
     @ParameterizedTest
@@ -87,13 +93,33 @@ class ClientRoutesIT {
                 "/Connexion",
                 "/mot-de-passe",
                 "/mot-de-passe/oublie/x",
-                "/mot-de-passe/autre",
                 "/amis/",
-                "/amisx",
-                "/amis/invitations"
+                "/amis/invitations",
+                "/a/b/c"
             })
-    @DisplayName("A01 : une adresse voisine garde son comportement, refusée en 401")
-    void a01NeighbourAddressesAreStillDenied(String path) throws Exception {
+    @DisplayName(
+            "ADR 0061 (décision 5), TRN-02 : une adresse de page inconnue rend le client, avec la CSP, sans donnée")
+    void adr0061UnknownPageAddressesServeTheClient(String path) throws Exception {
+        mvc.perform(get(path).secure(true))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl(INDEX))
+                .andExpect(header().exists("Content-Security-Policy"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/api/v1/inconnu",
+                "/api",
+                "/fichier.txt",
+                "/amis/x.js",
+                "/actuator/env",
+                "/.env",
+                "/error/x",
+                "/v3/api-docs"
+            })
+    @DisplayName("ADR 0061 (décision 5), A01 : l'API, un fichier ou l'administration ne rendent jamais le client")
+    void a01NonPageAddressesAreStillDenied(String path) throws Exception {
         mvc.perform(get(path).secure(true))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
