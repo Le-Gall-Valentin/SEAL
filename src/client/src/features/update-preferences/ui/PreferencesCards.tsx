@@ -132,7 +132,7 @@ function LoadedPreferencesCards({
             ]}
           />
           <span id={sendHelpId} className="text-[13px] leading-[1.4] text-ink-3">
-            {t('sendHelp')}
+            {t(preferences.sendWith === 'ctrlEnter' ? 'sendHelpCtrl' : 'sendHelp')}
           </span>
         </div>
         <SegmentedControl

@@ -29,6 +29,8 @@ export const preferencesMessages = defineMessages({
     enter: 'Entrée',
     ctrlEnter: 'Ctrl+Entrée',
     sendHelp: 'Maj+Entrée ajoute une ligne.',
+    // ADR 0061 (décision 9) : avec Ctrl+Entrée, c'est Entrée qui ajoute une ligne ; texte à ajouter à la maquette.
+    sendHelpCtrl: 'Entrée ajoute une ligne.',
     timeFormat: 'Format de l’heure',
     h24: '24 h',
     h12: '12 h',
@@ -70,6 +72,7 @@ export const preferencesMessages = defineMessages({
     enter: 'Enter',
     ctrlEnter: 'Ctrl+Enter',
     sendHelp: 'Shift+Enter adds a line.',
+    sendHelpCtrl: 'Enter adds a line.',
     timeFormat: 'Time format',
     h24: '24 h',
     h12: '12 h',
