@@ -592,6 +592,17 @@ export default defineConfig(
     rules: { 'seal/no-jsx-literal-text': 'error' },
   },
 
+  // QA-10, ADR 0057 (avenant) : un composant fait une chose et tient en 150 lignes, lignes vides et commentaires non
+  // comptés ; au-delà, il se découpe en composants ou en hooks de model/. Tout .tsx y est soumis, pour qu'un composant
+  // ne s'y soustraie pas en sortant de ui/ ; les tests en sont exemptés.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/**/*.test.tsx'],
+    rules: {
+      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
+    },
+  },
+
   // ADR 0012 : frontières de Feature-Sliced Design et frontière entre cryptographie et réseau. Les politiques
   // s'appliquent dans l'ordre et la dernière qui correspond l'emporte : les interdictions viennent donc après les
   // permissions qu'elles restreignent. Chaque frontière est éprouvée par eslint.config.test.ts.

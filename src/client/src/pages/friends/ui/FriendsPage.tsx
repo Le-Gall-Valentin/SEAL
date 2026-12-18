@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ConversationAlert } from '@/entities/conversation'
 import { type Friend, useFriends, useReceivedRequests, useSentRequests } from '@/entities/friend'
 import { AnswerAlerts, useAnswerFriendRequest } from '@/features/answer-friend-request'
 import { BlockUserDialog } from '@/features/block-user'
 import { RemoveFriendDialog } from '@/features/remove-friend'
-import { AddFriendForm, AddFriendSheet, PersonPlusIcon } from '@/features/send-friend-request'
+import { AddFriendForm, AddFriendSheet } from '@/features/send-friend-request'
 import { useStartDirect } from '@/features/start-direct-conversation'
 import { conversationPath, friendsTabOf } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
-import { LARGE_SCREEN, useMediaQuery } from '@/shared/lib'
+import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery } from '@/shared/lib'
 import { LoadErrorState } from '@/shared/ui'
 import { friendsPageMessages } from '../i18n'
+import { AddFriendAside, AddFriendButton } from './AddFriend'
 import { FriendList } from './FriendList'
 import { FriendsTabs } from './FriendsTabs'
 import { InvitationsPanel } from './InvitationsPanel'
@@ -43,19 +44,14 @@ export function FriendsPage() {
     readonly username: string
   } | null>(null)
   const field = useRef<HTMLInputElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
-  // WCAG 2.4.3 : la ligne retirée avait le focus ; il passe au titre une fois la confirmation fermée, car la page
-  // reste inerte tant que la fenêtre modale est ouverte (ses effets, ceux d'un enfant, la ferment avant celui-ci).
-  const focusTitleOnClose = useRef(false)
-  useEffect(() => {
-    if (removing === null && blocking === null && focusTitleOnClose.current) {
-      focusTitleOnClose.current = false
-      title.current?.focus()
-    }
-  }, [removing, blocking])
+  const { target: title, closed } = useFocusAfterClose(removing !== null || blocking !== null)
   // L'alerte d'un refus de « Envoyer un message » ne vaut que jusqu'à l'action suivante.
   const startAction = () => {
     direct.reset()
+  }
+  const block = (user: { readonly userId: string; readonly username: string }) => {
+    startAction()
+    setBlocking(user)
   }
   const openAdd = () => {
     startAction()
@@ -76,19 +72,14 @@ export function FriendsPage() {
           {t('title')}
         </h1>
         {!large && (
-          <button
-            type="button"
-            aria-label={t('addFriend')}
-            aria-haspopup="dialog"
-            aria-expanded={sheetOpen}
+          <AddFriendButton
+            label={t('addFriend')}
+            expanded={sheetOpen}
             onClick={() => {
               startAction()
               setSheetOpen(true)
             }}
-            className="grid size-11 place-items-center rounded-full bg-accent text-on-accent hover:bg-accent-hover"
-          >
-            <PersonPlusIcon />
-          </button>
+          />
         )}
       </header>
       <FriendsTabs
@@ -120,10 +111,7 @@ export function FriendsPage() {
                   onAccept={answers.accept}
                   onDecline={answers.decline}
                   onRevoke={answers.revoke}
-                  onBlock={(request) => {
-                    startAction()
-                    setBlocking(request)
-                  }}
+                  onBlock={block}
                 />
               )
             )
@@ -143,25 +131,19 @@ export function FriendsPage() {
                   startAction()
                   setRemoving(friend)
                 }}
-                onBlock={(friend) => {
-                  startAction()
-                  setBlocking(friend)
-                }}
+                onBlock={block}
               />
             )
           )}
         </div>
         {large && (
-          <aside aria-label={t('addFriend')} className="sticky top-4 w-88 flex-none">
-            <section className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-5 inset-ring inset-ring-line">
-              <h2 className="m-0 text-[16px] font-bold">{t('addFriend')}</h2>
-              <AddFriendForm
-                onAccept={answers.acceptNow}
-                answering={answers.busyId !== null}
-                inputRef={field}
-              />
-            </section>
-          </aside>
+          <AddFriendAside title={t('addFriend')}>
+            <AddFriendForm
+              onAccept={answers.acceptNow}
+              answering={answers.busyId !== null}
+              inputRef={field}
+            />
+          </AddFriendAside>
         )}
       </div>
       {!large && (
@@ -177,14 +159,14 @@ export function FriendsPage() {
       <RemoveFriendDialog
         friend={removing}
         onClose={(removed) => {
-          focusTitleOnClose.current = removed
+          closed(removed)
           setRemoving(null)
         }}
       />
       <BlockUserDialog
         user={blocking}
         onClose={(blocked) => {
-          focusTitleOnClose.current = blocked
+          closed(blocked)
           setBlocking(null)
         }}
       />

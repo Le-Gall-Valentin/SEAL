@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import {
-  ConversationAlert,
   conversationFailureOf,
   hasNoCounterpart,
   useConversation,
@@ -9,15 +8,17 @@ import {
 } from '@/entities/conversation'
 import { conversationIdOf, conversationPath, ROUTES } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
-import { LARGE_SCREEN, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
-import { LoadErrorState } from '@/shared/ui'
+import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { ConversationList } from '@/widgets/conversation-list'
 import { ConversationPanel, ConversationPanelSkeleton } from '@/widgets/conversation-panel'
 import { ConversationSecurity } from '@/widgets/conversation-security'
 import { GroupDetails } from '@/widgets/group-details'
 import { NewConversationDialog } from '@/widgets/new-conversation'
 import { conversationsPageMessages } from '../i18n'
+import { useGoneNotice } from '../model/useGoneNotice'
+import { useInfoPanel } from '../model/useInfoPanel'
 import { useSecurityPanel } from '../model/useSecurityPanel'
+import { ListColumn, PanelFailure } from './ConversationsLayout'
 
 /**
  * CNV-04 : écran Conversations (Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Liste, Conv-Telephone-Fil). La
@@ -34,11 +35,6 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const variant = large ? 'large' : wide ? 'medium' : 'small'
   const requested = conversationIdOf(params)
   const [creating, setCreating] = useState(false)
-  // Conv-Ordinateur montre les infos ouvertes ; le tiroir de Conv-Tablette s'ouvre à la demande, pour la conversation
-  // où il a été ouvert : en changer le referme.
-  const [asideOpen, setAsideOpen] = useState(true)
-  const [drawerId, setDrawerId] = useState<string | null>(null)
-  const infoButton = useRef<HTMLButtonElement>(null)
   // GRP-03 : le groupe que l'utilisateur vient de quitter n'est pas « disparu » : son 404 est attendu, et l'adresse
   // revient à la liste par une transition que la relecture peut devancer.
   const [leftId, setLeftId] = useState<string | null>(null)
@@ -60,10 +56,7 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   // KEY-52, ADR 0054 (décision 6) : sur ordinateur, le panneau de sécurité prend la place des infos du groupe.
   const security = useSecurityPanel(conversation?.id)
   const securityOpen = security.open
-  const infoOpen =
-    variant === 'large'
-      ? asideOpen && !securityOpen
-      : drawerId !== null && drawerId === conversation?.id
+  const info = useInfoPanel(variant === 'large', conversation?.id, security)
   const compared = conversation?.members.find((shown) => shown.userId === security.userId)
   const you = conversation?.members.find((shown) => shown.userId === me)
   const showList = variant !== 'small' || selectedId === null || gone
@@ -71,97 +64,40 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   // Etats : « Vos conversations sont scellées » invite à choisir ; sans conversation, la liste invite déjà à en créer.
   const hasConversations = (useConversations().data?.length ?? 0) > 0
 
-  // CNV-06, ADR 0041 (point 4) : l'alerte d'une conversation disparue reste à l'écran, pas dans l'historique, pour ne
-  // pas revenir à chaque rechargement ; elle s'efface quand une autre conversation s'ouvre.
-  const [goneId, setGoneId] = useState<string | null>(null)
-  if (gone && goneId !== selectedId) {
-    setGoneId(selectedId)
-  } else if (!gone && requested !== null && goneId !== null) {
-    setGoneId(null)
+  const notice = useGoneNotice({ gone, selectedId, requested })
+  // WCAG 2.4.3, GRP-03 : après un départ, le focus va au titre de la liste, une fois la conversation fermée.
+  const { target: listTitle, closed: focusListTitle } = useFocusAfterClose(selectedId !== null)
+
+  const openNew = () => {
+    setCreating(true)
   }
-  const notice = gone || goneId !== null
-
-  // CNV-06 : l'adresse d'une conversation disparue revient à la liste ; sur téléphone, la barre du bas reparaît.
-  useEffect(() => {
-    if (gone) {
-      void navigate(ROUTES.HOME, { replace: true })
-    }
-  }, [gone, navigate])
-
-  // WCAG 2.4.3 : après un départ, le focus va au titre de la liste, une fois la conversation fermée.
-  const listTitle = useRef<HTMLHeadingElement>(null)
-  const focusListTitle = useRef(false)
-  useEffect(() => {
-    if (selectedId === null && focusListTitle.current) {
-      focusListTitle.current = false
-      listTitle.current?.focus()
-    }
-  }, [selectedId])
-
   const toList = () => {
     void navigate(ROUTES.HOME)
-  }
-  const closeInfo = () => {
-    if (variant === 'large') {
-      setAsideOpen(false)
-      // WCAG 2.4.3 : l'aside qui avait le focus disparaît ; il revient au bouton qui le rouvre.
-      infoButton.current?.focus()
-    } else {
-      // Le tiroir modal rend lui-même le focus à son déclencheur en se fermant.
-      setDrawerId(null)
-    }
   }
 
   return (
     <main className="flex min-h-0 flex-1">
       {showList && (
-        <div
-          className={`flex min-h-0 flex-col bg-surface ${
-            variant === 'large'
-              ? 'w-85 flex-none border-r border-line'
-              : variant === 'medium'
-                ? 'w-75 flex-none border-r border-line'
-                : // Conv-Telephone-Liste : une ligne trop longue se tronque au lieu d'élargir l'écran.
-                  'min-w-0 flex-1'
-          }`}
-        >
-          {notice && (
-            <div className="px-4 pt-4">
-              <ConversationAlert failure={{ kind: 'gone' }} />
-            </div>
-          )}
+        <ListColumn variant={variant} notice={notice}>
           <ConversationList
             me={me}
             selectedId={conversation?.id ?? null}
-            onNew={() => {
-              setCreating(true)
-            }}
+            onNew={openNew}
             variant={variant}
             titleRef={listTitle}
           />
-        </div>
+        </ListColumn>
       )}
       {showPanel && (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {failure !== null && !gone ? (
-            // A10 : un échec autre qu'une disparition se réessaie ; sur téléphone, « Retour » mène à la liste.
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
-              <LoadErrorState
-                heading="h2"
-                onRetry={() => {
-                  void detail.refetch()
-                }}
-              />
-              {variant === 'small' && (
-                <button
-                  type="button"
-                  onClick={toList}
-                  className="inline-flex h-11 items-center rounded-[10px] bg-surface px-4 text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
-                >
-                  {t('back')}
-                </button>
-              )}
-            </div>
+            <PanelFailure
+              backLabel={variant === 'small' ? t('back') : undefined}
+              onRetry={() => {
+                void detail.refetch()
+              }}
+              onBack={toList}
+            />
           ) : loading ? (
             <ConversationPanelSkeleton />
           ) : (
@@ -170,34 +106,18 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
                 me={me}
                 conversation={conversation}
                 variant={variant}
-                infoOpen={infoOpen}
-                infoRef={infoButton}
+                infoOpen={info.open}
+                infoRef={info.buttonRef}
                 securityOpen={securityOpen}
                 securityRef={security.buttonRef}
                 onCompare={(userId) => {
                   if (security.compare(userId)) {
-                    setDrawerId(null)
+                    info.closeDrawer()
                   }
                 }}
-                onToggleInfo={() => {
-                  // Sur ordinateur, les infos remplacent le panneau de sécurité ouvert à leur place.
-                  if (securityOpen) {
-                    security.dismiss()
-                    if (variant === 'large') {
-                      setAsideOpen(true)
-                      return
-                    }
-                  }
-                  if (variant === 'large') {
-                    setAsideOpen((open) => !open)
-                  } else {
-                    setDrawerId(infoOpen ? null : (conversation?.id ?? null))
-                  }
-                }}
+                onToggleInfo={info.toggle}
                 onBack={toList}
-                onNew={() => {
-                  setCreating(true)
-                }}
+                onNew={openNew}
               />
             )
           )}
@@ -213,17 +133,17 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
           onClose={security.close}
         />
       )}
-      {conversation?.type === 'GROUP' && (variant !== 'large' || (asideOpen && !securityOpen)) && (
+      {conversation?.type === 'GROUP' && (variant !== 'large' || info.asideShown) && (
         <GroupDetails
           me={me}
           conversation={conversation}
           variant={variant === 'large' ? 'aside' : 'drawer'}
-          open={infoOpen}
-          onClose={closeInfo}
+          open={info.open}
+          onClose={info.close}
           onLeft={() => {
-            closeInfo()
+            info.close()
             setLeftId(conversation.id)
-            focusListTitle.current = true
+            focusListTitle(true)
             toList()
           }}
         />

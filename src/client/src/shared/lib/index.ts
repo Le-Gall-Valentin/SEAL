@@ -48,3 +48,4 @@ export {
   isScreenLocked,
   rememberScreenLock,
 } from './screen-lock/screenLock'
+export { useFocusAfterClose } from './useFocusAfterClose'
