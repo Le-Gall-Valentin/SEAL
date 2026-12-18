@@ -52,6 +52,7 @@ public class CertificateRepositoryAdapter implements CertificateRepository {
                 .optional();
     }
 
+    /** ADR 0061 (décision 1) : {@code revokedAt} ramené à la milliseconde, comme dans la CRL (KEY-13, KEY-14). */
     @Override
     public Optional<RecordedCertificate> findBySerial(byte[] serial) {
         return jdbc.sql("SELECT cert_bytes, signature, revoked_at FROM identity_certificates WHERE serial = :serial")
@@ -59,7 +60,8 @@ public class CertificateRepositoryAdapter implements CertificateRepository {
                 .query((row, number) -> new RecordedCertificate(
                         new IssuedCertificate(
                                 SealCertificate.decode(row.getBytes("cert_bytes")), row.getBytes("signature")),
-                        Optional.ofNullable(row.getTimestamp("revoked_at")).map(Timestamp::toInstant)))
+                        Optional.ofNullable(row.getTimestamp("revoked_at"))
+                                .map(at -> at.toInstant().truncatedTo(ChronoUnit.MILLIS))))
                 .optional();
     }
 

@@ -15,8 +15,8 @@ public interface ConversationMembershipQuery {
     boolean shareGroup(UserId a, UserId b);
 
     /**
-     * ADR 0046 (points 5 et 7) : {@code owner} est ou a été membre d'une conversation où {@code caller} est membre
-     * actif, conversation directe comprise, pendant une période qui recoupe ce que {@code caller} voit. Sert à lire le
+     * ADR 0046 (points 5 et 7), ADR 0061 (décision 2) : {@code owner} est ou a été membre d'une conversation où
+     * {@code caller} est ou a été membre, directe comprise, pendant une période qui recoupe ce que {@code caller} voit. Sert à lire le
      * certificat d'un message de l'historique.
      */
     boolean everShared(UserId caller, UserId owner);

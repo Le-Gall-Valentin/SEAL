@@ -108,6 +108,60 @@ class CertificatesIT {
     }
 
     @Test
+    @DisplayName("ADR 0061 (décision 1), KEY-34 : revokedAt est servi à la milliseconde, comme dans la CRL")
+    void adr0061RevokedAtIsServedInMilliseconds() throws Exception {
+        KeysTestClient account = KeysTestClient.account(mvc, mail, "cert_revoque_ms");
+        byte[] serial = account.publishIdentity();
+        jdbc.sql("UPDATE identity_certificates SET revoked_at = '2026-12-18T19:49:04.896368Z', revocation_reason = 4"
+                        + " WHERE serial = ?")
+                .param(serial)
+                .update();
+
+        read(account, serial)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revokedAt").value("2026-12-18T19:49:04.896Z"));
+    }
+
+    @Test
+    @DisplayName("ADR 0061 (décision 2), CNV-07 : un ancien membre lit le certificat d'un membre de sa période")
+    void adr0061FormerMemberReadsCertificatesOfItsPeriod() throws Exception {
+        KeysTestClient reader = KeysTestClient.account(mvc, mail, "cert_ex_lecteur");
+        KeysTestClient owner = KeysTestClient.account(mvc, mail, "cert_ex_auteur");
+        byte[] serial = owner.publishIdentity();
+        UUID group = TestRelations.group(jdbc, owner.id, reader.id);
+        jdbc.sql("UPDATE conversations SET last_server_seq = 1 WHERE id = ?")
+                .param(group)
+                .update();
+        TestRelations.leave(jdbc, group, reader.id);
+
+        read(reader, serial).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("ADR 0061 (décision 2), API-01 : un ancien membre ne lit pas le certificat d'un arrivant d'après lui")
+    void adr0061FormerMemberDoesNotReadLaterArrivals() throws Exception {
+        KeysTestClient admin = KeysTestClient.account(mvc, mail, "cert_ex_admin");
+        KeysTestClient reader = KeysTestClient.account(mvc, mail, "cert_ex_parti");
+        KeysTestClient late = KeysTestClient.account(mvc, mail, "cert_ex_tardif");
+        byte[] serial = late.publishIdentity();
+        UUID group = TestRelations.group(jdbc, admin.id, reader.id);
+        jdbc.sql("UPDATE conversations SET last_server_seq = 1 WHERE id = ?")
+                .param(group)
+                .update();
+        TestRelations.leave(jdbc, group, reader.id);
+        jdbc.sql("INSERT INTO conversation_members (conversation_id, user_id, joined_seq) VALUES (?, ?, 1)")
+                .param(group)
+                .param(late.id)
+                .update();
+        jdbc.sql("INSERT INTO membership_periods (conversation_id, user_id, joined_seq) VALUES (?, ?, 1)")
+                .param(group)
+                .param(late.id)
+                .update();
+
+        notFound(read(reader, serial));
+    }
+
+    @Test
     @DisplayName("ADR 0046 (point 7), API-01 : le certificat d'un membre parti avant l'arrivée du lecteur rend 404")
     void adr0046MemberGoneBeforeTheReaderArrivedIsNotRead() throws Exception {
         KeysTestClient admin = KeysTestClient.account(mvc, mail, "cert_admin_av");
@@ -132,7 +186,8 @@ class CertificatesIT {
     }
 
     @Test
-    @DisplayName("ADR 0046 (point 5), A01 : inconnu, groupe quitté par le lecteur, numéro inconnu : le même 404")
+    @DisplayName(
+            "ADR 0046 (point 5), ADR 0061 (décision 2), A01 : inconnu, groupe quitté sans message vu, numéro inconnu : 404")
     void adr0046OthersGetNotFound() throws Exception {
         KeysTestClient reader = KeysTestClient.account(mvc, mail, "cert_lecteur_x");
         KeysTestClient stranger = KeysTestClient.account(mvc, mail, "cert_inconnu");
