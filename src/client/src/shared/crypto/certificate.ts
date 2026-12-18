@@ -83,15 +83,16 @@ export async function storeOwnCertificate(
 
 /**
  * KEY-34, ADR 0061 (décision 11) : le certificat servi pour le compte, quelle que soit sa clé d'identité, est signé par
- * l'Autorité épinglée, valide maintenant, pour ce compte et ce nom ; tout écart lève CertificateRejectedError.
+ * l'Autorité épinglée, valide maintenant, pour ce compte et ce nom ; rend ses champs vérifiés, tout écart lève
+ * CertificateRejectedError.
  */
-export async function verifyAccountCertificate(
+export function verifyAccountCertificate(
   store: KeyStore,
   served: ServedCertificate,
   owner: Omit<ExpectedOwner, 'ikPublic'>,
   now: number,
-): Promise<void> {
-  await accountCertificate(store, served, owner, now)
+): Promise<StoredCertificate> {
+  return accountCertificate(store, served, owner, now)
 }
 
 async function accountCertificate(

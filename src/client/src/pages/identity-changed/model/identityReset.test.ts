@@ -9,13 +9,14 @@ function deps(overrides: Partial<IdentityResetDeps> = {}): IdentityResetDeps {
     ownSerial: () => Promise.resolve(OWN),
     servedSerial: () => Promise.resolve(SERVED),
     servedVerified: () => Promise.resolve(true),
+    servedLogged: () => Promise.resolve(true),
     revokedAt: (serial) => Promise.resolve(serial === OWN ? 1_000 : null),
     ...overrides,
   }
 }
 
 describe('KEY-34, ADR 0061 (décision 11) : réinitialisation attestée', () => {
-  it('un certificat servi signé par l’Autorité épinglée et l’ancien certificat dans la CRL vérifiée : attestée', async () => {
+  it('un certificat servi signé par l’Autorité épinglée, inscrit au journal, et l’ancien dans la CRL vérifiée : attestée', async () => {
     await expect(resetConfirmed(deps())).resolves.toBe(true)
   })
 
@@ -27,6 +28,11 @@ describe('KEY-34, ADR 0061 (décision 11) : réinitialisation attestée', () => 
       'un certificat servi que l’Autorité épinglée ne signe pas (16.1)',
       { servedVerified: () => Promise.resolve(false) },
     ],
+    [
+      'un certificat servi absent du journal de transparence (ADR 0061, décision 16)',
+      { servedLogged: () => Promise.resolve(false) },
+    ],
+    ['un journal illisible', { servedLogged: () => Promise.reject(new Error('journal')) }],
     ['l’ancien certificat absent de la CRL vérifiée', { revokedAt: () => Promise.resolve(null) }],
     ['une CRL illisible', { revokedAt: () => Promise.reject(new Error('CRL')) }],
     ['une panne de lecture', { servedSerial: () => Promise.reject(new Error('réseau')) }],

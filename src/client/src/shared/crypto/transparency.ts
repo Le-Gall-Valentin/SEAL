@@ -2,7 +2,12 @@ import { fromBase64Url, toBase64Url } from './base64url'
 import { bytes, struct, u64 } from './canonical'
 import { verifyEd25519 } from './ed25519'
 import { encodeCertificate } from './identity'
-import { type KeyStore, loadTransparencyHead, swapTransparencyHead } from './keystore'
+import {
+  type KeyStore,
+  loadTransparencyHead,
+  type StoredCertificate,
+  swapTransparencyHead,
+} from './keystore'
 
 /** KEY-15 : tête de l'arbre, telle que le serveur la sert ; `timestamp` remis en millisecondes (ADR 0059). */
 export interface ServedTreeHead {
@@ -251,6 +256,33 @@ export async function checkTransparency(
   throw new Error(
     'KEY-15 : la tête gardée change sans cesse ; contrôle repris à la prochaine lecture',
   )
+}
+
+/**
+ * KEY-34, ADR 0061 (décision 16) : le certificat `certificate`, déjà vérifié, figure au journal sous une tête signée par
+ * l'Autorité épinglée qui prolonge la dernière tête retenue pour `ownerId`. Lecture seule : la tête n'est pas retenue.
+ * Faux au moindre doute ; une panne du réseau rejette.
+ */
+export async function certificateLogged(
+  store: KeyStore,
+  ownerId: string,
+  certificate: StoredCertificate,
+  source: TransparencySource,
+): Promise<boolean> {
+  const authority = await store.loadAuthority()
+  if (authority === undefined) {
+    return false
+  }
+  const kept = await loadTransparencyHead(store, ownerId)
+  const head = await verifySignedTreeHead(await source.head(), authority)
+  if (head === undefined || head.treeSize === 0) {
+    return false
+  }
+  if (kept !== undefined && !(await prolongs(kept, head, source))) {
+    return false
+  }
+  const leaf = await leafHash(encodeCertificate(certificate))
+  return includes(source, toBase64Url(certificate.serial), leaf, head)
 }
 
 /** Vrai si le serveur prouve la feuille `leaf` du certificat `serial` sous la racine de `head`. */
