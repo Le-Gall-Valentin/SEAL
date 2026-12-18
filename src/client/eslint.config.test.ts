@@ -373,7 +373,16 @@ describe('ADR 0012, point 2 : capacités du navigateur réservées à un segment
   })
 
   it('QA-10 : seul shared/crypto importe une bibliothèque cryptographique, même dynamiquement', async () => {
-    for (const source of ['node:crypto', 'crypto', '@hpke/core', '@noble/curves/ed25519']) {
+    // MSG-50, ADR 0060 (décision 2) : mlkem, primitive ML-KEM de la bibliothèque X-Wing, hissée dans node_modules.
+    for (const source of [
+      'node:crypto',
+      'crypto',
+      '@hpke/core',
+      '@hpke/hybridkem-x-wing',
+      '@noble/curves/ed25519',
+      'mlkem',
+      'mlkem/esm/mod.js',
+    ]) {
       for (const code of [
         `import * as lib from '${source}'\nexport const l = lib\n`,
         `export * from '${source}'\n`,
