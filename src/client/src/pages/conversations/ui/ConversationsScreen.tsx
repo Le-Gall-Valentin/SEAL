@@ -8,7 +8,7 @@ import {
 } from '@/entities/conversation'
 import { conversationIdOf, conversationPath, ROUTES } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
-import { LARGE_SCREEN, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
+import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { ConversationList } from '@/widgets/conversation-list'
 import { ConversationPanel, ConversationPanelSkeleton } from '@/widgets/conversation-panel'
 import { ConversationSecurity } from '@/widgets/conversation-security'
@@ -17,9 +17,8 @@ import { NewConversationDialog } from '@/widgets/new-conversation'
 import { conversationsPageMessages } from '../i18n'
 import { useGoneNotice } from '../model/useGoneNotice'
 import { useInfoPanel } from '../model/useInfoPanel'
-import { useListTitleFocus } from '../model/useListTitleFocus'
 import { useSecurityPanel } from '../model/useSecurityPanel'
-import { ListColumn, PanelFailure } from './ScreenParts'
+import { ListColumn, PanelFailure } from './ConversationsLayout'
 
 /**
  * CNV-04 : écran Conversations (Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Liste, Conv-Telephone-Fil). La
@@ -65,8 +64,9 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   // Etats : « Vos conversations sont scellées » invite à choisir ; sans conversation, la liste invite déjà à en créer.
   const hasConversations = (useConversations().data?.length ?? 0) > 0
 
-  const notice = useGoneNotice(gone, selectedId, requested)
-  const { listTitle, focusListTitleOnClose } = useListTitleFocus(selectedId)
+  const notice = useGoneNotice({ gone, selectedId, requested })
+  // WCAG 2.4.3, GRP-03 : après un départ, le focus va au titre de la liste, une fois la conversation fermée.
+  const { target: listTitle, closed: focusListTitle } = useFocusAfterClose(selectedId !== null)
 
   const openNew = () => {
     setCreating(true)
@@ -143,7 +143,7 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
           onLeft={() => {
             info.close()
             setLeftId(conversation.id)
-            focusListTitleOnClose()
+            focusListTitle(true)
             toList()
           }}
         />
