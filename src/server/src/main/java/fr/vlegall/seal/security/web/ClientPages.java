@@ -7,12 +7,13 @@ import org.springframework.http.HttpMethod;
 /**
  * TRN-02, ADR 0061 (décision 5) : une adresse de page, que le serveur sert par le client compilé, qui redirige une route
  * inconnue vers l'accueil. N'est jamais une page : l'API, les fichiers compilés, l'administration, la connexion OAuth
- * de Spring, la WebSocket, l'erreur, ni une adresse dont un segment désigne un fichier (un point) ou est vide.
+ * de Spring, la WebSocket, l'erreur, la spécification OpenAPI (API-03), ni une adresse dont un segment désigne un fichier (un point) ou est vide.
  */
 public final class ClientPages {
 
     /** Les premiers segments qui ne sont jamais des pages. */
-    private static final Set<String> RESERVED = Set.of("api", "assets", "actuator", "login", "oauth2", "ws", "error");
+    private static final Set<String> RESERVED =
+            Set.of("api", "assets", "actuator", "login", "oauth2", "ws", "error", "v3", "swagger-ui");
 
     /** Au-delà, l'adresse n'est pas celle d'un écran (SEC-01). */
     private static final int MAX_LENGTH = 512;
@@ -21,7 +22,7 @@ public final class ClientPages {
      * Motif du contrôleur : son premier segment n'est ni réservé ni un fichier, pour laisser les fichiers compilés
      * ({@code /assets/**}, {@code /favicon.svg}) au gestionnaire des ressources ; {@link #isPage} juge le reste.
      */
-    static final String PATTERN = "/{page:(?!(?:api|assets|actuator|login|oauth2|ws|error)$)[^.]+}/**";
+    static final String PATTERN = "/{page:(?!(?:api|assets|actuator|login|oauth2|ws|error|v3|swagger-ui)$)[^.]+}/**";
 
     private ClientPages() {}
 

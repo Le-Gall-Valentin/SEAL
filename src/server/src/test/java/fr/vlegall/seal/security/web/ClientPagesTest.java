@@ -34,7 +34,9 @@ class ClientPagesTest {
                 "/amis/x.js",
                 "/a//b",
                 "/a/%2e%2e/b",
-                "/.env"
+                "/.env",
+                "/v3/api-docs",
+                "/swagger-ui/index"
             })
     @DisplayName("ADR 0061 (décision 5), A01 : l'API, un fichier, un segment vide ou encodé ne sont jamais des pages")
     void a01NonPageAddresses(String path) {
