@@ -9,6 +9,7 @@ import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.ProofOfPossession;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.RecordingMailSender;
 import fr.vlegall.seal.support.TestAccount;
@@ -138,7 +139,7 @@ public final class KeysTestClient {
     /** Corps de {@code POST /keys/subkeys} : liaison de sous-clé X25519 (KEY-05) signée par {@code signer}. */
     static Map<String, Object> binding(
             UUID owner, byte[] serial, byte[] ekId, Instant createdAt, Instant expiresAt, Ed25519.GeneratedKey signer) {
-        return binding(owner, serial, ekId, SubkeyBinding.KEM, createdAt, expiresAt, signer);
+        return binding(owner, serial, ekId, SubkeyKem.X25519, createdAt, expiresAt, signer);
     }
 
     /** Liaison d'une sous-clé du mécanisme {@code kem} (MSG-50), clé publique factice à sa taille. */
@@ -146,17 +147,17 @@ public final class KeysTestClient {
             UUID owner,
             byte[] serial,
             byte[] ekId,
-            String kem,
+            SubkeyKem kem,
             Instant createdAt,
             Instant expiresAt,
             Ed25519.GeneratedKey signer) {
-        byte[] ekPublic = new byte[SubkeyBinding.publicKeyBytes(kem)];
+        byte[] ekPublic = new byte[kem.publicKeyBytes()];
         ekPublic[0] = 9;
         SubkeyBinding signed = new SubkeyBinding(new UserId(owner), serial, ekId, kem, ekPublic, createdAt, expiresAt);
         Map<String, Object> body = new HashMap<>();
         body.put("certSerial", Base64Url.encode(serial));
         body.put("ekId", Base64Url.encode(ekId));
-        body.put("kem", kem);
+        body.put("kem", kem.wireName());
         body.put("ekPublic", Base64Url.encode(ekPublic));
         body.put("createdAt", createdAt.toString());
         body.put("expiresAt", expiresAt.toString());

@@ -35,7 +35,7 @@ class SignedKeyStructuresTest {
                 new UserId(uuid(fields, "userId")),
                 bytes(fields, "certSerial"),
                 bytes(fields, "ekId"),
-                fields.get("kem").asString(),
+                SubkeyKem.of(fields.get("kem").asString()),
                 bytes(fields, "ekPublic"),
                 instant(fields, "createdAt"),
                 instant(fields, "expiresAt"));
@@ -99,7 +99,7 @@ class SignedKeyStructuresTest {
     @DisplayName("KEY-05 : une liaison hors du format est refusée à la construction")
     void key05MalformedBindingIsRefused() {
         Instant expires = NOW.plus(SubkeyBinding.VALIDITY);
-        String kem = SubkeyBinding.KEM;
+        SubkeyKem kem = SubkeyKem.X25519;
 
         assertThatThrownBy(() -> new SubkeyBinding(USER, new byte[15], new byte[16], kem, new byte[32], NOW, expires))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -107,8 +107,8 @@ class SignedKeyStructuresTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new SubkeyBinding(USER, new byte[16], new byte[16], kem, new byte[33], NOW, expires))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new SubkeyBinding(USER, new byte[16], new byte[16], "", new byte[32], NOW, expires))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new SubkeyBinding(USER, new byte[16], new byte[16], null, new byte[32], NOW, expires))
+                .isInstanceOf(NullPointerException.class);
         // ADR 0025, point 7 : une date plus fine que la milliseconde ne serait pas celle qui est signée.
         assertThatThrownBy(() -> new SubkeyBinding(
                         USER, new byte[16], new byte[16], kem, new byte[32], NOW.plusNanos(1), expires))
@@ -139,7 +139,7 @@ class SignedKeyStructuresTest {
         byte[] ekPublic = new byte[32];
         Instant expires = NOW.plus(SubkeyBinding.VALIDITY);
         SubkeyBinding binding =
-                new SubkeyBinding(USER, new byte[16], new byte[16], SubkeyBinding.KEM, ekPublic, NOW, expires);
+                new SubkeyBinding(USER, new byte[16], new byte[16], SubkeyKem.X25519, ekPublic, NOW, expires);
         byte[] before = binding.encode();
         ekPublic[0] = 1;
         binding.ekPublic()[1] = 1;
@@ -148,7 +148,7 @@ class SignedKeyStructuresTest {
 
         assertThat(binding.encode()).isEqualTo(before);
         SubkeyBinding same =
-                new SubkeyBinding(USER, new byte[16], new byte[16], SubkeyBinding.KEM, new byte[32], NOW, expires);
+                new SubkeyBinding(USER, new byte[16], new byte[16], SubkeyKem.X25519, new byte[32], NOW, expires);
         assertThat(binding).isEqualTo(same).hasSameHashCodeAs(same);
     }
 
@@ -162,7 +162,7 @@ class SignedKeyStructuresTest {
                 USER,
                 new byte[16],
                 new byte[16],
-                SubkeyBinding.KEM,
+                SubkeyKem.X25519,
                 new byte[32],
                 NOW,
                 NOW.plus(SubkeyBinding.VALIDITY));
@@ -180,7 +180,7 @@ class SignedKeyStructuresTest {
         JsonNode vector = xwing.value("binding");
         SubkeyBinding binding = binding(vector.get("fields"));
 
-        assertThat(binding.kem()).isEqualTo("X-WING");
+        assertThat(binding.kem()).isEqualTo(SubkeyKem.X_WING);
         assertThat(binding.ekPublic()).hasSize(1216);
         assertThat(binding.encode()).isEqualTo(bytes(vector, "encoded"));
         assertThat(binding.isSignedBy(VECTORS.publicKey("ik"), bytes(vector, "signature")))
@@ -202,7 +202,7 @@ class SignedKeyStructuresTest {
                                     new UserId(uuid(fields, "userId")),
                                     bytes(fields, "certSerial"),
                                     bytes(fields, "ekId"),
-                                    "ML-KEM-768",
+                                    SubkeyKem.of("ML-KEM-768"),
                                     bytes(fields, "ekPublic"),
                                     instant(fields, "createdAt"),
                                     instant(fields, "expiresAt")))

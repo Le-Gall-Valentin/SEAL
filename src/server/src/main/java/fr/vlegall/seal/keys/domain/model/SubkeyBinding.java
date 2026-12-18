@@ -18,7 +18,7 @@ public record SubkeyBinding(
         UserId user,
         byte[] certSerial,
         byte[] ekId,
-        String kem,
+        SubkeyKem kem,
         byte[] ekPublic,
         Instant createdAt,
         Instant expiresAt) {
@@ -26,20 +26,8 @@ public record SubkeyBinding(
     /** Étiquette de la structure : elle fixe aussi l'algorithme de signature, Ed25519 (ADR 0025, point 11). */
     public static final String LABEL = "SEAL-subkey-v1";
 
-    /** Encapsulation X25519 (DHKEM de HPKE). */
-    public static final String KEM = "DHKEM-X25519-HKDF-SHA256";
-
-    /** MSG-50, ADR 0060 : encapsulation hybride X-Wing (X25519 et ML-KEM-768). */
-    public static final String X_WING = "X-WING";
-
     /** {@code ekId} : 16 octets aléatoires. */
     public static final int EK_ID_BYTES = 16;
-
-    /** Clé publique X25519 brute. */
-    public static final int EK_PUBLIC_BYTES = 32;
-
-    /** MSG-50 : clé publique X-Wing, pk_M de ML-KEM-768 (1 184 octets) suivie de pk_X de X25519. */
-    public static final int X_WING_PUBLIC_BYTES = 1216;
 
     /** KEY-21 : une sous-clé vaut 45 jours. */
     public static final Duration VALIDITY = Duration.ofDays(45);
@@ -50,21 +38,9 @@ public record SubkeyBinding(
         Objects.requireNonNull(user, "user");
         certSerial = sized(certSerial, CERT_SERIAL_BYTES, "certSerial");
         ekId = sized(ekId, EK_ID_BYTES, "ekId");
-        ekPublic = sized(ekPublic, publicKeyBytes(Objects.requireNonNull(kem, "kem")), "ekPublic");
+        ekPublic = sized(ekPublic, Objects.requireNonNull(kem, "kem").publicKeyBytes(), "ekPublic");
         createdAt = millis(createdAt, "createdAt");
         expiresAt = millis(expiresAt, "expiresAt");
-    }
-
-    /**
-     * Taille de la clé publique d'un mécanisme d'encapsulation connu ; un autre mécanisme lève {@link
-     * IllegalArgumentException}.
-     */
-    public static int publicKeyBytes(String kem) {
-        return switch (kem) {
-            case KEM -> EK_PUBLIC_BYTES;
-            case X_WING -> X_WING_PUBLIC_BYTES;
-            default -> throw new IllegalArgumentException("mécanisme d'encapsulation inconnu");
-        };
     }
 
     /** Octets signés par IK. */
@@ -74,7 +50,7 @@ public record SubkeyBinding(
                 Canonical.uuid(user.value()),
                 Canonical.bytes(certSerial),
                 Canonical.bytes(ekId),
-                Canonical.text(kem),
+                Canonical.text(kem.wireName()),
                 Canonical.bytes(ekPublic),
                 Canonical.u64(createdAt.toEpochMilli()),
                 Canonical.u64(expiresAt.toEpochMilli()));

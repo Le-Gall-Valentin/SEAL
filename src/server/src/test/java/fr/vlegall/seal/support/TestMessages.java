@@ -3,6 +3,7 @@ package fr.vlegall.seal.support;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -69,7 +70,7 @@ public final class TestMessages {
                 .param(ekId)
                 .param(user)
                 .param(serial)
-                .param(SubkeyBinding.KEM)
+                .param(SubkeyKem.X25519.wireName())
                 .param(random(32))
                 .param(Timestamp.from(created))
                 .param(Timestamp.from(created.plus(SubkeyBinding.VALIDITY)))

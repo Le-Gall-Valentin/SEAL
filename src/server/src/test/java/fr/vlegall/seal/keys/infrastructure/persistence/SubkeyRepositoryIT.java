@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.port.out.SubkeyRepository;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.RecordingMailSender;
@@ -80,7 +81,7 @@ class SubkeyRepositoryIT {
                 .param("ekId", ekId)
                 .param("user", user.value())
                 .param("serial", serial)
-                .param("kem", SubkeyBinding.KEM)
+                .param("kem", SubkeyKem.X25519.wireName())
                 .param("ek", new byte[32])
                 .param("from", Timestamp.from(createdAt))
                 .param("to", Timestamp.from(EXPIRES_AT))

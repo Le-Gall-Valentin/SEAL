@@ -3,6 +3,7 @@ package fr.vlegall.seal.keys.infrastructure.persistence.adapter;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.port.out.SubkeyRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -58,7 +59,7 @@ public class SubkeyRepositoryAdapter implements SubkeyRepository {
                                 user,
                                 certSerial,
                                 row.getBytes("ek_id"),
-                                row.getString("kem"),
+                                SubkeyKem.of(row.getString("kem")),
                                 row.getBytes("ek_public"),
                                 row.getTimestamp("created_at").toInstant(),
                                 row.getTimestamp("expires_at").toInstant()),
@@ -76,7 +77,7 @@ public class SubkeyRepositoryAdapter implements SubkeyRepository {
                         .param("ekId", binding.ekId())
                         .param("user", binding.user().value())
                         .param("certSerial", binding.certSerial())
-                        .param("kem", binding.kem())
+                        .param("kem", binding.kem().wireName())
                         .param("ekPublic", binding.ekPublic())
                         .param("createdAt", Timestamp.from(binding.createdAt()))
                         .param("expiresAt", Timestamp.from(binding.expiresAt()))
