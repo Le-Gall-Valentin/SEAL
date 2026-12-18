@@ -1,11 +1,10 @@
 import { type KeyboardEvent, useId, useRef, useState } from 'react'
-import { initialsOf } from '@/entities/account/@x/friend'
 import { useMessages } from '@/shared/i18n'
 import { isolate, useClock } from '@/shared/lib'
-import { Avatar, CrossIcon, LoadErrorState, PlusIcon, SearchIcon } from '@/shared/ui'
+import { LoadErrorState, SearchIcon } from '@/shared/ui'
 import { friendMessages } from '../i18n'
-import { tintOf } from '../model/friends'
-import { type Friend, type MatchRange, rankFriends } from '../model/friendPicker'
+import { type Friend, rankFriends } from '../model/friendPicker'
+import { FriendOptions, SelectedFriend } from './FriendPickerItems'
 
 interface FriendPickerProps {
   /** Intitulé de la zone, qui nomme aussi la saisie (« Membres »). */
@@ -120,30 +119,16 @@ export function FriendPicker({
       </span>
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[10px] bg-surface px-2 py-1.5 inset-ring inset-ring-line-strong focus-within:ring-3 focus-within:ring-focus-glow focus-within:inset-ring-accent">
         {selected.map((friend) => (
-          <span
+          <SelectedFriend
             key={friend.userId}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent-soft pr-0.5 pl-1 text-[13px] font-medium"
-          >
-            <Avatar
-              initials={initialsOf(friend.displayName)}
-              tint={tintOf(friend.userId)}
-              size={24}
-            />
-            {/* ACC-03 : des marques combinantes empilées restent dans le jeton. */}
-            <span className="min-w-0 truncate">{friend.displayName}</span>
-            <button
-              type="button"
-              aria-label={t('pickerRemove', { name: isolate(friend.displayName) })}
-              onClick={() => {
-                onRemove(friend)
-                // WCAG 2.4.3 : le jeton qui avait le focus disparaît ; il revient à la saisie.
-                inputRef.current?.focus()
-              }}
-              className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-accent-soft-2"
-            >
-              <CrossIcon size={14} strokeWidth={2} />
-            </button>
-          </span>
+            friend={friend}
+            removeLabel={t('pickerRemove', { name: isolate(friend.displayName) })}
+            onRemove={() => {
+              onRemove(friend)
+              // WCAG 2.4.3 : le jeton qui avait le focus disparaît ; il revient à la saisie.
+              inputRef.current?.focus()
+            }}
+          />
         ))}
         <span className="inline-flex h-8 min-w-25 flex-1 items-center gap-1.5">
           <SearchIcon className="flex-none text-ink-3" />
@@ -183,54 +168,15 @@ export function FriendPicker({
       ) : allExcluded ? (
         <p className="text-[13px] text-ink-3">{t('pickerAllMembers')}</p>
       ) : showList ? (
-        <>
-          <span className="px-2 pt-1.5 pb-0.5 text-[11px] font-bold tracking-[0.08em] text-ink-3 uppercase">
-            {t('pickerBest')}
-          </span>
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={t('pickerList')}
-            className="flex flex-col gap-0.5"
-          >
-            {ranked.map(({ friend, usernameMatch, nameMatch }, index) => (
-              <li
-                key={friend.userId}
-                id={optionId(index)}
-                role="option"
-                aria-selected={index === activeIndex}
-                onMouseDown={(event) => {
-                  // Combobox WAI-ARIA : le clavier passe par la saisie (aria-activedescendant) ; à la souris, l'option
-                  // se choisit à l'appui, sans prendre le focus, pour que la navigation au clavier continue.
-                  event.preventDefault()
-                  choose(friend)
-                }}
-                className={`flex min-h-13 cursor-pointer items-center gap-3 rounded-[10px] px-2 py-1.5 ${
-                  index === activeIndex
-                    ? 'bg-accent-soft inset-ring inset-ring-accent/25'
-                    : 'hover:bg-sunken'
-                }`}
-              >
-                <Avatar
-                  initials={initialsOf(friend.displayName)}
-                  tint={tintOf(friend.userId)}
-                  size={36}
-                />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">
-                    <Highlighted text={friend.displayName} range={nameMatch} />
-                  </span>
-                  <span className="truncate font-mono text-[12px] text-ink-3">
-                    @<Highlighted text={friend.username} range={usernameMatch} />
-                  </span>
-                </span>
-                {index === activeIndex ? (
-                  <PlusIcon strokeWidth={1.7} className="flex-none text-ink-3" />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
+        <FriendOptions
+          id={listId}
+          title={t('pickerBest')}
+          label={t('pickerList')}
+          ranked={ranked}
+          activeIndex={activeIndex}
+          optionId={optionId}
+          onChoose={choose}
+        />
       ) : null}
       {/* Région live toujours présente, même vide (une annonce n'est lue que si son conteneur existait déjà) ; vide,
           elle annule l'écart de la colonne. */}
@@ -238,26 +184,5 @@ export function FriendPicker({
         {noMatch ? t('pickerNoMatch', { query: isolate(query) }) : ''}
       </p>
     </div>
-  )
-}
-
-/** 10.3, étape 4 : la partie qui correspond à la saisie, surlignée dans le texte affiché. */
-function Highlighted({
-  text,
-  range,
-}: {
-  readonly text: string
-  readonly range: MatchRange | null
-}) {
-  if (range === null) {
-    return text
-  }
-  const [start, end] = range
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark className="rounded-[3px] bg-accent-soft-2 text-inherit">{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
   )
 }
