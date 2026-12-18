@@ -31,6 +31,8 @@ export {
   counterpartDeleted,
   hasNoCounterpart,
   isAdmin,
+  formerMemberLabel,
+  formerMemberUsername,
   isDeletedAccount,
   isGroupNameValid,
   matchConversation,

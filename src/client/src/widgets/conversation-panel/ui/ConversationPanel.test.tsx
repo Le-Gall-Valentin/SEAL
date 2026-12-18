@@ -545,6 +545,8 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
 
     const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
     await expect.element(log.getByText('@carole_audit', { exact: true })).toBeVisible()
+    // Conv-Ordinateur : deux initiales tirées de l'identifiant, comme pour un ami.
+    expect(log.getByText('CA', { exact: true }).elements()).toHaveLength(1)
     await log.getByRole('button', { name: 'Signature vérifiée' }).click()
     await expect.element(screen.getByText('Auteur authentifié · @carole_audit')).toBeVisible()
   })

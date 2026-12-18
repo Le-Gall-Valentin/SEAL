@@ -1,12 +1,12 @@
 import { Fragment } from 'react'
-import { initialsOf } from '@/entities/account'
 import {
   type Conversation,
+  formerMemberLabel,
+  formerMemberUsername,
   isDeletedAccount,
   memberOf,
   useSenderName,
 } from '@/entities/conversation'
-import { tintOf } from '@/entities/friend'
 import {
   gapBounds,
   MessageEntry,
@@ -18,7 +18,7 @@ import {
 } from '@/entities/message'
 import { ExportProofButton } from '@/features/export-proof'
 import { KeyChangeBanner } from '@/features/accept-key-change'
-import { Avatar } from '@/shared/ui'
+import { AuthorAvatar } from './AuthorAvatar'
 
 /**
  * CNV-05, maquette Conv-Ordinateur : un groupe de messages consécutifs d'un auteur ; dans un groupe, son avatar et son
@@ -50,16 +50,17 @@ export function MessageGroup({
   const author = item.senderId === null ? undefined : memberOf(conversation, item.senderId)
   const senderName = useSenderName()
   const deleted = item.senderId !== null && isDeletedAccount(conversation, item.senderId)
-  // ADR 0061 (décision 3) : un ancien membre se nomme par l'identifiant de son certificat vérifié.
-  const formerUsername = deleted ? undefined : item.messages[0]?.senderUsername
-  // ACC-07, ADR 0055 (décision 14) : un ancien membre supprimé signe « Compte supprimé ».
+  // ADR 0061 (décision 3) : un ancien membre se nomme « @identifiant » ; ACC-07 : un compte supprimé, « Compte supprimé ».
+  const formerUsername = formerMemberUsername(
+    conversation,
+    item.senderId,
+    item.messages[0]?.senderUsername,
+  )
   const authorName =
     author?.displayName ??
     (deleted
       ? senderName(conversation, item.senderId)
-      : formerUsername === undefined
-        ? undefined
-        : `@${formerUsername}`)
+      : formerMemberLabel(conversation, item.senderId, item.messages[0]?.senderUsername))
   // Conv-Telephone-Fil : le bloc rouge occupe jusqu'à 88 % du fil, les bulles 82 %.
   const refused = item.messages.every(
     (view) => view.status === 'signature_invalid' || view.status === 'integrity_failed',
@@ -69,34 +70,15 @@ export function MessageGroup({
     userId === null ? undefined : senderName(conversation, userId)
   const usernameOf = (userId: string | null) =>
     userId === null ? undefined : memberOf(conversation, userId)?.username
-  /**
-   * ADR 0061 (décision 3) : l'identifiant vérifié d'un ancien membre ; jamais celui d'un compte supprimé, qui reste
-   * « Compte supprimé » sans identifiant (ACC-07, ADR 0055 décision 14).
-   */
-  const formerOf = (view: MessageView) =>
-    view.senderId === null || isDeletedAccount(conversation, view.senderId)
-      ? undefined
-      : view.senderUsername
-  const labelOf = (view: MessageView) => {
-    const former = formerOf(view)
-    return nameOf(view.senderId) ?? (former === undefined ? undefined : `@${former}`)
-  }
+  const labelOf = (view: MessageView) =>
+    nameOf(view.senderId) ?? formerMemberLabel(conversation, view.senderId, view.senderUsername)
   return (
     <li
       className={`${THREAD_GROUP_MARGIN[variant]} flex items-end gap-2 ${item.mine ? 'justify-end' : 'justify-start'}`}
     >
-      {showAvatar &&
-        (author !== undefined ? (
-          <Avatar
-            initials={initialsOf(author.displayName)}
-            tint={tintOf(author.userId)}
-            size={28}
-          />
-        ) : formerUsername !== undefined && item.senderId !== null ? (
-          <Avatar initials={initialsOf(formerUsername)} tint={tintOf(item.senderId)} size={28} />
-        ) : (
-          <span className="size-7 flex-none" />
-        ))}
+      {showAvatar && (
+        <AuthorAvatar senderId={item.senderId} author={author} formerUsername={formerUsername} />
+      )}
       <div
         className={`flex ${refused && variant === 'small' ? 'max-w-[88%]' : THREAD_COLUMN_WIDTH[variant]} min-w-0 flex-col gap-0.75 ${item.mine ? 'items-end' : 'items-start'}`}
       >
@@ -112,7 +94,10 @@ export function MessageGroup({
               claimedUsername={usernameOf(view.claimedSenderId)}
               gap={view.status === 'gap' ? gapBounds(messages, view) : null}
               receipt={receipts.get(view.messageId)}
-              authorUsername={usernameOf(view.senderId) ?? formerOf(view)}
+              authorUsername={
+                usernameOf(view.senderId) ??
+                formerMemberUsername(conversation, view.senderId, view.senderUsername)
+              }
               sealActions={
                 view.status === 'verified' ? (
                   <ExportProofButton conversationId={conversation.id} me={me} view={view} />
