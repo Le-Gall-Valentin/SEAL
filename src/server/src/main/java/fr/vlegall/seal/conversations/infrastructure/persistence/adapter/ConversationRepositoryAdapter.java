@@ -212,18 +212,21 @@ public class ConversationRepositoryAdapter implements ConversationRepository {
     }
 
     @Override
-    public boolean everShared(UserId caller, UserId owner) {
+    public boolean everShared(UserId caller, UserId owner, Instant issuedAt) {
         // ADR 0046 (point 7) : une période du titulaire qui recoupe ce que voit l'appelant. ADR 0061 (décision 2) : un
         // ancien membre voit ]joinedSeq, leftSeq] de sa dernière appartenance (ADR 0056, décision 9), si elle n'est
-        // pas vide ; un titulaire arrivé après son départ reste inconnu (API-01).
+        // pas vide ; un titulaire arrivé après son départ reste inconnu (API-01). Décision 15 : et seulement un
+        // certificat émis avant son départ.
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM conversation_members x JOIN membership_periods p"
                         + " ON p.conversation_id = x.conversation_id"
                         + " WHERE x.user_id = :caller AND p.user_id = :owner"
-                        + " AND (x.left_seq IS NULL OR x.left_seq > x.joined_seq)"
+                        + " AND (x.left_at IS NULL OR x.left_seq > x.joined_seq)"
                         + " AND (p.left_seq IS NULL OR p.left_seq > x.joined_seq)"
-                        + " AND (x.left_seq IS NULL OR p.joined_seq < x.left_seq))")
+                        + " AND (x.left_at IS NULL OR p.joined_seq < x.left_seq)"
+                        + " AND (x.left_at IS NULL OR :issued <= x.left_at))")
                 .param("caller", caller.value())
                 .param("owner", owner.value())
+                .param("issued", Timestamp.from(issuedAt))
                 .query(Boolean.class)
                 .single();
     }

@@ -1,6 +1,7 @@
 package fr.vlegall.seal.conversations.application.port.in;
 
 import fr.vlegall.seal.common.UserId;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,11 +16,12 @@ public interface ConversationMembershipQuery {
     boolean shareGroup(UserId a, UserId b);
 
     /**
-     * ADR 0046 (points 5 et 7), ADR 0061 (décision 2) : {@code owner} est ou a été membre d'une conversation où
-     * {@code caller} est ou a été membre, directe comprise, pendant une période qui recoupe ce que {@code caller} voit. Sert à lire le
+     * ADR 0046 (points 5 et 7), ADR 0061 (décisions 2 et 15) : {@code owner} est ou a été membre d'une conversation où
+     * {@code caller} est ou a été membre, directe comprise, pendant une période qui recoupe sa dernière appartenance ;
+     * parti, {@code caller} ne voit qu'un certificat émis ({@code issuedAt}) avant son départ. Sert à lire le
      * certificat d'un message de l'historique.
      */
-    boolean everShared(UserId caller, UserId owner);
+    boolean everShared(UserId caller, UserId owner, Instant issuedAt);
 
     /**
      * ADR 0052 (décision 1), ADR 0053 (décision 6) : {@code actor} a signé, sous le certificat {@code serial}, une

@@ -3,6 +3,7 @@ package fr.vlegall.seal.keys.infrastructure.conversations;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.conversations.application.port.in.ConversationMembershipQuery;
 import fr.vlegall.seal.keys.domain.port.out.CorrespondentPort;
+import java.time.Instant;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,8 +21,8 @@ public class CorrespondentAdapter implements CorrespondentPort {
     }
 
     @Override
-    public boolean correspondents(UserId caller, UserId owner) {
-        return memberships.everShared(caller, owner);
+    public boolean correspondents(UserId caller, UserId owner, Instant issuedAt) {
+        return memberships.everShared(caller, owner, issuedAt);
     }
 
     @Override

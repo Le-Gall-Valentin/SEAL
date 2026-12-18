@@ -49,10 +49,11 @@ public interface ConversationRepository {
     boolean shareActiveGroup(UserId a, UserId b);
 
     /**
-     * ADR 0046 (points 5 et 7), ADR 0061 (décision 2) : vrai si {@code owner} est ou a été membre d'une conversation où
-     * {@code caller} est ou a été membre, directe comprise, pendant une période qui recoupe ce que {@code caller} voit.
+     * ADR 0046 (points 5 et 7), ADR 0061 (décisions 2 et 15) : vrai si {@code owner} est ou a été membre d'une
+     * conversation où {@code caller} est ou a été membre, directe comprise, pendant une période qui recoupe sa dernière
+     * appartenance ; parti, {@code caller} ne voit qu'un certificat émis ({@code issuedAt}) avant son départ.
      */
-    boolean everShared(UserId caller, UserId owner);
+    boolean everShared(UserId caller, UserId owner, Instant issuedAt);
 
     /** KEY-34 : les membres actifs des conversations où {@code user} est actif, lui excepté. */
     Set<UserId> contactsOf(UserId user);
