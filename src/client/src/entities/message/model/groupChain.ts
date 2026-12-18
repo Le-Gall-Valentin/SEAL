@@ -35,6 +35,8 @@ export interface GroupState {
   /** `null` quand le dernier membre est parti. */
   readonly admin: string | null
   readonly name: string
+  /** ADR 0061 (décision 7) : le membre que cette opération retire (REMOVE) ; absent sinon. */
+  readonly removed?: string
 }
 
 /** 32 octets nuls en base64url : le `prevHash` de CREATE. */
@@ -85,6 +87,7 @@ export async function applyGroupOp(
   const arrivals = new Map(state?.arrivals ?? [])
   let admin = state?.admin ?? null
   let name = state?.name ?? ''
+  let removed: string | undefined
   const refuse = (message: string): never => {
     throw new GroupChainError('rights', message)
   }
@@ -112,6 +115,7 @@ export async function applyGroupOp(
         refuse('REMOVE : l’administrateur retire un autre membre actif')
       }
       arrivals.delete(target)
+      removed = target
       break
     }
     case GROUP_OP.LEAVE:
@@ -129,7 +133,36 @@ export async function applyGroupOp(
       name = op.name.normalize('NFC')
       break
   }
-  return { conversationId, seq: op.seq, opHash, arrivals, admin, name }
+  return {
+    conversationId,
+    seq: op.seq,
+    opHash,
+    arrivals,
+    admin,
+    name,
+    ...(removed === undefined ? {} : { removed }),
+  }
+}
+
+/**
+ * CNV-07, ADR 0061 (décision 7) : comment `userId` a quitté le groupe, d'après le journal vérifié : « removed » si son
+ * dernier départ est un REMOVE, « left » si c'est un LEAVE, `null` s'il est encore membre ou n'y figure pas.
+ */
+export function departureOf(
+  history: readonly GroupState[],
+  userId: string,
+): 'left' | 'removed' | null {
+  const wanted = userId.toLowerCase()
+  let departure: 'left' | 'removed' | null = null
+  history.forEach((state, index) => {
+    const before = history[index - 1]
+    if (before?.arrivals.has(wanted) === true && !state.arrivals.has(wanted)) {
+      departure = state.removed === wanted ? 'removed' : 'left'
+    } else if (state.arrivals.has(wanted)) {
+      departure = null
+    }
+  })
+  return departure
 }
 
 /**

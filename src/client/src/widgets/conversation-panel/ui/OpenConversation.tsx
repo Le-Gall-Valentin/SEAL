@@ -12,6 +12,7 @@ import {
   useReadPointer,
 } from '@/entities/conversation'
 import {
+  departureOf,
   markGroupOpsStale,
   readUpTo,
   receptionHistory,
@@ -162,7 +163,7 @@ export function OpenConversation({
         <p
           className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
         >
-          {t('leftGroup')}
+          {departureOf(history ?? [], me) === 'removed' ? t('removedFromGroup') : t('leftGroup')}
         </p>
       ) : (
         <Composer

@@ -1028,6 +1028,35 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     ).toBe(true)
   })
 
+  it('CNV-07, ADR 0061 (décision 7) : un membre retiré par l’administrateur lit « Vous avez été retiré de ce groupe »', async () => {
+    const before = { conversationId: 'g', seq: 1, opHash: 'A'.repeat(43), admin: 'u1', name: 'Ski' }
+    fake.journal = {
+      state: 'verified',
+      group: { ...before, seq: 2, arrivals: new Map([['u1', 1]]), removed: ME },
+      history: [
+        {
+          ...before,
+          arrivals: new Map([
+            ['u1', 1],
+            [ME, 1],
+          ]),
+        },
+        { ...before, seq: 2, arrivals: new Map([['u1', 1]]), removed: ME },
+      ],
+    }
+    fake.set(thread({ messages: [view(1, 'u1', 'Avant le retrait')] }))
+    const { screen } = await show({ ...GROUP, left: true })
+
+    await expect
+      .element(
+        screen.getByText(
+          'Vous avez été retiré de ce groupe. Vous pouvez relire les messages d’avant votre départ.',
+        ),
+      )
+      .toBeVisible()
+    expect(screen.getByRole('textbox').query()).toBeNull()
+  })
+
   it('Review Focus 4 : changer de conversation pendant un envoi n’affiche ni le texte ni l’erreur dans l’autre', async () => {
     const client = new QueryClient()
     const wrapper = ({ children }: { children: ReactNode }) => (
