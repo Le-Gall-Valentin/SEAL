@@ -7,6 +7,7 @@ import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
 import { mergeEnvelopes, type MessagesCache, messagesKey, takeBuffered } from './messageCache'
 import { useMessagesApi } from './messagesPort'
+import { useOpeningRetry } from './useOpeningRetry'
 import { useOpeningSources } from './useOpeningSources'
 import type { MembershipPeriod } from './receptionRules'
 import {
@@ -85,12 +86,11 @@ export function useConversationMessages(
   const inFlight = useRef(new Set<string>())
   const failed = useRef(new Set<string>())
   const [attempt, setAttempt] = useState(0)
-  const retryLater = useCallback(() => {
-    gate.run('messages-retry', () => {
-      failed.current.clear()
-      setAttempt((value) => value + 1)
-    })
-  }, [gate])
+  const reopen = useCallback(() => {
+    failed.current.clear()
+    setAttempt((value) => value + 1)
+  }, [])
+  const retry = useOpeningRetry(gate, 'messages-retry', reopen)
 
   const sources = useOpeningSources(gate)
 
@@ -125,22 +125,23 @@ export function useConversationMessages(
       for (const item of toOpen) {
         try {
           const entry = await openEntry({ store, keyring, contacts, ...sources }, item, id)
+          retry.succeeded()
           setOpened((current) =>
             current.id === id
               ? { id, entries: new Map(current.entries).set(item.serverSeq, entry) }
               : current,
           )
-        } catch {
-          // A10 : une panne ou un report laisse ce message `pending`, retenté à la prochaine action ; les suivants
-          // s'ouvrent quand même. Échec fermé, rien n'est affiché.
+        } catch (error) {
+          // A10 : une panne ou un report laisse ce message `pending` ; les suivants s'ouvrent quand même. Échec
+          // fermé, rien n'est affiché (relance : ADR 0061, décision 1).
           failed.current.add(keyOf(item))
-          retryLater()
+          retry.failed(error)
         } finally {
           flight.delete(keyOf(item))
         }
       }
     })()
-  }, [items, entries, id, userId, store, contacts, sources, retryLater, attempt])
+  }, [items, entries, id, userId, store, contacts, sources, retry, attempt])
 
   const messages = useMemo(() => {
     const waiting = (items ?? []).filter((item) => !entries.has(item.serverSeq))

@@ -3,6 +3,7 @@ import { useContactRegistry, useContactsVersion } from '@/entities/contact/@x/me
 import { useKeyStore } from '@/entities/keyring/@x/message'
 import { useMountedActivityGate } from '@/shared/lib'
 import type { StoredEnvelope } from '../api/IMessagesApi'
+import { useOpeningRetry } from './useOpeningRetry'
 import { useOpeningSources } from './useOpeningSources'
 import type { MembershipPeriod } from './receptionRules'
 import {
@@ -51,12 +52,11 @@ export function useConversationPreviews(
   const inFlight = useRef(new Set<string>())
   const failed = useRef(new Set<string>())
   const [attempt, setAttempt] = useState(0)
-  const retryLater = useCallback(() => {
-    gate.run('previews-retry', () => {
-      failed.current.clear()
-      setAttempt((value) => value + 1)
-    })
-  }, [gate])
+  const reopen = useCallback(() => {
+    failed.current.clear()
+    setAttempt((value) => value + 1)
+  }, [])
+  const retry = useOpeningRetry(gate, 'previews-retry', reopen)
   const sources = useOpeningSources(gate)
 
   useEffect(() => {
@@ -94,21 +94,23 @@ export function useConversationPreviews(
             envelope,
             source.id,
           )
+          retry.succeeded()
           // Seuls les aperçus encore affichés restent en mémoire.
           setOpened((previous) => {
             const next = new Map([...previous].filter(([kept]) => live.current.has(kept)))
             return next.set(key, entry)
           })
-        } catch {
-          // A10, AUTH-52 : une panne ou un certificat à lire plus tard laisse `pending`, retenté à la prochaine action.
+        } catch (error) {
+          // A10, AUTH-52 : une panne ou un certificat à lire plus tard laisse `pending`, retenté à la prochaine action
+          // ou après un délai croissant (ADR 0061, décision 1).
           failed.current.add(key)
-          retryLater()
+          retry.failed(error)
         } finally {
           flight.delete(key)
         }
       }
     })()
-  }, [conversations, opened, userId, store, contacts, sources, retryLater, attempt])
+  }, [conversations, opened, userId, store, contacts, sources, retry, attempt])
 
   // KEY-51, ADR 0048 décision 11 : une clé acceptée (ou une nouvelle clé en attente) rejuge les aperçus signés, en
   // lecture seule, comme le fil après une acceptation.
