@@ -9,6 +9,7 @@ export {
   markFriendsStale,
   refetchFriends,
   useFriends,
+  useIsFriend,
   useReceivedRequests,
   useSentRequests,
 } from './model/useFriendLists'

@@ -12,7 +12,7 @@ export interface MessageEntryProps {
   readonly last: boolean
   /** Nom de l'auteur, en tête du groupe d'un autre membre, dans un groupe. */
   readonly author?: string | undefined
-  /** Prénom de l'auteur vérifié, pour l'explication ambre ; absent pour un ancien membre. */
+  /** Prénom de l'auteur vérifié, pour l'explication ambre ; absent pour un ancien membre, nommé par `author`. */
   readonly senderName?: string | undefined
   /** Identifiant de l'émetteur annoncé par l'enveloppe, s'il est membre (ADR 0048, décision 8). */
   readonly claimedUsername?: string | undefined

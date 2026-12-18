@@ -11,6 +11,7 @@ import {
   swapTransparencyHead,
 } from './keystore'
 import {
+  certificateLogged,
   checkTransparency,
   encodeTreeHead,
   leafHash,
@@ -349,5 +350,76 @@ describe('KEY-15, ADR 0059 : le client vérifie son certificat dans le journal d
 
     expect(verdict).toBe('logged')
     expect(heads).toBe(2)
+  })
+})
+
+describe('KEY-34, ADR 0061 (décision 16) : le certificat servi est inscrit au journal', () => {
+  const keep = (store: KeyStore, treeSize: number, rootHash: Uint8Array) =>
+    swapTransparencyHead(store, undefined, {
+      ownerId: USER_ID,
+      treeSize,
+      rootHash: Uint8Array.from(rootHash),
+    })
+
+  it('inclus sous une tête signée qui prolonge celle retenue : vrai, sans retenir la nouvelle tête', async () => {
+    const { store, ca, log } = await setUp()
+    await keep(store, 2, log.root2)
+
+    const logged = await certificateLogged(
+      store,
+      USER_ID,
+      certificate,
+      source({
+        head: () => ca.sign(3, log.root3),
+        inclusion: (serial, treeSize) =>
+          Promise.resolve(serial === SERIAL && treeSize === 3 ? proof(1, 3, log.path3) : undefined),
+        consistency: () => Promise.resolve(log.consistency23.map(toBase64Url)),
+      }),
+    )
+
+    expect(logged).toBe(true)
+    expect((await loadTransparencyHead(store, USER_ID))?.treeSize).toBe(2)
+  })
+
+  it('16.1 : absent du journal, faux', async () => {
+    const { store, ca, log } = await setUp()
+    const logged = await certificateLogged(
+      store,
+      USER_ID,
+      certificate,
+      source({ head: () => ca.sign(3, log.root3), inclusion: () => Promise.resolve(undefined) }),
+    )
+    expect(logged).toBe(false)
+  })
+
+  it('16.1 : une tête que l’Autorité épinglée n’a pas signée, faux', async () => {
+    const { store, log } = await setUp()
+    const other = await authority()
+    const logged = await certificateLogged(
+      store,
+      USER_ID,
+      certificate,
+      source({
+        head: () => other.sign(3, log.root3),
+        inclusion: () => Promise.resolve(proof(1, 3, log.path3)),
+      }),
+    )
+    expect(logged).toBe(false)
+  })
+
+  it('16.1 : une histoire qui ne prolonge pas la tête retenue (journal réécrit), faux', async () => {
+    const { store, ca, log } = await setUp()
+    await keep(store, 2, log.root2)
+    const logged = await certificateLogged(
+      store,
+      USER_ID,
+      certificate,
+      source({
+        head: () => ca.sign(3, log.root3evil),
+        inclusion: () => Promise.resolve(proof(1, 3, [log.other, log.evil])),
+        consistency: () => Promise.resolve([toBase64Url(log.last)]),
+      }),
+    )
+    expect(logged).toBe(false)
   })
 })

@@ -41,6 +41,9 @@ class WebAuthorizationConventionsIT {
             "POST /api/v1/auth/verify-email/change",
             "POST /api/v1/auth/logout");
 
+    /** ADR 0061 (décision 5) : l'adresse d'exemple du motif générique des pages. */
+    private static final String UNKNOWN_PAGE = "/adresse/inconnue";
+
     /**
      * ADR 0024, point 5 : pages du client, du HTML statique sans donnée, servies à toute session comme {@code /} ; la
      * session restreinte doit pouvoir ouvrir l'écran de vérification.
@@ -55,7 +58,9 @@ class WebAuthorizationConventionsIT {
             "GET /parametres",
             "GET /amis",
             // AUTH-24, ADR 0055 (décision 3) : Verification-2FA.
-            "GET /double-authentification");
+            "GET /double-authentification",
+            // ADR 0061 (décision 5) : toute autre adresse de page, essayée par un exemple.
+            "GET " + UNKNOWN_PAGE);
 
     /** AUTH-53 : la déconnexion ferme la session ; essayée en dernier, elle ne fausse pas les autres routes. */
     private static final String LOGOUT = "POST /api/v1/auth/logout";
@@ -93,6 +98,10 @@ class WebAuthorizationConventionsIT {
                     : methods;
             for (String pattern : info.getPatternValues()) {
                 if (pattern.equals(ERROR_PATH)) {
+                    continue;
+                }
+                if (pattern.equals(ClientPages.PATTERN)) {
+                    tried.forEach(method -> routes.add(method.name() + " " + UNKNOWN_PAGE));
                     continue;
                 }
                 String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());

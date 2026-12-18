@@ -69,7 +69,10 @@ public class ConversationSummaries {
                 .orElseThrow(ConversationException.NotFound::new);
     }
 
-    /** Liste : une directe dont l'autre compte n'est plus actif est omise. */
+    /**
+     * Liste : une directe dont l'autre compte n'est pas actif est omise, sauf s'il est supprimé : elle reste lisible,
+     * intitulée « Compte supprimé » (ACC-07, ADR 0061 décision 8).
+     */
     List<ConversationSummary> listed(UserId viewer, List<Conversation> conversations) {
         return summaries(viewer, conversations, true);
     }
@@ -108,8 +111,8 @@ public class ConversationSummaries {
         return views.stream()
                 .filter(v -> !listing
                         || v.conversation().type() != ConversationType.DIRECT
-                        || counterpartActive(viewer, v, profiles))
-                // Une directe dont l'autre compte est supprimé reste lisible, mais quitte la liste (décision 10).
+                        || counterpartListed(viewer, v, profiles))
+                // ADR 0061 (décision 8) : une directe dont l'autre compte est supprimé reste listée, en lecture seule.
                 .map(v -> new ConversationSummary(
                         v.conversation().id(),
                         v.conversation().type(),
@@ -164,12 +167,11 @@ public class ConversationSummaries {
                         true));
     }
 
-    private static boolean counterpartActive(UserId viewer, View direct, Map<UserId, MemberProfile> profiles) {
+    private static boolean counterpartListed(UserId viewer, View direct, Map<UserId, MemberProfile> profiles) {
         return direct.seats().stream()
                 .map(Seat::user)
                 .filter(user -> !user.equals(viewer))
-                .allMatch(user ->
-                        profiles.containsKey(user) && !profiles.get(user).deleted());
+                .allMatch(profiles::containsKey);
     }
 
     /**

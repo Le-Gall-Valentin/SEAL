@@ -77,6 +77,19 @@ export function conversationPath(id: string): string {
   return `${ROUTES.HOME}?${CONVERSATION_PARAM}=${encodeURIComponent(id)}`
 }
 
+/**
+ * ADR 0061 (décision 10) : l'état d'historique d'un fil ouvert depuis la liste ; « Retour » y revient alors par
+ * l'historique, sans ajouter d'entrée que le retour du système rouvrirait.
+ */
+export const OPENED_FROM_LIST = { fromList: true } as const
+
+/** ADR 0061 (décision 10) : vrai si l'entrée d'historique a été ouverte depuis la liste. */
+export function openedFromList(state: unknown): boolean {
+  return (
+    typeof state === 'object' && state !== null && 'fromList' in state && state.fromList === true
+  )
+}
+
 /** La conversation de l'adresse ; un identifiant mal formé est ignoré, comme une valeur d'onglet inconnue. */
 export function conversationIdOf(params: URLSearchParams): string | null {
   const id = params.get(CONVERSATION_PARAM)

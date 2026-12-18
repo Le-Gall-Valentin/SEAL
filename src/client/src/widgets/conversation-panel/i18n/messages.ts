@@ -26,6 +26,11 @@ export const conversationPanelMessages = defineMessages({
     typing: '{name} écrit',
     // CNV-07, ADR 0056 (décision 9) : le composeur d'un groupe quitté ; texte à ajouter à la maquette.
     leftGroup: 'Vous avez quitté ce groupe. Vous pouvez relire les messages d’avant votre départ.',
+    // ACC-07, ADR 0061 (décision 8) : la directe d'un compte supprimé, relue sans composeur (Etats-Conversations).
+    deletedDirect: 'Cette conversation n’est plus disponible.',
+    // CNV-07, ADR 0061 (décision 7) : retiré par l'administrateur (REMOVE du journal) ; texte à ajouter à la maquette.
+    removedFromGroup:
+      'Vous avez été retiré de ce groupe. Vous pouvez relire les messages d’avant votre départ.',
     // Maquette Conv-Ordinateur, KEY-51 (ADR 0048, décision 11).
     // Maquettes Conv-Ordinateur, Etats-Securite et Conv-Telephone-Fil (KEY-52, ADR 0054 décision 6).
     compare: 'Comparer les empreintes',
@@ -58,6 +63,9 @@ export const conversationPanelMessages = defineMessages({
     groupCompromisedComposer: 'Sending blocked: group integrity compromised',
     typing: '{name} is typing',
     leftGroup: 'You left this group. You can reread the messages from before you left.',
+    deletedDirect: 'This conversation is no longer available.',
+    removedFromGroup:
+      'You were removed from this group. You can reread the messages from before you left.',
     compare: 'Compare fingerprints',
     keyVerified: 'Key verified',
     keyUnverified: 'Key not verified',

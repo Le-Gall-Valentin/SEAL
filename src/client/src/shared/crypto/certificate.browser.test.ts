@@ -6,6 +6,7 @@ import {
   type CertificateRejection,
   type ServedCertificate,
   storeOwnCertificate,
+  verifyAccountCertificate,
   verifyOwnCertificate,
 } from './certificate'
 import { encodeCertificate } from './identity'
@@ -238,6 +239,39 @@ describe('KEY-06 : le client vérifie le certificat reçu avant de l’enregistr
     await expect(
       verifyOwnCertificate(store, served(VALID), { ...OWNER, username: 'mallory' }, NOW),
     ).rejects.toMatchObject({ reason: 'username' })
+  })
+
+  it('KEY-34, ADR 0061 (décision 11) : verifyAccountCertificate accepte le certificat signé du compte, quelle que soit sa clé', async () => {
+    const store = await pinnedStore()
+    const other = await signedByCa({ ...VALID, ikPublic: new Uint8Array(32).fill(9) })
+
+    await verifyAccountCertificate(store, served(other), OWNER, NOW)
+    await expect(store.loadCertificate(OWNER.userId)).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['un autre nom', { ...OWNER, username: 'mallory' }, NOW, 'username'],
+    [
+      'un autre compte',
+      { ...OWNER, userId: '0193a1b2-0000-7000-8000-0000000000ff' },
+      NOW,
+      'subject',
+    ],
+    ['expiré', OWNER, VALID.notAfter, 'validity'],
+  ] as const)(
+    '16.1, ADR 0061 (décision 11) : verifyAccountCertificate refuse un certificat pour %s',
+    async (_cas, owner, now, reason) => {
+      await expect(
+        verifyAccountCertificate(await pinnedStore(), served(VALID), owner, now),
+      ).rejects.toMatchObject({ reason })
+    },
+  )
+
+  it('16.1, ADR 0061 (décision 11) : verifyAccountCertificate refuse un certificat que l’Autorité épinglée n’a pas signé', async () => {
+    const forged = { ...VALID, signature: new Uint8Array(VALID.signature).fill(1) }
+    await expect(
+      verifyAccountCertificate(await pinnedStore(), served(forged), OWNER, NOW),
+    ).rejects.toBeInstanceOf(CertificateRejectedError)
   })
 
   it('KEY-04 : une validité autre que 397 jours est refusée, même signée par l’Autorité', async () => {

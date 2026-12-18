@@ -65,6 +65,22 @@ describe('entities/message : aperçus de la liste (CNV-04, ADR 0048 décision 6,
     expect(openings.count).toBe(before)
   })
 
+  it('ADR 0061 (décision 1), A10 : un certificat qui échoue sans cesse n’est pas redemandé en rafale', async () => {
+    const { wrapper, serials } = setup([], { failingSerial: 'CASSECASSECASSECASSE00' })
+    const broken = {
+      ...item(3),
+      envelope: { ...item(3).envelope, senderCertSerial: 'CASSECASSECASSECASSE00' },
+    }
+    const list = [source(CONV, broken)]
+
+    const { result } = await renderHook(() => useConversationPreviews(list, ME), { wrapper })
+    await expect.poll(() => serials.length).toBeGreaterThan(0)
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+
+    expect(result.current.get(CONV)?.status ?? 'pending').toBe('pending')
+    expect(serials.length).toBeLessThanOrEqual(2)
+  })
+
   it('AUTH-52 : une liste passive n’ouvre pas une enveloppe au certificat inconnu ; la prochaine action l’ouvre', async () => {
     const { wrapper, serials, clock } = setup([])
     const { result, rerender } = await renderHook(

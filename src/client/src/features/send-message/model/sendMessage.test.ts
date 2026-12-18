@@ -89,6 +89,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
       return Promise.resolve(ACK)
     },
     identityReplaced,
+    isFriend: () => Promise.resolve(true),
     choose: (_store, _served, recipientId) => Promise.resolve(chosen(recipientId)),
     seal: (_keyring, draft) => {
       drafts.push(draft)
@@ -212,7 +213,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toEqual([])
   })
 
-  it('7.5 étape 2 : un membre sans clé servie annule l’envoi', async () => {
+  it('7.5 étape 2 : un ami sans clé servie annule l’envoi, « clé indisponible »', async () => {
     const { deps } = setup({
       userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
     })
@@ -220,6 +221,43 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({
       reason: 'key_unavailable',
     })
+  })
+
+  it('ADR 0061 (décision 4), CNV-02 : en directe, sans clé servie ni amitié, l’envoi rend not_friends', async () => {
+    const { deps, transmitted } = setup({
+      userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
+      isFriend: (userId) => Promise.resolve(userId !== BOB),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'not_friends',
+    })
+    expect(transmitted).toEqual([])
+  })
+
+  it('A10, ADR 0061 (décision 4) : la liste d’amis en panne laisse « clé indisponible », sans lever', async () => {
+    const { deps, transmitted } = setup({
+      userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
+      isFriend: () => Promise.reject(new Error('503')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'key_unavailable',
+    })
+    expect(transmitted).toEqual([])
+  })
+
+  it('ADR 0061 (décision 4), GRP-04 : en groupe, un membre sans clé reste « clé indisponible », amitié ou non', async () => {
+    const { deps } = setup({
+      userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
+      isFriend: () => Promise.resolve(false),
+    })
+
+    await expect(
+      sendMessage(deps, { ...TARGET, type: 'GROUP', groupSeq: 3 }, 'x'),
+    ).resolves.toMatchObject({ reason: 'key_unavailable' })
   })
 
   it('KEY-50, KEY-51 : chaque contact passe par le registre ; un contact vérifié dont la clé a changé bloque l’envoi', async () => {

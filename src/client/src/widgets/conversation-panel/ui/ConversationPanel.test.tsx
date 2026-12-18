@@ -127,6 +127,11 @@ vi.mock('@/features/accept-key-change', async (original) => ({
     return Promise.resolve(true)
   },
 }))
+// NR-03 : l'export de la preuve a ses propres tests ; ici, le sceau seul (ADR 0061, décision 3).
+vi.mock('@/features/export-proof', async (original) => ({
+  ...(await original<typeof import('@/features/export-proof')>()),
+  ExportProofButton: () => null,
+}))
 vi.mock('@/features/verify-key', async (original) => ({
   ...(await original<typeof import('@/features/verify-key')>()),
   useObservedContactKey: (owner: string, contactId: string | undefined) => {
@@ -137,7 +142,8 @@ vi.mock('@/entities/contact', async (original) => ({
   ...(await original<typeof import('@/entities/contact')>()),
   usePendingKeyChanges: (_owner: string, userIds: readonly string[]) => {
     fake.pendingAsked.push([...userIds])
-    return fake.pendingKeys
+    // Comme le vrai crochet : seules les clés des comptes demandés.
+    return new Map([...fake.pendingKeys].filter(([userId]) => userIds.includes(userId)))
   },
   useContactKeys: (_owner: string, userIds: readonly string[]) =>
     new Map([...fake.contactKeys].filter(([userId]) => userIds.includes(userId))),
@@ -429,7 +435,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
-  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans identifiant', async () => {
+  it('ACC-07, ADR 0055 (décision 9), ADR 0061 (décision 8) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans composeur', async () => {
     const { screen } = await show({
       ...DIRECT,
       members: [
@@ -440,9 +446,11 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
 
     await expect.element(screen.getByRole('heading', { name: 'Compte supprimé' })).toBeVisible()
     expect(screen.getByText('@', { exact: true }).elements()).toHaveLength(0)
+    // ADR 0061 (décision 8) : relue sans composeur.
     await expect
-      .element(screen.getByRole('textbox', { name: /Écrire à .*Compte supprimé.*…/ }))
+      .element(screen.getByText('Cette conversation n’est plus disponible.'))
       .toBeVisible()
+    expect(screen.getByRole('textbox').query()).toBeNull()
   })
 
   it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {
@@ -502,6 +510,45 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
     await expect.element(log.getByText('Bonjour à tous.')).toBeVisible()
     expect(log.getByText('Compte supprimé', { exact: true }).elements()).toHaveLength(1)
+  })
+
+  it('ACC-07, ADR 0061 (décision 3) : un compte supprimé n’est jamais nommé par l’identifiant de son certificat', async () => {
+    fake.reset(
+      thread({
+        messages: [view(1, 'u9', 'Bonjour à tous.', 'verified', { senderUsername: 'fantome' })],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [{ userId: 'u9', joinedSeq: 0, leftSeq: 1, deleted: true }],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('Compte supprimé', { exact: true })).toBeVisible()
+    await log.getByRole('button', { name: 'Signature vérifiée' }).click()
+    await expect.element(screen.getByText('Message scellé')).toBeVisible()
+    expect(screen.getByText(/fantome/).elements()).toHaveLength(0)
+  })
+
+  it('ADR 0061 (décision 3), CNV-07 : le message vérifié d’un ancien membre est signé « @identifiant » du certificat', async () => {
+    fake.reset(
+      thread({
+        messages: [
+          view(1, 'u7', 'Salut à tous, Carole ici', 'verified', { senderUsername: 'carole_audit' }),
+        ],
+      }),
+    )
+    const { screen } = await show({
+      ...GROUP,
+      memberships: [{ userId: 'u7', joinedSeq: 0, leftSeq: 1, deleted: false }],
+    })
+
+    const log = screen.getByRole('log', { name: /Messages avec .*Équipe 8INF138/ })
+    await expect.element(log.getByText('@carole_audit', { exact: true })).toBeVisible()
+    // Conv-Ordinateur : deux initiales tirées de l'identifiant, comme pour un ami.
+    expect(log.getByText('CA', { exact: true }).elements()).toHaveLength(1)
+    await log.getByRole('button', { name: 'Signature vérifiée' }).click()
+    await expect.element(screen.getByText('Auteur authentifié · @carole_audit')).toBeVisible()
   })
 
   it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
@@ -587,6 +634,31 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await screen.getByRole('button', { name: 'Accepter' }).click()
 
     expect(fake.accepts).toEqual([['u1', shown]])
+  })
+
+  it('ACC-07, ADR 0061 (décision 13) : la directe d’un compte supprimé n’offre aucune action de clé, même une clé en attente', async () => {
+    const shown = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({
+        messages: [view(1, 'u2', 'Avant la suppression', 'key_changed', { signerIkPublic: shown })],
+      }),
+    )
+    fake.pendingKeys = new Map([['u2', shown]])
+    const { screen } = await show({
+      ...DIRECT,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: 'u2', username: '', displayName: '', role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    await expect.element(screen.getByText('Avant la suppression')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Accepter' }).elements()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: /Comparer les empreintes/ }).elements()).toHaveLength(
+      0,
+    )
+    expect(screen.getByText(/a réinitialisé son identité/).elements()).toHaveLength(0)
+    expect(fake.observed.some(([, contact]) => contact === 'u2')).toBe(false)
   })
 
   it('KEY-51, ADR 0048 décision 11 : plusieurs messages à la nouvelle clé d’un contact, une seule pastille et un seul « Accepter », pour le dernier', async () => {
@@ -985,6 +1057,17 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.sends).toEqual([])
   })
 
+  it('CNV-07, ADR 0061 (décision 14) : groupe quitté, journal pas encore vérifié, rien sous le fil', async () => {
+    fake.journal = { state: 'pending' }
+    fake.set(thread({ messages: [view(1, 'u1', 'Avant le départ')] }))
+    const { screen } = await show({ ...GROUP, left: true })
+
+    await expect.element(screen.getByText('Avant le départ')).toBeVisible()
+    expect(screen.getByText(/Vous avez quitté ce groupe/).elements()).toHaveLength(0)
+    expect(screen.getByText(/Vous avez été retiré de ce groupe/).elements()).toHaveLength(0)
+    expect(screen.getByRole('textbox').query()).toBeNull()
+  })
+
   it('CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit, sans composeur, ni pointeur de lecture, ni accusé', async () => {
     fake.set(thread({ messages: [view(1, 'u1', 'Avant le départ')] }))
     const { screen } = await show({ ...GROUP, left: true, unreadCount: 2 })
@@ -1002,6 +1085,35 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(
       fake.receiptSender.every((args) => (args[1] as unknown[]).length === 0 && args[3] === null),
     ).toBe(true)
+  })
+
+  it('CNV-07, ADR 0061 (décision 7) : un membre retiré par l’administrateur lit « Vous avez été retiré de ce groupe »', async () => {
+    const before = { conversationId: 'g', seq: 1, opHash: 'A'.repeat(43), admin: 'u1', name: 'Ski' }
+    fake.journal = {
+      state: 'verified',
+      group: { ...before, seq: 2, arrivals: new Map([['u1', 1]]), removed: ME },
+      history: [
+        {
+          ...before,
+          arrivals: new Map([
+            ['u1', 1],
+            [ME, 1],
+          ]),
+        },
+        { ...before, seq: 2, arrivals: new Map([['u1', 1]]), removed: ME },
+      ],
+    }
+    fake.set(thread({ messages: [view(1, 'u1', 'Avant le retrait')] }))
+    const { screen } = await show({ ...GROUP, left: true })
+
+    await expect
+      .element(
+        screen.getByText(
+          'Vous avez été retiré de ce groupe. Vous pouvez relire les messages d’avant votre départ.',
+        ),
+      )
+      .toBeVisible()
+    expect(screen.getByRole('textbox').query()).toBeNull()
   })
 
   it('Review Focus 4 : changer de conversation pendant un envoi n’affiche ni le texte ni l’erreur dans l’autre', async () => {

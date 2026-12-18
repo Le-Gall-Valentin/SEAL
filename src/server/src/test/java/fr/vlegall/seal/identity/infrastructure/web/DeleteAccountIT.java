@@ -366,7 +366,8 @@ class DeleteAccountIT {
 
     @Test
     @DisplayName(
-            "ACC-07, ADR 0055 (décision 9) : l'ami ne voit plus le compte ; la directe garde le membre, deleted: true")
+            "ACC-07, ADR 0055 (décision 9), ADR 0061 (décision 8) : l'ami ne voit plus le compte ; la directe reste"
+                    + " listée et garde le membre, deleted: true")
     void acc07FriendNoLongerSeesTheAccount() throws Exception {
         TestAccount account = TestAccount.fresh(mvc, mail, "del_seen");
         TestAccount friend = TestAccount.fresh(mvc, mail, "del_friend");
@@ -380,7 +381,10 @@ class DeleteAccountIT {
                 .andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(friend.safe(get("/api/v1/conversations")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0));
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(direct.toString()))
+                .andExpect(jsonPath("$.items[0].members[?(@.userId == '" + account.id + "')].deleted")
+                        .value(true));
         mvc.perform(friend.safe(get("/api/v1/conversations/" + direct)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.members.length()").value(2))

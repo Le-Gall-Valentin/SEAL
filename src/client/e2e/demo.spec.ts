@@ -255,6 +255,11 @@ test('16.1 Substitution de clé par le serveur @demo : la clé de Carole dans le
     // Chez Bob : le serveur présente une autre clé que la sienne, SEAL se bloque.
     await bob.reload()
     await expect(bob.getByRole('heading', { name: 'Identité SEAL modifiée' })).toBeVisible()
+    // ADR 0061 (décision 11) : une substitution n'est pas une réinitialisation ; aucun effacement n'est offert.
+    await expect(bob.getByText(/Par sécurité, SEAL est bloqué/)).toBeVisible()
+    await expect(
+      bob.getByRole('button', { name: 'Se déconnecter et effacer les clés de cet appareil' }),
+    ).toHaveCount(0)
   } finally {
     sql(
       `UPDATE identity_certificates

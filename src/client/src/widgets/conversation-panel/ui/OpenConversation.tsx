@@ -3,6 +3,7 @@ import { usePendingKeyChanges } from '@/entities/contact'
 import { useCallback, useMemo } from 'react'
 import {
   type Conversation,
+  counterpartDeleted,
   counterpartOf,
   firstNameOf,
   markConversationsStale,
@@ -12,6 +13,7 @@ import {
   useReadPointer,
 } from '@/entities/conversation'
 import {
+  departureOf,
   markGroupOpsStale,
   readUpTo,
   receptionHistory,
@@ -108,16 +110,22 @@ export function OpenConversation({
   // du journal dont la clé a changé, même parti (ADR 0052, décision 3).
   const changedActor = journal.state === 'key_changed' ? journal.userId : null
   const others = useMemo(() => {
+    // ACC-07, ADR 0061 (décision 13) : aucune action de clé pour un compte supprimé.
     const ids = conversation.members
+      .filter((member) => member.userId !== me && !member.deleted)
       .map((member) => member.userId)
-      .filter((userId) => userId !== me)
     return changedActor === null || ids.includes(changedActor) ? ids : [...ids, changedActor]
   }, [conversation.members, me, changedActor])
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
   // KEY-52, ADR 0054 (décisions 13 et 20) : la clé du contact d'une directe, relue et vérifiée dès l'ouverture.
-  useObservedContactKey(me, conversation.type === 'DIRECT' ? counterpart?.userId : undefined)
+  useObservedContactKey(
+    me,
+    conversation.type === 'DIRECT' && counterpart?.deleted !== true
+      ? counterpart?.userId
+      : undefined,
+  )
   const placeholder =
     conversation.type === 'GROUP'
       ? t('composeGroup', { name: isolate(title) })
@@ -127,6 +135,15 @@ export function OpenConversation({
             counterpart?.deleted === true ? title : firstNameOf(counterpart?.displayName ?? title),
           ),
         })
+  // ADR 0061 (décisions 7, 8 et 14) : ni composeur ni texte de départ tant que le journal n'a pas dit qui est parti.
+  const closed = conversation.left || counterpartDeleted(conversation, me)
+  const closingText = !conversation.left
+    ? t('deletedDirect')
+    : history === null
+      ? null
+      : departureOf(history, me) === 'removed'
+        ? t('removedFromGroup')
+        : t('leftGroup')
   return (
     <>
       {journal.state === 'compromised' && <GroupIntegrityAlert />}
@@ -158,12 +175,14 @@ export function OpenConversation({
         onCompare={onCompare}
         variant={variant}
       />
-      {conversation.left ? (
-        <p
-          className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
-        >
-          {t('leftGroup')}
-        </p>
+      {closed ? (
+        closingText !== null && (
+          <p
+            className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
+          >
+            {closingText}
+          </p>
+        )
       ) : (
         <Composer
           placeholder={placeholder}

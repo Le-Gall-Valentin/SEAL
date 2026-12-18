@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import {
   type Conversation,
   ConversationAvatar,
+  formerMemberLabel,
   useConversationTitle,
   useSenderName,
   useTypists,
@@ -13,7 +14,7 @@ import {
   previewOf,
   useGroupCompromised,
 } from '@/entities/message'
-import { conversationPath } from '@/shared/config'
+import { conversationPath, OPENED_FROM_LIST } from '@/shared/config'
 import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Sceau } from '@/shared/ui'
@@ -28,12 +29,15 @@ export function ConversationRow({
   conversation,
   me,
   selected,
+  fromList,
   preview,
   now,
 }: {
   readonly conversation: Conversation
   readonly me: string
   readonly selected: boolean
+  /** ADR 0061 (décision 10) : la liste est seule à l'écran, aucune conversation n'est ouverte. */
+  readonly fromList: boolean
   readonly preview: MessageView | undefined
   readonly now: number
 }) {
@@ -50,6 +54,7 @@ export function ConversationRow({
     <li>
       <Link
         to={conversationPath(conversation.id)}
+        state={fromList ? OPENED_FROM_LIST : undefined}
         aria-current={selected ? 'page' : undefined}
         className={`flex items-center gap-3 rounded-[14px] px-2.5 py-3 text-ink no-underline ${
           selected ? 'bg-accent-soft' : 'hover:bg-sunken'
@@ -133,7 +138,15 @@ function PreviewLine({
   const t = useMessages(conversationListMessages)
   const group = conversation.type === 'GROUP'
   const senderName = useSenderName()
-  const preview = previewOf(view, me, group, (userId) => senderName(conversation, userId))
+  // ADR 0061 (décision 3) : un ancien membre se nomme par l'identifiant de son certificat vérifié.
+  const preview = previewOf(
+    view,
+    me,
+    group,
+    (userId) =>
+      senderName(conversation, userId) ??
+      formerMemberLabel(conversation, userId, view.senderUsername),
+  )
   const base =
     'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
   if (preview.kind === 'state') {

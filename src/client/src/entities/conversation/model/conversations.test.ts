@@ -7,9 +7,12 @@ import {
   canRemove,
   canRename,
   counterpartOf,
+  counterpartDeleted,
   hasNoCounterpart,
   hasTitle,
   isAdmin,
+  formerMemberLabel,
+  formerMemberUsername,
   isDeletedAccount,
   isGroupNameValid,
   matchConversation,
@@ -242,14 +245,12 @@ describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 1
     deleted: true,
   }
 
-  it('ACC-07 : une directe dont l’interlocuteur est supprimé n’a plus d’interlocuteur', () => {
+  it('ACC-07, ADR 0061 (décision 8) : la directe d’un compte supprimé garde son interlocuteur, en lecture seule', () => {
+    const orphan = conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] })
     expect(hasNoCounterpart(direct, ME)).toBe(false)
-    expect(
-      hasNoCounterpart(
-        conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] }),
-        ME,
-      ),
-    ).toBe(true)
+    expect(hasNoCounterpart(orphan, ME)).toBe(false)
+    expect(counterpartDeleted(orphan, ME)).toBe(true)
+    expect(counterpartDeleted(direct, ME)).toBe(false)
     expect(
       hasNoCounterpart(
         conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi')] }),
@@ -274,5 +275,20 @@ describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 1
     expect(senderFirstName(group, 'lea', 'Compte supprimé')).toBe('Compte supprimé')
     expect(senderFirstName(group, 'camille', 'Compte supprimé')).toBe('Camille')
     expect(senderFirstName(group, 'paul', 'Compte supprimé')).toBeUndefined()
+  })
+
+  it('ADR 0061 (décision 3), ACC-07 : un ancien membre se nomme « @identifiant » vérifié, jamais un compte supprimé', () => {
+    const group = conversation({
+      memberships: [
+        { userId: 'LEA', joinedSeq: 0, leftSeq: 3, deleted: true },
+        { userId: 'paul', joinedSeq: 0, leftSeq: 2, deleted: false },
+      ],
+    })
+    expect(formerMemberLabel(group, 'paul', 'paul.martin')).toBe('@paul.martin')
+    expect(formerMemberLabel(group, 'lea', 'lea.durand')).toBeUndefined()
+    expect(formerMemberLabel(group, 'paul', undefined)).toBeUndefined()
+    expect(formerMemberLabel(group, null, 'paul.martin')).toBeUndefined()
+    expect(formerMemberUsername(group, 'paul', 'paul.martin')).toBe('paul.martin')
+    expect(formerMemberUsername(group, 'lea', 'lea.durand')).toBeUndefined()
   })
 })

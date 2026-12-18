@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
   conversationFailureOf,
   hasNoCounterpart,
   useConversation,
   useConversations,
 } from '@/entities/conversation'
-import { conversationIdOf, conversationPath, ROUTES } from '@/shared/config'
+import {
+  conversationIdOf,
+  conversationPath,
+  OPENED_FROM_LIST,
+  openedFromList,
+  ROUTES,
+} from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { ConversationList } from '@/widgets/conversation-list'
@@ -24,7 +30,8 @@ import { ListColumn, PanelFailure } from './ConversationsLayout'
  * CNV-04 : écran Conversations (Conv-Ordinateur, Conv-Tablette, Conv-Telephone-Liste, Conv-Telephone-Fil). La
  * conversation ouverte est dans l'adresse, `/?conversation={id}` (ADR 0041, point 1). Ordinateur et tablette montrent
  * la liste et le fil côte à côte ; le téléphone, l'un ou l'autre. Une conversation disparue (CNV-06), ou une directe
- * dont l'autre compte n'est plus actif, ramène à la liste avec son alerte (ADR 0041, point 4).
+ * sans interlocuteur, ramène à la liste avec son alerte (ADR 0041, point 4) ; celle d'un compte supprimé reste
+ * ouverte, en lecture seule (ADR 0061, décision 8).
  */
 export function ConversationsScreen({ me }: { readonly me: string }) {
   const t = useMessages(conversationsPageMessages)
@@ -49,7 +56,7 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const opened = detail.data
   const gone =
     selectedId !== null &&
-    // ACC-07, ADR 0055 (décision 14) : la directe d'un compte supprimé est une directe sans interlocuteur.
+    // CNV-06 : une directe sans interlocuteur est disparue ; celle d'un compte supprimé reste lisible (ADR 0061, décision 8).
     (failure?.kind === 'gone' || (opened !== undefined && hasNoCounterpart(opened, me)))
   const conversation = selectedId === null || gone ? null : (opened ?? null)
   const loading = selectedId !== null && !gone && conversation === null && failure === null
@@ -57,7 +64,9 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const security = useSecurityPanel(conversation?.id)
   const securityOpen = security.open
   const info = useInfoPanel(variant === 'large', conversation?.id, security)
-  const compared = conversation?.members.find((shown) => shown.userId === security.userId)
+  const compared = conversation?.members.find(
+    (shown) => shown.userId === security.userId && !shown.deleted,
+  )
   const you = conversation?.members.find((shown) => shown.userId === me)
   const showList = variant !== 'small' || selectedId === null || gone
   const showPanel = variant !== 'small' || (selectedId !== null && !gone)
@@ -71,8 +80,15 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const openNew = () => {
     setCreating(true)
   }
+  const location = useLocation()
+  // ADR 0061 (décision 10) : sur téléphone, revenir dans l'historique quand le fil vient de la liste seule ; sinon
+  // remplacer l'entrée, pour que le retour du système ne rouvre pas la conversation quittée.
   const toList = () => {
-    void navigate(ROUTES.HOME)
+    if (variant === 'small' && openedFromList(location.state)) {
+      void navigate(-1)
+    } else {
+      void navigate(ROUTES.HOME, { replace: true })
+    }
   }
 
   return (
@@ -144,7 +160,8 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
             info.close()
             setLeftId(conversation.id)
             focusListTitle(true)
-            toList()
+            // GRP-03 : quitter ramène toujours à la liste, jamais à la conversation ouverte avant.
+            void navigate(ROUTES.HOME, { replace: true })
           }}
         />
       )}
@@ -156,7 +173,11 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
         }}
         onOpened={(conversationId) => {
           setCreating(false)
-          void navigate(conversationPath(conversationId))
+          // ADR 0061 (décision 10) : ouverte depuis la liste seule, « Retour » y revient par l'historique.
+          void navigate(
+            conversationPath(conversationId),
+            selectedId === null ? { state: OPENED_FROM_LIST } : undefined,
+          )
         }}
       />
     </main>

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from 'vitest-browser-react'
+import { FriendsApiProvider, type IFriendsApi } from '@/entities/friend'
 import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import type { ChosenSubkey, Keyring, KeyStore } from '@/shared/crypto'
@@ -40,7 +41,24 @@ const TARGET: SendTarget = {
   groupSeq: 0,
 }
 
-function setup(keyring: Keyring | undefined, missingMember?: string) {
+function friendsOf(...ids: string[]): IFriendsApi {
+  const items = ids.map((userId) => ({
+    userId,
+    username: userId,
+    displayName: userId,
+    friendsSince: new Date(0),
+    lastInteractionAt: null,
+    interactionCount30d: 0,
+  }))
+  const none = () => Promise.resolve({ items: [], next: null })
+  return {
+    friends: () => Promise.resolve({ items, next: null }),
+    receivedRequests: none,
+    sentRequests: none,
+  }
+}
+
+function setup(keyring: Keyring | undefined, missingMember?: string, friends = friendsOf(BOB)) {
   const client = new QueryClient()
   const sent: unknown[] = []
   const realtime: IRealtimeApi = {
@@ -101,7 +119,9 @@ function setup(keyring: Keyring | undefined, missingMember?: string) {
     <QueryClientProvider client={client}>
       <SendMessageApiProvider api={createSendMessageApi(realtime)}>
         <MessagesApiProvider api={messages}>
-          <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+          <FriendsApiProvider api={friends}>
+            <KeyStoreProvider api={store}>{children}</KeyStoreProvider>
+          </FriendsApiProvider>
         </MessagesApiProvider>
       </SendMessageApiProvider>
     </QueryClientProvider>
@@ -179,6 +199,23 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
     await expect(result.current(TARGET, 'x')).resolves.toEqual({
       ok: false,
       reason: 'key_unavailable',
+    })
+    expect(sent).toEqual([])
+  })
+
+  it('ADR 0061 (décision 4), CNV-02 : hors amitié, des clés refusées (404) rendent not_friends en directe', async () => {
+    const { sent, wrapper } = setup(
+      { userId: ME, identityPublicKey: IK, subkeys: [], createdAt: 0 },
+      BOB,
+      friendsOf(),
+    )
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await expect(result.current(TARGET, 'x')).resolves.toEqual({
+      ok: false,
+      reason: 'not_friends',
     })
     expect(sent).toEqual([])
   })

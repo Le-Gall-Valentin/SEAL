@@ -9,6 +9,7 @@ import fr.vlegall.seal.conversations.domain.model.GroupOp;
 import fr.vlegall.seal.conversations.domain.model.SignedGroupOp;
 import fr.vlegall.seal.conversations.domain.port.out.ConversationRepository;
 import fr.vlegall.seal.conversations.domain.port.out.GroupOpRepository;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalLong;
@@ -34,11 +35,14 @@ public class ConversationMembershipHandler implements ConversationMembershipQuer
         return !a.equals(b) && conversations.shareActiveGroup(a, b);
     }
 
-    /** ADR 0046 (point 5) : un ancien membre et une directe comptent ; l'appelant doit être membre actif. */
+    /**
+     * ADR 0046 (point 5), ADR 0061 (décisions 2 et 15) : un ancien membre et une directe comptent ; l'appelant parti ne
+     * voit que sa dernière appartenance, et un certificat émis avant son départ.
+     */
     @Override
     @Transactional(readOnly = true)
-    public boolean everShared(UserId caller, UserId owner) {
-        return !caller.equals(owner) && conversations.everShared(caller, owner);
+    public boolean everShared(UserId caller, UserId owner, Instant issuedAt) {
+        return !caller.equals(owner) && conversations.everShared(caller, owner, issuedAt);
     }
 
     /**

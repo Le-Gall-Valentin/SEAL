@@ -1,6 +1,8 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { allPages } from '@/shared/lib'
 import { newestFirst, sortFriends } from './friends'
+import type { IFriendsApi } from '../api/IFriendsApi'
 import { useFriendsApi } from './friendsPort'
 
 /** Racine des clés des amis : une action la relit toute (ADR 0037, point 2). */
@@ -14,13 +16,33 @@ export const SENT_REQUESTS_KEY = ['friends', 'sent'] as const
  * liste déjà gardée reste servie (un dialogue fermé).
  */
 export function useFriends({ enabled = true }: { readonly enabled?: boolean } = {}) {
-  const api = useFriendsApi()
-  return useQuery({
+  return useQuery({ ...friendsQuery(useFriendsApi()), enabled })
+}
+
+/** FRD-10 : une seule requête des amis, sous une seule clé, pour la liste et pour l'amitié (ADR 0061, décision 4). */
+function friendsQuery(api: IFriendsApi) {
+  return {
     queryKey: FRIENDS_KEY,
-    enabled,
-    queryFn: async ({ signal }) =>
+    queryFn: async ({ signal }: { readonly signal: AbortSignal }) =>
       sortFriends(await allPages((after) => api.friends(after, signal))),
-  })
+  }
+}
+
+/**
+ * CNV-02, ADR 0061 (décision 4) : l'amitié avec `userId`, relue du serveur, pour dire pourquoi une directe refuse
+ * l'envoi.
+ */
+export function useIsFriend(): (userId: string) => Promise<boolean> {
+  const api = useFriendsApi()
+  const client = useQueryClient()
+  return useCallback(
+    async (userId) => {
+      const friends = await client.query({ ...friendsQuery(api), staleTime: 0 })
+      const wanted = userId.toLowerCase()
+      return friends.some((friend) => friend.userId.toLowerCase() === wanted)
+    },
+    [api, client],
+  )
 }
 
 /**

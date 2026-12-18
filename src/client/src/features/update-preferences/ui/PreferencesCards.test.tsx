@@ -35,6 +35,16 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
     vi.unstubAllGlobals()
   })
 
+  it('ADR 0061 (décision 9), ACC-05 : l’aide de l’envoi suit le mode choisi', async () => {
+    const screen = await renderCards(echo)
+    const group = screen.getByRole('radiogroup', { name: 'Envoi des messages' })
+    await expect.element(group).toHaveAccessibleDescription('Maj+Entrée ajoute une ligne.')
+
+    await screen.getByRole('radio', { name: 'Ctrl+Entrée' }).click()
+
+    await expect.element(group).toHaveAccessibleDescription('Entrée ajoute une ligne.')
+  })
+
   it('ACC-05 : cartes, libellés et états par défaut de la maquette', async () => {
     const screen = await renderCards(echo)
 

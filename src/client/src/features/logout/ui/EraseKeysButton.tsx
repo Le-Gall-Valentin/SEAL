@@ -6,13 +6,16 @@ import { useEraseKeys } from '../model/useEraseKeys'
 
 /**
  * nav : navigation des Paramètres sur ordinateur et tablette (13,5 px, 4 px sous « Se déconnecter ») ; list : liste du
- * téléphone (14 px).
+ * téléphone (14 px) ; outlined : action entourée d'une carte d'état (Etats-Cles, ADR 0061 décision 12).
  */
-type EraseKeysVariant = 'nav' | 'list'
+type EraseKeysVariant = 'nav' | 'list' | 'outlined'
 
 const VARIANTS: Readonly<Record<EraseKeysVariant, string>> = {
-  nav: 'mt-1 w-full px-2.5 text-[13.5px]',
-  list: 'px-3 text-[14px]',
+  nav: 'mt-1 w-full justify-center rounded-[10px] bg-transparent px-2.5 py-2 text-center text-[13.5px] leading-[1.3]',
+  list: 'justify-center rounded-[10px] bg-transparent px-3 py-2 text-center text-[14px] leading-[1.3]',
+  // Le libellé long passe à la ligne : hauteur minimale de 44 px, texte à gauche de l'icône.
+  outlined:
+    'rounded-[10px] bg-surface py-2 pr-4 pl-3 text-left text-[14.5px] leading-[1.3] inset-ring inset-ring-line-strong',
 }
 
 interface EraseKeysButtonProps {
@@ -36,7 +39,7 @@ export function EraseKeysButton({ variant }: EraseKeysButtonProps) {
     <>
       <button
         type="button"
-        className={`flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-transparent py-2 text-center font-sans leading-[1.3] font-semibold text-danger ${VARIANTS[variant]}`}
+        className={`flex min-h-11 items-center gap-2 font-sans font-semibold text-danger ${VARIANTS[variant]}`}
         onClick={() => {
           setOpen(true)
         }}

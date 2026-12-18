@@ -38,9 +38,10 @@ const TEXT = {
  */
 export function KeyPill({ me, conversation, small, open, onCompare, buttonRef }: KeyPillProps) {
   const t = useMessages(conversationPanelMessages)
+  // ACC-07, ADR 0061 (décision 8) : la clé d'un compte supprimé ne se compare plus.
   const others = conversation.members
+    .filter((member) => member.userId !== me && !member.deleted)
     .map((member) => member.userId)
-    .filter((userId) => userId !== me)
   const shown = pillContact(conversation.type === 'DIRECT', others, useContactKeys(me, others))
   const fingerprint = useFingerprint(
     shown === undefined || shown.key.status === 'changed' ? undefined : shown.key.ikPublic,

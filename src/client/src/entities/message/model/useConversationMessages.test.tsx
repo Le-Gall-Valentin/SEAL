@@ -268,6 +268,23 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     expect(serials.filter((serial) => serial === missing)).toHaveLength(1)
   })
 
+  it('ADR 0061 (décision 1), A10 : un certificat qui échoue sans cesse n’est pas redemandé en rafale', async () => {
+    const broken = {
+      ...item(1),
+      envelope: { ...item(1).envelope, senderCertSerial: 'CASSECASSECASSECASSE00' },
+    }
+    const { wrapper, serials } = setup([{ items: [broken], next: null }], {
+      failingSerial: 'CASSECASSECASSECASSE00',
+    })
+
+    const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })
+    await expect.poll(() => serials.length).toBeGreaterThan(0)
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+
+    expect(result.current.messages[0]?.status).toBe('pending')
+    expect(serials.length).toBeLessThanOrEqual(2)
+  })
+
   it('AUTH-52, ADR 0046 décision 1 : une page passive ne lit pas un certificat inconnu ; la prochaine action le lit', async () => {
     const { client, wrapper, serials, clock } = setup([{ items: [item(1)], next: null }])
     const { result } = await renderHook(() => useConversationMessages(VIEW, ME), { wrapper })

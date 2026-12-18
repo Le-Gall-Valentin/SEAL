@@ -71,15 +71,39 @@ export function senderFirstName(
 }
 
 /**
- * CNV-06, ACC-07 : une directe sans interlocuteur, ou dont l'interlocuteur est supprimé, prend l'état « Conversation
- * disparue, ou directe sans interlocuteur » d'Etats-Conversations (ADR 0055, décision 14).
+ * CNV-06 : une directe sans interlocuteur prend l'état « Conversation disparue, ou directe sans interlocuteur »
+ * d'Etats-Conversations. ACC-07, ADR 0061 (décision 8) : celle d'un compte supprimé reste ouverte, en lecture seule
+ * ({@link counterpartDeleted}).
  */
 export function hasNoCounterpart(conversation: Conversation, me: string): boolean {
-  if (conversation.type !== 'DIRECT') {
-    return false
-  }
-  const counterpart = counterpartOf(conversation, me)
-  return counterpart === undefined || counterpart.deleted
+  return conversation.type === 'DIRECT' && counterpartOf(conversation, me) === undefined
+}
+
+/**
+ * ADR 0061 (décision 3) : l'identifiant d'un ancien membre, tiré du certificat vérifié de son message
+ * (`senderUsername`) ; jamais pour un compte supprimé, qui reste « Compte supprimé » (ACC-07, ADR 0055 décision 14).
+ */
+export function formerMemberUsername(
+  conversation: Conversation,
+  senderId: string | null,
+  senderUsername: string | undefined,
+): string | undefined {
+  return senderId === null || isDeletedAccount(conversation, senderId) ? undefined : senderUsername
+}
+
+/** ADR 0061 (décision 3) : « @identifiant » d'un ancien membre, tel que l'affichent la bulle et l'aperçu. */
+export function formerMemberLabel(
+  conversation: Conversation,
+  senderId: string | null,
+  senderUsername: string | undefined,
+): string | undefined {
+  const username = formerMemberUsername(conversation, senderId, senderUsername)
+  return username === undefined ? undefined : `@${username}`
+}
+
+/** ACC-07, ADR 0061 (décision 8) : une directe dont l'interlocuteur est supprimé, à relire sans y écrire. */
+export function counterpartDeleted(conversation: Conversation, me: string): boolean {
+  return conversation.type === 'DIRECT' && counterpartOf(conversation, me)?.deleted === true
 }
 
 /**

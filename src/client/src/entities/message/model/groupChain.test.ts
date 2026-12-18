@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type ServedGroupOp, servedGroupOpHash } from '@/shared/crypto'
-import { applyGroupOp, GroupChainError, replayGroup } from './groupChain'
+import { applyGroupOp, departureOf, GroupChainError, replayGroup } from './groupChain'
 
 type Json = Record<string, unknown>
 
@@ -71,6 +71,18 @@ describe('GRP-12 : chaîne d’opérations de groupe (CDC 8.2, ADR 0051)', () =>
 
     expect(refused).toBeInstanceOf(GroupChainError)
     expect((refused as GroupChainError).fault).toBe(forgery.rejectedBy)
+  })
+
+  it('ADR 0061 (décision 7), CNV-07 : le journal dit si un ancien membre est parti ou a été retiré', async () => {
+    const states = await replayGroup(chain, chain[0]?.conversationId ?? '')
+    const removedId = chain[3]?.targets[0] ?? ''
+    const leaverId = chain[5]?.actorId ?? ''
+
+    // Opération 4 : REMOVE ; opération 5 : le retiré revient ; opération 6 : LEAVE de l'administrateur.
+    expect(departureOf(states.slice(0, 4), removedId)).toBe('removed')
+    expect(departureOf(states, removedId)).toBeNull()
+    expect(departureOf(states, leaverId)).toBe('left')
+    expect(departureOf([], leaverId)).toBeNull()
   })
 
   it('GRP-12 : une chaîne vide, ou qui ne commence pas par CREATE, ne fonde aucun groupe', async () => {

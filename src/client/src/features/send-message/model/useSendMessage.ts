@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { useContactRegistry } from '@/entities/contact'
 import { recordSentSeq } from '@/entities/conversation'
+import { useIsFriend } from '@/entities/friend'
 import { recheckKeys, useKeyStore } from '@/entities/keyring'
 import { readUserKeys, useMessagesApi } from '@/entities/message'
 import { ownCertificateSerial } from '@/shared/crypto'
@@ -23,6 +24,7 @@ export function useSendMessage(
   const contacts = useContactRegistry(userId)
   const client = useQueryClient()
   const clock = useClock()
+  const isFriend = useIsFriend()
   // ADR 0046 décision 3 : le dernier senderSeq réservé par cet appareil, par conversation.
   const reserved = useRef(new Map<string, number>())
 
@@ -53,6 +55,7 @@ export function useSendMessage(
           },
           transmit: (envelope, senderSeq) => transport.transmit(envelope, senderSeq),
           identityReplaced,
+          isFriend,
         },
         target,
         body,
@@ -62,6 +65,6 @@ export function useSendMessage(
       }
       return result
     },
-    [client, clock, contacts, messages, readTarget, store, transport, userId],
+    [client, clock, contacts, isFriend, messages, readTarget, store, transport, userId],
   )
 }

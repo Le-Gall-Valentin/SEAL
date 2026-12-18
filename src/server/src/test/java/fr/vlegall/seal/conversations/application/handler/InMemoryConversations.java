@@ -326,9 +326,12 @@ final class InMemoryConversations {
                                 c -> c.type() == ConversationType.GROUP && c.isActiveMember(a) && c.isActiveMember(b));
             }
 
-            /** Le domaine ne garde pas les anciens membres : seuls les actifs comptent ici. */
+            /**
+             * Le domaine ne garde pas les anciens membres : la doublure ne couvre que les actifs, pour qui la date
+             * d'émission ne compte pas ; les anciens membres (ADR 0061, décisions 2 et 15) sont éprouvés par CertificatesIT.
+             */
             @Override
-            public boolean everShared(UserId caller, UserId owner) {
+            public boolean everShared(UserId caller, UserId owner, java.time.Instant issuedAt) {
                 return byId.values().stream().anyMatch(c -> c.isActiveMember(caller) && c.isActiveMember(owner));
             }
 
