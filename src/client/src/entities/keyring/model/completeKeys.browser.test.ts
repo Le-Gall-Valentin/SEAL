@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { generateKeyring, generateRecoveryKey, type KeyStore } from '@/shared/crypto'
+import {
+  generateKeyring,
+  generateRecoveryKey,
+  KEM,
+  type KeyStore,
+  redateSubkey,
+  vaultFromWire,
+  vaultToWire,
+  XWING_KEM,
+} from '@/shared/crypto'
 import { withLock } from '@/shared/lib'
+import type { SubkeyView } from '../api/IKeysApi'
 import {
   completeKeys,
   ForeignIdentityError,
@@ -13,11 +23,14 @@ import { fakeKeysServer, type FakeKeysServer } from './testing/fakeKeysServer'
 import {
   pinnedStore,
   VECTOR_CERTIFICATE,
-  VECTOR_NEXT_VAULT,
   VECTOR_OWNER,
   VECTOR_SUBKEY_CREATED_AT,
   VECTOR_VAULT,
+  VECTOR_XWING_NEXT_SUBKEY,
+  VECTOR_XWING_NEXT_VAULT,
+  VECTOR_XWING_VAULT,
   vectorKeyring,
+  vectorXWingKeyring,
 } from './testing/keyVectors'
 
 const MINUTE_MS = 60_000
@@ -32,14 +45,15 @@ interface Scenario {
 }
 
 /**
- * Trousseau des vecteurs enregistré sur l'appareil, coffre version 1 sur le serveur, rien de publié. Le serveur et
- * l'appareil lisent la même horloge : `now`, ou `clock` pour la faire avancer.
+ * Trousseau d'un compte neuf enregistré sur l'appareil (xwing.json : X-Wing et X25519 de transition, MSG-50, ADR 0060
+ * décision 10), coffre version 1 sur le serveur, rien de publié. Le serveur et l'appareil lisent la même horloge :
+ * `now`, ou `clock` pour la faire avancer.
  */
 async function scenario(now = FRESH, clock: () => number = () => now): Promise<Scenario> {
   const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
-  server.vault = VECTOR_VAULT
+  server.vault = VECTOR_XWING_VAULT
   const store = await pinnedStore()
-  await store.saveKeyring(await vectorKeyring())
+  await store.saveKeyring(await vectorXWingKeyring())
   return {
     server,
     store,
@@ -65,8 +79,9 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
       'createChallenge',
       'publishIdentity',
       'publishSubkey',
+      'publishSubkey',
     ])
-    expect(server.subkeys).toHaveLength(1)
+    expect(server.subkeys).toHaveLength(2)
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toMatchObject({
       username: VECTOR_OWNER.username,
     })
@@ -87,7 +102,7 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
     ])
     expect(server.vault?.vaultVersion).toBe(2)
     const local = await store.loadKeyring(VECTOR_OWNER.userId)
-    expect(local?.subkeys).toHaveLength(2)
+    expect(local?.subkeys).toHaveLength(3)
     expect(server.subkeys[0]?.createdAt).toBe(VECTOR_SUBKEY_CREATED_AT + DAY_MS)
   })
 
@@ -108,7 +123,7 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
       expect(server.calls.filter((call) => call === 'publishIdentity').length).toBeLessThanOrEqual(
         1,
       )
-      expect(server.subkeys, `${method} ${when}`).toHaveLength(1)
+      expect(server.subkeys, `${method} ${when}`).toHaveLength(2)
       await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()
     }
   })
@@ -126,7 +141,7 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
       'publishIdentity',
       'readOwnKeys',
     ])
-    expect(server.subkeys).toHaveLength(1)
+    expect(server.subkeys).toHaveLength(2)
   })
 
   it('16.1 : un certificat d’une autre clé d’identité que celle de l’appareil bloque, sans rien publier', async () => {
@@ -145,23 +160,23 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
   })
 
   it('PROTOCOL.md 5.5 : une sous-clé publiée ailleurs se relit dans le coffre par la VDK ; absente, la reprise est refusée', async () => {
-    // La seconde sous-clé du coffre version 2 (ekId B0…BF), publiée par un autre appareil.
-    const elsewhere = {
-      ekId: 'sLGys7S1tre4ubq7vL2-vw',
-      kem: 'DHKEM-X25519-HKDF-SHA256' as const,
+    // La sous-clé X-Wing ajoutée au coffre version 2, publiée par un autre appareil.
+    const elsewhere: SubkeyView = {
+      ekId: VECTOR_XWING_NEXT_SUBKEY.ekId,
+      kem: XWING_KEM,
       ekPublic: 'A'.repeat(43),
       createdAt: FRESH,
       expiresAt: FRESH + 45 * DAY_MS,
       signature: 'A'.repeat(86),
     }
     const { server, store, context } = await scenario()
-    server.vault = VECTOR_NEXT_VAULT
+    server.vault = VECTOR_XWING_NEXT_VAULT
     server.certificate = VECTOR_CERTIFICATE
     server.subkeys = [elsewhere]
 
     await completeKeys(context)
 
-    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(3)
     expect(server.calls).toEqual(['readOwnKeys', 'readVault'])
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()
 
@@ -183,11 +198,11 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
     }
 
     expect(server.vault?.vaultVersion).toBe(7)
-    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(3)
     now += 5 * MINUTE_MS
     await completeKeys(clocked)
     expect(server.subkeys).toHaveLength(1)
-    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(3)
   })
 
   it('ADR 0029, point 11 : un autre appareil, qui garde la sous-clé avant qu’elle soit redatée, reprend sans refus', async () => {
@@ -208,7 +223,7 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
 
     const published = first.server.subkeys.map((subkey) => subkey.ekId)
     expect(published).toHaveLength(1)
-    expect((await second.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    expect((await second.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(3)
     await expect(second.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()
   })
 
@@ -217,7 +232,7 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
     const { server, store, context } = await scenario(now, () => now)
     await completeKeys(context)
     const before = (await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys.map((s) => s.ekId)
-    expect(before).toHaveLength(2)
+    expect(before).toHaveLength(3)
 
     server.subkeys = []
     now += 10 * MINUTE_MS
@@ -232,14 +247,14 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
     const { server, store, context } = await scenario(VECTOR_SUBKEY_CREATED_AT + DAY_MS)
     const save = server.saveVault.bind(server)
     server.saveVault = (vault) => {
-      server.vault = VECTOR_NEXT_VAULT
+      server.vault = VECTOR_XWING_NEXT_VAULT
       return save(vault)
     }
 
     expect(await failed(completeKeys(context))).toBeInstanceOf(VaultTakenError)
 
     expect(server.subkeys).toEqual([])
-    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(1)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeUndefined()
   })
 
@@ -252,7 +267,60 @@ describe('KEY-02, KEY-05, KEY-06 : achèvement du trousseau (ADR 0029, point 3)'
     ])
 
     expect(server.calls.filter((call) => call === 'publishIdentity')).toHaveLength(1)
-    expect(server.subkeys).toHaveLength(1)
+    expect(server.subkeys).toHaveLength(2)
+  })
+})
+
+describe('MSG-50, ADR 0060 : sous-clés publiées par un trousseau neuf ou d’avant X-Wing', () => {
+  it('MSG-50, ADR 0060 (décision 10) : un trousseau neuf publie sa sous-clé X25519 de transition, puis sa sous-clé X-Wing', async () => {
+    const { server, context } = await scenario()
+
+    await completeKeys(context)
+
+    expect(server.calls).toEqual([
+      'readOwnKeys',
+      'createChallenge',
+      'publishIdentity',
+      'publishSubkey',
+      'publishSubkey',
+    ])
+    expect(server.subkeys.map((subkey) => subkey.kem)).toEqual([KEM, XWING_KEM])
+  })
+
+  it('MSG-50, ADR 0060 (décision 10) : repris après 4 minutes, un trousseau neuf ne publie qu’une X-Wing ; sa X25519 n’est ni redatée ni publiée', async () => {
+    const { server, store, context } = await scenario(VECTOR_SUBKEY_CREATED_AT + DAY_MS)
+
+    await completeKeys(context)
+
+    expect(server.calls).toEqual([
+      'readOwnKeys',
+      'createChallenge',
+      'publishIdentity',
+      'readVault',
+      'saveVault',
+      'publishSubkey',
+    ])
+    expect(server.subkeys.map((subkey) => subkey.kem)).toEqual([XWING_KEM])
+    const local = await store.loadKeyring(VECTOR_OWNER.userId)
+    expect(local?.subkeys.find((subkey) => subkey.kem === KEM)?.createdAt).toBe(
+      VECTOR_SUBKEY_CREATED_AT,
+    )
+  })
+
+  it('MSG-50, ADR 0060 (décision 3) : une sous-clé X25519 jamais publiée, écrite avant la mise à jour, n’est pas redatée : une X-Wing est ajoutée et seule publiée', async () => {
+    const written = VECTOR_CERTIFICATE.notBefore + 10 * MINUTE_MS
+    const legacy = await vectorKeyring()
+    const ekId = legacy.subkeys[0]?.ekId ?? new Uint8Array()
+    const before = await redateSubkey(legacy, vaultFromWire(VECTOR_VAULT), ekId, written)
+    const { server, store, context } = await scenario(written + DAY_MS)
+    server.vault = vaultToWire(before.vault)
+    await store.saveKeyring(before.keyring)
+
+    await completeKeys(context)
+
+    expect(server.subkeys.map((subkey) => subkey.kem)).toEqual([XWING_KEM])
+    const local = await store.loadKeyring(VECTOR_OWNER.userId)
+    expect(local?.subkeys.find((subkey) => subkey.kem === KEM)?.createdAt).toBe(written)
   })
 })
 

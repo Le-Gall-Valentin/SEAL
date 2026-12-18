@@ -46,11 +46,18 @@ export function neverPublished(
   served: ServedKeys,
   now: number,
 ): (subkey: Pick<SubkeyInfo, 'ekId' | 'createdAt'>) => boolean {
-  const servedIds = served.subkeys.map((subkey) => decoded(subkey.ekId))
   return (subkey) =>
     subkey.createdAt >= served.certificate.notBefore + CLOCK_SKEW_MS &&
     now - subkey.createdAt < REPLACEABLE_AGE_MS &&
-    !servedIds.some((ekId) => ekId !== undefined && equalBytes(ekId, subkey.ekId))
+    !isServed(served, subkey.ekId)
+}
+
+/** La sous-clé de cet `ekId` est parmi celles que sert le serveur. */
+export function isServed(served: ServedKeys, ekId: Uint8Array): boolean {
+  return served.subkeys.some((subkey) => {
+    const servedId = decoded(subkey.ekId)
+    return servedId !== undefined && equalBytes(servedId, ekId)
+  })
 }
 
 /** Un base64url non canonique ne désigne aucune clé. */

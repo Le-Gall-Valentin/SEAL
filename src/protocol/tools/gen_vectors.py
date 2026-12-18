@@ -3076,11 +3076,39 @@ def build_xwing(write_requests: bool = False) -> str:
             "userId": USER_ID, "recoveryKey": b64url(RECOVERY_KEY), "keyring": keyring,
             "keyringBytes": b64url(keyring_bytes(keyring)),
             "payload": seal_vault(USER_ID, VAULT_VERSION, keyring_bytes(keyring)),
+            "nextVersion": xwing_next_version(keyring),
         },
         "vaultRejections": vault_rejections,
         "proof": xwing_proof(envelope, signed_payload, cek),
     }
     return json.dumps(document, indent=2, ensure_ascii=True) + "\n"
+
+
+XWING_NEXT_EK_ID = bytes(range(0xC0, 0xD0))
+XWING_NEXT_SEED = sha256("SEAL vecteurs, graine X-Wing : autre appareil".encode("utf-8"))
+XWING_NEXT_NONCE_B = sha256("SEAL vecteurs, nonceB : coffre X-Wing suivant".encode("utf-8"))[:12]
+
+
+def xwing_next_version(keyring: dict) -> dict:
+    """KEY-21, PROTOCOL.md 5.5 : le trousseau v2 augmenté d'une sous-clé X-Wing, celle qu'un autre appareil publie à la
+    rotation, rechiffré par la même VDK sous l'AAD de la version suivante, avec un nonceB propre."""
+    created_at = NOT_BEFORE + NEXT_CREATED_AT_DAYS * DAY_MS
+    document = dict(keyring, eks=keyring["eks"] + [{
+        "ekId": b64url(XWING_NEXT_EK_ID), "kem": XWING_KEM, "seed": b64url(XWING_NEXT_SEED),
+        "createdAt": created_at, "expiresAt": created_at + SUBKEY_VALIDITY_DAYS * DAY_MS,
+    }])
+    version = VAULT_VERSION + 1
+    payload = dict(
+        seal_vault(USER_ID, VAULT_VERSION, keyring_bytes(keyring)),
+        vaultVersion=version,
+        nonceB=b64url(XWING_NEXT_NONCE_B),
+        blob=b64url(crypto_lib().AESGCM(VDK).encrypt(XWING_NEXT_NONCE_B, keyring_bytes(document),
+                                                    vault_aad(USER_ID, version))),
+    )
+    if rejecting_layer(USER_ID, RECOVERY_KEY, payload) != "keyring":
+        raise SystemExit("gen_vectors.py : la version suivante du coffre X-Wing ne s'ouvre pas")
+    return {"ekId": b64url(XWING_NEXT_EK_ID), "createdAt": created_at,
+            "ekPublic": b64url(xwing_keys(XWING_NEXT_SEED)[1]), "payload": payload}
 
 
 def xwing_proof(envelope: dict, signed_payload: bytes, cek: bytes) -> dict:

@@ -5,18 +5,18 @@ import { fakeKeysServer } from './testing/fakeKeysServer'
 import {
   pinnedStore,
   VECTOR_CERTIFICATE,
-  VECTOR_NEXT_VAULT,
   VECTOR_OWNER,
   VECTOR_SUBKEY_CREATED_AT,
-  VECTOR_VAULT,
-  vectorKeyring,
+  VECTOR_XWING_NEXT_VAULT,
+  VECTOR_XWING_VAULT,
+  vectorXWingKeyring,
 } from './testing/keyVectors'
 
 const NOW = VECTOR_SUBKEY_CREATED_AT + 60_000
 
-/** Le trousseau et le premier coffre des vecteurs, tels que generateKeyring les rend à « Terminer ». */
+/** Le trousseau d'un compte neuf et son premier coffre (xwing.json), tels que generateKeyring les rend à « Terminer ». */
 async function generated() {
-  return { keyring: await vectorKeyring(), vault: vaultFromWire(VECTOR_VAULT) }
+  return { keyring: await vectorXWingKeyring(), vault: vaultFromWire(VECTOR_XWING_VAULT) }
 }
 
 async function scenario() {
@@ -41,8 +41,9 @@ describe('KEY-02 : première connexion, une fois la clé de récupération confi
       'createChallenge',
       'publishIdentity',
       'publishSubkey',
+      'publishSubkey',
     ])
-    expect(server.vault).toEqual({ ...VECTOR_VAULT, recoveryKeyCreatedAt: NOW })
+    expect(server.vault).toEqual({ ...VECTOR_XWING_VAULT, recoveryKeyCreatedAt: NOW })
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()
   })
 
@@ -59,7 +60,7 @@ describe('KEY-02 : première connexion, une fois la clé de récupération confi
 
   it('KEY-02 : un coffre déjà écrit par un autre appareil : rien n’est enregistré ni publié', async () => {
     const { server, store, context } = await scenario()
-    server.vault = VECTOR_NEXT_VAULT
+    server.vault = VECTOR_XWING_NEXT_VAULT
 
     await expect(setupKeys(context, await generated())).resolves.toBe('taken')
 

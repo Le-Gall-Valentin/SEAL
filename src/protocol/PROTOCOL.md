@@ -282,8 +282,12 @@ la bibliothèque refuse à l'encapsulation une clé ML-KEM dont un coefficient d
 
 X-Wing (MSG-50, ADR 0060) suit draft-connolly-cfrg-xwing-kem-11 : la clé privée est une graine de 32 octets, étendue
 par SHAKE256 en 96 octets (64 pour ML-KEM-768, 32 pour X25519). À partir de la version qui la prend en charge,
-l'appareil publie une sous-clé X-Wing à son premier lancement, puis ne publie plus que celles-là ; ses sous-clés
-X25519 encore valides le restent jusqu'à leur expiration (45 jours au plus).
+l'appareil publie une sous-clé X-Wing à son premier lancement, puis ne publie plus que celles-là, à la rotation comme
+à la reprise d'une publication (une sous-clé X25519 n'est jamais redatée) ; ses sous-clés X25519 encore valides le
+restent jusqu'à leur expiration (45 jours au plus). Un trousseau neuf, à l'inscription ou après une réinitialisation
+(5.6), porte une sous-clé X-Wing et une sous-clé X25519 de transition, publiée juste avant la X-Wing si elle a moins de
+4 minutes, pour les membres pas encore passés à X-Wing ; elle n'est jamais renouvelée (ADR 0060, décision 10). La
+rotation (KEY-21) se juge sur les seules sous-clés X-Wing : aucune valide de moins de 30 jours.
 
 `GET /api/v1/users/{userId}/keys` sert les sous-clés sans leur `certSerial` : ce sont celles du certificat servi avec
 elles, et un client qui vérifie l'une de ces liaisons la reconstruit avec le numéro de série de ce certificat
@@ -625,8 +629,9 @@ destinataires signés ; destinataires non triés, pourtant signés.
   client DOIT refuser à l'étape 5 (suite X25519 signée sous une enveloppe X-Wing) ;
 - `binding` et `bindingRejections` : une liaison X-Wing signée (4.4), puis une clé X-Wing de 32 octets et une clé
   X25519 de 1 216 octets ;
-- `vault` et `vaultRejections` : un coffre de trousseau v2 avec une sous-clé X-Wing (5.2), les octets exacts du
-  trousseau que le client réécrit (`keyringBytes`), puis les trousseaux refusés ;
+- `vault` et `vaultRejections` : un coffre de trousseau v2 avec une sous-clé X25519 et une X-Wing (5.2), celui d'un
+  compte neuf, les octets exacts du trousseau que le client réécrit (`keyringBytes`), sa version 2 où un autre
+  appareil a ajouté une sous-clé X-Wing (`nextVersion`, 5.5), puis les trousseaux refusés ;
 - `proof` : le fichier de preuve (section 11) du message X-Wing, que `verify_proof.py` accepte.
 
 ### 6.7 Empreinte de l'enveloppe (CDC 9, ADR 0046)

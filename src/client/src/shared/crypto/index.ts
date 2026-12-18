@@ -61,6 +61,8 @@ export {
   storeOwnCertificate,
   verifyOwnCertificate,
 } from './certificate'
+// KEY-05, MSG-50 : noms des KEM d'une sous-clé, tels que les porte la liaison (PROTOCOL.md 4.4).
+export { KEM, XWING_KEM } from './identity'
 // sealMessage lève HpkeSealError pour une sous-clé de destinataire inutilisable (RFC 9180, 7.1.4).
 export { HpkeSealError } from './hpke'
 // sealMessage lève aussi MessageFormatError (brouillon hors du format) et Base64UrlError (numéro de série illisible).
@@ -80,7 +82,13 @@ export {
   openMessage,
   type ReceivedMessage,
 } from './openMessage'
-export { compareOwnKeys, type KeysComparison, neverPublished, type ServedKeys } from './ownKeys'
+export {
+  compareOwnKeys,
+  isServed,
+  type KeysComparison,
+  neverPublished,
+  type ServedKeys,
+} from './ownKeys'
 export {
   type ChosenSubkey,
   chooseSubkey,

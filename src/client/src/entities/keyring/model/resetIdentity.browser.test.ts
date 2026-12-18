@@ -11,7 +11,8 @@ import {
   VECTOR_OWNER,
   VECTOR_SUBKEY_CREATED_AT,
   VECTOR_VAULT,
-  vectorKeyring,
+  VECTOR_XWING_NEXT_VAULT,
+  vectorXWingKeyring,
 } from './testing/keyVectors'
 
 const NOW = VECTOR_SUBKEY_CREATED_AT + 60_000
@@ -23,9 +24,12 @@ const LOST_CERTIFICATE = {
   ikPublic: 'B'.repeat(43),
 }
 
-/** La nouvelle identité : le trousseau des vecteurs, et son coffre en version 2, qui suit celui de l'identité perdue. */
+/**
+ * La nouvelle identité : le trousseau d'un compte neuf (xwing.json, MSG-50), et un coffre en version 2, qui suit celui
+ * de l'identité perdue.
+ */
 async function pending() {
-  return { keyring: await vectorKeyring(), vault: vaultFromWire(VECTOR_NEXT_VAULT) }
+  return { keyring: await vectorXWingKeyring(), vault: vaultFromWire(VECTOR_XWING_NEXT_VAULT) }
 }
 
 async function scenario() {
@@ -51,8 +55,9 @@ describe('KEY-34 : réinitialisation de l’identité (ADR 0036)', () => {
       'resetIdentity',
       'readOwnKeys',
       'publishSubkey',
+      'publishSubkey',
     ])
-    expect(server.vault).toEqual({ ...VECTOR_NEXT_VAULT, recoveryKeyCreatedAt: NOW })
+    expect(server.vault).toEqual({ ...VECTOR_XWING_NEXT_VAULT, recoveryKeyCreatedAt: NOW })
     expect(server.certificate).toEqual(VECTOR_CERTIFICATE)
     await expect(store.loadKeyring(VECTOR_OWNER.userId)).resolves.toBeDefined()
     await expect(store.loadCertificate(VECTOR_OWNER.userId)).resolves.toBeDefined()

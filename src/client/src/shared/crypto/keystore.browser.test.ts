@@ -63,10 +63,13 @@ describe('KEY-40 : trousseau dans IndexedDB', () => {
 
     await expect(crypto.subtle.verify('Ed25519', publicKey, signature, message)).resolves.toBe(true)
     expect(reloaded.subkeys).toEqual(keyring.subkeys)
-    expect(secrets.subkeyKeys).toHaveLength(1)
-    // MSG-50, ADR 0060 (décision 6) : la graine X-Wing n'est enregistrée que scellée, sous une clé non extractable.
-    expect(secrets.subkeyKeys[0]).not.toBeInstanceOf(CryptoKey)
-    for (const key of [secrets.identityKey, secrets.vdk, secrets.seedKey]) {
+    expect(secrets.subkeyKeys).toHaveLength(2)
+    // MSG-50, ADR 0060 (décision 6) : la graine X-Wing n'est enregistrée que scellée, sous une clé non extractable ;
+    // la sous-clé X25519 de transition (décision 10) est une CryptoKey non extractable.
+    const [sealed, transition] = secrets.subkeyKeys
+    expect(sealed).not.toBeInstanceOf(CryptoKey)
+    if (!(transition instanceof CryptoKey)) throw new Error('clé X25519 attendue')
+    for (const key of [secrets.identityKey, secrets.vdk, secrets.seedKey, transition]) {
       expect(key.extractable).toBe(false)
       await expect(crypto.subtle.exportKey('jwk', key)).rejects.toThrow()
     }

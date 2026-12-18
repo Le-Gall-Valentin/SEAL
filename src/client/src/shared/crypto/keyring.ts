@@ -21,6 +21,7 @@ import {
   type VaultPayload,
   VaultOpenError,
 } from './vault'
+import { generateX25519 } from './webcrypto'
 import { newSeed, newSeedKey, type SealedSeed, sealSeed, withSeed, xwingPublicKey } from './xwing'
 
 /** PROTOCOL.md 5.2 : version 2 depuis X-Wing (MSG-50, ADR 0060) ; la version 1, toute en X25519, se relit encore. */
@@ -229,21 +230,29 @@ export async function generateKeyring(
   try {
     const ik = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
     const ikPkcs8 = held(new Uint8Array(await crypto.subtle.exportKey('pkcs8', ik.privateKey)))
-    // MSG-50, ADR 0060 (décision 3) : la première sous-clé d'un compte est X-Wing.
+    // MSG-50, ADR 0060 : la sous-clé d'un compte est X-Wing (décision 3), accompagnée d'une X25519 de transition, jamais
+    // renouvelée, pour les membres pas encore passés à X-Wing (décision 10).
     const seed = held(newSeed())
     const seedKey = await newSeedKey()
+    const ek = await generateX25519(true, ['deriveBits'])
+    const ekPkcs8 = held(new Uint8Array(await crypto.subtle.exportKey('pkcs8', ek.privateKey)))
     const vdk = held(crypto.getRandomValues(new Uint8Array(VDK_BYTES)))
-    const subkey = {
+    const subkey = <K extends Kem>(kem: K) => ({
       ekId: crypto.getRandomValues(new Uint8Array(EK_ID_BYTES)),
-      kem: XWING_KEM,
+      kem,
       createdAt: now,
       expiresAt: now + SUBKEY_VALIDITY_MS,
-    } as const
+    })
+    const xwing = subkey(XWING_KEM)
+    const transition = subkey(KEM)
     const plaintext = held(
       serializeKeyring({
         userId,
         ik: ikPkcs8,
-        eks: [{ ...subkey, seed }],
+        eks: [
+          { ...xwing, seed },
+          { ...transition, pkcs8: ekPkcs8 },
+        ],
         createdAt: now,
       }),
     )
@@ -252,12 +261,21 @@ export async function generateKeyring(
       {
         userId,
         identityPublicKey: new Uint8Array(await crypto.subtle.exportKey('raw', ik.publicKey)),
-        subkeys: [{ ...subkey, publicKey: await xwingPublicKey(seed) }],
+        subkeys: [
+          { ...xwing, publicKey: await xwingPublicKey(seed) },
+          {
+            ...transition,
+            publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', ek.publicKey)),
+          },
+        ],
         createdAt: now,
       },
       {
         identityKey: await crypto.subtle.importKey('pkcs8', ikPkcs8, 'Ed25519', false, ['sign']),
-        subkeyKeys: [await sealSeed(seedKey, seed)],
+        subkeyKeys: [
+          await sealSeed(seedKey, seed),
+          await crypto.subtle.importKey('pkcs8', ekPkcs8, 'X25519', false, ['deriveBits']),
+        ],
         vdk: await crypto.subtle.importKey('raw', vdk, 'AES-GCM', false, ['encrypt', 'decrypt']),
         seedKey,
       },
