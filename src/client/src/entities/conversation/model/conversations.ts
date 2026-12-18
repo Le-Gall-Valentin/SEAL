@@ -71,15 +71,17 @@ export function senderFirstName(
 }
 
 /**
- * CNV-06, ACC-07 : une directe sans interlocuteur, ou dont l'interlocuteur est supprimé, prend l'état « Conversation
- * disparue, ou directe sans interlocuteur » d'Etats-Conversations (ADR 0055, décision 14).
+ * CNV-06 : une directe sans interlocuteur prend l'état « Conversation disparue, ou directe sans interlocuteur »
+ * d'Etats-Conversations. ACC-07, ADR 0061 (décision 8) : celle d'un compte supprimé reste ouverte, en lecture seule
+ * ({@link counterpartDeleted}).
  */
 export function hasNoCounterpart(conversation: Conversation, me: string): boolean {
-  if (conversation.type !== 'DIRECT') {
-    return false
-  }
-  const counterpart = counterpartOf(conversation, me)
-  return counterpart === undefined || counterpart.deleted
+  return conversation.type === 'DIRECT' && counterpartOf(conversation, me) === undefined
+}
+
+/** ACC-07, ADR 0061 (décision 8) : une directe dont l'interlocuteur est supprimé, à relire sans y écrire. */
+export function counterpartDeleted(conversation: Conversation, me: string): boolean {
+  return conversation.type === 'DIRECT' && counterpartOf(conversation, me)?.deleted === true
 }
 
 /**

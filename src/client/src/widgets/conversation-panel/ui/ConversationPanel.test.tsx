@@ -434,7 +434,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
-  it('ACC-07, ADR 0055 (décision 9) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans identifiant', async () => {
+  it('ACC-07, ADR 0055 (décision 9), ADR 0061 (décision 8) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans composeur', async () => {
     const { screen } = await show({
       ...DIRECT,
       members: [
@@ -445,9 +445,11 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
 
     await expect.element(screen.getByRole('heading', { name: 'Compte supprimé' })).toBeVisible()
     expect(screen.getByText('@', { exact: true }).elements()).toHaveLength(0)
+    // ADR 0061 (décision 8) : relue sans composeur.
     await expect
-      .element(screen.getByRole('textbox', { name: /Écrire à .*Compte supprimé.*…/ }))
+      .element(screen.getByText('Cette conversation n’est plus disponible.'))
       .toBeVisible()
+    expect(screen.getByRole('textbox').query()).toBeNull()
   })
 
   it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {

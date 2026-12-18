@@ -7,6 +7,7 @@ import {
   canRemove,
   canRename,
   counterpartOf,
+  counterpartDeleted,
   hasNoCounterpart,
   hasTitle,
   isAdmin,
@@ -242,14 +243,12 @@ describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 1
     deleted: true,
   }
 
-  it('ACC-07 : une directe dont l’interlocuteur est supprimé n’a plus d’interlocuteur', () => {
+  it('ACC-07, ADR 0061 (décision 8) : la directe d’un compte supprimé garde son interlocuteur, en lecture seule', () => {
+    const orphan = conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] })
     expect(hasNoCounterpart(direct, ME)).toBe(false)
-    expect(
-      hasNoCounterpart(
-        conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi'), gone] }),
-        ME,
-      ),
-    ).toBe(true)
+    expect(hasNoCounterpart(orphan, ME)).toBe(false)
+    expect(counterpartDeleted(orphan, ME)).toBe(true)
+    expect(counterpartDeleted(direct, ME)).toBe(false)
     expect(
       hasNoCounterpart(
         conversation({ type: 'DIRECT', name: null, members: [member(ME, 'Moi')] }),

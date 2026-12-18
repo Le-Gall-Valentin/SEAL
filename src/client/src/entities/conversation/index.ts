@@ -28,6 +28,7 @@ export {
   canRename,
   counterpartOf,
   firstNameOf,
+  counterpartDeleted,
   hasNoCounterpart,
   isAdmin,
   isDeletedAccount,

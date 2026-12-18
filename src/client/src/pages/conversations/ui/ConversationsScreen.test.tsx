@@ -320,7 +320,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await expect.poll(() => screen.router.state.location.search).toBe('')
   })
 
-  it('ACC-07, ADR 0055 (décision 14) : la directe d’un compte supprimé prend le même état, sans composeur', async () => {
+  it('ACC-07, ADR 0061 (décision 8) : la directe d’un compte supprimé reste ouverte, en lecture seule, sans composeur', async () => {
     const orphan: Conversation = {
       ...SKI,
       type: 'DIRECT',
@@ -332,11 +332,15 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     }
     const screen = await renderAt(`/?conversation=${SKI.id}`, 1440, () => Promise.resolve(orphan))
 
+    await expect.element(screen.getByRole('heading', { name: 'Compte supprimé' })).toBeVisible()
     await expect
-      .element(screen.getByRole('alert'))
-      .toHaveTextContent('Cette conversation n’est plus disponible.')
-    await expect.poll(() => screen.router.state.location.search).toBe('')
+      .element(screen.getByText('Cette conversation n’est plus disponible.'))
+      .toBeVisible()
+    expect(screen.router.state.location.search).toBe(`?conversation=${SKI.id}`)
     expect(screen.getByRole('textbox', { name: /Écrire à/ }).elements()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: /comparer les empreintes/ }).elements()).toHaveLength(
+      0,
+    )
   })
 
   it('CNV-06, A10 : sur téléphone, un autre échec propose « Réessayer » et « Retour »', async () => {

@@ -3,6 +3,7 @@ import { usePendingKeyChanges } from '@/entities/contact'
 import { useCallback, useMemo } from 'react'
 import {
   type Conversation,
+  counterpartDeleted,
   counterpartOf,
   firstNameOf,
   markConversationsStale,
@@ -159,11 +160,15 @@ export function OpenConversation({
         onCompare={onCompare}
         variant={variant}
       />
-      {conversation.left ? (
+      {conversation.left || counterpartDeleted(conversation, me) ? (
         <p
           className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
         >
-          {departureOf(history ?? [], me) === 'removed' ? t('removedFromGroup') : t('leftGroup')}
+          {!conversation.left
+            ? t('deletedDirect')
+            : departureOf(history ?? [], me) === 'removed'
+              ? t('removedFromGroup')
+              : t('leftGroup')}
         </p>
       ) : (
         <Composer
