@@ -525,7 +525,7 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect.element(screen.getByText('Accueil')).toBeVisible()
   })
 
-  it('16.1 : un certificat d’une autre clé d’identité bloque, avec « Se déconnecter » pour seule issue', async () => {
+  it('16.1, ADR 0061 (décision 6) : un certificat d’une autre clé d’identité bloque ; effacer les clés ou se déconnecter', async () => {
     keys.status = () => Promise.resolve('foreign')
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
 
@@ -535,12 +535,20 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect
       .element(
         screen.getByText(
-          'Le serveur présente pour votre compte une autre clé d’identité que celle de cet appareil. Par sécurité, SEAL est bloqué : prévenez l’administrateur du serveur.',
+          'Le serveur présente pour votre compte une autre clé d’identité que celle de cet appareil. Si vous avez réinitialisé votre identité depuis un autre appareil, effacez les clés de cet appareil. Sinon, par sécurité, prévenez l’administrateur du serveur.',
         ),
       )
       .toBeVisible()
-    expect(screen.getByRole('button').elements()).toHaveLength(1)
-    await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
+    // ADR 0061 (décision 6) : effacer les clés de l'appareil (KEY-42), puis se déconnecter ; rien d'autre.
+    expect(screen.getByRole('button').elements()).toHaveLength(2)
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Se déconnecter et effacer les clés de cet appareil' }),
+      )
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Se déconnecter', exact: true }))
+      .toBeVisible()
     await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
   })
 
