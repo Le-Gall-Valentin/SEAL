@@ -150,12 +150,12 @@ class WebSocketFramesIT {
     }
 
     @Test
-    @DisplayName("TRN-13 : une trame de 64 Kio exactement passe")
-    void trn13FrameOfExactly64KiBPasses() throws Exception {
+    @DisplayName("TRN-13, ADR 0060 (décision 5) : une trame de 128 Kio exactement passe")
+    void trn13FrameOfExactly128KiBPasses() throws Exception {
         TestWebSocketClient.Connection connection = connect();
         String prefix = "{\"type\":\"test.echo\",\"id\":\"g\",\"payload\":{\"x\":\"";
         String suffix = "\"}}";
-        String text = prefix + "a".repeat(65_536 - prefix.length() - suffix.length()) + suffix;
+        String text = prefix + "a".repeat(131_072 - prefix.length() - suffix.length()) + suffix;
 
         connection.send(text);
 
