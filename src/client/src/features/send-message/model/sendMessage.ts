@@ -102,10 +102,11 @@ async function prepare(deps: SendDeps, target: SendTarget, fresh: boolean): Prom
     const served = await deps.userKeys(memberId, fresh)
     if (served === undefined) {
       // ADR 0061 (décision 4) : API-02 réserve les clés aux amis ; en directe, un refus hors amitié dit NOT_FRIENDS.
+      // A10 : une liste d'amis illisible ne fait pas lever l'envoi ; la raison reste « clé indisponible ».
       const notFriend =
         target.type === 'DIRECT' &&
         memberId.toLowerCase() !== own &&
-        !(await deps.isFriend(memberId))
+        !(await deps.isFriend(memberId).catch(() => true))
       return { ok: false, reason: notFriend ? 'not_friends' : 'key_unavailable' }
     }
     if (memberId.toLowerCase() === own && compareOwnKeys(deps.keyring, served).kind === 'foreign') {
