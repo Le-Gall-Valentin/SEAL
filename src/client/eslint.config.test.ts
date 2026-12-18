@@ -944,3 +944,27 @@ describe('API-03, ADR 0057 (décision 12) : aide de contrat OpenAPI', () => {
     },
   )
 })
+
+describe('QA-10, ADR 0057 (avenant) : un composant de ui/ tient en 150 lignes', () => {
+  const component = (lines: number) =>
+    `export function Big() {\n${Array.from({ length: lines }, (_, index) => `  const v${String(index)} = ${String(index)}\n`).join('')}  return v0\n}\n`
+
+  it('QA-10 : au-delà de 150 lignes, un composant de ui/ est refusé', async () => {
+    expect(await ruleIds('src/widgets/panel/ui/Big.tsx', component(150))).toContain(
+      'max-lines-per-function',
+    )
+  })
+
+  it('QA-10 : à 150 lignes, lignes vides et commentaires non comptés, il passe', async () => {
+    const padded = component(147).replace('  return v0', '\n  // commentaire\n\n  return v0')
+    expect(await ruleIds('src/widgets/panel/ui/Big.tsx', padded)).not.toContain(
+      'max-lines-per-function',
+    )
+  })
+
+  it('QA-10 : un test, ou un fichier hors de ui/, n’est pas concerné', async () => {
+    for (const file of ['src/widgets/panel/ui/Big.test.tsx', 'src/widgets/panel/model/big.ts']) {
+      expect(await ruleIds(file, component(200))).not.toContain('max-lines-per-function')
+    }
+  })
+})
