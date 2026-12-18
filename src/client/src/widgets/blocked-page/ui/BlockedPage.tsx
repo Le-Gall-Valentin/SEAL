@@ -23,10 +23,15 @@ export function BlockedPage({
         title={title}
         text={text}
         actions={
-          <>
-            {firstAction}
+          firstAction === undefined ? (
             <LogoutButton variant="outlined" />
-          </>
+          ) : (
+            // Deux issues : l'une sous l'autre, chacune sur une ligne.
+            <div className="flex flex-col items-start gap-2">
+              {firstAction}
+              <LogoutButton variant="outlined" />
+            </div>
+          )
         }
       />
     </StatePage>
