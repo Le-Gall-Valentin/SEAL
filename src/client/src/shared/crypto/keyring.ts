@@ -9,8 +9,9 @@
 import { z } from 'zod'
 import { fromBase64Url, toBase64Url } from './base64url'
 import { equalBytes } from './bytes'
-import { KEM, type Kem } from './identity'
-import { EK_ID_BYTES, SUBKEY_VALIDITY_MS, VDK_BYTES } from './protocol'
+import type { CekRecipient } from './hpke'
+import { KEM, type Kem, XWING_KEM } from './identity'
+import { EK_ID_BYTES, SUBKEY_VALIDITY_MS, VDK_BYTES, XWING_SEED_BYTES } from './protocol'
 import { type RecoveryKey } from './recovery'
 import {
   decryptBlob,
@@ -20,9 +21,10 @@ import {
   type VaultPayload,
   VaultOpenError,
 } from './vault'
-import { generateX25519 } from './webcrypto'
+import { newSeed, newSeedKey, type SealedSeed, sealSeed, withSeed, xwingPublicKey } from './xwing'
 
-const FORMAT_VERSION = 1
+/** PROTOCOL.md 5.2 : version 2 depuis X-Wing (MSG-50, ADR 0060) ; la version 1, toute en X25519, se relit encore. */
+const FORMAT_VERSION = 2
 
 /** Sous-clé de chiffrement, côté public (KEY-05). */
 export interface SubkeyInfo {
@@ -41,11 +43,19 @@ export interface Keyring {
   readonly createdAt: number
 }
 
+/**
+ * Secret d'une sous-clé : sa clé privée X25519 non extractable, ou sa graine X-Wing scellée sous `seedKey` (MSG-50,
+ * ADR 0060, décision 6).
+ */
+export type SubkeyKey = CryptoKey | SealedSeed
+
 /** Clés privées non extractables (KEY-40), internes à shared/crypto ; une par sous-clé, dans le même ordre. */
 export interface KeyringSecrets {
   readonly identityKey: CryptoKey
-  readonly subkeyKeys: readonly CryptoKey[]
+  readonly subkeyKeys: readonly SubkeyKey[]
   readonly vdk: CryptoKey
+  /** AES-256-GCM, non extractable : scelle les graines X-Wing du trousseau. */
+  readonly seedKey: CryptoKey
 }
 
 /** Clés de chaque poignée créée par createKeyring, hors de la poignée. */
@@ -100,12 +110,19 @@ export interface NewKeyring {
   readonly vault: VaultPayload
 }
 
-export interface SubkeyExport {
+/** Sous-clé en clair, le temps de construire le coffre : PKCS#8 en X25519, graine en X-Wing (PROTOCOL.md 5.2). */
+export type SubkeyExport = {
   readonly ekId: Uint8Array
-  readonly kem: Kem
-  readonly pkcs8: Uint8Array
   readonly createdAt: number
   readonly expiresAt: number
+} & (
+  | { readonly kem: typeof KEM; readonly pkcs8: Uint8Array }
+  | { readonly kem: typeof XWING_KEM; readonly seed: Uint8Array }
+)
+
+/** Les octets secrets d'une sous-clé en clair. */
+function secretOf(subkey: SubkeyExport): Uint8Array {
+  return subkey.kem === KEM ? subkey.pkcs8 : subkey.seed
 }
 
 /** Trousseau en clair, le temps de construire le coffre : PKCS#8 en mémoire seulement (KEY-40). */
@@ -119,24 +136,53 @@ export interface KeyringExport {
 const bytes = z.string().regex(/^[A-Za-z0-9_-]*$/)
 const millis = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 
-/** PROTOCOL.md 5.2 : un champ inconnu, un autre format ou une autre valeur de kem sont refusés. */
-const KeyringJson = z.strictObject({
-  v: z.literal(FORMAT_VERSION),
-  userId: z.string(),
-  ik: bytes,
-  eks: z
-    .array(
-      z.strictObject({
-        ekId: bytes,
-        kem: z.literal(KEM),
-        pkcs8: bytes,
-        createdAt: millis,
-        expiresAt: millis,
-      }),
-    )
-    .min(1),
-  createdAt: millis,
-})
+/**
+ * PROTOCOL.md 5.2 : un champ inconnu, un autre format ou une autre valeur de kem sont refusés ; une sous-clé X-Wing
+ * porte `seed` et n'existe qu'en version 2.
+ */
+const KeyringJson = z
+  .strictObject({
+    v: z.union([z.literal(1), z.literal(FORMAT_VERSION)]),
+    userId: z.string(),
+    ik: bytes,
+    eks: z
+      .array(
+        z.discriminatedUnion('kem', [
+          z.strictObject({
+            ekId: bytes,
+            kem: z.literal(KEM),
+            pkcs8: bytes,
+            createdAt: millis,
+            expiresAt: millis,
+          }),
+          z.strictObject({
+            ekId: bytes,
+            kem: z.literal(XWING_KEM),
+            seed: bytes,
+            createdAt: millis,
+            expiresAt: millis,
+          }),
+        ]),
+      )
+      .min(1),
+    createdAt: millis,
+  })
+  .refine((json) => json.v === FORMAT_VERSION || json.eks.every((subkey) => subkey.kem === KEM))
+
+/** Une entrée du trousseau relu, en sous-clé en clair ; `held` garde chaque tampon secret pour l'effacer. */
+function exportOf(
+  subkey: z.infer<typeof KeyringJson>['eks'][number],
+  held: <T extends Uint8Array>(buffer: T) => T,
+): SubkeyExport {
+  const common = {
+    ekId: fromBase64Url(subkey.ekId),
+    createdAt: subkey.createdAt,
+    expiresAt: subkey.expiresAt,
+  }
+  return subkey.kem === KEM
+    ? { ...common, kem: KEM, pkcs8: held(fromBase64Url(subkey.pkcs8)) }
+    : { ...common, kem: XWING_KEM, seed: held(fromBase64Url(subkey.seed)) }
+}
 
 /** PROTOCOL.md 5.2 : JSON compact, champs dans l'ordre du protocole. */
 export function serializeKeyring(keyring: KeyringExport): Uint8Array<ArrayBuffer> {
@@ -148,7 +194,9 @@ export function serializeKeyring(keyring: KeyringExport): Uint8Array<ArrayBuffer
       eks: keyring.eks.map((subkey) => ({
         ekId: toBase64Url(subkey.ekId),
         kem: subkey.kem,
-        pkcs8: toBase64Url(subkey.pkcs8),
+        ...(subkey.kem === KEM
+          ? { pkcs8: toBase64Url(subkey.pkcs8) }
+          : { seed: toBase64Url(subkey.seed) }),
         createdAt: subkey.createdAt,
         expiresAt: subkey.expiresAt,
       })),
@@ -180,21 +228,22 @@ export async function generateKeyring(
   }
   try {
     const ik = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
-    const ek = await generateX25519(true, ['deriveBits'])
     const ikPkcs8 = held(new Uint8Array(await crypto.subtle.exportKey('pkcs8', ik.privateKey)))
-    const ekPkcs8 = held(new Uint8Array(await crypto.subtle.exportKey('pkcs8', ek.privateKey)))
+    // MSG-50, ADR 0060 (décision 3) : la première sous-clé d'un compte est X-Wing.
+    const seed = held(newSeed())
+    const seedKey = await newSeedKey()
     const vdk = held(crypto.getRandomValues(new Uint8Array(VDK_BYTES)))
-    const subkey: Omit<SubkeyInfo, 'publicKey'> = {
+    const subkey = {
       ekId: crypto.getRandomValues(new Uint8Array(EK_ID_BYTES)),
-      kem: KEM,
+      kem: XWING_KEM,
       createdAt: now,
       expiresAt: now + SUBKEY_VALIDITY_MS,
-    }
+    } as const
     const plaintext = held(
       serializeKeyring({
         userId,
         ik: ikPkcs8,
-        eks: [{ ...subkey, pkcs8: ekPkcs8 }],
+        eks: [{ ...subkey, seed }],
         createdAt: now,
       }),
     )
@@ -203,20 +252,14 @@ export async function generateKeyring(
       {
         userId,
         identityPublicKey: new Uint8Array(await crypto.subtle.exportKey('raw', ik.publicKey)),
-        subkeys: [
-          {
-            ...subkey,
-            publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', ek.publicKey)),
-          },
-        ],
+        subkeys: [{ ...subkey, publicKey: await xwingPublicKey(seed) }],
         createdAt: now,
       },
       {
         identityKey: await crypto.subtle.importKey('pkcs8', ikPkcs8, 'Ed25519', false, ['sign']),
-        subkeyKeys: [
-          await crypto.subtle.importKey('pkcs8', ekPkcs8, 'X25519', false, ['deriveBits']),
-        ],
+        subkeyKeys: [await sealSeed(seedKey, seed)],
         vdk: await crypto.subtle.importKey('raw', vdk, 'AES-GCM', false, ['encrypt', 'decrypt']),
+        seedKey,
       },
     )
     return { keyring, vault }
@@ -283,22 +326,22 @@ export async function addSubkey(
   payload: VaultPayload,
   now: number,
 ): Promise<NewKeyring> {
-  const ek = await generateX25519(true, ['deriveBits'])
-  // KEY-40 : la clé privée exportée est remise à zéro à la sortie, même sur un refus du coffre relu.
-  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ek.privateKey))
+  // MSG-50, ADR 0060 (décision 3) : toute nouvelle sous-clé est X-Wing. KEY-40 : la graine est remise à zéro à la
+  // sortie, même sur un refus du coffre relu.
+  const seed = newSeed()
   try {
     return await nextVersion(keyring, payload, (eks) => [
       ...eks,
       {
         ekId: crypto.getRandomValues(new Uint8Array(EK_ID_BYTES)),
-        kem: KEM,
-        pkcs8,
+        kem: XWING_KEM,
+        seed,
         createdAt: now,
         expiresAt: now + SUBKEY_VALIDITY_MS,
       },
     ])
   } finally {
-    pkcs8.fill(0)
+    seed.fill(0)
   }
 }
 
@@ -393,19 +436,13 @@ async function nextVersion(
   }
   try {
     const json = parsedKeyring(userId, current)
-    const eks = json.eks.map((subkey) => ({
-      ekId: fromBase64Url(subkey.ekId),
-      kem: subkey.kem,
-      pkcs8: held(fromBase64Url(subkey.pkcs8)),
-      createdAt: subkey.createdAt,
-      expiresAt: subkey.expiresAt,
-    }))
+    const eks = json.eks.map((subkey) => exportOf(subkey, held))
     if (!keepsSubkeys(keyring, eks)) {
       throw new VaultOpenError('keyring')
     }
     const edited = edit(eks)
     for (const subkey of edited) {
-      held(subkey.pkcs8)
+      held(secretOf(subkey))
     }
     const plaintext = held(
       serializeKeyring({
@@ -448,13 +485,17 @@ async function keyringFromPlaintext(
   try {
     const json = parsedKeyring(userId, plaintext)
     const identity = await importPrivate(fromBase64Url(json.ik), 'Ed25519', ['sign'])
+    const seedKey = await newSeedKey()
     const subkeys = await Promise.all(
       json.eks.map(async (subkey) => {
         const ekId = fromBase64Url(subkey.ekId)
         if (ekId.length !== EK_ID_BYTES) {
           throw new VaultOpenError('keyring')
         }
-        const key = await importPrivate(fromBase64Url(subkey.pkcs8), 'X25519', ['deriveBits'])
+        const key =
+          subkey.kem === KEM
+            ? await importPrivate(fromBase64Url(subkey.pkcs8), 'X25519', ['deriveBits'])
+            : await importSeed(seedKey, fromBase64Url(subkey.seed))
         const info: SubkeyInfo = {
           ekId,
           kem: subkey.kem,
@@ -476,6 +517,7 @@ async function keyringFromPlaintext(
         identityKey: identity.privateKey,
         subkeyKeys: subkeys.map((subkey) => subkey.privateKey),
         vdk,
+        seedKey,
       },
     )
   } catch (error) {
@@ -483,6 +525,46 @@ async function keyringFromPlaintext(
   } finally {
     plaintext.fill(0)
   }
+}
+
+/** MSG-50 : graine X-Wing scellée sous `seedKey` et sa clé publique ; la graine est remise à zéro à la sortie. */
+async function importSeed(
+  seedKey: CryptoKey,
+  seed: Uint8Array<ArrayBuffer>,
+): Promise<{ privateKey: SealedSeed; publicKey: Uint8Array<ArrayBuffer> }> {
+  try {
+    if (seed.length !== XWING_SEED_BYTES) {
+      throw new VaultOpenError('keyring')
+    }
+    return { privateKey: await sealSeed(seedKey, seed), publicKey: await xwingPublicKey(seed) }
+  } finally {
+    seed.fill(0)
+  }
+}
+
+/**
+ * CDC 7.7, étape 3 : le destinataire HPKE de la sous-clé `index` du trousseau, le temps d'`action` ; une graine X-Wing
+ * n'est déchiffrée que pour lui, puis effacée (ADR 0060, décision 6). Interne à shared/crypto.
+ */
+export async function withSubkeyRecipient<T>(
+  keyring: Keyring,
+  index: number,
+  action: (recipient: CekRecipient) => Promise<T>,
+): Promise<T | undefined> {
+  const secrets = keyringSecrets(keyring)
+  const key = secrets.subkeyKeys[index]
+  const subkey = keyring.subkeys[index]
+  if (key === undefined || subkey === undefined) {
+    return undefined
+  }
+  if (key instanceof CryptoKey) {
+    return subkey.kem === KEM
+      ? action({ kem: KEM, privateKey: key, publicKey: subkey.publicKey })
+      : undefined
+  }
+  return subkey.kem === XWING_KEM
+    ? withSeed(secrets.seedKey, key, (seed) => action({ kem: XWING_KEM, seed }))
+    : undefined
 }
 
 /** Clé privée non extractable et sa clé publique, relue dans le JWK d'une importation passagère en mémoire. */

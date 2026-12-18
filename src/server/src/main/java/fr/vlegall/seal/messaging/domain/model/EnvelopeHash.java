@@ -28,7 +28,7 @@ public final class EnvelopeHash {
         return Digests.sha256(Canonical.struct(
                 "SEAL-env-v1",
                 Canonical.u8(VisibleEnvelope.VERSION),
-                Canonical.text(VisibleEnvelope.SUITE),
+                Canonical.text(envelope.suite().label()),
                 Canonical.uuid(envelope.messageId()),
                 Canonical.uuid(envelope.conversationId()),
                 Canonical.uuid(envelope.senderId()),

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { ServedCertificate } from '../certificate'
 import { bytes, concat, list, struct, text, u64, u8, uuid, uuidText } from '../canonical'
 import { openCek, sealCek } from '../hpke'
+import { KEM } from '../identity'
 import {
   decodeSignedPayload,
   type EnvelopeHeader,
@@ -150,6 +151,7 @@ export function describeEnvelopeVectors(vectors: Json, engine: string): void {
         )
         if (recipient === undefined) throw new Error('destinataire du vecteur introuvable')
         const key = {
+          kem: KEM as typeof KEM,
           privateKey: await vectorX25519Private(base64url(recipient, 'ekPrivate')),
           publicKey: base64url(recipient, 'ekPublic'),
         }
@@ -158,7 +160,7 @@ export function describeEnvelopeVectors(vectors: Json, engine: string): void {
         expect(
           await openCek(key, base64url(wrap, 'enc'), base64url(wrap, 'wrappedCek'), info, aad),
         ).toEqual(cek)
-        expect(await sealCek(key.publicKey, info, aad, cek, base64url(wrap, 'ikmE'))).toEqual({
+        expect(await sealCek(KEM, key.publicKey, info, aad, cek, base64url(wrap, 'ikmE'))).toEqual({
           enc: base64url(wrap, 'enc'),
           wrappedCek: base64url(wrap, 'wrappedCek'),
         })
@@ -198,7 +200,7 @@ export function describeEnvelopeVectors(vectors: Json, engine: string): void {
       const [first = '', second = ''] = fields.recipientIds
       for (const [name, forged] of [
         ['version 2', payload({ v: u8(2) })],
-        ['autre suite', payload({ suite: text('SEAL1-XWING-A256GCM-ED25519') })],
+        ['suite inconnue', payload({ suite: text('SEAL2-X25519-A256GCM-ED25519') })],
         ['conversation de type 3', payload({ conversationType: u8(3) })],
         ['numéro de série de 15 octets', payload({ senderCertSerial: bytes(new Uint8Array(15)) })],
         ['sel de 17 octets', payload({ salt: bytes(new Uint8Array(17)) })],

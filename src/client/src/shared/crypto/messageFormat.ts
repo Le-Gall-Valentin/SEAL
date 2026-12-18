@@ -14,10 +14,23 @@ import {
   uuid as encodeUuid,
 } from './canonical'
 import { CanonicalReader } from './canonicalReader'
+import { KEM, type Kem, XWING_KEM } from './identity'
 import { SERIAL_BYTES } from './protocol'
 
 export const MESSAGE_SUITE = 'SEAL1-X25519-A256GCM-ED25519'
-type MessageSuite = typeof MESSAGE_SUITE
+/** MSG-50, ADR 0060 : la même suite, dont seul le KEM change : X-Wing. La signature reste Ed25519 (MSG-51). */
+export const XWING_SUITE = 'SEAL1-XWING-A256GCM-ED25519'
+export type MessageSuite = typeof MESSAGE_SUITE | typeof XWING_SUITE
+
+/** Le KEM des encapsulations d'une suite. */
+export function kemOf(suite: MessageSuite): Kem {
+  return suite === XWING_SUITE ? XWING_KEM : KEM
+}
+
+/** Une suite connue, sinon `undefined`. */
+export function knownSuite(value: string): MessageSuite | undefined {
+  return value === MESSAGE_SUITE || value === XWING_SUITE ? value : undefined
+}
 
 /** CDC 7.3 : `text/plain` en v1. */
 export const CONTENT_TYPE = 'text/plain'
@@ -165,14 +178,15 @@ export function decodeSignedPayload(signedPayload: Uint8Array): SignedPayloadFie
     const contentType = reader.text()
     const body = reader.text()
     reader.end()
-    if (v !== 1 || suite !== MESSAGE_SUITE || !isConversationType(conversationType)) {
+    const known = knownSuite(suite)
+    if (v !== 1 || known === undefined || !isConversationType(conversationType)) {
       throw new MessageFormatError(
         'SignedPayload : version, suite ou type de conversation inconnus',
       )
     }
     return {
       v,
-      suite,
+      suite: known,
       messageId,
       conversationId,
       senderId,

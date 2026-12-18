@@ -75,6 +75,11 @@ public final class ProtocolVectors {
         return read("transparency.json");
     }
 
+    /** vectors/xwing.json : X-Wing, suite SEAL1-XWING-A256GCM-ED25519 (PROTOCOL.md 4.4, 5.2, 6 ; MSG-50, ADR 0060). */
+    public static ProtocolVectors xwing() {
+        return read("xwing.json");
+    }
+
     /** vectors/fingerprint.json : empreinte de la clé d'identité (PROTOCOL.md, section 4.6 ; KEY-52). */
     public static ProtocolVectors fingerprint() {
         return read("fingerprint.json");

@@ -2,7 +2,7 @@ import { Base64UrlError, fromBase64Url } from './base64url'
 import { bytes, CanonicalEncodingError, concat, list, struct, text, u8, uuid } from './canonical'
 import {
   compareUuids,
-  MESSAGE_SUITE,
+  knownSuite,
   MessageFormatError,
   type EnvelopeWire,
   type WrapWire,
@@ -24,8 +24,8 @@ export async function envelopeHash(envelope: EnvelopeWire): Promise<Uint8Array<A
 }
 
 function encodeVisible(envelope: EnvelopeWire): Uint8Array<ArrayBuffer> {
-  if (envelope.v !== 1 || envelope.suite !== MESSAGE_SUITE) {
-    throw new MessageFormatError('enveloppe : seule la version 1 et sa suite existent')
+  if (envelope.v !== 1 || knownSuite(envelope.suite) === undefined) {
+    throw new MessageFormatError('enveloppe : seule la version 1 et ses suites existent')
   }
   try {
     return encodeChecked(envelope)

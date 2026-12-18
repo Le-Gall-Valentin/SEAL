@@ -3,9 +3,10 @@
  * L'émetteur et Bob sont ceux de messageParties.ts ; leurs sous-clés passent par chooseSubkey. Réservé aux tests.
  */
 import { describe, expect, it } from 'vitest'
-import { fromBase64Url } from '../base64url'
+import { fromBase64Url, toBase64Url } from '../base64url'
 import { HpkeSealError, openCek } from '../hpke'
-import { createKeyring, keyringSecrets } from '../keyring'
+import { KEM, XWING_KEM } from '../identity'
+import { createKeyring, type Keyring, keyringSecrets } from '../keyring'
 import {
   decodeSignedPayload,
   encodeMessageAad,
@@ -15,7 +16,10 @@ import {
   MESSAGE_SUITE,
   MessageFormatError,
   type SignedPayloadFields,
+  XWING_SUITE,
 } from '../messageFormat'
+import { openMessage } from '../openMessage'
+import { SUBKEY_VALIDITY_MS } from '../protocol'
 import { chooseSubkey, type ChosenSubkey, SubkeyUnavailableError } from '../recipientKeys'
 import {
   type MessageDraft,
@@ -24,6 +28,7 @@ import {
   sealMessageWith,
   type SealRandomness,
 } from '../sealMessage'
+import { newSeed, sealSeed, xwingPublicKey } from '../xwing'
 import { vectorX25519Private } from './envelopeVectorSuite'
 import { authorityStore, type MessageParties } from './messageParties'
 import { allZero, watchEncrypt, watchSigned } from './subtleWatch'
@@ -94,6 +99,7 @@ export function describeMessageSeal(envelope: Json, parties: MessageParties, eng
     const aad = encodeMessageAad(header)
     const cek = await openCek(
       {
+        kem: KEM,
         privateKey: await vectorX25519Private(base64url(bobJson, 'ekPrivate')),
         publicKey: base64url(bobJson, 'ekPublic'),
       },
@@ -318,6 +324,105 @@ export function describeMessageSeal(envelope: Json, parties: MessageParties, eng
           messageIdRandom: new Uint8Array(9),
         }),
       ).rejects.toBeInstanceOf(RangeError)
+    })
+  })
+
+  /** MSG-50 : le trousseau donné, plus une sous-clé X-Wing créée juste avant sentAt, graine scellée comme sur l'appareil. */
+  async function withXWing(keyring: Keyring): Promise<Keyring> {
+    const secrets = keyringSecrets(keyring)
+    const seed = newSeed()
+    const createdAt = decimal(fields, 'sentAt') - 60_000
+    try {
+      return createKeyring(
+        {
+          ...keyring,
+          subkeys: [
+            ...keyring.subkeys,
+            {
+              ekId: crypto.getRandomValues(new Uint8Array(16)),
+              kem: XWING_KEM,
+              publicKey: await xwingPublicKey(seed),
+              createdAt,
+              expiresAt: createdAt + SUBKEY_VALIDITY_MS,
+            },
+          ],
+        },
+        { ...secrets, subkeyKeys: [...secrets.subkeyKeys, await sealSeed(secrets.seedKey, seed)] },
+      )
+    } finally {
+      seed.fill(0)
+    }
+  }
+
+  /** Scelle de l'émetteur `sender` vers `bob`, chacun choisi par chooseSubkey, puis l'ouvre comme Bob. */
+  async function sealAndRead(sender: Keyring, bob: Keyring) {
+    const now = decimal(fields, 'sentAt')
+    const sealed = await sealMessage(
+      sender,
+      await draft({
+        recipients: [
+          await chooseSubkey(store, await parties.servedKeys(sender), parties.senderId, now),
+          await chooseSubkey(store, await parties.servedKeys(bob), parties.bobId, now),
+        ],
+      }),
+    )
+    const opened = await openMessage(store, bob, sealed, {
+      senderCertificate: parties.senderCertificate,
+      receivedAt: parties.receivedAt,
+      senderRevokedAt: null,
+    })
+    return { sealed, opened }
+  }
+
+  describe(`MSG-50 : choix de la suite au scellement (${engine})`, () => {
+    it('MSG-50, PROTOCOL.md 6.3 : si chacun, émetteur compris, a une sous-clé X-Wing valide, le message part en X-Wing', async () => {
+      const { sealed, opened } = await sealAndRead(
+        await withXWing(await parties.senderKeyring()),
+        await withXWing(await parties.bobKeyring()),
+      )
+
+      expect(sealed.suite).toBe(XWING_SUITE)
+      expect(sealed.wraps.map((wrap) => fromBase64Url(wrap.enc).length)).toEqual([1120, 1120])
+      expect(opened.status).toBe('verified')
+    })
+
+    it('MSG-50, PROTOCOL.md 6.3 : un groupe mixte, où Bob n’a qu’une sous-clé X25519, part en X25519 pour tous', async () => {
+      const sender = await withXWing(await parties.senderKeyring())
+      const { sealed, opened } = await sealAndRead(sender, await parties.bobKeyring())
+      const senderX25519 = sender.subkeys.find((subkey) => subkey.kem === KEM)
+
+      expect(sealed.suite).toBe(MESSAGE_SUITE)
+      expect(sealed.wraps.map((wrap) => fromBase64Url(wrap.enc).length)).toEqual([32, 32])
+      expect(sealed.wraps.find((wrap) => wrap.recipientId === parties.senderId)?.ekId).toBe(
+        senderX25519 === undefined ? undefined : toBase64Url(senderX25519.ekId),
+      )
+      expect(opened.status).toBe('verified')
+    })
+
+    it('MSG-50, PROTOCOL.md 6.3 : sans sous-clé X25519, un membre d’un groupe mixte rend la clé indisponible', async () => {
+      const sender = await withXWing(await parties.senderKeyring())
+      const now = decimal(fields, 'sentAt')
+      const xwingOnly = await parties.servedKeys(
+        sender,
+        sender.subkeys.filter((subkey) => subkey.kem === XWING_KEM).map((subkey) => subkey.ekId),
+      )
+
+      await expect(
+        sealMessage(
+          sender,
+          await draft({
+            recipients: [
+              await chooseSubkey(store, xwingOnly, parties.senderId, now),
+              await chooseSubkey(
+                store,
+                await parties.servedKeys(await parties.bobKeyring()),
+                parties.bobId,
+                now,
+              ),
+            ],
+          }),
+        ),
+      ).rejects.toMatchObject({ reason: 'none' })
     })
   })
 }

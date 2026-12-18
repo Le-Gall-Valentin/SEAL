@@ -2667,7 +2667,7 @@
           },
           "kem" : {
             "type" : "string",
-            "pattern" : "^DHKEM-X25519-HKDF-SHA256$"
+            "pattern" : "^(DHKEM-X25519-HKDF-SHA256|X-WING)$"
           },
           "signature" : {
             "type" : "string"

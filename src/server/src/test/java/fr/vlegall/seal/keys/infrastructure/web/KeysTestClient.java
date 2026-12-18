@@ -135,17 +135,28 @@ public final class KeysTestClient {
         return mvc.perform(unsafe(post(RESET), body));
     }
 
-    /** Corps de {@code POST /keys/subkeys} : liaison de sous-clé (KEY-05) signée par {@code signer}. */
+    /** Corps de {@code POST /keys/subkeys} : liaison de sous-clé X25519 (KEY-05) signée par {@code signer}. */
     static Map<String, Object> binding(
             UUID owner, byte[] serial, byte[] ekId, Instant createdAt, Instant expiresAt, Ed25519.GeneratedKey signer) {
-        byte[] ekPublic = new byte[32];
+        return binding(owner, serial, ekId, SubkeyBinding.KEM, createdAt, expiresAt, signer);
+    }
+
+    /** Liaison d'une sous-clé du mécanisme {@code kem} (MSG-50), clé publique factice à sa taille. */
+    static Map<String, Object> binding(
+            UUID owner,
+            byte[] serial,
+            byte[] ekId,
+            String kem,
+            Instant createdAt,
+            Instant expiresAt,
+            Ed25519.GeneratedKey signer) {
+        byte[] ekPublic = new byte[SubkeyBinding.publicKeyBytes(kem)];
         ekPublic[0] = 9;
-        SubkeyBinding signed =
-                new SubkeyBinding(new UserId(owner), serial, ekId, SubkeyBinding.KEM, ekPublic, createdAt, expiresAt);
+        SubkeyBinding signed = new SubkeyBinding(new UserId(owner), serial, ekId, kem, ekPublic, createdAt, expiresAt);
         Map<String, Object> body = new HashMap<>();
         body.put("certSerial", Base64Url.encode(serial));
         body.put("ekId", Base64Url.encode(ekId));
-        body.put("kem", SubkeyBinding.KEM);
+        body.put("kem", kem);
         body.put("ekPublic", Base64Url.encode(ekPublic));
         body.put("createdAt", createdAt.toString());
         body.put("expiresAt", expiresAt.toString());

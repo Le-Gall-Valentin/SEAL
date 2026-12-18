@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
  * jamais sur ce texte (ADR 0046).
  */
 public record VisibleEnvelope(
+        MessageSuite suite,
         UUID messageId,
         UUID conversationId,
         UUID senderId,
@@ -26,7 +27,6 @@ public record VisibleEnvelope(
         String json) {
 
     public static final int VERSION = 1;
-    public static final String SUITE = "SEAL1-X25519-A256GCM-ED25519";
     public static final int SERIAL_BYTES = 16;
     public static final int NONCE_BYTES = 12;
     /** L'étiquette GCM de 16 octets : un chiffré plus court ne peut pas venir d'un client. */
@@ -40,6 +40,7 @@ public record VisibleEnvelope(
     private static final int RFC_9562_VARIANT = 2;
 
     public VisibleEnvelope {
+        Objects.requireNonNull(suite, "suite");
         Objects.requireNonNull(messageId, "messageId");
         Objects.requireNonNull(conversationId, "conversationId");
         Objects.requireNonNull(senderId, "senderId");
@@ -52,9 +53,11 @@ public record VisibleEnvelope(
         ciphertext = sized(ciphertext, MIN_CIPHERTEXT_BYTES, MAX_CIPHERTEXT_BYTES);
         wraps = List.copyOf(Objects.requireNonNull(wraps, "wraps"));
         Set<UUID> recipients = new HashSet<>();
+        // MSG-50, ADR 0060 : chaque enc a la taille de la suite de l'enveloppe, jamais celle d'une autre.
         if (wraps.isEmpty()
                 || wraps.size() > MAX_WRAPS
-                || !wraps.stream().allMatch(wrap -> recipients.add(wrap.recipientId()))) {
+                || !wraps.stream().allMatch(wrap -> recipients.add(wrap.recipientId()))
+                || !wraps.stream().allMatch(wrap -> wrap.enc().length == suite.encBytes())) {
             throw new MessageException.Invalid();
         }
     }

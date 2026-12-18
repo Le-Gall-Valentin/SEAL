@@ -17,7 +17,7 @@ const ATTEMPTS = 3
 
 /**
  * KEY-21, ADR 0054 (décision 10) : publie une nouvelle sous-clé si la plus récente des sous-clés publiées et valides a
- * 30 jours ou plus, ou s'il n'y en a aucune. L'échéance se juge sur les sous-clés servies, et non sur celles de
+ * 30 jours ou plus, s'il n'y en a aucune, ou si aucune n'est X-Wing (MSG-50, ADR 0060, décision 3). L'échéance se juge sur les sous-clés servies, et non sur celles de
  * l'appareil : une sous-clé écrite au coffre mais dont la publication a échoué serait sinon tenue pour fraîche. La
  * sous-clé est écrite au coffre avant d'être publiée (ADR 0025, point 15) ; les anciennes restent au trousseau. Une
  * sous-clé publiée par un autre appareil est d'abord reprise du coffre. Un 409 du coffre relit et refait. L'appelant
@@ -56,12 +56,18 @@ async function rotateOnce(context: KeysContext, now: number): Promise<'rotated' 
   if (!isDue(served, now)) {
     return 'fresh'
   }
-  await publishSubkey(context, keyring, served)
+  await publishSubkey(context, keyring, served, true)
   return 'rotated'
 }
 
+/**
+ * KEY-21 : aucune sous-clé valide de moins de 30 jours. MSG-50, ADR 0060 (décision 3) : ni sous-clé X-Wing valide, au
+ * premier lancement d'un compte qui n'en a pas encore publié.
+ */
 function isDue(served: OwnKeysView, now: number): boolean {
-  return !served.subkeys.some(
-    (subkey) => subkey.expiresAt > now && now - subkey.createdAt < ROTATION_AGE_MS,
+  const live = served.subkeys.filter((subkey) => subkey.expiresAt > now)
+  return (
+    !live.some((subkey) => now - subkey.createdAt < ROTATION_AGE_MS) ||
+    !live.some((subkey) => subkey.kem === 'X-WING')
   )
 }

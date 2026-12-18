@@ -12,11 +12,11 @@ import java.time.Instant;
 public record PublishSubkeyRequest(
         @NotNull @Base64UrlBytes(min = 16, max = 16) String certSerial,
         @NotNull @Base64UrlBytes(min = 16, max = 16) String ekId,
-        // ADR 0025, point 7 : X-Wing est P2.
-        @NotNull @Pattern(regexp = "^DHKEM-X25519-HKDF-SHA256$")
+        // ADR 0025, point 7 ; MSG-50, ADR 0060 : X25519 ou X-Wing, la taille de la clé suit le mécanisme.
+        @NotNull @Pattern(regexp = "^(DHKEM-X25519-HKDF-SHA256|X-WING)$")
         String kem,
 
-        @NotNull @Base64UrlBytes(min = 32, max = 32) String ekPublic,
+        @NotNull @Base64UrlBytes(min = 32, max = 1216) String ekPublic,
         @NotNull Instant createdAt,
         @NotNull Instant expiresAt,
         @NotNull @Base64UrlBytes(min = 64, max = 64) String signature) {}

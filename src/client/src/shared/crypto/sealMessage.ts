@@ -4,6 +4,7 @@
 import { toBase64Url, fromBase64Url } from './base64url'
 import { bytes, concat, u32, uuidText } from './canonical'
 import { sealCek } from './hpke'
+import { XWING_KEM } from './identity'
 import { type Keyring, signWithIdentity } from './keyring'
 import {
   compareUuids,
@@ -15,10 +16,12 @@ import {
   type EnvelopeWire,
   MAX_BODY_CODE_POINTS,
   MAX_RECIPIENTS,
+  kemOf,
   MESSAGE_SUITE,
   MessageFormatError,
   SALT_BYTES,
   type WrapWire,
+  XWING_SUITE,
 } from './messageFormat'
 import { AES_GCM_NONCE_BYTES, CEK_BYTES } from './protocol'
 import {
@@ -94,10 +97,26 @@ export async function sealMessageWith(
     if (Array.from(body).length > MAX_BODY_CODE_POINTS) {
       throw new MessageTooLongError()
     }
-    const recipients = sortedRecipients(keyring.userId, draft.recipients)
+    const verified = sortedRecipients(keyring.userId, draft.recipients)
+    // MSG-50, ADR 0060 (décision 4) : X-Wing si chaque destinataire, l'émetteur compris, a une sous-clé X-Wing valide ;
+    // sinon X25519, avec la sous-clé X25519 valide la plus récente de chacun.
+    const suite = verified.every((recipient) => recipient.subkeys[XWING_KEM] !== undefined)
+      ? XWING_SUITE
+      : MESSAGE_SUITE
+    const recipients = verified.map((recipient) => {
+      const subkey = recipient.subkeys[kemOf(suite)]
+      if (subkey === undefined) {
+        throw new SubkeyUnavailableError('none')
+      }
+      return {
+        ...subkey,
+        recipientId: recipient.recipientId,
+        certificateNotAfter: recipient.certificateNotAfter,
+      }
+    })
     const header: EnvelopeHeader = {
       v: 1,
-      suite: MESSAGE_SUITE,
+      suite,
       messageId: uuidV7(draft.sentAt, randomness.messageIdRandom),
       conversationId: draft.conversationId.toLowerCase(),
       senderId: keyring.userId.toLowerCase(),
@@ -139,6 +158,7 @@ export async function sealMessageWith(
     const wraps: WrapWire[] = []
     for (const recipient of recipients) {
       const { enc, wrappedCek } = await sealCek(
+        kemOf(suite),
         recipient.ekPublic,
         encodeWrapInfo(header, recipient.recipientId, recipient.ekId),
         aad,

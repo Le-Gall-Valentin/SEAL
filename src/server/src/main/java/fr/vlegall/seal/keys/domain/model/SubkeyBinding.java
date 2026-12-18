@@ -11,8 +11,8 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Liaison d'une sous-clé de chiffrement X25519 à la clé d'identité (KEY-05, CDC section 6.3, PROTOCOL.md section
- * 4.4), signée par IK. Les règles d'acceptation par le serveur (ADR 0025, point 7) s'ajoutent à ce format.
+ * Liaison d'une sous-clé de chiffrement, X25519 ou X-Wing (MSG-50, ADR 0060), à la clé d'identité (KEY-05, CDC section
+ * 6.3, PROTOCOL.md section 4.4), signée par IK. Les règles d'acceptation par le serveur (ADR 0025, point 7) s'ajoutent à ce format.
  */
 public record SubkeyBinding(
         UserId user,
@@ -26,14 +26,20 @@ public record SubkeyBinding(
     /** Étiquette de la structure : elle fixe aussi l'algorithme de signature, Ed25519 (ADR 0025, point 11). */
     public static final String LABEL = "SEAL-subkey-v1";
 
-    /** Seul mécanisme d'encapsulation accepté avant X-Wing (P2). */
+    /** Encapsulation X25519 (DHKEM de HPKE). */
     public static final String KEM = "DHKEM-X25519-HKDF-SHA256";
+
+    /** MSG-50, ADR 0060 : encapsulation hybride X-Wing (X25519 et ML-KEM-768). */
+    public static final String X_WING = "X-WING";
 
     /** {@code ekId} : 16 octets aléatoires. */
     public static final int EK_ID_BYTES = 16;
 
     /** Clé publique X25519 brute. */
     public static final int EK_PUBLIC_BYTES = 32;
+
+    /** MSG-50 : clé publique X-Wing, pk_M de ML-KEM-768 (1 184 octets) suivie de pk_X de X25519. */
+    public static final int X_WING_PUBLIC_BYTES = 1216;
 
     /** KEY-21 : une sous-clé vaut 45 jours. */
     public static final Duration VALIDITY = Duration.ofDays(45);
@@ -44,12 +50,21 @@ public record SubkeyBinding(
         Objects.requireNonNull(user, "user");
         certSerial = sized(certSerial, CERT_SERIAL_BYTES, "certSerial");
         ekId = sized(ekId, EK_ID_BYTES, "ekId");
-        ekPublic = sized(ekPublic, EK_PUBLIC_BYTES, "ekPublic");
-        if (Objects.requireNonNull(kem, "kem").isEmpty()) {
-            throw new IllegalArgumentException("une liaison nomme son mécanisme d'encapsulation");
-        }
+        ekPublic = sized(ekPublic, publicKeyBytes(Objects.requireNonNull(kem, "kem")), "ekPublic");
         createdAt = millis(createdAt, "createdAt");
         expiresAt = millis(expiresAt, "expiresAt");
+    }
+
+    /**
+     * Taille de la clé publique d'un mécanisme d'encapsulation connu ; un autre mécanisme lève {@link
+     * IllegalArgumentException}.
+     */
+    public static int publicKeyBytes(String kem) {
+        return switch (kem) {
+            case KEM -> EK_PUBLIC_BYTES;
+            case X_WING -> X_WING_PUBLIC_BYTES;
+            default -> throw new IllegalArgumentException("mécanisme d'encapsulation inconnu");
+        };
     }
 
     /** Octets signés par IK. */

@@ -12,7 +12,14 @@ import { type DBSchema, deleteDB, type IDBPDatabase, openDB } from 'idb'
 import { toBase64Url } from './base64url'
 import type { CertificateFields } from './identity'
 import { ED25519_PUBLIC_KEY_BYTES, SERIAL_BYTES } from './protocol'
-import { createKeyring, type Keyring, keyringSecrets, type SubkeyInfo } from './keyring'
+import {
+  createKeyring,
+  type Keyring,
+  keyringSecrets,
+  type SubkeyInfo,
+  type SubkeyKey,
+} from './keyring'
+import { newSeedKey } from './xwing'
 
 const DATABASE = 'seal'
 const VERSION = 5
@@ -28,8 +35,10 @@ interface StoredKeyring {
   readonly subkeys: readonly SubkeyInfo[]
   readonly createdAt: number
   readonly identityKey: CryptoKey
-  readonly subkeyKeys: readonly CryptoKey[]
+  readonly subkeyKeys: readonly SubkeyKey[]
   readonly vdk: CryptoKey
+  /** MSG-50 : clé de graines X-Wing ; absente d'un trousseau enregistré avant X-Wing. */
+  readonly seedKey?: CryptoKey
 }
 
 /** Clé observée pour un contact : le certificat qui la porte et son IK (KEY-50). */
@@ -183,19 +192,32 @@ export async function openKeyStore(name: string = DATABASE): Promise<KeyStore> {
   const store: KeyStore = {
     async loadKeyring(userId) {
       const stored = await database.get('keyrings', userId)
-      return stored === undefined
-        ? undefined
-        : createKeyring(stored, {
-            identityKey: stored.identityKey,
-            subkeyKeys: stored.subkeyKeys,
-            vdk: stored.vdk,
-          })
+      if (stored === undefined) {
+        return undefined
+      }
+      // MSG-50 : un trousseau enregistré avant X-Wing n'a ni graine ni clé de graines ; il en reçoit une neuve.
+      if (
+        stored.seedKey === undefined &&
+        stored.subkeyKeys.some((key) => !(key instanceof CryptoKey))
+      ) {
+        throw new TypeError('MSG-50 : graine X-Wing sans sa clé de graines')
+      }
+      return createKeyring(stored, {
+        identityKey: stored.identityKey,
+        subkeyKeys: stored.subkeyKeys,
+        vdk: stored.vdk,
+        seedKey: stored.seedKey ?? (await newSeedKey()),
+      })
     },
     async saveKeyring(keyring) {
       const secrets = keyringSecrets(keyring)
-      if (
-        [secrets.identityKey, ...secrets.subkeyKeys, secrets.vdk].some((key) => key.extractable)
-      ) {
+      const keys = [
+        secrets.identityKey,
+        secrets.vdk,
+        secrets.seedKey,
+        ...secrets.subkeyKeys.filter((key) => key instanceof CryptoKey),
+      ]
+      if (keys.some((key) => key.extractable)) {
         throw new TypeError(
           'KEY-40 : un trousseau ne s’enregistre qu’avec des clés non extractables',
         )

@@ -172,4 +172,41 @@ class SignedKeyStructuresTest {
         assertThat(proof).isNotEqualTo(binding);
         assertThat(binding).isNotEqualTo(proof);
     }
+
+    @Test
+    @DisplayName("MSG-50, QA-03 : la liaison d'une sous-clé X-Wing est encodée à l'octet près et signée par l'IK")
+    void msg50XWingBindingMatchesTheVector() {
+        ProtocolVectors xwing = ProtocolVectors.xwing();
+        JsonNode vector = xwing.value("binding");
+        SubkeyBinding binding = binding(vector.get("fields"));
+
+        assertThat(binding.kem()).isEqualTo("X-WING");
+        assertThat(binding.ekPublic()).hasSize(1216);
+        assertThat(binding.encode()).isEqualTo(bytes(vector, "encoded"));
+        assertThat(binding.isSignedBy(VECTORS.publicKey("ik"), bytes(vector, "signature")))
+                .isTrue();
+    }
+
+    @TestFactory
+    @DisplayName("MSG-50 : une clé de la taille d'un autre KEM, ou un KEM inconnu, est refusée")
+    Stream<DynamicTest> msg50KeySizeFollowsTheKem() {
+        Stream<JsonNode> rejected = ProtocolVectors.xwing().cases("bindingRejections");
+        return Stream.concat(
+                rejected.map(vector -> DynamicTest.dynamicTest(
+                        vector.get("name").asString(),
+                        () -> assertThatThrownBy(() -> binding(vector.get("fields")))
+                                .isInstanceOf(IllegalArgumentException.class))),
+                Stream.of(DynamicTest.dynamicTest("KEM inconnu", () -> {
+                    JsonNode fields = ProtocolVectors.xwing().value("binding").get("fields");
+                    assertThatThrownBy(() -> new SubkeyBinding(
+                                    new UserId(uuid(fields, "userId")),
+                                    bytes(fields, "certSerial"),
+                                    bytes(fields, "ekId"),
+                                    "ML-KEM-768",
+                                    bytes(fields, "ekPublic"),
+                                    instant(fields, "createdAt"),
+                                    instant(fields, "expiresAt")))
+                            .isInstanceOf(IllegalArgumentException.class);
+                })));
+    }
 }

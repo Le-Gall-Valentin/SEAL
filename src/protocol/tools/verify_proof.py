@@ -36,7 +36,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 FORMAT = "seal-proof-v1"
-SUITE = "SEAL1-X25519-A256GCM-ED25519"
+# PROTOCOL.md 6.1 : la suite X25519 et, en P2, la suite X-Wing (MSG-50, ADR 0060) ; la signature reste Ed25519.
+SUITES = {"SEAL1-X25519-A256GCM-ED25519", "SEAL1-XWING-A256GCM-ED25519"}
 VERSION = 1
 CERTIFICATE_USAGE = 0b11
 VALIDITY_MS = 397 * 86_400_000
@@ -452,7 +453,7 @@ def verify(proof: dict, crl: dict | None = None, ca_fingerprint: str | None = No
     for field, value in expected.items():
         if fields[field] != value:
             raise ProofError(3, f"{field} signé différent de celui de l'enveloppe")
-    if fields["v"] != VERSION or fields["suite"] != SUITE:
+    if fields["v"] != VERSION or fields["suite"] not in SUITES:
         raise ProofError(3, "version ou suite inconnue")
 
     # Étape 4 : certificat de l'émetteur, valable et non révoqué à serverReceivedAt.

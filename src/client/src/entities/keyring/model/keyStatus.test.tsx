@@ -62,7 +62,10 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
     await expect.poll(() => first.result.current.status).toBe('ready')
     await expect.poll(() => second.result.current.status).toBe('ready')
     expect(server.calls.filter((call) => call === 'publishIdentity')).toHaveLength(1)
-    expect(server.subkeys).toHaveLength(1)
+    // La sous-clé X25519 des vecteurs, puis une seule sous-clé X-Wing pour les deux onglets (MSG-50, ADR 0060).
+    await expect
+      .poll(() => server.subkeys.map((subkey) => subkey.kem))
+      .toEqual(['DHKEM-X25519-HKDF-SHA256', 'X-WING'])
     await first.unmount()
     await second.unmount()
   })

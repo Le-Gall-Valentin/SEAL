@@ -26,7 +26,9 @@ export interface ProofOfPossessionFields {
 
 /** KEY-05 : seul mécanisme d'encapsulation accepté avant X-Wing (P2, ADR 0025 point 7). */
 export const KEM = 'DHKEM-X25519-HKDF-SHA256'
-export type Kem = typeof KEM
+/** MSG-50, ADR 0060 : encapsulation hybride X-Wing (X25519 et ML-KEM-768). */
+export const XWING_KEM = 'X-WING'
+export type Kem = typeof KEM | typeof XWING_KEM
 
 /** Champs de la liaison de sous-clé (section 4.4) ; dates en millisecondes Unix. */
 export interface SubkeyBindingFields {

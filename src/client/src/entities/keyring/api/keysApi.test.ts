@@ -220,6 +220,25 @@ describe('entities/keyring : adaptateur de l’API des clés (KEY-02, KEY-03, KE
     await expect(keysApi.readOwnKeys(USER_ID)).resolves.toBeUndefined()
   })
 
+  it('MSG-50 : une sous-clé X-Wing de 1 216 octets est lue, et la taille de la clé suit le KEM', async () => {
+    const xwingPublic = 'A'.repeat(1622)
+    response = {
+      certificate: CERTIFICATE,
+      subkeys: [{ ...SUBKEY, kem: 'X-WING', ekPublic: xwingPublic }],
+    }
+    await expect(keysApi.readOwnKeys(USER_ID)).resolves.toMatchObject({
+      subkeys: [{ kem: 'X-WING', ekPublic: xwingPublic }],
+    })
+    for (const subkey of [
+      { ...SUBKEY, kem: 'X-WING' },
+      { ...SUBKEY, ekPublic: xwingPublic },
+      { ...SUBKEY, kem: 'ML-KEM-768' },
+    ]) {
+      response = { certificate: CERTIFICATE, subkeys: [subkey] }
+      await expect(keysApi.readOwnKeys(USER_ID)).rejects.toMatchObject({ code: 'INTERNAL_ERROR' })
+    }
+  })
+
   it('SEC-01 : un champ en trop, une longueur fausse ou une date au-delà de la milliseconde sont refusés', async () => {
     for (const refused of [
       { ...CERTIFICATE, extra: 1 },

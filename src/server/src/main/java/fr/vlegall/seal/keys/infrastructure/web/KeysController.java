@@ -134,6 +134,7 @@ public class KeysController {
                 user,
                 Base64Url.decode(body.certSerial()),
                 Base64Url.decode(body.ekId()),
+                body.kem(),
                 Base64Url.decode(body.ekPublic()),
                 body.createdAt(),
                 body.expiresAt(),

@@ -146,24 +146,33 @@ export async function refreshed(
  * KEY-05, KEY-32 : publie la sous-clé la plus récente si elle a moins de 4 minutes. Sinon, elle est d'abord écrite dans
  * une version suivante du coffre (ADR 0025, point 15) : redatée si elle n'a jamais été publiée, pour que des reprises
  * qui échouent ne fassent pas grossir le coffre, ou remplacée par une neuve, ajoutée (ADR 0029, point 11). Interne à
- * la tranche : la rotation (KEY-21) publie par le même chemin.
+ * la tranche : la rotation (KEY-21) publie par le même chemin, avec `xwingOnly` : la sous-clé publiée y est X-Wing
+ * (MSG-50, ADR 0060, décision 3).
  */
 export async function publishSubkey(
   { api, store, clock }: KeysContext,
   keyring: Keyring,
   served: OwnKeysView,
+  xwingOnly = false,
 ): Promise<void> {
   const now = clock.now()
   let current = keyring
   let subkey = newest(current.subkeys)
-  if (subkey === undefined || Math.abs(now - subkey.createdAt) > FRESH_SUBKEY_MS) {
+  // MSG-50, ADR 0060 (décision 3) : la rotation exige une sous-clé X-Wing ; une X25519 récente en appelle une.
+  if (
+    subkey === undefined ||
+    (xwingOnly && subkey.kem !== 'X-WING') ||
+    Math.abs(now - subkey.createdAt) > FRESH_SUBKEY_MS
+  ) {
     const wire = await api.readVault()
     if (wire === undefined) {
       throw new StaleVaultError()
     }
     const vault = vaultFromWire(wire)
     const grown = await mapVaultErrors(
-      subkey !== undefined && neverPublished(served, now)(subkey)
+      subkey !== undefined &&
+        (!xwingOnly || subkey.kem === 'X-WING') &&
+        neverPublished(served, now)(subkey)
         ? redateSubkey(current, vault, subkey.ekId, now)
         : addSubkey(current, vault, now),
     )

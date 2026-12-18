@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fromBase64Url, toBase64Url } from './base64url'
 import { verifyEd25519 } from './ed25519'
-import { encodeProofOfPossession, encodeSubkeyBinding, KEM } from './identity'
+import { encodeProofOfPossession, encodeSubkeyBinding, XWING_KEM } from './identity'
 import { generateKeyring, type Keyring, type SubkeyInfo } from './keyring'
 import { bindSubkey, proveIdentity } from './publication'
 import { generateRecoveryKey } from './recovery'
@@ -63,7 +63,7 @@ describe('KEY-03 : preuve de possession', () => {
 })
 
 describe('KEY-05 : liaison de sous-clé', () => {
-  it('KEY-05 : IK signe la liaison de la sous-clé au certificat, dates en millisecondes, 45 jours', async () => {
+  it('KEY-05, MSG-50 : IK signe la liaison de la sous-clé X-Wing au certificat, dates en millisecondes, 45 jours', async () => {
     const keyring = await freshKeyring()
     const subkey = firstSubkey(keyring)
     const serial = crypto.getRandomValues(new Uint8Array(16))
@@ -73,7 +73,7 @@ describe('KEY-05 : liaison de sous-clé', () => {
     expect(binding).toEqual({
       certSerial: toBase64Url(serial),
       ekId: toBase64Url(subkey.ekId),
-      kem: KEM,
+      kem: XWING_KEM,
       ekPublic: toBase64Url(subkey.publicKey),
       createdAt: NOW,
       expiresAt: NOW + 45 * DAY_MS,
@@ -83,12 +83,13 @@ describe('KEY-05 : liaison de sous-clé', () => {
       userId: USER_ID,
       certSerial: serial,
       ekId: subkey.ekId,
-      kem: KEM,
+      kem: XWING_KEM,
       ekPublic: subkey.publicKey,
       createdAt: NOW,
       expiresAt: NOW + 45 * DAY_MS,
     })
     const signature = fromBase64Url(binding.signature)
+    expect(subkey.publicKey).toHaveLength(1216)
     await expect(verifyEd25519(keyring.identityPublicKey, signed, signature)).resolves.toBe(true)
     await expect(
       verifyEd25519(keyring.identityPublicKey, flipped(signed), signature),

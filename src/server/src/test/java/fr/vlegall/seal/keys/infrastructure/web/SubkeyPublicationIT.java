@@ -2,6 +2,7 @@ package fr.vlegall.seal.keys.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -201,7 +202,43 @@ class SubkeyPublicationIT {
                                 account.ik))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields", contains("expiresAt")));
-        publish(account, xWing).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields", contains("kem")));
+        // MSG-50 : X-WING demande une clé de 1 216 octets ; un mécanisme inconnu reste refusé.
+        publish(account, xWing)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields", contains("ekPublic")));
+        Map<String, Object> unknown =
+                binding(account, serial, freshEkId(), now, now.plus(SubkeyBinding.VALIDITY), account.ik);
+        unknown.put("kem", "ML-KEM-768");
+        publish(account, unknown).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields", contains("kem")));
+    }
+
+    @Test
+    @DisplayName("MSG-50, ADR 0060 : une sous-clé X-Wing signée est enregistrée (204) et servie avec son mécanisme")
+    void msg50XWingSubkeyIsSavedAndServed() throws Exception {
+        KeysTestClient account = KeysTestClient.account(mvc, mail, "ek_xwing");
+        byte[] serial = account.publishIdentity();
+        byte[] ekId = freshEkId();
+        Instant now = now();
+
+        publish(
+                        account,
+                        KeysTestClient.binding(
+                                account.id,
+                                serial,
+                                ekId,
+                                SubkeyBinding.X_WING,
+                                now,
+                                now.plus(SubkeyBinding.VALIDITY),
+                                account.ik))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(account.client
+                        .from(get("/api/v1/users/" + account.id + "/keys"))
+                        .cookie(account.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subkeys[?(@.ekId == '" + Base64Url.encode(ekId) + "')].kem")
+                        .value("X-WING"));
     }
 
     @Test

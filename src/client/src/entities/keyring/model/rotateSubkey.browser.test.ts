@@ -61,16 +61,37 @@ async function localSubkeys(store: KeyStore): Promise<number> {
 }
 
 describe('KEY-21 : rotation des sous-clés à 30 jours (ADR 0054, décision 10)', () => {
-  it('KEY-21 : à 29 jours et 23 heures, rien n’est créé ni écrit', async () => {
+  it('MSG-50, ADR 0060 (décision 3) : au premier lancement, un compte sans sous-clé X-Wing publiée en publie une', async () => {
     const { server, store, context, at } = await scenario()
-    const time = DUE - 60 * MINUTE_MS
+    const time = VECTOR_SUBKEY_CREATED_AT + 2 * MINUTE_MS
+    at(time)
+
+    await expect(rotateIfDue(context, time)).resolves.toBe('rotated')
+
+    expect(server.calls).toEqual(['readOwnKeys', 'readVault', 'saveVault', 'publishSubkey'])
+    expect(server.subkeys.map((subkey) => subkey.kem)).toEqual([
+      'DHKEM-X25519-HKDF-SHA256',
+      'X-WING',
+    ])
+    expect(server.subkeys.at(-1)?.ekPublic).toHaveLength(1622)
+    expect(server.vault?.vaultVersion).toBe(2)
+    expect(await localSubkeys(store)).toBe(2)
+  })
+
+  it('KEY-21, MSG-50 : 29 jours et 23 heures après la sous-clé X-Wing publiée, rien n’est créé ni écrit', async () => {
+    const { server, store, context, at } = await scenario()
+    const published = VECTOR_SUBKEY_CREATED_AT + 2 * MINUTE_MS
+    at(published)
+    await rotateIfDue(context, published)
+    server.calls.length = 0
+    const time = published + 30 * DAY_MS - 60 * MINUTE_MS
     at(time)
 
     await expect(rotateIfDue(context, time)).resolves.toBe('fresh')
 
     expect(server.calls).toEqual(['readOwnKeys'])
-    expect(server.vault?.vaultVersion).toBe(1)
-    expect(await localSubkeys(store)).toBe(1)
+    expect(server.vault?.vaultVersion).toBe(2)
+    expect(await localSubkeys(store)).toBe(2)
   })
 
   it('KEY-21 : à 30 jours, une sous-clé neuve est écrite au coffre puis publiée ; l’ancienne reste au trousseau', async () => {
@@ -83,6 +104,7 @@ describe('KEY-21 : rotation des sous-clés à 30 jours (ADR 0054, décision 10)'
     expect(server.vault?.vaultVersion).toBe(2)
     expect(server.subkeys).toHaveLength(2)
     expect(server.subkeys.at(-1)?.createdAt).toBe(DUE)
+    expect(server.subkeys.at(-1)?.kem).toBe('X-WING')
     expect(await localSubkeys(store)).toBe(2)
   })
 
@@ -151,7 +173,7 @@ describe('KEY-21 : rotation des sous-clés à 30 jours (ADR 0054, décision 10)'
     expect(await localSubkeys(store)).toBe(2)
   })
 
-  it('PROTOCOL.md 5.5 : une sous-clé publiée par un autre appareil est reprise du coffre, sans rotation', async () => {
+  it('PROTOCOL.md 5.5, MSG-50 : une sous-clé publiée par un autre appareil est reprise du coffre ; X25519, elle n’évite pas la sous-clé X-Wing', async () => {
     const { server, store, context, at } = await scenario()
     const time = DUE + DAY_MS
     at(time)
@@ -166,10 +188,18 @@ describe('KEY-21 : rotation des sous-clés à 30 jours (ADR 0054, décision 10)'
       signature: 'A'.repeat(86),
     })
 
-    await expect(rotateIfDue(context, time)).resolves.toBe('fresh')
+    await expect(rotateIfDue(context, time)).resolves.toBe('rotated')
 
-    expect(server.calls).toEqual(['readOwnKeys', 'readVault'])
-    expect(await localSubkeys(store)).toBe(2)
+    // Le coffre relu reprend la sous-clé de l'autre appareil, puis la sous-clé X-Wing s'y ajoute (ADR 0060, décision 3).
+    expect(server.calls).toEqual([
+      'readOwnKeys',
+      'readVault',
+      'readVault',
+      'saveVault',
+      'publishSubkey',
+    ])
+    expect(server.subkeys.at(-1)?.kem).toBe('X-WING')
+    expect(await localSubkeys(store)).toBe(3)
   })
 
   it('16.1 : un certificat d’une autre clé d’identité arrête la rotation', async () => {

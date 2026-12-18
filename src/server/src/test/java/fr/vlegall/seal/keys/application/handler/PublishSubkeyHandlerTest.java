@@ -113,7 +113,7 @@ class PublishSubkeyHandlerTest {
     }
 
     private SubkeyPublication publish(Instant createdAt, Instant expiresAt, byte[] signature) {
-        return handler().publish(USER, SERIAL, EK_ID, EK_PUBLIC, createdAt, expiresAt, signature);
+        return handler().publish(USER, SERIAL, EK_ID, SubkeyBinding.KEM, EK_PUBLIC, createdAt, expiresAt, signature);
     }
 
     private SubkeyPublication publishFresh(int ekIdByte) {
@@ -129,6 +129,7 @@ class PublishSubkeyHandlerTest {
                         USER,
                         certSerial,
                         ekId,
+                        SubkeyBinding.KEM,
                         EK_PUBLIC,
                         now,
                         expires,
@@ -314,5 +315,38 @@ class PublishSubkeyHandlerTest {
         public void forgetAll(UserId user) {
             throw new UnsupportedOperationException("ACC-07 : testé en intégration");
         }
+    }
+
+    @Test
+    @DisplayName("MSG-50 : une sous-clé X-Wing de 1 216 octets, signée par l'IK, est enregistrée")
+    void msg50XWingSubkeyIsSaved() {
+        byte[] ekPublic = filled(SubkeyBinding.X_WING_PUBLIC_BYTES, 7);
+        Instant expires = now.plus(SubkeyBinding.VALIDITY);
+        SubkeyBinding binding = new SubkeyBinding(USER, SERIAL, EK_ID, SubkeyBinding.X_WING, ekPublic, now, expires);
+
+        SubkeyPublication result = handler()
+                .publish(
+                        USER,
+                        SERIAL,
+                        EK_ID,
+                        SubkeyBinding.X_WING,
+                        ekPublic,
+                        now,
+                        expires,
+                        Ed25519.sign(ik.privateKey(), binding.encode()));
+
+        assertThat(result).isInstanceOf(SubkeyPublication.Published.class);
+    }
+
+    @Test
+    @DisplayName("MSG-50 : une clé de la taille d'un autre mécanisme est hors limites, sans vérifier la signature")
+    void msg50KeySizeFollowsTheKem() {
+        Instant expires = now.plus(SubkeyBinding.VALIDITY);
+
+        assertThat(handler().publish(USER, SERIAL, EK_ID, SubkeyBinding.X_WING, EK_PUBLIC, now, expires, new byte[64]))
+                .isEqualTo(new SubkeyPublication.OutOfBounds(java.util.List.of("ekPublic")));
+        assertThat(handler()
+                        .publish(USER, SERIAL, EK_ID, SubkeyBinding.KEM, filled(1216, 7), now, expires, new byte[64]))
+                .isEqualTo(new SubkeyPublication.OutOfBounds(java.util.List.of("ekPublic")));
     }
 }
