@@ -13,6 +13,7 @@ const FORMER = { username: `ancienne.${RUN}`, displayName: 'Odile Ancienne' }
 const PASSWORD = 'phoque-banquise-aurore'
 const GROUP = 'Club du jeudi'
 const MESSAGE = 'Message d’Odile avant son retrait'
+const ADMIN_MESSAGE = 'Message d’Agathe avant le retrait'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -26,6 +27,11 @@ async function openGroup(page: Page) {
 }
 
 test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', () => {
+  test.afterAll(async () => {
+    await admin.context().close()
+    await former.context().close()
+  })
+
   test('GRP-03 : l’administratrice crée le groupe, l’autre membre y écrit, puis est retirée', async ({
     browser,
     baseURL,
@@ -56,12 +62,15 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
 
     await openGroup(admin)
     await expect(admin.getByText(MESSAGE)).toBeVisible()
-    // Sur ordinateur, le panneau des infos peut rester ouvert depuis la création du groupe.
-    const info = admin.getByRole('button', { name: 'Infos du groupe' })
-    await expect(info).toHaveAttribute('aria-expanded', /true|false/)
-    if ((await info.getAttribute('aria-expanded')) !== 'true') {
-      await info.click()
-    }
+    const adminField = admin.getByRole('textbox', { name: /Écrire dans/ })
+    await adminField.fill(ADMIN_MESSAGE)
+    await adminField.press('Enter')
+    await expect(admin.getByText(ADMIN_MESSAGE)).toBeVisible()
+    // Desktop Chrome (1280 px) : après un chargement, les infos du groupe sont ouvertes d'emblée (Conv-Ordinateur).
+    await expect(admin.getByRole('button', { name: 'Infos du groupe' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     await admin.getByRole('button', { name: /^Retirer .* du groupe$/ }).click()
     await admin.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click()
     await expect(admin.getByText('1 membre', { exact: false }).first()).toBeVisible()
@@ -78,12 +87,26 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(former.getByRole('textbox', { name: /Écrire dans/ })).toHaveCount(0)
   })
 
+  test('ADR 0061 (décision 2) : rechargé, l’ancien membre lit le message vérifié d’un membre de sa période', async () => {
+    // openGroup recharge la page : le certificat de l'administratrice se relit après le retrait.
+    await openGroup(former)
+    const log = former.getByRole('log')
+
+    await expect(log.getByText(ADMIN_MESSAGE)).toBeVisible()
+    await expect(log.getByRole('img', { name: 'Vérification en cours' })).toHaveCount(0)
+    await expect(log.getByRole('button', { name: 'Signature vérifiée' })).toHaveCount(2)
+  })
+
   test('ADR 0061 (décision 3) : son message reste signé « @identifiant », sceau vérifié', async () => {
     await openGroup(admin)
     const log = admin.getByRole('log')
 
     await expect(log.getByText(`@${FORMER.username}`, { exact: true })).toBeVisible()
-    await log.getByRole('button', { name: 'Signature vérifiée' }).last().click()
+    await log
+      .getByRole('listitem')
+      .filter({ hasText: MESSAGE })
+      .getByRole('button', { name: 'Signature vérifiée' })
+      .click()
     await expect(admin.getByText(`Auteur authentifié · @${FORMER.username}`)).toBeVisible()
   })
 
@@ -94,12 +117,18 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     const fresh = await newDevice(browser, baseURL)
     await signIn(fresh, FORMER.username, PASSWORD)
     await resetIdentity(fresh)
+    await fresh.context().close()
 
     await openGroup(admin)
     const log = admin.getByRole('log')
     await expect(log.getByText(MESSAGE)).toBeVisible()
     await expect(log.getByRole('img', { name: 'Vérification en cours' })).toHaveCount(0)
-    await expect(log.getByRole('button', { name: 'Signature vérifiée' })).toHaveCount(1)
+    await expect(
+      log
+        .getByRole('listitem')
+        .filter({ hasText: MESSAGE })
+        .getByRole('button', { name: 'Signature vérifiée' }),
+    ).toHaveCount(1)
   })
 
   test('KEY-34, KEY-42, ADR 0061 (décision 11) : l’ancien appareil, réinitialisation attestée, peut effacer ses clés', async () => {
