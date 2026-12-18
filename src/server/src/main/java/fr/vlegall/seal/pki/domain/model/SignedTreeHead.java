@@ -2,6 +2,7 @@ package fr.vlegall.seal.pki.domain.model;
 
 import fr.vlegall.seal.crypto.Canonical;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
@@ -17,7 +18,10 @@ public record SignedTreeHead(long treeSize, byte[] rootHash, Instant timestamp) 
             throw new IllegalArgumentException("taille négative");
         }
         rootHash = Objects.requireNonNull(rootHash, "rootHash").clone();
-        Objects.requireNonNull(timestamp, "timestamp");
+        // PROTOCOL.md 13 : la date signée est en millisecondes ; la date servie ne doit pas en différer.
+        if (!Objects.requireNonNull(timestamp, "timestamp").equals(timestamp.truncatedTo(ChronoUnit.MILLIS))) {
+            throw new IllegalArgumentException("date plus fine que la milliseconde");
+        }
     }
 
     @Override

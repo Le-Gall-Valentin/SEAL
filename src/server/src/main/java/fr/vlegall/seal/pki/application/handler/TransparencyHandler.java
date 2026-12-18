@@ -9,6 +9,7 @@ import fr.vlegall.seal.pki.domain.model.SignedTreeHead;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
 import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,8 @@ public class TransparencyHandler implements TransparencyQuery {
     @Transactional(readOnly = true)
     public SignedHead head() {
         List<byte[]> leaves = log.leaves(log.size());
-        SignedTreeHead head = new SignedTreeHead(leaves.size(), MerkleTree.root(leaves), clock.instant());
+        SignedTreeHead head = new SignedTreeHead(
+                leaves.size(), MerkleTree.root(leaves), clock.instant().truncatedTo(ChronoUnit.MILLIS));
         return new Head(head, signer.sign(head.encode()));
     }
 
