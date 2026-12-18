@@ -101,4 +101,20 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(log.getByRole('img', { name: 'Vérification en cours' })).toHaveCount(0)
     await expect(log.getByRole('button', { name: 'Signature vérifiée' })).toHaveCount(1)
   })
+
+  test('KEY-34, KEY-42, ADR 0061 (décision 11) : l’ancien appareil, réinitialisation attestée, peut effacer ses clés', async () => {
+    await former.reload()
+    await expect(
+      former.getByRole('heading', { level: 1, name: 'Identité SEAL modifiée' }),
+    ).toBeVisible()
+    await expect(
+      former.getByText(/Si vous avez réinitialisé votre identité depuis un autre appareil/),
+    ).toBeVisible()
+    await former
+      .getByRole('button', { name: 'Se déconnecter et effacer les clés de cet appareil' })
+      .click()
+    await expect(
+      former.getByRole('alertdialog', { name: 'Effacer les clés de cet appareil ?' }),
+    ).toBeVisible()
+  })
 })

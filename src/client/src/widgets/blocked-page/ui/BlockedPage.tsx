@@ -23,15 +23,11 @@ export function BlockedPage({
         title={title}
         text={text}
         actions={
-          firstAction === undefined ? (
+          // ADR 0061 (décision 12) : deux issues côte à côte, sur une ligne qui passe à la ligne (Etats-Cles).
+          <div className="flex flex-wrap items-start gap-2">
+            {firstAction}
             <LogoutButton variant="outlined" />
-          ) : (
-            // Deux issues : l'une sous l'autre, chacune sur une ligne.
-            <div className="flex flex-col items-start gap-2">
-              {firstAction}
-              <LogoutButton variant="outlined" />
-            </div>
-          )
+          </div>
         }
       />
     </StatePage>

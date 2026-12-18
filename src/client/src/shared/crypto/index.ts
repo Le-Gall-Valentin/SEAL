@@ -59,6 +59,7 @@ export {
   type ExpectedOwner,
   type ServedCertificate,
   storeOwnCertificate,
+  verifyAccountCertificate,
   verifyOwnCertificate,
 } from './certificate'
 // KEY-05, MSG-50 : noms des KEM d'une sous-clé, tels que les porte la liaison (PROTOCOL.md 4.4).

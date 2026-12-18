@@ -5,7 +5,12 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { AuthorityApiProvider, type AuthorityView, type IAuthorityApi } from '@/entities/authority'
-import { type KeyStatus, KeyStoreProvider } from '@/entities/keyring'
+import {
+  type IKeysApi,
+  type KeyStatus,
+  KeysApiProvider,
+  KeyStoreProvider,
+} from '@/entities/keyring'
 import {
   type Account,
   type ISessionApi,
@@ -26,6 +31,10 @@ import { ActiveRoute, AnonymousRoute, MfaRoute, PendingRoute } from './routeGuar
 
 // KEY-02, KEY-33 : l'état des clés, choisi par chaque test, avec la même sémantique que useKeyStatus (testé dans sa
 // tranche) ; le dialogue et la restauration sont des doublures, testés dans leur tranche.
+const NO_SERVED_KEYS = {
+  readOwnKeys: () => Promise.resolve(undefined),
+} as Partial<IKeysApi> as IKeysApi
+
 const keys = vi.hoisted(() => ({
   status: (): Promise<KeyStatus> => Promise.resolve('ready'),
   waiting: false,
@@ -217,9 +226,12 @@ async function renderAt(
       <SessionApiProvider api={api}>
         <AuthorityApiProvider api={authority}>
           <KeyStoreProvider api={keyStore}>
-            <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
-              <RouterProvider router={router} />
-            </LogoutApiProvider>
+            {/* KEY-34, ADR 0061 (décision 11) : aucun certificat servi, donc aucune réinitialisation attestée. */}
+            <KeysApiProvider api={NO_SERVED_KEYS}>
+              <LogoutApiProvider api={{ logout: () => Promise.resolve() }}>
+                <RouterProvider router={router} />
+              </LogoutApiProvider>
+            </KeysApiProvider>
           </KeyStoreProvider>
         </AuthorityApiProvider>
       </SessionApiProvider>
@@ -525,7 +537,7 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect.element(screen.getByText('Accueil')).toBeVisible()
   })
 
-  it('16.1, ADR 0061 (décision 6) : un certificat d’une autre clé d’identité bloque ; effacer les clés ou se déconnecter', async () => {
+  it('16.1, ADR 0061 (décision 11) : un certificat d’une autre clé d’identité bloque ; sans réinitialisation attestée, se déconnecter seulement', async () => {
     keys.status = () => Promise.resolve('foreign')
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
 
@@ -535,20 +547,12 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect
       .element(
         screen.getByText(
-          'Le serveur présente pour votre compte une autre clé d’identité que celle de cet appareil. Si vous avez réinitialisé votre identité depuis un autre appareil, effacez les clés de cet appareil. Sinon, par sécurité, prévenez l’administrateur du serveur.',
+          'Le serveur présente pour votre compte une autre clé d’identité que celle de cet appareil. Par sécurité, SEAL est bloqué : prévenez l’administrateur du serveur.',
         ),
       )
       .toBeVisible()
-    // ADR 0061 (décision 6) : effacer les clés de l'appareil (KEY-42), puis se déconnecter ; rien d'autre.
-    expect(screen.getByRole('button').elements()).toHaveLength(2)
-    await expect
-      .element(
-        screen.getByRole('button', { name: 'Se déconnecter et effacer les clés de cet appareil' }),
-      )
-      .toBeVisible()
-    await expect
-      .element(screen.getByRole('button', { name: 'Se déconnecter', exact: true }))
-      .toBeVisible()
+    expect(screen.getByRole('button').elements()).toHaveLength(1)
+    await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
     await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
   })
 

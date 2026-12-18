@@ -81,16 +81,39 @@ export async function storeOwnCertificate(
   await saveCertificate(store, expected.userId, await verified(store, served, expected, now))
 }
 
+/**
+ * KEY-34, ADR 0061 (décision 11) : le certificat servi pour le compte, quelle que soit sa clé d'identité, est signé par
+ * l'Autorité épinglée, valide maintenant, pour ce compte et ce nom ; tout écart lève CertificateRejectedError.
+ */
+export async function verifyAccountCertificate(
+  store: KeyStore,
+  served: ServedCertificate,
+  owner: Omit<ExpectedOwner, 'ikPublic'>,
+  now: number,
+): Promise<void> {
+  await accountCertificate(store, served, owner, now)
+}
+
+async function accountCertificate(
+  store: KeyStore,
+  served: ServedCertificate,
+  owner: Omit<ExpectedOwner, 'ikPublic'>,
+  now: number,
+): Promise<StoredCertificate> {
+  const certificate = await verifyCertificate(store, served, owner.userId, now, CLOCK_SKEW_MS)
+  if (certificate.username !== owner.username) {
+    throw new CertificateRejectedError('username')
+  }
+  return certificate
+}
+
 async function verified(
   store: KeyStore,
   served: ServedCertificate,
   expected: ExpectedOwner,
   now: number,
 ): Promise<StoredCertificate> {
-  const certificate = await verifyCertificate(store, served, expected.userId, now, CLOCK_SKEW_MS)
-  if (certificate.username !== expected.username) {
-    throw new CertificateRejectedError('username')
-  }
+  const certificate = await accountCertificate(store, served, expected, now)
   if (!equalBytes(certificate.ikPublic, expected.ikPublic)) {
     throw new CertificateRejectedError('key')
   }
