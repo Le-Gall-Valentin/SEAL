@@ -157,6 +157,7 @@ export function ConversationList({
               conversation={conversation}
               me={me}
               selected={conversation.id === selectedId}
+              fromList={selectedId === null}
               preview={previews.get(conversation.id)}
               now={now}
             />

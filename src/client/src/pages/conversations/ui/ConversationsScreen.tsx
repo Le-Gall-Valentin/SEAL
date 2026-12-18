@@ -6,7 +6,13 @@ import {
   useConversation,
   useConversations,
 } from '@/entities/conversation'
-import { conversationIdOf, conversationPath, openedFromList, ROUTES } from '@/shared/config'
+import {
+  conversationIdOf,
+  conversationPath,
+  OPENED_FROM_LIST,
+  openedFromList,
+  ROUTES,
+} from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { ConversationList } from '@/widgets/conversation-list'
@@ -72,10 +78,10 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
     setCreating(true)
   }
   const location = useLocation()
-  // ADR 0061 (décision 10) : revenir dans l'historique quand le fil vient de la liste ; sinon remplacer l'entrée, pour
-  // que le retour du système ne rouvre pas la conversation quittée.
+  // ADR 0061 (décision 10) : sur téléphone, revenir dans l'historique quand le fil vient de la liste seule ; sinon
+  // remplacer l'entrée, pour que le retour du système ne rouvre pas la conversation quittée.
   const toList = () => {
-    if (openedFromList(location.state)) {
+    if (variant === 'small' && openedFromList(location.state)) {
       void navigate(-1)
     } else {
       void navigate(ROUTES.HOME, { replace: true })
@@ -151,7 +157,8 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
             info.close()
             setLeftId(conversation.id)
             focusListTitle(true)
-            toList()
+            // GRP-03 : quitter ramène toujours à la liste, jamais à la conversation ouverte avant.
+            void navigate(ROUTES.HOME, { replace: true })
           }}
         />
       )}
@@ -163,7 +170,11 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
         }}
         onOpened={(conversationId) => {
           setCreating(false)
-          void navigate(conversationPath(conversationId))
+          // ADR 0061 (décision 10) : ouverte depuis la liste seule, « Retour » y revient par l'historique.
+          void navigate(
+            conversationPath(conversationId),
+            selectedId === null ? { state: OPENED_FROM_LIST } : undefined,
+          )
         }}
       />
     </main>

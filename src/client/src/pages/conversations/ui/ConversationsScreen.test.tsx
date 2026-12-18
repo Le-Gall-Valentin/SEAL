@@ -406,6 +406,38 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .toBeVisible()
   })
 
+  it('GRP-03, ADR 0061 (décision 10) : sur ordinateur, ouvrir A puis B et quitter B ramène à la liste, jamais à A', async () => {
+    let left = false
+    const screen = await renderAt('/', 1440, {
+      get: (id: string) => Promise.resolve(id === SKI.id ? SKI : RAQUETTE),
+      list: () => Promise.resolve({ items: [SKI, RAQUETTE], next: null }),
+      leave: () => {
+        left = true
+        return Promise.resolve()
+      },
+    })
+    await screen.getByRole('link', { name: /Raquette/ }).click()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: RAQUETTE.name ?? '' }))
+      .toBeVisible()
+    await screen.getByRole('link', { name: /Ski du dimanche/ }).click()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Ski du dimanche' }))
+      .toBeVisible()
+
+    await screen
+      .getByRole('complementary')
+      .getByRole('button', { name: 'Quitter le groupe' })
+      .click()
+    await screen.getByRole('alertdialog').getByRole('button', { name: 'Quitter le groupe' }).click()
+
+    await expect.poll(() => left).toBe(true)
+    await expect.poll(() => screen.router.state.location.search).toBe('')
+    expect(
+      screen.getByRole('heading', { level: 2, name: RAQUETTE.name ?? '' }).elements(),
+    ).toHaveLength(0)
+  })
+
   it('CNV-06, ADR 0041 (point 4) : l’alerte d’une conversation disparue ne revient pas au rechargement', async () => {
     // Un rechargement garde l'état de l'historique : l'alerte ne doit pas en dépendre.
     const screen = await renderAt({ pathname: '/', state: { conversationGone: true } }, 1440)

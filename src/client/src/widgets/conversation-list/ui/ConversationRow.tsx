@@ -29,12 +29,15 @@ export function ConversationRow({
   conversation,
   me,
   selected,
+  fromList,
   preview,
   now,
 }: {
   readonly conversation: Conversation
   readonly me: string
   readonly selected: boolean
+  /** ADR 0061 (décision 10) : la liste est seule à l'écran, aucune conversation n'est ouverte. */
+  readonly fromList: boolean
   readonly preview: MessageView | undefined
   readonly now: number
 }) {
@@ -51,7 +54,7 @@ export function ConversationRow({
     <li>
       <Link
         to={conversationPath(conversation.id)}
-        state={OPENED_FROM_LIST}
+        state={fromList ? OPENED_FROM_LIST : undefined}
         aria-current={selected ? 'page' : undefined}
         className={`flex items-center gap-3 rounded-[14px] px-2.5 py-3 text-ink no-underline ${
           selected ? 'bg-accent-soft' : 'hover:bg-sunken'
