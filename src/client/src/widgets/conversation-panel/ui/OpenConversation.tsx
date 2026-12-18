@@ -110,16 +110,22 @@ export function OpenConversation({
   // du journal dont la clé a changé, même parti (ADR 0052, décision 3).
   const changedActor = journal.state === 'key_changed' ? journal.userId : null
   const others = useMemo(() => {
+    // ACC-07, ADR 0061 (décision 13) : aucune action de clé pour un compte supprimé.
     const ids = conversation.members
+      .filter((member) => member.userId !== me && !member.deleted)
       .map((member) => member.userId)
-      .filter((userId) => userId !== me)
     return changedActor === null || ids.includes(changedActor) ? ids : [...ids, changedActor]
   }, [conversation.members, me, changedActor])
   const changedKeys = usePendingKeyChanges(me, others)
 
   const counterpart = counterpartOf(conversation, me)
   // KEY-52, ADR 0054 (décisions 13 et 20) : la clé du contact d'une directe, relue et vérifiée dès l'ouverture.
-  useObservedContactKey(me, conversation.type === 'DIRECT' ? counterpart?.userId : undefined)
+  useObservedContactKey(
+    me,
+    conversation.type === 'DIRECT' && counterpart?.deleted !== true
+      ? counterpart?.userId
+      : undefined,
+  )
   const placeholder =
     conversation.type === 'GROUP'
       ? t('composeGroup', { name: isolate(title) })

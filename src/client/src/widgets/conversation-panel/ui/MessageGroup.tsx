@@ -122,9 +122,11 @@ export function MessageGroup({
             />
           )
           const { senderId, signerIkPublic } = view
+          // ACC-07, ADR 0061 (décision 13) : ni « Accepter » ni comparaison pour un compte supprimé.
           return view.status === 'key_changed' &&
             senderId !== null &&
             signerIkPublic !== null &&
+            !isDeletedAccount(conversation, senderId) &&
             lastKeyChange.get(senderId) === view.messageId ? (
             <KeyChangeBanner
               key={view.serverSeq}

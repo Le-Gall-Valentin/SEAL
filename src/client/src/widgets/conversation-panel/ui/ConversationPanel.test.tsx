@@ -142,7 +142,8 @@ vi.mock('@/entities/contact', async (original) => ({
   ...(await original<typeof import('@/entities/contact')>()),
   usePendingKeyChanges: (_owner: string, userIds: readonly string[]) => {
     fake.pendingAsked.push([...userIds])
-    return fake.pendingKeys
+    // Comme le vrai crochet : seules les clés des comptes demandés.
+    return new Map([...fake.pendingKeys].filter(([userId]) => userIds.includes(userId)))
   },
   useContactKeys: (_owner: string, userIds: readonly string[]) =>
     new Map([...fake.contactKeys].filter(([userId]) => userIds.includes(userId))),
@@ -631,6 +632,31 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await screen.getByRole('button', { name: 'Accepter' }).click()
 
     expect(fake.accepts).toEqual([['u1', shown]])
+  })
+
+  it('ACC-07, ADR 0061 (décision 13) : la directe d’un compte supprimé n’offre aucune action de clé, même une clé en attente', async () => {
+    const shown = new Uint8Array(32).fill(9)
+    fake.reset(
+      thread({
+        messages: [view(1, 'u2', 'Avant la suppression', 'key_changed', { signerIkPublic: shown })],
+      }),
+    )
+    fake.pendingKeys = new Map([['u2', shown]])
+    const { screen } = await show({
+      ...DIRECT,
+      members: [
+        member(ME, 'moi', 'Moi Même'),
+        { userId: 'u2', username: '', displayName: '', role: 'MEMBER', deleted: true },
+      ],
+    })
+
+    await expect.element(screen.getByText('Avant la suppression')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Accepter' }).elements()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: /Comparer les empreintes/ }).elements()).toHaveLength(
+      0,
+    )
+    expect(screen.getByText(/a réinitialisé son identité/).elements()).toHaveLength(0)
+    expect(fake.observed.some(([, contact]) => contact === 'u2')).toBe(false)
   })
 
   it('KEY-51, ADR 0048 décision 11 : plusieurs messages à la nouvelle clé d’un contact, une seule pastille et un seul « Accepter », pour le dernier', async () => {

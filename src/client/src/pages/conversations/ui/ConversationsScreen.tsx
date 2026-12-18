@@ -63,7 +63,9 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const security = useSecurityPanel(conversation?.id)
   const securityOpen = security.open
   const info = useInfoPanel(variant === 'large', conversation?.id, security)
-  const compared = conversation?.members.find((shown) => shown.userId === security.userId)
+  const compared = conversation?.members.find(
+    (shown) => shown.userId === security.userId && !shown.deleted,
+  )
   const you = conversation?.members.find((shown) => shown.userId === me)
   const showList = variant !== 'small' || selectedId === null || gone
   const showPanel = variant !== 'small' || (selectedId !== null && !gone)
