@@ -22,10 +22,11 @@ const CAPABILITIES = {
     properties: [],
     // navigator.storage.persist() protège le coffre de l'éviction (ADR 0012, audit, Q6).
     qualifiedProperties: [{ object: 'navigator', property: 'storage' }],
-    importPaths: ['crypto', 'node:crypto', 'idb'],
-    importPatterns: ['@hpke/*', '@noble/*', 'idb/*'],
+    // mlkem : primitive ML-KEM de la bibliothèque X-Wing, hissée dans node_modules (MSG-50, ADR 0060, décision 2).
+    importPaths: ['crypto', 'node:crypto', 'idb', 'mlkem'],
+    importPatterns: ['@hpke/*', '@noble/*', 'idb/*', 'mlkem/*'],
     // Mêmes cibles pour import(), que no-restricted-imports ne voit pas (esquery n'admet pas « / » dans un motif).
-    dynamicImport: String.raw`/^(node:)?crypto$|^idb\b|^@(hpke|noble)\b/`,
+    dynamicImport: String.raw`/^(node:)?crypto$|^(idb|mlkem)\b|^@(hpke|noble)\b/`,
   },
   // Toutes les voies HTTP du navigateur, et le cookie XSRF-TOKEN que le client HTTP renvoie en en-tête.
   http: {

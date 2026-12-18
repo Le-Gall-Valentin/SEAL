@@ -32,3 +32,12 @@ export const AES_GCM_NONCE_BYTES = 12
 
 /** ADR 0027 : clé de coffre (VDK), AES-256. */
 export const VDK_BYTES = 32
+
+/** MSG-50 : clé publique X-Wing, pk_M de ML-KEM-768 (1 184 octets) suivie de pk_X de X25519. */
+export const XWING_PUBLIC_KEY_BYTES = 1216
+
+/** MSG-50 : encapsulation X-Wing (`enc`), ct_M (1 088 octets) suivi de ct_X. */
+export const XWING_ENC_BYTES = 1120
+
+/** MSG-50 : clé privée X-Wing, une graine étendue par SHAKE256 (draft-connolly-cfrg-xwing-kem-11, 5.2). */
+export const XWING_SEED_BYTES = 32

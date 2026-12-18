@@ -8,9 +8,21 @@ import { fromBase64Url } from './base64url'
 import { uuid } from './canonical'
 import { CertificateRejectedError, type ServedCertificate, verifyCertificate } from './certificate'
 import { verifyEd25519 } from './ed25519'
-import { encodeSubkeyBinding, KEM } from './identity'
+import { encodeSubkeyBinding, KEM, type Kem, XWING_KEM } from './identity'
 import type { KeyStore } from './keystore'
-import { CLOCK_SKEW_MS, EK_ID_BYTES, SUBKEY_VALIDITY_MS, X25519_PUBLIC_KEY_BYTES } from './protocol'
+import {
+  CLOCK_SKEW_MS,
+  EK_ID_BYTES,
+  SUBKEY_VALIDITY_MS,
+  X25519_PUBLIC_KEY_BYTES,
+  XWING_PUBLIC_KEY_BYTES,
+} from './protocol'
+
+/** MSG-50 : taille de la clé publique de chaque KEM. */
+const PUBLIC_KEY_BYTES: Record<Kem, number> = {
+  [KEM]: X25519_PUBLIC_KEY_BYTES,
+  [XWING_KEM]: XWING_PUBLIC_KEY_BYTES,
+}
 
 /** Sous-clé telle que la sert GET /api/v1/users/{id}/keys : sans `certSerial`, porté par le certificat (4.4). */
 export interface ServedSubkey {
@@ -38,17 +50,29 @@ export interface ChosenSubkey {
   readonly ikPublic: Uint8Array<ArrayBuffer>
   /** ADR 0049 (décision 3) : `notBefore` du certificat, pour le registre des contacts. */
   readonly notBefore: number
+  /**
+   * La plus récente des sous-clés valides, tous KEM confondus (MSG-50) : à afficher seulement. Le scellement choisit
+   * lui-même, parmi les sous-clés gardées par KEM, celle de la suite du message (PROTOCOL.md 6.3).
+   */
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
 }
 
-/** ADR 0030, point 8 : la sous-clé vérifiée, copiée au moment du choix ; la seule que le scellement utilise. */
-export interface VerifiedRecipient {
-  readonly recipientId: string
+/** Une sous-clé vérifiée d'un destinataire, copiée au moment du choix, prête à sceller (ADR 0030, point 8). */
+export interface RecipientSubkey {
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
   /** Fin de validité de la sous-clé (KEY-21) : elle ne scelle plus au-delà (KEY-20). */
   readonly expiresAt: number
+}
+
+export interface VerifiedRecipient {
+  readonly recipientId: string
+  /**
+   * MSG-50, ADR 0060 : la sous-clé valide la plus récente de chaque KEM ; le scellement choisit la suite d'après
+   * l'ensemble des destinataires.
+   */
+  readonly subkeys: Partial<Record<Kem, RecipientSubkey>>
   /** Fin de validité du certificat qui la porte (KEY-04). */
   readonly certificateNotAfter: number
 }
@@ -79,6 +103,7 @@ export class SubkeyUnavailableError extends Error {
 }
 
 interface VerifiedSubkey {
+  readonly kem: Kem
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
   readonly createdAt: number
@@ -113,16 +138,32 @@ export async function chooseSubkey(
       verifiedSubkey(subkey, recipient, certificate.serial, certificate.ikPublic, now),
     ),
   )
-  const newest = subkeys.reduce<VerifiedSubkey | undefined>((latest, subkey) => {
+  const verified = subkeys.map((subkey) => {
     if (subkey === undefined) {
       throw new SubkeyUnavailableError('binding')
     }
-    return subkey.expiresAt > now && (latest === undefined || subkey.createdAt > latest.createdAt)
-      ? subkey
-      : latest
-  }, undefined)
+    return subkey
+  })
+  const newestOf = (kem?: Kem) =>
+    verified.reduce<VerifiedSubkey | undefined>(
+      (latest, subkey) =>
+        subkey.expiresAt > now &&
+        (kem === undefined || subkey.kem === kem) &&
+        (latest === undefined || subkey.createdAt > latest.createdAt)
+          ? subkey
+          : latest,
+      undefined,
+    )
+  const newest = newestOf()
   if (newest === undefined) {
     throw new SubkeyUnavailableError('none')
+  }
+  const byKem: Partial<Record<Kem, RecipientSubkey>> = {}
+  for (const kem of [KEM, XWING_KEM] as const) {
+    const subkey = newestOf(kem)
+    if (subkey !== undefined) {
+      byKem[kem] = { ekId: subkey.ekId, ekPublic: subkey.ekPublic, expiresAt: subkey.expiresAt }
+    }
   }
   const chosen: ChosenSubkey = Object.freeze({
     recipientId: recipient,
@@ -134,9 +175,7 @@ export async function chooseSubkey(
   })
   CHOSEN.set(chosen, {
     recipientId: recipient,
-    ekId: newest.ekId,
-    ekPublic: newest.ekPublic,
-    expiresAt: newest.expiresAt,
+    subkeys: byKem,
     certificateNotAfter: certificate.notAfter,
   })
   return chosen
@@ -184,10 +223,12 @@ async function verifiedSubkey(
     ekId = fromBase64Url(served.ekId)
     ekPublic = fromBase64Url(served.ekPublic)
     signature = fromBase64Url(served.signature)
+    // MSG-50 : X25519 ou X-Wing, la taille de la clé suit le KEM signé.
+    const kem = served.kem === KEM || served.kem === XWING_KEM ? served.kem : undefined
     if (
-      served.kem !== KEM ||
+      kem === undefined ||
       ekId.length !== EK_ID_BYTES ||
-      ekPublic.length !== X25519_PUBLIC_KEY_BYTES ||
+      ekPublic.length !== PUBLIC_KEY_BYTES[kem] ||
       !Number.isSafeInteger(served.createdAt) ||
       !Number.isSafeInteger(served.expiresAt) ||
       served.createdAt < 0 ||
@@ -200,7 +241,7 @@ async function verifiedSubkey(
       userId,
       certSerial,
       ekId,
-      kem: KEM,
+      kem,
       ekPublic,
       createdAt: served.createdAt,
       expiresAt: served.expiresAt,
@@ -212,5 +253,11 @@ async function verifiedSubkey(
   if (!(await verifyEd25519(ikPublic, binding, signature))) {
     return undefined
   }
-  return { ekId, ekPublic, createdAt: served.createdAt, expiresAt: served.expiresAt }
+  return {
+    kem: served.kem === XWING_KEM ? XWING_KEM : KEM,
+    ekId,
+    ekPublic,
+    createdAt: served.createdAt,
+    expiresAt: served.expiresAt,
+  }
 }

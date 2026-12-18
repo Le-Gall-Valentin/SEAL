@@ -14,6 +14,7 @@ import fr.vlegall.seal.keys.application.port.in.VaultQuery;
 import fr.vlegall.seal.keys.domain.model.IdentityPublication;
 import fr.vlegall.seal.keys.domain.model.IdentityReset;
 import fr.vlegall.seal.keys.domain.model.RecoveryKeyRegeneration;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.model.SubkeyPublication;
 import fr.vlegall.seal.keys.infrastructure.web.dto.CertificateView;
 import fr.vlegall.seal.keys.infrastructure.web.dto.ChallengeView;
@@ -134,6 +135,7 @@ public class KeysController {
                 user,
                 Base64Url.decode(body.certSerial()),
                 Base64Url.decode(body.ekId()),
+                SubkeyKem.of(body.kem()),
                 Base64Url.decode(body.ekPublic()),
                 body.createdAt(),
                 body.expiresAt(),

@@ -33,14 +33,14 @@ import tools.jackson.databind.JsonNode;
  * TRN-10, TRN-14 : point d'accès {@code /ws}, WebSocket brute en trames texte JSON, sans STOMP. Chaque trame reçoit une
  * réponse au même {@code id} : {@code pong} à {@code ping}, l'accusé que nomme son gestionnaire ({@code ack} par défaut,
  * ADR 0044) ou {@code error}. Une trame illisible ou
- * binaire ferme la connexion (1008), une trame de plus de 64 Kio aussi (1009). TRN-13 : 5 connexions par compte
+ * binaire ferme la connexion (1008), une trame de plus de 128 Kio aussi (1009). TRN-13 : 5 connexions par compte
  * (4429 au-delà) et 30 trames par 10 secondes et par connexion.
  */
 @Component
 public final class SealWebSocketHandler extends TextWebSocketHandler {
 
-    /** TRN-13 : 64 Kio au plus par trame, comptés en octets UTF-8. */
-    public static final int MAX_FRAME_BYTES = 64 * 1024;
+    /** TRN-13 : 128 Kio au plus par trame, comptés en octets UTF-8 (ADR 0060 : 50 encapsulations X-Wing). */
+    public static final int MAX_FRAME_BYTES = 128 * 1024;
 
     private static final Logger LOG = LoggerFactory.getLogger(SealWebSocketHandler.class);
     private static final String PING = "ping";
@@ -88,7 +88,7 @@ public final class SealWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        // TRN-13 : tampons de 64 Kio, réglés par connexion (un réglage du conteneur n'existe pas sous MockMvc). Tomcat
+        // TRN-13 : tampons de 128 Kio, réglés par connexion (un réglage du conteneur n'existe pas sous MockMvc). Tomcat
         // compte la trame texte en caractères : handleTextMessage recompte en octets UTF-8.
         session.setTextMessageSizeLimit(MAX_FRAME_BYTES);
         session.setBinaryMessageSizeLimit(MAX_FRAME_BYTES);

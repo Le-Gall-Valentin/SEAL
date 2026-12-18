@@ -2,6 +2,8 @@ import {
   addSubkey,
   bindSubkey,
   compareOwnKeys,
+  isServed,
+  KEM,
   type Keyring,
   type KeyStore,
   neverPublished,
@@ -14,6 +16,7 @@ import {
   vaultFromWire,
   vaultToWire,
   verifyOwnCertificate,
+  XWING_KEM,
 } from '@/shared/crypto'
 import { ApiError, type Clock } from '@/shared/lib'
 import type { IKeysApi, OwnKeysView } from '../api/IKeysApi'
@@ -95,7 +98,9 @@ export async function completeKeys(context: KeysContext): Promise<void> {
   }
   const expected = { ...owner, ikPublic: keyring.identityPublicKey }
   await verifyOwnCertificate(store, served.certificate, expected, clock.now())
-  if (comparison.kind === 'match' && !comparison.published) {
+  // MSG-50, ADR 0060 (décisions 3 et 10) : la publication est complète quand une sous-clé X-Wing l'est.
+  if (comparison.kind === 'match' && !served.subkeys.some((subkey) => subkey.kem === XWING_KEM)) {
+    await publishTransitionSubkey(context, keyring, served)
     await publishSubkey(context, keyring, served)
   }
   await storeOwnCertificate(store, served.certificate, expected, clock.now())
@@ -143,10 +148,11 @@ export async function refreshed(
 }
 
 /**
- * KEY-05, KEY-32 : publie la sous-clé la plus récente si elle a moins de 4 minutes. Sinon, elle est d'abord écrite dans
- * une version suivante du coffre (ADR 0025, point 15) : redatée si elle n'a jamais été publiée, pour que des reprises
- * qui échouent ne fassent pas grossir le coffre, ou remplacée par une neuve, ajoutée (ADR 0029, point 11). Interne à
- * la tranche : la rotation (KEY-21) publie par le même chemin.
+ * KEY-05, KEY-32, MSG-50 : publie la sous-clé X-Wing la plus récente si elle a moins de 4 minutes ; un appareil ne
+ * publie plus que des sous-clés X-Wing (ADR 0060, décision 3). Sinon, elle est d'abord écrite dans une version
+ * suivante du coffre (ADR 0025, point 15) : redatée si elle n'a jamais été publiée, pour que des reprises qui échouent
+ * ne fassent pas grossir le coffre, ou remplacée par une neuve, ajoutée (ADR 0029, point 11). Une sous-clé X25519 n'est
+ * jamais redatée. Interne à la tranche : la rotation (KEY-21) publie par le même chemin.
  */
 export async function publishSubkey(
   { api, store, clock }: KeysContext,
@@ -155,7 +161,7 @@ export async function publishSubkey(
 ): Promise<void> {
   const now = clock.now()
   let current = keyring
-  let subkey = newest(current.subkeys)
+  let subkey = newest(current.subkeys, XWING_KEM)
   if (subkey === undefined || Math.abs(now - subkey.createdAt) > FRESH_SUBKEY_MS) {
     const wire = await api.readVault()
     if (wire === undefined) {
@@ -170,12 +176,33 @@ export async function publishSubkey(
     await saveVaultOnce(api, vaultToWire(grown.vault))
     await store.saveKeyring(grown.keyring)
     current = grown.keyring
-    subkey = newest(current.subkeys)
+    subkey = newest(current.subkeys, XWING_KEM)
   }
   if (subkey === undefined) {
     throw new StaleVaultError()
   }
   await api.publishSubkey(await bindSubkey(current, served.certificate.serial, subkey.ekId))
+}
+
+/**
+ * MSG-50, ADR 0060 (décision 10) : avant la première sous-clé X-Wing, la sous-clé X25519 de transition d'un trousseau
+ * neuf, pour les membres pas encore passés à X-Wing. Publiée la première, elle n'est pas perdue si la publication de
+ * la X-Wing échoue : la reprise ne publie plus que celle-ci. Seulement si elle a moins de 4 minutes et n'est pas déjà
+ * servie : elle n'est jamais redatée ni renouvelée, et expire seule.
+ */
+async function publishTransitionSubkey(
+  { api, clock }: KeysContext,
+  keyring: Keyring,
+  served: OwnKeysView,
+): Promise<void> {
+  const subkey = newest(keyring.subkeys, KEM)
+  if (
+    subkey !== undefined &&
+    Math.abs(clock.now() - subkey.createdAt) <= FRESH_SUBKEY_MS &&
+    !isServed(served, subkey.ekId)
+  ) {
+    await api.publishSubkey(await bindSubkey(keyring, served.certificate.serial, subkey.ekId))
+  }
 }
 
 async function reopenedFromServer(api: IKeysApi, keyring: Keyring): Promise<Keyring> {
@@ -195,10 +222,13 @@ async function mapVaultErrors<T>(pending: Promise<T>): Promise<T> {
   }
 }
 
-function newest(subkeys: readonly SubkeyInfo[]): SubkeyInfo | undefined {
+/** La sous-clé la plus récente de ce KEM. */
+function newest(subkeys: readonly SubkeyInfo[], kem: SubkeyInfo['kem']): SubkeyInfo | undefined {
   return subkeys.reduce<SubkeyInfo | undefined>(
     (latest, subkey) =>
-      latest === undefined || subkey.createdAt > latest.createdAt ? subkey : latest,
+      subkey.kem === kem && (latest === undefined || subkey.createdAt > latest.createdAt)
+        ? subkey
+        : latest,
     undefined,
   )
 }

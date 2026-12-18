@@ -196,12 +196,14 @@ describe('KEY-34, AUTH-55, ADR 0036 : réinitialisation depuis Restauration-Appa
     await reauth.getByLabelText('Mot de passe', { exact: true }).fill('phrase secrète')
     await reauth.getByRole('button', { name: 'Confirmer' }).click()
 
-    await expect.poll(() => server.calls.length).toBe(5)
+    await expect.poll(() => server.calls.length).toBe(6)
+    // MSG-50, ADR 0060 (décision 10) : la sous-clé X25519 de transition, puis la sous-clé X-Wing.
     expect(server.calls).toEqual([
       'createChallenge',
       'resetIdentity',
       'createChallenge',
       'resetIdentity',
+      'publishSubkey',
       'publishSubkey',
     ])
     // ADR 0036, point 2 : le nouveau coffre suit la version enregistrée.

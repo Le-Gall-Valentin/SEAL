@@ -45,6 +45,7 @@ class EnvelopeHashTest {
         List<Wrap> reversed = new ArrayList<>(ENVELOPE.wraps());
         Collections.reverse(reversed);
         VisibleEnvelope permuted = new VisibleEnvelope(
+                ENVELOPE.suite(),
                 ENVELOPE.messageId(),
                 ENVELOPE.conversationId(),
                 ENVELOPE.senderId(),
@@ -63,6 +64,7 @@ class EnvelopeHashTest {
         byte[] ciphertext = ENVELOPE.ciphertext();
         ciphertext[0] ^= 1;
         VisibleEnvelope altered = new VisibleEnvelope(
+                ENVELOPE.suite(),
                 ENVELOPE.messageId(),
                 ENVELOPE.conversationId(),
                 ENVELOPE.senderId(),
@@ -75,5 +77,20 @@ class EnvelopeHashTest {
         assertThat(EnvelopeHash.of(altered))
                 .isNotEqualTo(EnvelopeHash.of(ENVELOPE))
                 .hasSize(32);
+    }
+
+    @Test
+    @DisplayName("MSG-50, ADR 0046 : l'empreinte d'une enveloppe X-Wing porte sa suite, comme celle des vecteurs")
+    void msg50XWingHashMatchesTheVector() {
+        ProtocolVectors xwing = ProtocolVectors.xwing();
+        JsonNode message = xwing.value("message");
+        Instant receivedAt =
+                Instant.ofEpochMilli(message.get("serverReceivedAt").asLong());
+        VisibleEnvelope envelope = EnvelopeReader.read(message.get("envelope"), receivedAt);
+
+        assertThat(envelope.suite()).isEqualTo(MessageSuite.XWING);
+        assertThat(EnvelopeHash.of(envelope))
+                .isEqualTo(Base64.getUrlDecoder()
+                        .decode(message.get("envelopeHash").asString()));
     }
 }

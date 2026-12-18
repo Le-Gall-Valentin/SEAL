@@ -1,4 +1,4 @@
-import { compareOwnKeys } from '@/shared/crypto'
+import { compareOwnKeys, XWING_KEM } from '@/shared/crypto'
 import type { OwnKeysView } from '../api/IKeysApi'
 import {
   ForeignIdentityError,
@@ -16,9 +16,10 @@ const ROTATION_AGE_MS = 30 * 86_400_000
 const ATTEMPTS = 3
 
 /**
- * KEY-21, ADR 0054 (décision 10) : publie une nouvelle sous-clé si la plus récente des sous-clés publiées et valides a
- * 30 jours ou plus, ou s'il n'y en a aucune. L'échéance se juge sur les sous-clés servies, et non sur celles de
- * l'appareil : une sous-clé écrite au coffre mais dont la publication a échoué serait sinon tenue pour fraîche. La
+ * KEY-21, ADR 0054 (décision 10) : publie une nouvelle sous-clé si la plus récente des sous-clés X-Wing publiées et
+ * valides a 30 jours ou plus, ou s'il n'y en a aucune : au premier lancement d'un compte qui n'en a pas encore publié,
+ * ou quand seule reste la X25519 de transition (MSG-50, ADR 0060, décisions 3 et 10). L'échéance se juge sur les
+ * sous-clés servies, et non sur celles de l'appareil : une sous-clé écrite au coffre mais dont la publication a échoué serait sinon tenue pour fraîche. La
  * sous-clé est écrite au coffre avant d'être publiée (ADR 0025, point 15) ; les anciennes restent au trousseau. Une
  * sous-clé publiée par un autre appareil est d'abord reprise du coffre. Un 409 du coffre relit et refait. L'appelant
  * tient le verrou des clés.
@@ -60,8 +61,12 @@ async function rotateOnce(context: KeysContext, now: number): Promise<'rotated' 
   return 'rotated'
 }
 
+/** KEY-21, MSG-50 : aucune sous-clé X-Wing valide de moins de 30 jours ; les X25519 ne se renouvellent plus. */
 function isDue(served: OwnKeysView, now: number): boolean {
   return !served.subkeys.some(
-    (subkey) => subkey.expiresAt > now && now - subkey.createdAt < ROTATION_AGE_MS,
+    (subkey) =>
+      subkey.kem === XWING_KEM &&
+      subkey.expiresAt > now &&
+      now - subkey.createdAt < ROTATION_AGE_MS,
   )
 }

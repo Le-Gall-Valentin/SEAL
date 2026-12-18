@@ -1,16 +1,22 @@
 /**
  * CDC 7.1, KEY-22 (ADR 0030, point 1) : encapsulation de la CEK pour un destinataire, par HPKE (RFC 9180) en mode
- * base : DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. Le destinataire ouvre avec sa paire : la clé privée
- * non extractable de son trousseau et la clé publique relue. Seul shared/crypto importe @hpke (ESLint).
+ * base : DHKEM(X25519, HKDF-SHA256) ou, en P2, X-Wing (MSG-50, ADR 0060), puis HKDF-SHA256 et AES-256-GCM. Le
+ * destinataire ouvre avec sa paire : la clé privée non extractable de son trousseau et la clé publique relue, ou la
+ * paire X-Wing dérivée de sa graine. Seul shared/crypto importe @hpke (ESLint).
  */
 import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core'
+import { KEM, type Kem, XWING_KEM } from './identity'
 import { CEK_BYTES } from './protocol'
+import { withXWingPair, XWING } from './xwing'
 
-const SUITE = new CipherSuite({
-  kem: new DhkemX25519HkdfSha256(),
-  kdf: new HkdfSha256(),
-  aead: new Aes256Gcm(),
-})
+const SUITES: Record<Kem, CipherSuite> = {
+  [KEM]: new CipherSuite({
+    kem: new DhkemX25519HkdfSha256(),
+    kdf: new HkdfSha256(),
+    aead: new Aes256Gcm(),
+  }),
+  [XWING_KEM]: new CipherSuite({ kem: XWING, kdf: new HkdfSha256(), aead: new Aes256Gcm() }),
+}
 
 /** La CEK ne s'ouvre pas : autre clé, autre info, autre AAD, ou un octet altéré. Rien de plus n'est dit. */
 export class HpkeOpenError extends Error {
@@ -31,22 +37,24 @@ export class HpkeSealError extends Error {
 }
 
 export interface SealedCek {
-  /** Clé publique éphémère de l'émetteur, 32 octets. */
+  /** Encapsulation : clé publique éphémère de 32 octets, ou 1 120 octets sous X-Wing. */
   readonly enc: Uint8Array<ArrayBuffer>
   /** CEK chiffrée et son étiquette, 48 octets. */
   readonly wrappedCek: Uint8Array<ArrayBuffer>
 }
 
-export interface CekRecipient {
-  readonly privateKey: CryptoKey
-  readonly publicKey: Uint8Array
-}
+/** Le destinataire d'une encapsulation : sa paire X25519, ou la graine de sa sous-clé X-Wing (effacée par l'appelant). */
+export type CekRecipient =
+  | { readonly kem: typeof KEM; readonly privateKey: CryptoKey; readonly publicKey: Uint8Array }
+  | { readonly kem: typeof XWING_KEM; readonly seed: Uint8Array }
 
 /**
- * Scelle la CEK pour la clé publique X25519 du destinataire ; une clé inutilisable lève HpkeSealError. `ephemeral`
- * fixe la clé éphémère : réservé aux vecteurs (interne à shared/crypto, jamais exporté de l'index).
+ * Scelle la CEK pour la clé publique du destinataire, sous le KEM de sa sous-clé ; une clé inutilisable lève
+ * HpkeSealError. `ephemeral` fixe l'aléa de l'encapsulation (32 octets en X25519, 64 en X-Wing) : réservé aux vecteurs
+ * (interne à shared/crypto, jamais exporté de l'index).
  */
 export async function sealCek(
+  kem: Kem,
   recipientPublicKey: Uint8Array,
   info: Uint8Array,
   aad: Uint8Array,
@@ -61,9 +69,9 @@ export async function sealCek(
   const exact = Uint8Array.from(cek)
   let sealed
   try {
-    sealed = await SUITE.seal(
+    sealed = await SUITES[kem].seal(
       {
-        recipientPublicKey: await importPublic(recipientPublicKey),
+        recipientPublicKey: await importPublic(kem, recipientPublicKey),
         info,
         ...(ephemeral === undefined ? {} : { ekm: ephemeral }),
       },
@@ -88,14 +96,15 @@ export async function openCek(
   aad: Uint8Array,
 ): Promise<Uint8Array<ArrayBuffer>> {
   try {
-    const publicKey = await importPublic(recipient.publicKey)
-    const cek = new Uint8Array(
-      await SUITE.open(
-        { recipientKey: { privateKey: recipient.privateKey, publicKey }, enc, info },
-        wrappedCek,
-        aad,
-      ),
-    )
+    const open = async (recipientKey: CryptoKeyPair) =>
+      new Uint8Array(await SUITES[recipient.kem].open({ recipientKey, enc, info }, wrappedCek, aad))
+    const cek =
+      recipient.kem === KEM
+        ? await open({
+            privateKey: recipient.privateKey,
+            publicKey: await importPublic(KEM, recipient.publicKey),
+          })
+        : await withXWingPair(recipient.seed, open)
     if (cek.length !== CEK_BYTES) {
       cek.fill(0)
       throw new HpkeOpenError()
@@ -106,7 +115,7 @@ export async function openCek(
   }
 }
 
-/** Clé publique X25519 brute, copiée dans un ArrayBuffer à sa taille exacte. */
-async function importPublic(publicKey: Uint8Array): Promise<CryptoKey> {
-  return SUITE.kem.importKey('raw', Uint8Array.from(publicKey).buffer, true)
+/** Clé publique brute du KEM, copiée dans un ArrayBuffer à sa taille exacte. */
+async function importPublic(kem: Kem, publicKey: Uint8Array): Promise<CryptoKey> {
+  return SUITES[kem].kem.importKey('raw', Uint8Array.from(publicKey).buffer, true)
 }

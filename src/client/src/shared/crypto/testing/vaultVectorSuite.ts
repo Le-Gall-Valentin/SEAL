@@ -45,18 +45,29 @@ export function vectorRecoveryKey(vectors: Json): RecoveryKey {
   return parseRecoveryKey(groups.join('-'))
 }
 
-/** KEY-40 : aucune clé privée ni la VDK ne s'exporte, sous aucun format. */
+/**
+ * KEY-40 : aucune clé privée, ni la VDK, ni la clé des graines X-Wing ne s'exporte, sous aucun format ; une graine
+ * X-Wing n'existe qu'en graine scellée (MSG-50, ADR 0060, décision 6).
+ */
 export async function expectNothingExports(keyring: Keyring): Promise<void> {
   const secrets = keyringSecrets(keyring)
-  const subkeyKey = secrets.subkeyKeys[0]
-  if (subkeyKey === undefined || secrets.subkeyKeys.length !== keyring.subkeys.length) {
+  if (secrets.subkeyKeys.length === 0 || secrets.subkeyKeys.length !== keyring.subkeys.length) {
     throw new Error('une clé privée par sous-clé attendue')
   }
-  for (const [format, key] of [
+  const keys: (readonly ['pkcs8' | 'raw', CryptoKey])[] = [
     ['pkcs8', secrets.identityKey],
-    ['pkcs8', subkeyKey],
     ['raw', secrets.vdk],
-  ] as const) {
+    ['raw', secrets.seedKey],
+  ]
+  secrets.subkeyKeys.forEach((key, index) => {
+    if (key instanceof CryptoKey) {
+      keys.push(['pkcs8', key])
+    } else {
+      expect(keyring.subkeys[index]?.kem).toBe('X-WING')
+      expect(key.sealed).toHaveLength(32 + 16)
+    }
+  })
+  for (const [format, key] of keys) {
     expect(key.extractable).toBe(false)
     await expect(crypto.subtle.exportKey(format, key)).rejects.toThrow()
   }
@@ -111,7 +122,7 @@ export function describeVaultVectors(vectors: Json, engine: string): void {
       expect(sealed).toEqual(expected)
     })
 
-    it('QA-02 : le trousseau sérialisé par le client est celui des vecteurs, à l’octet près', () => {
+    it('QA-02, MSG-50 : le trousseau v1 des vecteurs, réécrit par le client, ne change que de version (v2)', () => {
       const plaintext = serializeKeyring({
         userId,
         ik: base64url(keyring, 'ik'),
@@ -127,7 +138,9 @@ export function describeVaultVectors(vectors: Json, engine: string): void {
         createdAt: number(keyring, 'createdAt'),
       })
 
-      expect(plaintext).toEqual(base64url(vectors, 'keyringBytes'))
+      const v1 = new TextDecoder().decode(base64url(vectors, 'keyringBytes'))
+      expect(v1.startsWith('{"v":1,')).toBe(true)
+      expect(new TextDecoder().decode(plaintext)).toBe(v1.replace('{"v":1,', '{"v":2,'))
     })
 
     it('KEY-33 : le coffre des vecteurs s’ouvre avec RK, et rend les clés publiques et les dates attendues', async () => {

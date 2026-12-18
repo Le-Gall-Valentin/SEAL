@@ -10,6 +10,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
 import fr.vlegall.seal.support.AuthClient;
@@ -80,16 +81,16 @@ class UserKeysIT {
     private byte[] publishSubkey(KeysTestClient account, byte[] serial) throws Exception {
         byte[] ekId = new byte[SubkeyBinding.EK_ID_BYTES];
         RANDOM.nextBytes(ekId);
-        byte[] ekPublic = new byte[SubkeyBinding.EK_PUBLIC_BYTES];
+        byte[] ekPublic = new byte[SubkeyKem.X25519.publicKeyBytes()];
         RANDOM.nextBytes(ekPublic);
         Instant createdAt = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         Instant expiresAt = createdAt.plus(SubkeyBinding.VALIDITY);
         SubkeyBinding binding = new SubkeyBinding(
-                new UserId(account.id), serial, ekId, SubkeyBinding.KEM, ekPublic, createdAt, expiresAt);
+                new UserId(account.id), serial, ekId, SubkeyKem.X25519, ekPublic, createdAt, expiresAt);
         Map<String, Object> body = new HashMap<>();
         body.put("certSerial", Base64Url.encode(serial));
         body.put("ekId", Base64Url.encode(ekId));
-        body.put("kem", SubkeyBinding.KEM);
+        body.put("kem", SubkeyKem.X25519.wireName());
         body.put("ekPublic", Base64Url.encode(ekPublic));
         body.put("createdAt", createdAt.toString());
         body.put("expiresAt", expiresAt.toString());
@@ -145,7 +146,7 @@ class UserKeysIT {
                     new UserId(account.id),
                     serial,
                     bytes(subkey, "ekId"),
-                    subkey.get("kem").asString(),
+                    SubkeyKem.of(subkey.get("kem").asString()),
                     bytes(subkey, "ekPublic"),
                     instant(subkey, "createdAt"),
                     instant(subkey, "expiresAt"));
@@ -179,7 +180,7 @@ class UserKeysIT {
                 .param("ekId", revoked)
                 .param("user", account.id)
                 .param("serial", revoked)
-                .param("kem", SubkeyBinding.KEM)
+                .param("kem", SubkeyKem.X25519.wireName())
                 .param("ek", new byte[32])
                 .param("from", Timestamp.from(now))
                 .param("to", Timestamp.from(now.plus(SubkeyBinding.VALIDITY)))
@@ -194,7 +195,7 @@ class UserKeysIT {
                 .param("ekId", expired)
                 .param("user", account.id)
                 .param("serial", serial)
-                .param("kem", SubkeyBinding.KEM)
+                .param("kem", SubkeyKem.X25519.wireName())
                 .param("ek", new byte[32])
                 .param("from", Timestamp.from(now.minus(SubkeyBinding.VALIDITY).minusMillis(1)))
                 .param("to", Timestamp.from(now.minusMillis(1)))

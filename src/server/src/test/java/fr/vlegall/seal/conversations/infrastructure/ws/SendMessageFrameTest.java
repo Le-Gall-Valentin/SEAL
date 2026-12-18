@@ -84,11 +84,26 @@ class SendMessageFrameTest {
     @DisplayName(
             "MSG-21, TRN-13, ADR 0044 (décision 11) : la plus grande enveloppe permise tient, trame comprise, dans 64 Kio")
     void msg21LargestEnvelopeFitsInAFrame() {
+        assertThat(largestFrame(TestMessages::envelope)).hasSizeLessThanOrEqualTo(64 * 1024);
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-21, MSG-50, TRN-13, ADR 0060 (décision 5) : la plus grande enveloppe X-Wing dépasse 64 Kio et tient,"
+                    + " trame comprise, dans 128 Kio")
+    void msg50LargestXWingEnvelopeFitsInAFrame() {
+        assertThat(largestFrame(TestMessages::xWingEnvelope))
+                .hasSizeGreaterThan(64 * 1024)
+                .hasSizeLessThanOrEqualTo(128 * 1024);
+    }
+
+    /** Octets UTF-8 de la plus grande trame msg.send : 50 encapsulations, chiffré maximal, champs à leur borne. */
+    private static byte[] largestFrame(TestMessages.EnvelopeFactory factory) {
         Map<UUID, byte[]> wraps = new HashMap<>();
         for (int i = 0; i < 50; i++) {
             wraps.put(UUID.randomUUID(), new byte[16]);
         }
-        ObjectNode envelope = TestMessages.envelope(
+        ObjectNode envelope = factory.envelope(
                 TestMessages.messageIdAt(Instant.now()), UUID.randomUUID(), UUID.randomUUID(), new byte[16], wraps);
         envelope.put("ciphertext", Base64Url.encode(new byte[24 * 1024]));
         ObjectNode message = JSON.createObjectNode();
@@ -97,7 +112,6 @@ class SendMessageFrameTest {
         ObjectNode payload = message.putObject("payload");
         payload.set("envelope", envelope);
         payload.put("senderSeq", SendMessageFrame.MAX_SENDER_SEQ);
-
-        assertThat(message.toString().getBytes(StandardCharsets.UTF_8)).hasSizeLessThanOrEqualTo(64 * 1024);
+        return message.toString().getBytes(StandardCharsets.UTF_8);
     }
 }

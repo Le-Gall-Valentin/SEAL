@@ -7,6 +7,7 @@
 import { fromBase64Url, toBase64Url } from '../base64url'
 import type { ServedCertificate } from '../certificate'
 import { encodeCertificate, KEM } from '../identity'
+import { newSeedKey } from '../xwing'
 import { createKeyring, type Keyring, openVault } from '../keyring'
 import type { KeyStore } from '../keystore'
 import { SUBKEY_VALIDITY_MS } from '../protocol'
@@ -166,6 +167,7 @@ export async function messageParties(
           'encrypt',
           'decrypt',
         ]),
+        seedKey: await newSeedKey(),
       },
     )
   }

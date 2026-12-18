@@ -32,6 +32,13 @@ const VAULT_VECTORS = z.object({
   nextVersion: z.object({ payload: VAULT }),
 })
 
+const XWING_VECTORS = z.object({
+  vault: z.object({
+    payload: VAULT,
+    nextVersion: z.object({ ekId: z.string(), createdAt: z.number(), payload: VAULT }),
+  }),
+})
+
 const IDENTITY_VECTORS = z.object({
   authority: z.object({ publicKey: z.string(), keyId: z.string(), fingerprint: z.string() }),
   certificates: z.array(
@@ -54,6 +61,9 @@ const IDENTITY_VECTORS = z.object({
 // Chemins relatifs à la racine du client, comme les résout readFile.
 const vault = VAULT_VECTORS.parse(
   JSON.parse(await commands.readFile('../protocol/vectors/vault.json')),
+)
+const xwing = XWING_VECTORS.parse(
+  JSON.parse(await commands.readFile('../protocol/vectors/xwing.json')),
 )
 const identity = IDENTITY_VECTORS.parse(
   JSON.parse(await commands.readFile('../protocol/vectors/identity.json')),
@@ -78,6 +88,19 @@ export const VECTOR_OWNER = { userId: vault.userId, username: VECTOR_CERTIFICATE
 export const VECTOR_VAULT: VaultView = vault.payload
 export const VECTOR_NEXT_VAULT: VaultView = vault.nextVersion.payload
 
+/**
+ * MSG-50, ADR 0060 (décision 10) : coffre v2 de xwing.json, celui d'un compte neuf. Même compte, même IK et même clé
+ * de récupération que vault.json ; une sous-clé X25519 et une X-Wing, créées avec le certificat. Puis sa version 2,
+ * où un autre appareil a ajouté une sous-clé X-Wing.
+ */
+export const VECTOR_XWING_VAULT: VaultView = xwing.vault.payload
+export const VECTOR_XWING_NEXT_VAULT: VaultView = xwing.vault.nextVersion.payload
+/** La sous-clé X-Wing de l'autre appareil (coffre version 2) : ekId en base64url, création en millisecondes. */
+export const VECTOR_XWING_NEXT_SUBKEY = {
+  ekId: xwing.vault.nextVersion.ekId,
+  createdAt: xwing.vault.nextVersion.createdAt,
+}
+
 /** Création de la sous-clé du trousseau des vecteurs, en millisecondes. */
 export const VECTOR_SUBKEY_CREATED_AT = vault.keyring.eks[0]?.createdAt ?? Number.NaN
 
@@ -90,6 +113,15 @@ export async function vectorKeyring(): Promise<Keyring> {
   return openVault(
     vault.userId,
     vaultFromWire(VECTOR_VAULT),
+    parseRecoveryKey(vectorRecoveryKeyText()),
+  )
+}
+
+/** MSG-50 : le trousseau d'un compte neuf (X25519 et X-Wing), rouvert par la même clé de récupération. */
+export async function vectorXWingKeyring(): Promise<Keyring> {
+  return openVault(
+    vault.userId,
+    vaultFromWire(VECTOR_XWING_VAULT),
     parseRecoveryKey(vectorRecoveryKeyText()),
   )
 }

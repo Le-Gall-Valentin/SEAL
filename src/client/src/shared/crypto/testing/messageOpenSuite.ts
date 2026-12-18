@@ -387,7 +387,12 @@ export function describeMessageOpen(envelope: Json, parties: MessageParties, eng
         ['encapsulations absentes', { ...vectorEnvelope, wraps: null }],
         ['version 2', { ...vectorEnvelope, v: 2 }],
         ['version booléenne', { ...vectorEnvelope, v: true }],
-        ['autre suite', { ...vectorEnvelope, suite: 'SEAL1-XWING-A256GCM-ED25519' }],
+        ['suite inconnue', { ...vectorEnvelope, suite: 'SEAL2-X25519-A256GCM-ED25519' }],
+        // MSG-50 : la suite X-Wing annoncée sur des encapsulations X25519 de 32 octets.
+        [
+          'suite X-Wing sur des encapsulations X25519',
+          { ...vectorEnvelope, suite: 'SEAL1-XWING-A256GCM-ED25519' },
+        ],
         ['messageId hors de la forme UUID', { ...vectorEnvelope, messageId: 'message' }],
         [
           'conversationId en majuscules',

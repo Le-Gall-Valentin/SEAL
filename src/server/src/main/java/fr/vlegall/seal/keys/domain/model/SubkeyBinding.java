@@ -11,14 +11,14 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Liaison d'une sous-clé de chiffrement X25519 à la clé d'identité (KEY-05, CDC section 6.3, PROTOCOL.md section
- * 4.4), signée par IK. Les règles d'acceptation par le serveur (ADR 0025, point 7) s'ajoutent à ce format.
+ * Liaison d'une sous-clé de chiffrement, X25519 ou X-Wing (MSG-50, ADR 0060), à la clé d'identité (KEY-05, CDC section
+ * 6.3, PROTOCOL.md section 4.4), signée par IK. Les règles d'acceptation par le serveur (ADR 0025, point 7) s'ajoutent à ce format.
  */
 public record SubkeyBinding(
         UserId user,
         byte[] certSerial,
         byte[] ekId,
-        String kem,
+        SubkeyKem kem,
         byte[] ekPublic,
         Instant createdAt,
         Instant expiresAt) {
@@ -26,14 +26,8 @@ public record SubkeyBinding(
     /** Étiquette de la structure : elle fixe aussi l'algorithme de signature, Ed25519 (ADR 0025, point 11). */
     public static final String LABEL = "SEAL-subkey-v1";
 
-    /** Seul mécanisme d'encapsulation accepté avant X-Wing (P2). */
-    public static final String KEM = "DHKEM-X25519-HKDF-SHA256";
-
     /** {@code ekId} : 16 octets aléatoires. */
     public static final int EK_ID_BYTES = 16;
-
-    /** Clé publique X25519 brute. */
-    public static final int EK_PUBLIC_BYTES = 32;
 
     /** KEY-21 : une sous-clé vaut 45 jours. */
     public static final Duration VALIDITY = Duration.ofDays(45);
@@ -44,10 +38,7 @@ public record SubkeyBinding(
         Objects.requireNonNull(user, "user");
         certSerial = sized(certSerial, CERT_SERIAL_BYTES, "certSerial");
         ekId = sized(ekId, EK_ID_BYTES, "ekId");
-        ekPublic = sized(ekPublic, EK_PUBLIC_BYTES, "ekPublic");
-        if (Objects.requireNonNull(kem, "kem").isEmpty()) {
-            throw new IllegalArgumentException("une liaison nomme son mécanisme d'encapsulation");
-        }
+        ekPublic = sized(ekPublic, Objects.requireNonNull(kem, "kem").publicKeyBytes(), "ekPublic");
         createdAt = millis(createdAt, "createdAt");
         expiresAt = millis(expiresAt, "expiresAt");
     }
@@ -59,7 +50,7 @@ public record SubkeyBinding(
                 Canonical.uuid(user.value()),
                 Canonical.bytes(certSerial),
                 Canonical.bytes(ekId),
-                Canonical.text(kem),
+                Canonical.text(kem.wireName()),
                 Canonical.bytes(ekPublic),
                 Canonical.u64(createdAt.toEpochMilli()),
                 Canonical.u64(expiresAt.toEpochMilli()));

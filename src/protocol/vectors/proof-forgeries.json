@@ -392,6 +392,200 @@
       }
     },
     {
+      "name": "suite X25519 sign\u00e9e, enveloppe annonc\u00e9e en X-Wing",
+      "step": 3,
+      "proof": {
+        "format": "seal-proof-v1",
+        "envelope": {
+          "v": 1,
+          "suite": "SEAL1-XWING-A256GCM-ED25519",
+          "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+          "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+          "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "senderCertSerial": "EBESExQVFhcYGRobHB0eHw",
+          "nonce": "xES0BdbnUqKv6m99",
+          "ciphertext": "AD_DWdbI0ZoCNvaYm6nhtNEM2D__5BV1wb0a-TkUTQlDwAs0vm1kWIK_NhM4HPpPM6LzHaONmY4LXPn4_nFw0Qonaow8RIM8QpPVW_RIaxDd8gPgT1Hi1vWyZqSqHSSU89AhqUFHt1tmU8x2xmvm4atay3rhv3nR8YXarOeJfL2RfFIH03WnDsBsS9sJJ7s7Ag3i7e8ergADi13d4SvtgN8-oXcVDD_8BSrmByQqtrYB9LNICxUqmOBiTnuRbMl01Pkp2vFWAyY4i4Pc2QkkgO4g1ASbRSh2l1fFeAmagqcnUP4ZkO6I3zXp1fWV8lhEObLkho9K-CVnSwzCxpl6uASYqkZhJ1aQIIcQUK9IKQks9GQo4-VElgXuTIALp7z9MMj1f1M9l6LanskjxKczL5jtRFSlSk7Zq9swGoCLMbt_ufPJni3ooxTuVDfOCrFgoaB_qUpd69OCSQyZSWw",
+          "wraps": [
+            {
+              "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "ekId": "wMHCw8TFxsfIycrLzM3Ozw",
+              "enc": "sev63kdimLm1YXLOYkqxGOpH4VTGoOSsVLbZjLvo9Fc",
+              "wrappedCek": "W05njaZoZud0J_2MxJKdxJeSsUtRuC2sm5A0x9rlZs9PVIh-bCdB02GAmj4mKzsA"
+            },
+            {
+              "recipientId": "0192f7a1-ffff-7000-8000-00000000a11c",
+              "ekId": "oKGio6SlpqeoqaqrrK2urw",
+              "enc": "UUEfJtPXcO14cxzl1G9qRBEDWT8gjuxsJKkPpwktiFc",
+              "wrappedCek": "Xo0nmAqoNHo9y17mawEYvKtNpcWCKtmP4ar2KJTZoZyKFqGLPlfM8HQImOL_zYdj"
+            }
+          ]
+        },
+        "cek": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8",
+        "senderCertificate": {
+          "serial": "EBESExQVFhcYGRobHB0eHw",
+          "issuerKeyId": "If4x36FUomE",
+          "subjectId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "username": "valentin.dupont",
+          "ikPublic": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw",
+          "notBefore": 1794009600000,
+          "notAfter": 1828310400000,
+          "usage": 3,
+          "signature": "D4QLHx9r93c8O-8m5K5_YIKALCYsR70W9AFXJT-LHGoH5sYhaIZaMIxFhCFpi3qKCiXouPgCkkGNIc0P7TslAw"
+        },
+        "caPublicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+        "timestampToken": {
+          "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+          "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+          "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "envelopeHash": "jUkRn6U73iFUSYvZ1vDKDJmvELAg0qg5aWeioqfskRM",
+          "serverReceivedAt": 1794009661500,
+          "serverSeq": 42,
+          "signature": "rYNpAoHDDsiXn4QW4XpfkHk6O0O3IC21ZAGLEGwM4wxWvmo49zlyNn90tF_uzEvaHm2undE7eJ1tmB1aU9z5Ag"
+        },
+        "receipts": [
+          {
+            "kind": 1,
+            "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+            "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+            "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "recipientCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+            "payloadHash": "D09TiE1AgwDwTHWObSDq5yvVXAZvpFMJeX5xxqe8RK4",
+            "at": 1794009663500,
+            "signature": "2v904b8TFdGtCi2sdh7VDq5bN_JQAhaAAtsibQKTdss2E2-RZTMdsXDiocF6LmUhAemaSRW2asPOK-VmKoTHCg",
+            "recipientCertificate": {
+              "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+              "issuerKeyId": "If4x36FUomE",
+              "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "username": "bob",
+              "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+              "notBefore": 1794009600000,
+              "notAfter": 1828310400000,
+              "usage": 3,
+              "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+            }
+          },
+          {
+            "kind": 2,
+            "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+            "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+            "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "recipientCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+            "payloadHash": "D09TiE1AgwDwTHWObSDq5yvVXAZvpFMJeX5xxqe8RK4",
+            "at": 1794009721500,
+            "signature": "jDMutty9LWKbq1jrpf00YCJRt4Jp3_-0quP6xK6GyzqNLTt1Yd7uNWMLOgWNhDIgbGwyKPYrefet_lXHZGrfDA",
+            "recipientCertificate": {
+              "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+              "issuerKeyId": "If4x36FUomE",
+              "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "username": "bob",
+              "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+              "notBefore": 1794009600000,
+              "notAfter": 1828310400000,
+              "usage": 3,
+              "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "suite inconnue, sign\u00e9e et annonc\u00e9e par l'enveloppe",
+      "step": 3,
+      "proof": {
+        "format": "seal-proof-v1",
+        "envelope": {
+          "v": 1,
+          "suite": "SEAL1-MLKEM-A256GCM-ED25519",
+          "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+          "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+          "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "senderCertSerial": "EBESExQVFhcYGRobHB0eHw",
+          "nonce": "3ZTV9czstQaAT73a",
+          "ciphertext": "TDq5vQz6jvrDWPmOSNdD2M4KW5bpHR3KPLOFg6qvQjNkFuJCn0IOv9P8lm8W5LBj2AjcOBH776xUpu0XLAG1YaprJJnBkNkeWbVVSKWDX4UTUe4b5-a0RR5-W_yxmfORXlAlrejHvz_Yw9cwI6BCNtZ8S83fhUbhLxwFGqBSDdsHHrJ_iy2ePOTjPRn9r_QCaYutddV_k-sTZhWkiACRKMoObWLiPtWrPyzUPjtFq1CTS2YM-u9RXNNn44yIvGv14mSvIvCDPf-7VQAF9yvM7KEM5iqNRIr_aW2ii0c5m9S79AEQHEjEXj0DljURFDFzuHRthX9dwAyZ4GNMljU1mv4CGFlUxdYMFM7K6giWS6BdO4E9vbUyln_SNQuQ8WvMoNx1kt9hVGdqeRplIEL1Y7_g1A5XYRvv31mLXRWKV6WsBxy1vC31M9Tks4GYZgPKjHWbuMJynKcaW0njSA",
+          "wraps": [
+            {
+              "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "ekId": "wMHCw8TFxsfIycrLzM3Ozw",
+              "enc": "XG1ojzzFU6xWun8sl2gFf3SFt9fnY7qXS29G-sl5nFY",
+              "wrappedCek": "kFjAv86hSYr-HnvfEKJpq8EE3wFLV23CmPOeES2EQbufx8V-V6a5hOmScaTBnpcP"
+            },
+            {
+              "recipientId": "0192f7a1-ffff-7000-8000-00000000a11c",
+              "ekId": "oKGio6SlpqeoqaqrrK2urw",
+              "enc": "Hg72rd5WRM0KGL-NMnb2u-9Nyjs6HdzzzQ9FGQjZOTw",
+              "wrappedCek": "TLUM_YNwCZi6zxEG8U2d6S3zpumK_JEitdkoBlPwLt-OvDY77ppXPjuaYtzSrdt-"
+            }
+          ]
+        },
+        "cek": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8",
+        "senderCertificate": {
+          "serial": "EBESExQVFhcYGRobHB0eHw",
+          "issuerKeyId": "If4x36FUomE",
+          "subjectId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "username": "valentin.dupont",
+          "ikPublic": "PUAXw-hDiVqStwqnTRt-vJyYLM8uxJaMwM1V8Sr0Zgw",
+          "notBefore": 1794009600000,
+          "notAfter": 1828310400000,
+          "usage": 3,
+          "signature": "D4QLHx9r93c8O-8m5K5_YIKALCYsR70W9AFXJT-LHGoH5sYhaIZaMIxFhCFpi3qKCiXouPgCkkGNIc0P7TslAw"
+        },
+        "caPublicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+        "timestampToken": {
+          "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+          "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+          "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+          "envelopeHash": "wQ4Slp6oBLzd3kO-xxJ0Y7GJdfqOybQAi8RDDqy-wS8",
+          "serverReceivedAt": 1794009661500,
+          "serverSeq": 42,
+          "signature": "crTY8I-c0xdmNZEmSF6rX9scYkxKHZu4I2irrFdtbMVggm9m6umDxT6gDpbTW4EQdprpUqkX1sJ_4Xekxw7kDQ"
+        },
+        "receipts": [
+          {
+            "kind": 1,
+            "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+            "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+            "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "recipientCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+            "payloadHash": "D09TiE1AgwDwTHWObSDq5yvVXAZvpFMJeX5xxqe8RK4",
+            "at": 1794009663500,
+            "signature": "2v904b8TFdGtCi2sdh7VDq5bN_JQAhaAAtsibQKTdss2E2-RZTMdsXDiocF6LmUhAemaSRW2asPOK-VmKoTHCg",
+            "recipientCertificate": {
+              "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+              "issuerKeyId": "If4x36FUomE",
+              "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "username": "bob",
+              "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+              "notBefore": 1794009600000,
+              "notAfter": 1828310400000,
+              "usage": 3,
+              "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+            }
+          },
+          {
+            "kind": 2,
+            "messageId": "01a1b34e-fa60-70d1-92d3-d4d5d6d7d8d9",
+            "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+            "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "recipientCertSerial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+            "payloadHash": "D09TiE1AgwDwTHWObSDq5yvVXAZvpFMJeX5xxqe8RK4",
+            "at": 1794009721500,
+            "signature": "jDMutty9LWKbq1jrpf00YCJRt4Jp3_-0quP6xK6GyzqNLTt1Yd7uNWMLOgWNhDIgbGwyKPYrefet_lXHZGrfDA",
+            "recipientCertificate": {
+              "serial": "MDEyMzQ1Njc4OTo7PD0-Pw",
+              "issuerKeyId": "If4x36FUomE",
+              "subjectId": "0192f7a1-ffff-7000-8000-000000000b0b",
+              "username": "bob",
+              "ikPublic": "_FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU",
+              "notBefore": 1794009600000,
+              "notAfter": 1828310400000,
+              "usage": 3,
+              "signature": "hzvZsIyx-I1LzOPnD6pGrA5n4jcfafDaRE0f3gqJ9TVQpr6fyb6WiXYePKKtBOiZp6p25L1lYqCca9IdJel8CA"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "certificat de l'\u00e9metteur r\u00e9voqu\u00e9 avant serverReceivedAt, liste fournie",
       "step": 4,
       "proof": {

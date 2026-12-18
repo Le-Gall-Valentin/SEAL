@@ -6,6 +6,7 @@ import static fr.vlegall.seal.messaging.application.JsonFields.string;
 import static fr.vlegall.seal.messaging.application.JsonFields.uuid;
 
 import fr.vlegall.seal.messaging.domain.model.MessageException;
+import fr.vlegall.seal.messaging.domain.model.MessageSuite;
 import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.messaging.domain.model.Wrap;
 import java.time.Instant;
@@ -67,9 +68,7 @@ public final class EnvelopeReader {
                 || version.intValue() != VisibleEnvelope.VERSION) {
             throw new MessageException.Invalid();
         }
-        if (!VisibleEnvelope.SUITE.equals(string(node, "suite"))) {
-            throw new MessageException.Invalid();
-        }
+        MessageSuite suite = MessageSuite.of(string(node, "suite"));
         JsonNode wrapNodes = node.get("wraps");
         if (!wrapNodes.isArray()) {
             throw new MessageException.Invalid();
@@ -81,6 +80,7 @@ public final class EnvelopeReader {
                     uuid(wrap, "recipientId"), bytes(wrap, "ekId"), bytes(wrap, "enc"), bytes(wrap, "wrappedCek")));
         }
         VisibleEnvelope envelope = new VisibleEnvelope(
+                suite,
                 uuid(node, "messageId"),
                 uuid(node, "conversationId"),
                 uuid(node, "senderId"),

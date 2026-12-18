@@ -53,6 +53,10 @@ X25519_OUTPUT = PROTOCOL_DIR / "vectors" / "x25519-rfc7748.json"
 TOTP_OUTPUT = PROTOCOL_DIR / "vectors" / "totp-rfc6238.json"
 ENVELOPE_OUTPUT = PROTOCOL_DIR / "vectors" / "envelope.json"
 NON_REPUDIATION_OUTPUT = PROTOCOL_DIR / "vectors" / "non-repudiation.json"
+XWING_OUTPUT = PROTOCOL_DIR / "vectors" / "xwing.json"
+XWING_DRAFT_VECTOR = PROTOCOL_DIR / "tools" / "xwing-draft-vector.json"
+XWING_REQUESTS = PROTOCOL_DIR / "tools" / "xwing-requests.json"
+XWING_WRAPS = PROTOCOL_DIR / "tools" / "xwing-wraps.json"
 TRANSPARENCY_OUTPUT = PROTOCOL_DIR / "vectors" / "transparency.json"
 PROOF_OUTPUT = PROTOCOL_DIR / "vectors" / "proof.json"
 PROOF_FORGERIES_OUTPUT = PROTOCOL_DIR / "vectors" / "proof-forgeries.json"
@@ -968,7 +972,7 @@ def build_vault() -> str:
                 "un trousseau d'un autre compte, chiffré pour celui-ci", sealed(keyring_document(VICTIM_ID)), "keyring"
             ),
             vault_forgery("un trousseau avec un champ inconnu", sealed(keyring_document(USER_ID, {"extra": True})), "keyring"),
-            vault_forgery("un trousseau d'une autre version de format", sealed(keyring_document(USER_ID, {"v": 2})), "keyring"),
+            vault_forgery("un trousseau d'une autre version de format", sealed(keyring_document(USER_ID, {"v": 3})), "keyring"),
             vault_forgery(
                 "un trousseau dont l'ekId fait 15 octets",
                 sealed(keyring_document(USER_ID, subkey_extra={"ekId": b64url(VAULT_EK_ID[:15])})),
@@ -2218,9 +2222,10 @@ def signed_token(envelope: dict, signer: bytes = CA_SEED) -> dict:
     )
 
 
-def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) -> dict:
-    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête ou la signature varient, le jeton suit."""
-    fields = signed_payload_fields()
+def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED, payload_changes: dict | None = None) -> dict:
+    """Le message des vecteurs, rescellé sous la même CEK ; l'en-tête, les champs signés ou la signature varient, le
+    jeton suit."""
+    fields = signed_payload_fields(**(payload_changes or {}))
     payload = encode(signed_payload_struct(fields))
     header = dict(message_header(), **header_changes)
     envelope = seal_message(header, payload, sign(signature_seed, payload), fields["recipientIds"], label,
@@ -2228,6 +2233,7 @@ def resealed(label: str, header_changes: dict, signature_seed: bytes = IK_SEED) 
     return dict(proof_document(), envelope=envelope, timestampToken=signed_token(envelope))
 
 
+UNKNOWN_SUITE = "SEAL1-MLKEM-A256GCM-ED25519"  # MSG-50 : suite bien formée qu'aucune implémentation ne connaît
 OUTSIDER_SEED = sha256(b"SEAL vecteurs, preuve : tiers hors des destinataires")
 OUTSIDER_ID = uuid_v7(SENT_AT, bytes(range(0xD0, 0xDA)))
 OUTSIDER_SERIAL = bytes(range(0x60, 0x70))
@@ -2277,6 +2283,10 @@ def build_proof_forgeries() -> str:
         ("un octet du chiffré inversé : l'enveloppe n'est plus celle horodatée", 1, dict(base, envelope=altered), None),
         ("CEK d'un autre message", 2, dict(base, cek=b64url(bytes(32))), None),
         ("messageId de l'en-tête différent du messageId signé", 3, resealed("en-tête", {"messageId": other_message}), None),
+        # MSG-50 : la suite signée est celle de l'enveloppe, et une suite connue.
+        ("suite X25519 signée, enveloppe annoncée en X-Wing", 3, resealed("suite", {"suite": XWING_SUITE}), None),
+        ("suite inconnue, signée et annoncée par l'enveloppe", 3,
+         resealed("suite inconnue", {"suite": UNKNOWN_SUITE}, payload_changes={"suite": UNKNOWN_SUITE}), None),
         ("certificat de l'émetteur révoqué avant serverReceivedAt, liste fournie", 4, base, revoking_crl),
         ("SignedPayload signé par une autre clé que l'IK du certificat", 5, resealed("signature", {}, OTHER_SEED), None),
         ("accusé READ signé par Bob pour un autre SignedPayload", 6,
@@ -2843,6 +2853,276 @@ def check_rfc6962() -> None:
         raise AssertionError("preuve de cohérence 6 → 8 différente de RFC 6962")
 
 
+
+# ---- MSG-50, ADR 0060 : X-Wing (draft-connolly-cfrg-xwing-kem-11), suite SEAL1-XWING-A256GCM-ED25519 ----
+#
+# cryptography 50 (OpenSSL 3.5) fournit l'HPKE X-Wing (KEM 0x647a), mais pas d'encapsulation à aléa fixé. Les
+# encapsulations X-Wing des vecteurs sont donc produites une fois par la bibliothèque du client (@hpke/hybridkem-x-wing,
+# `src/client/tools/xwing-wraps.ts`, aléa fixé ici) et figées dans xwing-wraps.json ; chaque génération les rouvre par
+# cryptography, implémentation indépendante, avant de les écrire. Le calcul X-Wing de ce fichier ne sert qu'aux vecteurs.
+
+XWING_SUITE = "SEAL1-XWING-A256GCM-ED25519"
+XWING_KEM = "X-WING"
+XWING_PUBLIC_BYTES = 1216
+XWING_ENC_BYTES = 1120
+XWING_SEEDS = {
+    USER_ID: sha256("SEAL vecteurs, graine X-Wing : Alice".encode("utf-8")),
+    VICTIM_ID: sha256("SEAL vecteurs, graine X-Wing : Bob".encode("utf-8")),
+}
+XWING_EK_IDS = {USER_ID: bytes(range(0xE0, 0xF0)), VICTIM_ID: bytes(range(0xF0, 0x100))}
+XWING_MESSAGE_ID = uuid_v7(SENT_AT, bytes(range(0xE0, 0xEA)))
+
+
+XWING_LABEL = b"\\.//^\\"  # draft-connolly-cfrg-xwing-kem-11, 5.3 : XWingLabel, les 6 octets 5c 2e 2f 2f 5e 5c
+
+
+def xwing_parts(seed: bytes):
+    """draft-connolly-cfrg-xwing-kem-11, 5.2 : graine étendue par SHAKE256 en 96 octets, 64 pour ML-KEM-768 (d ‖ z),
+    32 pour X25519 ; clé publique pk_M ‖ pk_X de 1 216 octets."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import mlkem, x25519
+
+    expanded = hashlib.shake_256(seed).digest(96)
+    ml = mlkem.MLKEM768PrivateKey.from_seed_bytes(expanded[:64])
+    x = x25519.X25519PrivateKey.from_private_bytes(expanded[64:96])
+    raw = (serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return ml, x, ml.public_key().public_bytes(*raw) + x.public_key().public_bytes(*raw)
+
+
+def xwing_keys(seed: bytes):
+    from cryptography.hazmat.primitives import hpke
+
+    ml, x, public = xwing_parts(seed)
+    return hpke.MLKEM768X25519PrivateKey(ml, x), public
+
+
+def xwing_decapsulate(seed: bytes, ct: bytes) -> bytes:
+    """draft-connolly-cfrg-xwing-kem-11, 5.4 : ss = SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ XWingLabel)."""
+    from cryptography.hazmat.primitives.asymmetric import x25519
+
+    ml, x, public = xwing_parts(seed)
+    ct_m, ct_x = ct[:1088], ct[1088:]
+    ss_m = ml.decapsulate(ct_m)
+    ss_x = x.exchange(x25519.X25519PublicKey.from_public_bytes(ct_x))
+    return hashlib.sha3_256(ss_m + ss_x + ct_x + public[1184:] + XWING_LABEL).digest()
+
+
+def xwing_open(seed: bytes, enc: bytes, wrapped: bytes, info: bytes, aad: bytes) -> bytes | None:
+    """HPKE X-Wing de cryptography, mode base avec AAD. L'API publique `hpke.Suite.decrypt` ne prend pas d'AAD : on
+    appelle la fonction interne qu'elle enveloppe, épinglée avec cryptography 50.0.2 (tools/requirements.txt)."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.bindings._rust import openssl as rust_openssl
+    from cryptography.hazmat.primitives import hpke
+
+    suite = hpke.Suite(hpke.KEM.MLKEM768_X25519, hpke.KDF.HKDF_SHA256, hpke.AEAD.AES_256_GCM)
+    try:
+        return rust_openssl.hpke._decrypt_with_aad(suite, enc + wrapped, xwing_keys(seed)[0], info=info, aad=aad)
+    except InvalidTag:  # encapsulation altérée ou d'une autre clé : ML-KEM rejette implicitement, l'AEAD refuse
+        return None
+
+
+def check_xwing_draft() -> dict:
+    """La dérivation de clé et la décapsulation de ce fichier, contrôlées sur le premier vecteur officiel du brouillon."""
+    vector = json.loads(XWING_DRAFT_VECTOR.read_text(encoding="ascii"))
+    seed = bytes.fromhex(vector["seed"])
+    if xwing_keys(seed)[1].hex() != vector["pk"]:
+        raise SystemExit("gen_vectors.py : la clé publique X-Wing diffère du vecteur du brouillon")
+    if xwing_decapsulate(seed, bytes.fromhex(vector["ct"])).hex() != vector["ss"]:
+        raise SystemExit("gen_vectors.py : la décapsulation X-Wing diffère du vecteur du brouillon")
+    return vector
+
+
+def xwing_request(recipient_id: str, info: bytes, aad: bytes, cek: bytes, label: str) -> dict:
+    eseed = sha256(("SEAL vecteurs, aléa X-Wing 1 : " + label).encode("utf-8")) + sha256(
+        ("SEAL vecteurs, aléa X-Wing 2 : " + label).encode("utf-8")
+    )
+    return {
+        "publicKey": b64url(xwing_keys(XWING_SEEDS[recipient_id])[1]),
+        "info": b64url(info),
+        "aad": b64url(aad),
+        "cek": b64url(cek),
+        "eseed": b64url(eseed),
+    }
+
+
+def frozen_xwing_wraps(requests: list[dict], write_requests: bool) -> list[dict]:
+    """Les encapsulations figées qui répondent exactement à `requests` ; sinon, la marche à suivre."""
+    frozen = json.loads(XWING_WRAPS.read_text(encoding="ascii")) if XWING_WRAPS.exists() else []
+    by_request = {json.dumps(entry["request"], sort_keys=True): entry for entry in frozen}
+    found = [by_request.get(json.dumps(request, sort_keys=True)) for request in requests]
+    if any(entry is None for entry in found):
+        if write_requests:
+            XWING_REQUESTS.write_text(json.dumps(requests, indent=2) + "\n", encoding="ascii")
+        raise SystemExit(
+            "gen_vectors.py : encapsulations X-Wing à figer ; depuis src/client : node tools/xwing-wraps.ts, puis "
+            "relancer gen_vectors.py"
+        )
+    return [entry for entry in found if entry is not None]
+
+
+def build_xwing(write_requests: bool = False) -> str:
+    draft = check_xwing_draft()
+    fields = signed_payload_fields(suite=XWING_SUITE, messageId=XWING_MESSAGE_ID)
+    signed_payload = encode(signed_payload_struct(fields))
+    signature = sign(IK_SEED, signed_payload)
+    header = dict(message_header(), suite=XWING_SUITE, messageId=XWING_MESSAGE_ID)
+    cek = sha256("SEAL vecteurs, CEK : X-Wing".encode("utf-8"))
+    nonce = sha256("SEAL vecteurs, nonce : X-Wing".encode("utf-8"))[:12]
+    # CDC 7.3 : Plaintext = bytes(SignedPayload) ‖ bytes(signature) ‖ bytes(padding), padding vide ici.
+    plaintext = raw_bytes(signed_payload) + raw_bytes(signature) + raw_bytes(b"")
+    aad = message_aad(header)
+    ciphertext = crypto_lib().AESGCM(cek).encrypt(nonce, plaintext, aad)
+    recipients = sorted(fields["recipientIds"], key=uuid)
+    infos = {recipient: wrap_info(header, recipient, XWING_EK_IDS[recipient]) for recipient in recipients}
+    requests = [xwing_request(r, infos[r], aad, cek, f"X-Wing, {r}") for r in recipients]
+    wraps = []
+    for recipient, entry in zip(recipients, frozen_xwing_wraps(requests, write_requests)):
+        enc, wrapped = from_b64url(entry["enc"]), from_b64url(entry["wrappedCek"])
+        if len(enc) != XWING_ENC_BYTES or xwing_open(XWING_SEEDS[recipient], enc, wrapped, infos[recipient], aad) != cek:
+            raise SystemExit("gen_vectors.py : une encapsulation X-Wing figée ne s'ouvre pas par cryptography")
+        wraps.append({"recipientId": recipient, "ekId": b64url(XWING_EK_IDS[recipient]), "enc": entry["enc"],
+                      "wrappedCek": entry["wrappedCek"]})
+    envelope = {
+        "v": header["v"], "suite": XWING_SUITE, "messageId": header["messageId"],
+        "conversationId": header["conversationId"], "senderId": header["senderId"],
+        "senderCertSerial": b64url(header["senderCertSerial"]), "nonce": b64url(nonce),
+        "ciphertext": b64url(ciphertext), "wraps": wraps,
+    }
+    bob = next(index for index, wrap in enumerate(wraps) if wrap["recipientId"] == VICTIM_ID)
+
+    def with_bob(envelope_changes: dict | None = None, **wrap_changes) -> dict:
+        changed = [dict(wrap) for wrap in wraps]
+        changed[bob].update(wrap_changes)
+        return dict(envelope, **(envelope_changes or {}), wraps=changed)
+
+    altered = bytearray(from_b64url(wraps[bob]["enc"]))
+    altered[0] ^= 1
+    if xwing_open(XWING_SEEDS[VICTIM_ID], bytes(altered), from_b64url(wraps[bob]["wrappedCek"]), infos[VICTIM_ID],
+                  aad) is not None:
+        raise SystemExit("gen_vectors.py : une encapsulation X-Wing altérée s'ouvre encore")
+    forgeries = [
+        {"name": "encapsulation X-Wing altérée d'un octet", "envelope": with_bob(enc=b64url(bytes(altered))),
+         "status": "undecryptable"},
+        {"name": "enc de 32 octets sous la suite X-Wing", "envelope": with_bob(enc=b64url(bytes(32))),
+         "status": "integrity_failed"},
+        {"name": "suite X25519 annoncée sur des encapsulations X-Wing",
+         "envelope": dict(envelope, suite=SUITE), "status": "integrity_failed"},
+        {"name": "sous-clé X25519 de Bob désignée sous la suite X-Wing",
+         "envelope": with_bob(ekId=b64url(BOB_EK_ID)), "status": "undecryptable"},
+    ]
+    # PROTOCOL.md 6.5, étape 5 : l'émetteur signe la suite X25519 et envoie sous X-Wing. L'enveloppe est bien formée et
+    # ses encapsulations s'ouvrent ; seul le client, qui relit SignedPayload, la refuse. Le serveur l'accepte.
+    downgraded = encode(signed_payload_struct(dict(fields, suite=SUITE)))
+    downgraded_nonce = sha256("SEAL vecteurs, nonce : X-Wing, suite signée X25519".encode("utf-8"))[:12]
+    downgraded_plaintext = raw_bytes(downgraded) + raw_bytes(sign(IK_SEED, downgraded)) + raw_bytes(b"")
+    signed_forgeries = [
+        {"name": "suite X25519 signée sous une enveloppe X-Wing",
+         "envelope": dict(envelope, nonce=b64url(downgraded_nonce),
+                          ciphertext=b64url(crypto_lib().AESGCM(cek).encrypt(downgraded_nonce, downgraded_plaintext,
+                                                                             aad))),
+         "status": "integrity_failed"},
+    ]
+    binding = dict(binding_fields(), ekId=b64url(XWING_EK_IDS[USER_ID]), kem=XWING_KEM,
+                   ekPublic=b64url(xwing_keys(XWING_SEEDS[USER_ID])[1]))
+    keyring = keyring_document(USER_ID, extra={"v": 2})
+    keyring["eks"].append({
+        "ekId": b64url(XWING_EK_IDS[USER_ID]), "kem": XWING_KEM, "seed": b64url(XWING_SEEDS[USER_ID]),
+        "createdAt": NOT_BEFORE, "expiresAt": NOT_BEFORE + SUBKEY_VALIDITY_DAYS * DAY_MS,
+    })
+
+    def keyring_variant(name: str, document: dict) -> dict:
+        payload = seal_vault(USER_ID, VAULT_VERSION, keyring_bytes(document))
+        return vault_forgery(name, payload, "keyring")
+
+    xwing_only = keyring["eks"][1]
+    vault_rejections = [
+        keyring_variant("trousseau v1 avec une sous-clé X-Wing", dict(keyring, v=1)),
+        keyring_variant("graine X-Wing de 31 octets", dict(keyring, eks=[keyring["eks"][0],
+                        dict(xwing_only, seed=b64url(XWING_SEEDS[USER_ID][:31]))])),
+        keyring_variant("sous-clé X-Wing avec un pkcs8", dict(keyring, eks=[keyring["eks"][0],
+                        dict(xwing_only, pkcs8=keyring["eks"][0]["pkcs8"])])),
+        keyring_variant("version 3", dict(keyring, v=3)),
+    ]
+    document = {
+        "format": "seal-xwing-v1",
+        "subject": "X-Wing et suite SEAL1-XWING-A256GCM-ED25519 : PROTOCOL.md 4.4, 5.2 et 6 (MSG-50, MSG-51, ADR 0060)",
+        "generator": "src/protocol/tools/gen_vectors.py",
+        "draft": {key: draft[key] for key in ("source", "seed", "pk", "eseed", "ct", "ss")},
+        "suite": XWING_SUITE,
+        "kem": XWING_KEM,
+        "sender": {"userId": USER_ID, "ikPublic": b64url(public_key(IK_SEED)), "certificate": sender_certificate()},
+        "recipients": [
+            {"userId": r, "ekId": b64url(XWING_EK_IDS[r]), "seed": b64url(XWING_SEEDS[r]),
+             "ekPublic": b64url(xwing_keys(XWING_SEEDS[r])[1])}
+            for r in recipients
+        ],
+        "message": {
+            "signedPayload": b64url(signed_payload), "signature": b64url(signature), "cek": b64url(cek),
+            "nonce": b64url(nonce), "plaintext": b64url(plaintext), "aad": b64url(aad),
+            "infos": {r: b64url(infos[r]) for r in recipients},
+            "eseeds": {r: request["eseed"] for r, request in zip(recipients, requests)},
+            "serverReceivedAt": str(RECEIVED_AT), "body": MESSAGE_BODY,
+            "envelope": envelope,
+            "envelopeHash": b64url(envelope_hash(envelope)),
+        },
+        "forgeries": forgeries,
+        "signedForgeries": signed_forgeries,
+        "binding": signed("liaison de sous-clé X-Wing", "subkeyBinding", binding, "ik"),
+        "bindingRejections": [
+            {"name": "X-WING avec une clé de 32 octets", "fields": dict(binding, ekPublic=b64url(EK_PUBLIC))},
+            {"name": "X25519 avec une clé de 1 216 octets", "fields": dict(binding, kem=KEM)},
+        ],
+        "vault": {
+            "userId": USER_ID, "recoveryKey": b64url(RECOVERY_KEY), "keyring": keyring,
+            "keyringBytes": b64url(keyring_bytes(keyring)),
+            "payload": seal_vault(USER_ID, VAULT_VERSION, keyring_bytes(keyring)),
+            "nextVersion": xwing_next_version(keyring),
+        },
+        "vaultRejections": vault_rejections,
+        "proof": xwing_proof(envelope, signed_payload, cek),
+    }
+    return json.dumps(document, indent=2, ensure_ascii=True) + "\n"
+
+
+XWING_NEXT_EK_ID = bytes(range(0xC0, 0xD0))
+XWING_NEXT_SEED = sha256("SEAL vecteurs, graine X-Wing : autre appareil".encode("utf-8"))
+XWING_NEXT_NONCE_B = sha256("SEAL vecteurs, nonceB : coffre X-Wing suivant".encode("utf-8"))[:12]
+
+
+def xwing_next_version(keyring: dict) -> dict:
+    """KEY-21, PROTOCOL.md 5.5 : le trousseau v2 augmenté d'une sous-clé X-Wing, celle qu'un autre appareil publie à la
+    rotation, rechiffré par la même VDK sous l'AAD de la version suivante, avec un nonceB propre."""
+    created_at = NOT_BEFORE + NEXT_CREATED_AT_DAYS * DAY_MS
+    document = dict(keyring, eks=keyring["eks"] + [{
+        "ekId": b64url(XWING_NEXT_EK_ID), "kem": XWING_KEM, "seed": b64url(XWING_NEXT_SEED),
+        "createdAt": created_at, "expiresAt": created_at + SUBKEY_VALIDITY_DAYS * DAY_MS,
+    }])
+    version = VAULT_VERSION + 1
+    payload = dict(
+        seal_vault(USER_ID, VAULT_VERSION, keyring_bytes(keyring)),
+        vaultVersion=version,
+        nonceB=b64url(XWING_NEXT_NONCE_B),
+        blob=b64url(crypto_lib().AESGCM(VDK).encrypt(XWING_NEXT_NONCE_B, keyring_bytes(document),
+                                                    vault_aad(USER_ID, version))),
+    )
+    if rejecting_layer(USER_ID, RECOVERY_KEY, payload) != "keyring":
+        raise SystemExit("gen_vectors.py : la version suivante du coffre X-Wing ne s'ouvre pas")
+    return {"ekId": b64url(XWING_NEXT_EK_ID), "createdAt": created_at,
+            "ekPublic": b64url(xwing_keys(XWING_NEXT_SEED)[1]), "payload": payload}
+
+
+def xwing_proof(envelope: dict, signed_payload: bytes, cek: bytes) -> dict:
+    """NR-06, MSG-50 : le fichier de preuve du message X-Wing ; verify_proof.py l'accepte comme celui de la suite X25519."""
+    bob = recipient_certificate()
+    receipts = []
+    for label in ("DELIVERED", "READ"):
+        fields = receipt_fields(envelope, signed_payload, label)
+        receipts.append(dict(with_millis(fields, "at"), signature=b64url(sign(OTHER_SEED, encode(receipt_struct(fields)))),
+                             recipientCertificate=with_millis(bob, "notBefore", "notAfter")))
+    return dict(proof_document(), envelope=envelope, cek=b64url(cek), timestampToken=signed_token(envelope),
+                receipts=receipts)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Vecteurs de référence de SEAL (PROTOCOL.md).")
     parser.add_argument("--check", action="store_true", help="échoue si un fichier n'est pas à jour")
@@ -2865,6 +3145,7 @@ def main() -> int:
         (GROUP_OPS_OUTPUT, build_group_ops(), "chaîne de six opérations de groupe et falsifications"),
         (FINGERPRINT_OUTPUT, build_fingerprint(), "empreintes de trois clés d'identité, une clé refusée"),
         (TRANSPARENCY_OUTPUT, build_transparency(), "arbres, preuves, tête signée et falsifications"),
+        (XWING_OUTPUT, build_xwing(write_requests=not check), "X-Wing, enveloppe, liaison, coffre v2 et falsifications"),
     ]
     if check:
         stale = [path for path, content, _ in outputs if not path.exists() or path.read_text(encoding="ascii") != content]

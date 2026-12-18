@@ -44,7 +44,7 @@ class UserKeysTest {
                         user,
                         certSerial,
                         new byte[16],
-                        SubkeyBinding.KEM,
+                        SubkeyKem.X25519,
                         new byte[32],
                         NOW,
                         NOW.plus(SubkeyBinding.VALIDITY)),

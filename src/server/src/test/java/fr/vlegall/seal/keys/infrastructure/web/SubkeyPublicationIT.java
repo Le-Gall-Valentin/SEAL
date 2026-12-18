@@ -2,6 +2,7 @@ package fr.vlegall.seal.keys.infrastructure.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.support.AuthClient;
 import fr.vlegall.seal.support.MutableClock;
@@ -21,6 +23,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -177,7 +180,8 @@ class SubkeyPublicationIT {
     }
 
     @Test
-    @DisplayName("ADR 0025, point 7 : createdAt trop loin, validité autre que 45 jours ou X-Wing donnent 400")
+    @DisplayName("ADR 0025, point 7 ; MSG-50 : createdAt trop loin, validité autre que 45 jours, clé d'une autre taille"
+            + " que son mécanisme ou mécanisme inconnu donnent 400")
     void adr0025BoundsAreEnforced() throws Exception {
         KeysTestClient account = KeysTestClient.account(mvc, mail, "ek_bornes");
         byte[] serial = account.publishIdentity();
@@ -185,7 +189,7 @@ class SubkeyPublicationIT {
         Instant late = now.plusSeconds(301);
         Map<String, Object> xWing =
                 binding(account, serial, freshEkId(), now, now.plus(SubkeyBinding.VALIDITY), account.ik);
-        xWing.put("kem", "X-WING");
+        xWing.put("kem", SubkeyKem.X_WING.wireName());
 
         publish(account, binding(account, serial, freshEkId(), late, late.plus(SubkeyBinding.VALIDITY), account.ik))
                 .andExpect(status().isBadRequest())
@@ -201,7 +205,57 @@ class SubkeyPublicationIT {
                                 account.ik))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields", contains("expiresAt")));
-        publish(account, xWing).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields", contains("kem")));
+        // MSG-50 : la taille de la clé suit le mécanisme, dans les deux sens ; au-delà de 1 216 octets, la requête
+        // elle-même est refusée.
+        publish(account, xWing)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields", contains("ekPublic")));
+        Map<String, Object> largeX25519 =
+                binding(account, serial, freshEkId(), now, now.plus(SubkeyBinding.VALIDITY), account.ik);
+        largeX25519.put("ekPublic", Base64Url.encode(new byte[SubkeyKem.X_WING.publicKeyBytes()]));
+        publish(account, largeX25519)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields", contains("ekPublic")));
+        Map<String, Object> oversized = new HashMap<>(xWing);
+        oversized.put("ekPublic", Base64Url.encode(new byte[SubkeyKem.MAX_PUBLIC_KEY_BYTES + 1]));
+        publish(account, oversized)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fields", contains("ekPublic")));
+        Map<String, Object> unknown =
+                binding(account, serial, freshEkId(), now, now.plus(SubkeyBinding.VALIDITY), account.ik);
+        unknown.put("kem", "ML-KEM-768");
+        publish(account, unknown).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields", contains("kem")));
+    }
+
+    @Test
+    @DisplayName("MSG-50, ADR 0060 : une sous-clé X-Wing signée est enregistrée (204) et servie avec son mécanisme")
+    void msg50XWingSubkeyIsSavedAndServed() throws Exception {
+        KeysTestClient account = KeysTestClient.account(mvc, mail, "ek_xwing");
+        byte[] serial = account.publishIdentity();
+        byte[] ekId = freshEkId();
+        Instant now = now();
+
+        publish(
+                        account,
+                        KeysTestClient.binding(
+                                account.id,
+                                serial,
+                                ekId,
+                                SubkeyKem.X_WING,
+                                now,
+                                now.plus(SubkeyBinding.VALIDITY),
+                                account.ik))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(account.client
+                        .from(get("/api/v1/users/" + account.id + "/keys"))
+                        .cookie(account.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subkeys[?(@.ekId == '" + Base64Url.encode(ekId) + "')].kem")
+                        .value(SubkeyKem.X_WING.wireName()));
     }
 
     @Test

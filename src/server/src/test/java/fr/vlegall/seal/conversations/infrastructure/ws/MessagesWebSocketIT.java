@@ -249,8 +249,21 @@ class MessagesWebSocketIT {
     @DisplayName("MSG-21, ADR 0044 (décision 11) : la plus grande trame permise (50 membres, chiffré maximal) reçoit"
             + " msg.ack, et son relais msg.new arrive")
     void msg21LargestFrameIsAccepted() throws Exception {
-        Member alice = member("wsxa");
-        Member bob = member("wsxb");
+        largestFrameIsAccepted("wsx", TestMessages::envelope, 40_000);
+    }
+
+    @Test
+    @DisplayName("MSG-21, MSG-50, ADR 0060 (décision 5) : la plus grande trame X-Wing (50 membres, chiffré maximal),"
+            + " au-delà de 64 Kio, reçoit msg.ack, et son relais msg.new arrive")
+    void msg50LargestXWingFrameIsAccepted() throws Exception {
+        largestFrameIsAccepted("wsw", TestMessages::xWingEnvelope, 64 * 1024);
+    }
+
+    /** Alice envoie au groupe de 50 la plus grande trame de la suite ; elle pèse plus de {@code atLeast} octets. */
+    private void largestFrameIsAccepted(String prefix, TestMessages.EnvelopeFactory factory, int atLeast)
+            throws Exception {
+        Member alice = member(prefix + "a");
+        Member bob = member(prefix + "b");
         Map<UUID, byte[]> wraps =
                 new java.util.HashMap<>(Map.of(alice.account().id, alice.ekId(), bob.account().id, bob.ekId()));
         for (int i = 0; i < 48; i++) {
@@ -265,12 +278,12 @@ class MessagesWebSocketIT {
                         .toArray(UUID[]::new));
         TestWebSocketClient.Connection aliceSends = connect(alice);
         TestWebSocketClient.Connection bobReceives = connect(bob);
-        ObjectNode envelope = TestMessages.envelope(
+        ObjectNode envelope = factory.envelope(
                 TestMessages.messageIdAt(Instant.now()), group, alice.account().id, alice.serial(), wraps);
         envelope.put("ciphertext", fr.vlegall.seal.common.web.Base64Url.encode(new byte[24 * 1024]));
         String frame = send("x".repeat(64), envelope, SendMessageFrame.MAX_SENDER_SEQ);
         assertThat(frame.getBytes(java.nio.charset.StandardCharsets.UTF_8).length)
-                .isGreaterThan(40_000);
+                .isGreaterThan(atLeast);
 
         aliceSends.send(frame);
 

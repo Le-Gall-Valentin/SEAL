@@ -63,8 +63,13 @@ describe('KEY-40 : trousseau dans IndexedDB', () => {
 
     await expect(crypto.subtle.verify('Ed25519', publicKey, signature, message)).resolves.toBe(true)
     expect(reloaded.subkeys).toEqual(keyring.subkeys)
-    expect(secrets.subkeyKeys).toHaveLength(1)
-    for (const key of [secrets.identityKey, ...secrets.subkeyKeys, secrets.vdk]) {
+    expect(secrets.subkeyKeys).toHaveLength(2)
+    // MSG-50, ADR 0060 (décision 6) : la graine X-Wing n'est enregistrée que scellée, sous une clé non extractable ;
+    // la sous-clé X25519 de transition (décision 10) est une CryptoKey non extractable.
+    const [sealed, transition] = secrets.subkeyKeys
+    expect(sealed).not.toBeInstanceOf(CryptoKey)
+    if (!(transition instanceof CryptoKey)) throw new Error('clé X25519 attendue')
+    for (const key of [secrets.identityKey, secrets.vdk, secrets.seedKey, transition]) {
       expect(key.extractable).toBe(false)
       await expect(crypto.subtle.exportKey('jwk', key)).rejects.toThrow()
     }
@@ -112,6 +117,56 @@ describe('KEY-40 : trousseau dans IndexedDB', () => {
     expect((await second.loadKeyring(USER_ID))?.identityPublicKey).toEqual(
       keyring.identityPublicKey,
     )
+  })
+
+  it('MSG-50 : un trousseau enregistré avant X-Wing, sans clé de graines, se relit et en reçoit une non extractable', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    const identity = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])
+    const ek = await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits'])
+    if (!('privateKey' in identity) || !('privateKey' in ek)) throw new Error('paires attendues')
+    const createdAt = Date.now()
+    const raw = await openDB(name)
+    await raw.put('keyrings', {
+      userId: USER_ID,
+      identityPublicKey: new Uint8Array(await crypto.subtle.exportKey('raw', identity.publicKey)),
+      subkeys: [
+        {
+          ekId: new Uint8Array(16),
+          kem: 'DHKEM-X25519-HKDF-SHA256',
+          publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', ek.publicKey)),
+          createdAt,
+          expiresAt: createdAt + 45 * 86_400_000,
+        },
+      ],
+      createdAt,
+      identityKey: identity.privateKey,
+      subkeyKeys: [ek.privateKey],
+      vdk: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']),
+    })
+    raw.close()
+
+    const reloaded = await store.loadKeyring(USER_ID)
+    const seedKey = reloaded === undefined ? undefined : keyringSecrets(reloaded).seedKey
+
+    expect(reloaded?.subkeys).toHaveLength(1)
+    expect(seedKey?.extractable).toBe(false)
+    expect(seedKey?.algorithm.name).toBe('AES-GCM')
+  })
+
+  it('MSG-50 : une graine X-Wing enregistrée sans sa clé de graines refuse le trousseau', async () => {
+    const name = `seal-test-${crypto.randomUUID()}`
+    const store = await freshStore(name)
+    await store.saveKeyring(
+      (await generateKeyring(USER_ID, generateRecoveryKey(), Date.now())).keyring,
+    )
+    const raw = await openDB(name)
+    const stored: unknown = await raw.get('keyrings', USER_ID)
+    if (typeof stored !== 'object' || stored === null) throw new Error('trousseau attendu')
+    await raw.put('keyrings', { ...stored, seedKey: undefined })
+    raw.close()
+
+    await expect(store.loadKeyring(USER_ID)).rejects.toThrow(TypeError)
   })
 
   it('ADR 0012 (Q6) : l’enregistrement demande que la base ne soit pas évincée', async () => {

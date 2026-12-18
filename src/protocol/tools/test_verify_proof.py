@@ -37,6 +37,31 @@ class VerifyProofTest(unittest.TestCase):
         self.assertIn("UQAC", verdict.body)
         self.assertEqual([kind for _, kind, _ in verdict.receipts], ["DELIVERED", "READ"])
 
+    def test_msg50_proof_of_an_xwing_message_is_accepted(self) -> None:
+        """MSG-50, MSG-51 : la preuve d'un message X-Wing se vérifie comme les autres ; la signature reste Ed25519."""
+        proof = load("xwing.json")["proof"]
+        verdict = verify_proof.verify(proof)
+        self.assertEqual(verdict.author, "valentin.dupont")
+        self.assertIn("UQAC", verdict.body)
+        self.assertEqual(proof["envelope"]["suite"], "SEAL1-XWING-A256GCM-ED25519")
+
+    def test_msg50_a_suite_changed_after_timestamping_is_refused_at_step_1(self) -> None:
+        """Une autre suite change l'empreinte de l'enveloppe : le jeton d'horodatage la refuse dès l'étape 1."""
+        proof = copy.deepcopy(load("xwing.json")["proof"])
+        proof["envelope"]["suite"] = "SEAL1-MLKEM-A256GCM-ED25519"
+        with self.assertRaises(verify_proof.ProofError) as refused:
+            verify_proof.verify(proof)
+        self.assertEqual(refused.exception.step, 1)
+
+    def test_msg50_an_unknown_suite_signed_and_timestamped_is_refused_at_step_3(self) -> None:
+        """Signée, horodatée et annoncée par l'enveloppe, une suite inconnue reste refusée : contrôle de SUITES."""
+        forgery = next(f for f in load("proof-forgeries.json")["forgeries"] if f["name"].startswith("suite inconnue"))
+        self.assertNotIn(forgery["proof"]["envelope"]["suite"], verify_proof.SUITES)
+        with self.assertRaises(verify_proof.ProofError) as refused:
+            verify_proof.verify(forgery["proof"])
+        self.assertEqual(refused.exception.step, 3)
+        self.assertTrue(str(refused.exception).endswith("version ou suite inconnue"))
+
     def test_nr07_each_forgery_is_refused_at_its_step(self) -> None:
         forgeries = load("proof-forgeries.json")["forgeries"]
         self.assertEqual(sorted({forgery["step"] for forgery in forgeries}), [1, 2, 3, 4, 5, 6])

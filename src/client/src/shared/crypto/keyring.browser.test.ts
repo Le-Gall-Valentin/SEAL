@@ -9,6 +9,7 @@ import {
   rewrapVault,
 } from './keyring'
 import { generateRecoveryKey } from './recovery'
+import { expectNothingExports } from './testing/vaultVectorSuite'
 import { VaultOpenError } from './vault'
 
 const USER_ID = '0192f7a1-ffff-7000-8000-00000000a11c'
@@ -36,10 +37,7 @@ describe('KEY-40 : trousseau dans Chromium', () => {
     await expect(crypto.subtle.verify('Ed25519', publicKey, signature, message)).resolves.toBe(true)
     expect(opened.subkeys[0]?.publicKey).toEqual(generated.keyring.subkeys[0]?.publicKey)
     for (const keyring of [opened, generated.keyring]) {
-      const secrets = keyringSecrets(keyring)
-      for (const key of [secrets.identityKey, ...secrets.subkeyKeys, secrets.vdk]) {
-        expect(key.extractable).toBe(false)
-      }
+      await expectNothingExports(keyring)
     }
   })
 
@@ -107,10 +105,7 @@ describe('KEY-35, PROTOCOL.md 5.7 : coffre protégé par une nouvelle clé de r�
 
     const { keyring } = await rewrapVault(generated.keyring, generated.vault, generateRecoveryKey())
 
-    const secrets = keyringSecrets(keyring)
-    for (const key of [secrets.identityKey, ...secrets.subkeyKeys, secrets.vdk]) {
-      expect(key.extractable).toBe(false)
-    }
+    await expectNothingExports(keyring)
   })
 
   it('PROTOCOL.md 5.5, échec fermé : un coffre servi qui perdrait une sous-clé de l’appareil est refusé', async () => {

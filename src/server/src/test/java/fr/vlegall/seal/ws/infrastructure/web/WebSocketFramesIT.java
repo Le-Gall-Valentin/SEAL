@@ -125,12 +125,12 @@ class WebSocketFramesIT {
     }
 
     @Test
-    @DisplayName("TRN-13 : une trame de 64 Kio plus un octet ferme la connexion en 1009")
+    @DisplayName("TRN-13, ADR 0060 : une trame de 128 Kio plus un octet ferme la connexion en 1009")
     void trn13OversizedFrameCloses() throws Exception {
         TestWebSocketClient.Connection connection = connect();
         String prefix = "{\"type\":\"test.echo\",\"id\":\"g\",\"payload\":{\"x\":\"";
         String suffix = "\"}}";
-        String text = prefix + "a".repeat(65_537 - prefix.length() - suffix.length()) + suffix;
+        String text = prefix + "a".repeat(131_073 - prefix.length() - suffix.length()) + suffix;
 
         connection.send(text);
 
@@ -138,11 +138,11 @@ class WebSocketFramesIT {
     }
 
     @Test
-    @DisplayName("TRN-13 : la limite de 64 Kio se compte en octets UTF-8, pas en caractères")
+    @DisplayName("TRN-13 : la limite de 128 Kio se compte en octets UTF-8, pas en caractères")
     void trn13LimitCountsUtf8Bytes() throws Exception {
         TestWebSocketClient.Connection connection = connect();
-        // 40 000 « é » : 40 000 caractères, mais 80 000 octets en UTF-8.
-        String text = "{\"type\":\"test.echo\",\"id\":\"g\",\"payload\":{\"x\":\"" + "é".repeat(40_000) + "\"}}";
+        // 70 000 « é » : 70 000 caractères, mais 140 000 octets en UTF-8.
+        String text = "{\"type\":\"test.echo\",\"id\":\"g\",\"payload\":{\"x\":\"" + "é".repeat(70_000) + "\"}}";
 
         connection.send(text);
 
@@ -150,12 +150,12 @@ class WebSocketFramesIT {
     }
 
     @Test
-    @DisplayName("TRN-13 : une trame de 64 Kio exactement passe")
-    void trn13FrameOfExactly64KiBPasses() throws Exception {
+    @DisplayName("TRN-13, ADR 0060 (décision 5) : une trame de 128 Kio exactement passe")
+    void trn13FrameOfExactly128KiBPasses() throws Exception {
         TestWebSocketClient.Connection connection = connect();
         String prefix = "{\"type\":\"test.echo\",\"id\":\"g\",\"payload\":{\"x\":\"";
         String suffix = "\"}}";
-        String text = prefix + "a".repeat(65_536 - prefix.length() - suffix.length()) + suffix;
+        String text = prefix + "a".repeat(131_072 - prefix.length() - suffix.length()) + suffix;
 
         connection.send(text);
 

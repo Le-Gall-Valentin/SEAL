@@ -8,7 +8,7 @@ import { CanonicalReader } from './canonicalReader'
 import { CertificateRejectedError, type ServedCertificate, verifyCertificate } from './certificate'
 import { verifyEd25519 } from './ed25519'
 import { openCek } from './hpke'
-import { type Keyring, keyringSecrets } from './keyring'
+import { type Keyring, withSubkeyRecipient } from './keyring'
 import type { KeyStore } from './keystore'
 import {
   decodeSignedPayload,
@@ -16,11 +16,19 @@ import {
   encodeWrapInfo,
   type EnvelopeHeader,
   MAX_RECIPIENTS,
+  kemOf,
   MESSAGE_SUITE,
+  XWING_SUITE,
   MessageFormatError,
   type SignedPayloadFields,
 } from './messageFormat'
-import { AES_GCM_NONCE_BYTES, EK_ID_BYTES, SERIAL_BYTES, X25519_PUBLIC_KEY_BYTES } from './protocol'
+import {
+  AES_GCM_NONCE_BYTES,
+  EK_ID_BYTES,
+  SERIAL_BYTES,
+  X25519_PUBLIC_KEY_BYTES,
+  XWING_ENC_BYTES,
+} from './protocol'
 
 const WRAPPED_CEK_BYTES = 48
 /** Étiquette AES-GCM de 128 bits : un chiffré en compte au moins 16 octets. */
@@ -39,7 +47,7 @@ const LOWERCASE_UUID = z
  */
 export const EnvelopeSchema = z.strictObject({
   v: z.literal(1),
-  suite: z.literal(MESSAGE_SUITE),
+  suite: z.union([z.literal(MESSAGE_SUITE), z.literal(XWING_SUITE)]),
   messageId: LOWERCASE_UUID,
   conversationId: LOWERCASE_UUID,
   senderId: LOWERCASE_UUID,
@@ -195,7 +203,7 @@ export function decodeEnvelope(envelope: unknown): DecodedEnvelope {
     const parsed = EnvelopeSchema.parse(envelope)
     const header: EnvelopeHeader = {
       v: 1,
-      suite: MESSAGE_SUITE,
+      suite: parsed.suite,
       messageId: parsed.messageId,
       conversationId: parsed.conversationId,
       senderId: parsed.senderId,
@@ -217,7 +225,11 @@ export function decodeEnvelope(envelope: unknown): DecodedEnvelope {
       wraps: parsed.wraps.map((wrap) => ({
         recipientId: wrap.recipientId,
         ekId: sized(wrap.ekId, EK_ID_BYTES),
-        enc: sized(wrap.enc, X25519_PUBLIC_KEY_BYTES),
+        // MSG-50 : enc a la taille de la suite de l'enveloppe, jamais celle d'une autre.
+        enc: sized(
+          wrap.enc,
+          parsed.suite === XWING_SUITE ? XWING_ENC_BYTES : X25519_PUBLIC_KEY_BYTES,
+        ),
         wrappedCek: sized(wrap.wrappedCek, WRAPPED_CEK_BYTES),
       })),
     }
@@ -237,27 +249,36 @@ export async function unwrapCek(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const readerId = keyring.userId.toLowerCase()
   const wrap = envelope.wraps.find((candidate) => candidate.recipientId === readerId)
+  // MSG-50 : la sous-clé désignée doit être du KEM de la suite ; une sous-clé X25519 sous la suite X-Wing n'ouvre rien.
   const index =
     wrap === undefined
       ? -1
-      : keyring.subkeys.findIndex((subkey) => equalBytes(subkey.ekId, wrap.ekId))
-  const privateKey = keyringSecrets(keyring).subkeyKeys[index]
-  const subkey = keyring.subkeys[index]
-  if (wrap === undefined || privateKey === undefined || subkey === undefined) {
+      : keyring.subkeys.findIndex(
+          (subkey) =>
+            equalBytes(subkey.ekId, wrap.ekId) && subkey.kem === kemOf(envelope.header.suite),
+        )
+  if (wrap === undefined || index < 0) {
     throw new Rejected('undecryptable')
   }
+  let cek: Uint8Array<ArrayBuffer> | undefined
   try {
-    return await openCek(
-      { privateKey, publicKey: subkey.publicKey },
-      wrap.enc,
-      wrap.wrappedCek,
-      encodeWrapInfo(envelope.header, wrap.recipientId, wrap.ekId),
-      envelope.aad,
+    cek = await withSubkeyRecipient(keyring, index, (recipient) =>
+      openCek(
+        recipient,
+        wrap.enc,
+        wrap.wrappedCek,
+        encodeWrapInfo(envelope.header, wrap.recipientId, wrap.ekId),
+        envelope.aad,
+      ),
     )
   } catch {
     // openCek ne lève que HpkeOpenError : autre clé, autre en-tête ou encapsulation altérée.
     throw new Rejected('undecryptable')
   }
+  if (cek === undefined) {
+    throw new Rejected('undecryptable')
+  }
+  return cek
 }
 
 /**
@@ -311,9 +332,14 @@ function signedFields(signedPayload: Uint8Array): SignedPayloadFields {
   }
 }
 
-/** Étape 5, suite : l'en-tête signé égal à celui de l'enveloppe. */
+/**
+ * Étape 5, suite : l'en-tête signé égal à celui de l'enveloppe, suite comprise (MSG-50) : un émetteur qui signe une
+ * suite et envoie sous l'autre rendrait sa preuve invérifiable (`verify_proof.py`, étape 3). La version, elle, vaut 1
+ * des deux côtés : les deux décodeurs la refusent autrement.
+ */
 function checkSameHeader(fields: SignedPayloadFields, header: EnvelopeHeader): void {
   if (
+    fields.suite !== header.suite ||
     fields.messageId !== header.messageId ||
     fields.conversationId !== header.conversationId ||
     fields.senderId !== header.senderId ||

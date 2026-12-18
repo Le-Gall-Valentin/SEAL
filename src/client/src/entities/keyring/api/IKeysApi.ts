@@ -3,8 +3,8 @@
  * l'ISO 8601 du serveur ; shared/crypto reçoit et rend ces mêmes formes, qu'il décode strictement.
  */
 
-/** Seul mécanisme d'encapsulation accepté avant X-Wing (KEY-05, ADR 0025, point 7). */
-export type KemName = 'DHKEM-X25519-HKDF-SHA256'
+/** Mécanismes d'encapsulation acceptés : X25519 (KEY-05, ADR 0025, point 7) et X-Wing (MSG-50, ADR 0060). */
+export type KemName = 'DHKEM-X25519-HKDF-SHA256' | 'X-WING'
 
 /** Corps de PUT /api/v1/keys/identity (KEY-03). */
 export interface IdentityProofBody {

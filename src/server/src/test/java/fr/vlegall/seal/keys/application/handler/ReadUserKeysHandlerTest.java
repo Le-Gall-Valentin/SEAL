@@ -7,6 +7,7 @@ import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
 import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.model.UserKeys;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
 import fr.vlegall.seal.keys.domain.port.out.RelationPort;
@@ -53,13 +54,7 @@ class ReadUserKeysHandlerTest {
             new byte[64]));
     private final PublishedSubkey subkey = new PublishedSubkey(
             new SubkeyBinding(
-                    OWNER,
-                    SERIAL,
-                    new byte[16],
-                    SubkeyBinding.KEM,
-                    new byte[32],
-                    NOW,
-                    NOW.plus(SubkeyBinding.VALIDITY)),
+                    OWNER, SERIAL, new byte[16], SubkeyKem.X25519, new byte[32], NOW, NOW.plus(SubkeyBinding.VALIDITY)),
             new byte[64]);
 
     private ReadUserKeysHandler handler() {

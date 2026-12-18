@@ -9,6 +9,7 @@ import fr.vlegall.seal.keys.domain.model.PublishedSubkey;
 import fr.vlegall.seal.keys.domain.model.RecordedIdentity;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.model.SubkeyPolicy;
 import fr.vlegall.seal.keys.domain.model.SubkeyPublication;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
@@ -108,12 +109,12 @@ class PublishSubkeyHandlerTest {
 
     private byte[] sign(UserId user, byte[] ekId, Instant createdAt, Instant expiresAt, Ed25519.GeneratedKey key) {
         SubkeyBinding binding =
-                new SubkeyBinding(user, SERIAL, ekId, SubkeyBinding.KEM, EK_PUBLIC, createdAt, expiresAt);
+                new SubkeyBinding(user, SERIAL, ekId, SubkeyKem.X25519, EK_PUBLIC, createdAt, expiresAt);
         return Ed25519.sign(key.privateKey(), binding.encode());
     }
 
     private SubkeyPublication publish(Instant createdAt, Instant expiresAt, byte[] signature) {
-        return handler().publish(USER, SERIAL, EK_ID, EK_PUBLIC, createdAt, expiresAt, signature);
+        return handler().publish(USER, SERIAL, EK_ID, SubkeyKem.X25519, EK_PUBLIC, createdAt, expiresAt, signature);
     }
 
     private SubkeyPublication publishFresh(int ekIdByte) {
@@ -123,12 +124,13 @@ class PublishSubkeyHandlerTest {
     private SubkeyPublication publishFresh(byte[] certSerial, int ekIdByte) {
         byte[] ekId = filled(16, ekIdByte);
         Instant expires = now.plus(SubkeyBinding.VALIDITY);
-        SubkeyBinding binding = new SubkeyBinding(USER, certSerial, ekId, SubkeyBinding.KEM, EK_PUBLIC, now, expires);
+        SubkeyBinding binding = new SubkeyBinding(USER, certSerial, ekId, SubkeyKem.X25519, EK_PUBLIC, now, expires);
         return handler()
                 .publish(
                         USER,
                         certSerial,
                         ekId,
+                        SubkeyKem.X25519,
                         EK_PUBLIC,
                         now,
                         expires,
@@ -271,6 +273,49 @@ class PublishSubkeyHandlerTest {
         current = Optional.of(certificate(renewed, ik.publicKey()));
 
         assertThat(publishFresh(renewed, 4)).isInstanceOf(SubkeyPublication.Published.class);
+    }
+
+    @Test
+    @DisplayName(
+            "MSG-50, SEC-20 : une sous-clé X-Wing de 1 216 octets, signée par l'IK, est enregistrée et journalisée")
+    void msg50XWingSubkeyIsSaved() {
+        byte[] ekPublic = filled(SubkeyKem.X_WING.publicKeyBytes(), 7);
+        Instant expires = now.plus(SubkeyBinding.VALIDITY);
+        SubkeyBinding binding = new SubkeyBinding(USER, SERIAL, EK_ID, SubkeyKem.X_WING, ekPublic, now, expires);
+
+        SubkeyPublication result = handler()
+                .publish(
+                        USER,
+                        SERIAL,
+                        EK_ID,
+                        SubkeyKem.X_WING,
+                        ekPublic,
+                        now,
+                        expires,
+                        Ed25519.sign(ik.privateKey(), binding.encode()));
+
+        assertThat(result).isInstanceOf(SubkeyPublication.Published.class);
+        assertThat(subkeys.bindings).singleElement().satisfies(stored -> {
+            assertThat(stored.kem()).isEqualTo(SubkeyKem.X_WING);
+            assertThat(stored.ekPublic()).isEqualTo(ekPublic);
+        });
+        assertThat(published).containsExactly(EK_ID);
+    }
+
+    @Test
+    @DisplayName("MSG-50 : une clé de la taille d'un autre mécanisme est hors limites, sans vérifier la signature ni"
+            + " rien enregistrer")
+    void msg50KeySizeFollowsTheKem() {
+        Instant expires = now.plus(SubkeyBinding.VALIDITY);
+
+        assertThat(handler().publish(USER, SERIAL, EK_ID, SubkeyKem.X_WING, EK_PUBLIC, now, expires, new byte[64]))
+                .isEqualTo(new SubkeyPublication.OutOfBounds(List.of("ekPublic")));
+        assertThat(handler()
+                        .publish(USER, SERIAL, EK_ID, SubkeyKem.X25519, filled(1216, 7), now, expires, new byte[64]))
+                .isEqualTo(new SubkeyPublication.OutOfBounds(List.of("ekPublic")));
+        assertThat(saved).isEmpty();
+        assertThat(published).isEmpty();
+        assertThat(rejectedSignatures).isEmpty();
     }
 
     /** Table subkeys en mémoire : ekId unique, et le verrou du compte noté avant chaque comptage. */

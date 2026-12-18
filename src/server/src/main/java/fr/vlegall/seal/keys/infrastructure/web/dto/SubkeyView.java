@@ -16,7 +16,7 @@ public record SubkeyView(
         SubkeyBinding binding = subkey.binding();
         return new SubkeyView(
                 Base64Url.encode(binding.ekId()),
-                binding.kem(),
+                binding.kem().wireName(),
                 Base64Url.encode(binding.ekPublic()),
                 binding.createdAt(),
                 binding.expiresAt(),

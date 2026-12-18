@@ -3,6 +3,7 @@ package fr.vlegall.seal.support;
 import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -69,7 +70,7 @@ public final class TestMessages {
                 .param(ekId)
                 .param(user)
                 .param(serial)
-                .param(SubkeyBinding.KEM)
+                .param(SubkeyKem.X25519.wireName())
                 .param(random(32))
                 .param(Timestamp.from(created))
                 .param(Timestamp.from(created.plus(SubkeyBinding.VALIDITY)))
@@ -85,12 +86,39 @@ public final class TestMessages {
         return new UUID(high, low);
     }
 
+    /** {@link #envelope} ou {@link #xWingEnvelope}, pour un test qui vaut pour les deux suites. */
+    @FunctionalInterface
+    public interface EnvelopeFactory {
+        ObjectNode envelope(
+                UUID messageId, UUID conversation, UUID sender, byte[] serial, Map<UUID, byte[]> recipients);
+    }
+
     /** Enveloppe visible : une encapsulation par destinataire, vers l'ekId donné. */
     public static ObjectNode envelope(
             UUID messageId, UUID conversation, UUID sender, byte[] serial, Map<UUID, byte[]> recipients) {
+        return envelope(messageId, conversation, sender, serial, recipients, "SEAL1-X25519-A256GCM-ED25519", 32);
+    }
+
+    /**
+     * MSG-50, ADR 0060 : la même enveloppe en suite X-Wing, {@code enc} de 1 120 octets. Le serveur ne rapproche pas le
+     * KEM des sous-clés de la suite (décision 12) : les sous-clés X25519 des fixtures conviennent.
+     */
+    public static ObjectNode xWingEnvelope(
+            UUID messageId, UUID conversation, UUID sender, byte[] serial, Map<UUID, byte[]> recipients) {
+        return envelope(messageId, conversation, sender, serial, recipients, "SEAL1-XWING-A256GCM-ED25519", 1120);
+    }
+
+    private static ObjectNode envelope(
+            UUID messageId,
+            UUID conversation,
+            UUID sender,
+            byte[] serial,
+            Map<UUID, byte[]> recipients,
+            String suite,
+            int encBytes) {
         ObjectNode envelope = JSON.createObjectNode();
         envelope.put("v", 1);
-        envelope.put("suite", "SEAL1-X25519-A256GCM-ED25519");
+        envelope.put("suite", suite);
         envelope.put("messageId", messageId.toString());
         envelope.put("conversationId", conversation.toString());
         envelope.put("senderId", sender.toString());
@@ -102,7 +130,7 @@ public final class TestMessages {
             ObjectNode wrap = wraps.addObject();
             wrap.put("recipientId", recipient.toString());
             wrap.put("ekId", Base64Url.encode(ekId));
-            wrap.put("enc", Base64Url.encode(random(32)));
+            wrap.put("enc", Base64Url.encode(random(encBytes)));
             wrap.put("wrappedCek", Base64Url.encode(random(48)));
         });
         return envelope;

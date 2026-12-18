@@ -384,6 +384,41 @@ test('16.1 Écoute réseau @demo : la table messages ne contient que du chiffré
   }
 })
 
+/** Les enveloppes portées par une trame : tout objet du JSON qui a une suite et des encapsulations. */
+function envelopesIn(value: unknown): { suite: unknown; encs: unknown[] }[] {
+  if (Array.isArray(value)) return value.flatMap(envelopesIn)
+  if (typeof value !== 'object' || value === null) return []
+  const nested = Object.values(value).flatMap(envelopesIn)
+  return 'suite' in value && 'wraps' in value && Array.isArray(value.wraps)
+    ? [{ suite: value.suite, encs: value.wraps.map(encOf) }, ...nested]
+    : nested
+}
+
+/** Le `enc` d'une encapsulation, s'il y en a un. */
+function encOf(wrap: unknown): unknown {
+  return typeof wrap === 'object' && wrap !== null && 'enc' in wrap ? wrap.enc : undefined
+}
+
+test('MSG-50 @demo : chaque message de la démonstration part en X-Wing, suite et encapsulations lues dans les trames', () => {
+  const envelopes = frames.flatMap(({ payload }) => {
+    try {
+      return envelopesIn(JSON.parse(payload))
+    } catch {
+      return []
+    }
+  })
+
+  // Directe, réponse, groupe et message après le changement de clé, à l'envoi comme à la réception.
+  expect(envelopes.length).toBeGreaterThanOrEqual(8)
+  for (const envelope of envelopes) {
+    expect(envelope.suite).toBe('SEAL1-XWING-A256GCM-ED25519')
+    for (const enc of envelope.encs) {
+      // 1 120 octets en base64url sans remplissage.
+      expect(typeof enc === 'string' ? enc.length : undefined).toBe(1494)
+    }
+  }
+})
+
 test('QA-07, SEC-24 @demo : aucun texte en clair dans les trames, aucune requête hors de l’origine de SEAL', ({
   baseURL,
 }) => {

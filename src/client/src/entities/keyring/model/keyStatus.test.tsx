@@ -16,8 +16,8 @@ import {
   VECTOR_CERTIFICATE,
   VECTOR_OWNER,
   VECTOR_SUBKEY_CREATED_AT,
-  VECTOR_VAULT,
-  vectorKeyring,
+  VECTOR_XWING_VAULT,
+  vectorXWingKeyring,
 } from './testing/keyVectors'
 
 const NOW = VECTOR_SUBKEY_CREATED_AT + 60_000
@@ -41,12 +41,12 @@ async function renderStatus(
   return { client, ...(await renderHook(() => useKeyStatus(VECTOR_OWNER), { wrapper })) }
 }
 
-/** Trousseau des vecteurs sur l'appareil, rien de publié : le statut reprend la publication. */
+/** Trousseau d'un compte neuf sur l'appareil (xwing.json), rien de publié : le statut reprend la publication. */
 async function interrupted(): Promise<{ server: FakeKeysServer; store: KeyStore }> {
   const server = fakeKeysServer(VECTOR_CERTIFICATE, () => NOW)
-  server.vault = VECTOR_VAULT
+  server.vault = VECTOR_XWING_VAULT
   const store = await pinnedStore()
-  await store.saveKeyring(await vectorKeyring())
+  await store.saveKeyring(await vectorXWingKeyring())
   return { server, store }
 }
 
@@ -62,7 +62,10 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
     await expect.poll(() => first.result.current.status).toBe('ready')
     await expect.poll(() => second.result.current.status).toBe('ready')
     expect(server.calls.filter((call) => call === 'publishIdentity')).toHaveLength(1)
-    expect(server.subkeys).toHaveLength(1)
+    // La sous-clé X25519 de transition, puis la sous-clé X-Wing, une seule fois pour les deux onglets (MSG-50, ADR 0060).
+    await expect
+      .poll(() => server.subkeys.map((subkey) => subkey.kem))
+      .toEqual(['DHKEM-X25519-HKDF-SHA256', 'X-WING'])
     await first.unmount()
     await second.unmount()
   })
@@ -163,9 +166,9 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
-    server.vault = VECTOR_VAULT
+    server.vault = VECTOR_XWING_VAULT
     const store = await pinnedStore()
-    await store.saveKeyring(await vectorKeyring())
+    await store.saveKeyring(await vectorXWingKeyring())
     await completeKeys({ api: server, store, owner: VECTOR_OWNER, clock: { now: clock } })
     now = later
     server.calls.length = 0
@@ -178,7 +181,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
     const { result, unmount } = await renderStatus(server, store, clock)
 
     await expect.poll(() => result.current.status).toBe('ready')
-    await expect.poll(() => server.subkeys.length).toBe(2)
+    await expect.poll(() => server.subkeys.length).toBe(3)
     expect(server.vault?.vaultVersion).toBe(2)
     await unmount()
   })
@@ -192,7 +195,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
     await expect.poll(() => server.calls[0]).toBe('readOwnKeys')
     expect(result.current.status).toBe('ready')
     expect(result.current.failed).toBe(false)
-    await expect.poll(() => server.subkeys.length, { timeout: 5_000 }).toBe(2)
+    await expect.poll(() => server.subkeys.length, { timeout: 5_000 }).toBe(3)
     expect(result.current.status).toBe('ready')
     await unmount()
   })
@@ -211,7 +214,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
         return result.current.status
       })
       .toBe('ready')
-    expect(published[0]).toBe(2)
+    expect(published[0]).toBe(3)
     await unmount()
   })
 
@@ -223,7 +226,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
 
     await expect.poll(() => result.current.failed).toBe(true)
     expect(result.current.status).toBeUndefined()
-    expect(server.subkeys).toHaveLength(1)
+    expect(server.subkeys).toHaveLength(2)
     await unmount()
   })
 })
@@ -239,12 +242,12 @@ describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () 
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
-    server.vault = VECTOR_VAULT
+    server.vault = VECTOR_XWING_VAULT
     const here = await pinnedStore()
-    await here.saveKeyring(await vectorKeyring())
+    await here.saveKeyring(await vectorXWingKeyring())
     await completeKeys({ api: server, store: here, owner: VECTOR_OWNER, clock: { now: clock } })
     const elsewhere = await pinnedStore()
-    await elsewhere.saveKeyring(await vectorKeyring())
+    await elsewhere.saveKeyring(await vectorXWingKeyring())
     const context = { api: server, store: elsewhere, owner: VECTOR_OWNER, clock: { now: clock } }
     await completeKeys(context)
     await regenerateRecovery(context, recoveryKey)
@@ -261,7 +264,7 @@ describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () 
     const { result, unmount } = await renderStatus(server, here, clock)
 
     await expect.poll(() => result.current.status).toBe('stale')
-    expect(server.subkeys).toHaveLength(1)
+    expect(server.subkeys).toHaveLength(2)
     await unmount()
   })
 
@@ -284,12 +287,12 @@ describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisio
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
-    server.vault = VECTOR_VAULT
+    server.vault = VECTOR_XWING_VAULT
     const here = await pinnedStore()
-    await here.saveKeyring(await vectorKeyring())
+    await here.saveKeyring(await vectorXWingKeyring())
     await completeKeys({ api: server, store: here, owner: VECTOR_OWNER, clock: { now: clock } })
     const elsewhere = await pinnedStore()
-    await elsewhere.saveKeyring(await vectorKeyring())
+    await elsewhere.saveKeyring(await vectorXWingKeyring())
     const context = { api: server, store: elsewhere, owner: VECTOR_OWNER, clock: { now: clock } }
     await completeKeys(context)
     const recoveryKey = generateRecoveryKey()
@@ -310,7 +313,7 @@ describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisio
     )
     result.current.reread()
     await expect.poll(() => result.current.status).toBe('ready')
-    await expect.poll(() => server.subkeys.length).toBe(2)
+    await expect.poll(() => server.subkeys.length).toBe(3)
     await unmount()
   })
 
@@ -318,16 +321,16 @@ describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisio
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
-    server.vault = VECTOR_VAULT
+    server.vault = VECTOR_XWING_VAULT
     const store = await pinnedStore()
-    await store.saveKeyring(await vectorKeyring())
+    await store.saveKeyring(await vectorXWingKeyring())
     await completeKeys({ api: server, store, owner: VECTOR_OWNER, clock: { now: clock } })
     now = VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS
     const first = await renderStatus(server, store, clock)
-    await expect.poll(() => server.subkeys.length).toBe(2)
+    await expect.poll(() => server.subkeys.length).toBe(3)
     await first.unmount()
     // Le serveur resert la version 1 du coffre et tait les sous-clés : la rotation, due, perdrait la plus récente.
-    server.vault = VECTOR_VAULT
+    server.vault = VECTOR_XWING_VAULT
     server.subkeys = []
     now = VECTOR_SUBKEY_CREATED_AT + 60 * DAY_MS
     server.calls.length = 0
@@ -339,7 +342,7 @@ describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisio
       .toBeGreaterThan(0)
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(result.current.status).toBe('ready')
-    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(2)
+    expect((await store.loadKeyring(VECTOR_OWNER.userId))?.subkeys).toHaveLength(3)
     await unmount()
   })
 })

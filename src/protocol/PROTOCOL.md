@@ -113,6 +113,19 @@ python3 tools/gen_vectors.py           # réécrit les fichiers de vectors/
 python3 tools/gen_vectors.py --check   # échoue si un fichier n'est pas à jour (CI)
 ```
 
+Une exception : `cryptography` n'offre pas d'encapsulation X-Wing à aléa fixé. Les encapsulations de
+`vectors/xwing.json` (MSG-50, ADR 0060) sont donc produites une fois par la bibliothèque du client, à partir d'un
+aléa que fixe `gen_vectors.py`, puis figées dans `tools/xwing-wraps.json` ; chaque génération les rouvre par
+`cryptography` et échoue si l'une ne redonne pas sa CEK. Le générateur contrôle aussi sa propre dérivation de clé et
+sa décapsulation X-Wing sur le vecteur officiel du brouillon. Quand le message X-Wing change, la génération s'arrête
+après avoir écrit les requêtes (`tools/xwing-requests.json`) ; on fige alors leurs encapsulations, puis on relance :
+
+```bash
+python3 tools/gen_vectors.py                  # écrit xwing-requests.json et s'arrête
+(cd ../client && node tools/xwing-wraps.ts)   # écrit xwing-wraps.json
+python3 tools/gen_vectors.py                  # rouvre les encapsulations figées et écrit les vecteurs
+```
+
 ## 3. Mots de passe (AUTH-11)
 
 Client et serveur DOIVENT appliquer la même politique : le client affiche les règles en direct, le
@@ -252,18 +265,29 @@ un seul usage. `userId` est celui de la session : une preuve faite pour un compt
 ```
 SubkeyBinding = struct("SEAL-subkey-v1",
     uuid(userId), bytes(certSerial), bytes(ekId),   // ekId : 16 octets aléatoires
-    text(kem),            // "DHKEM-X25519-HKDF-SHA256"
-    bytes(ekPublic),      // 32 octets, X25519
+    text(kem),            // "DHKEM-X25519-HKDF-SHA256" ou, en P2, "X-WING" (MSG-50, ADR 0060)
+    bytes(ekPublic),      // 32 octets (X25519) ou 1 216 octets (X-Wing : pk_M de ML-KEM-768 ‖ pk_X de X25519)
     u64(createdAt), u64(expiresAt))                 // expiresAt = createdAt + 45 jours
 signature = Ed25519.sign(IK, SubkeyBinding)
 ```
 
 Le serveur ramène `createdAt` et `expiresAt` à la milliseconde, comme la signature, puis refuse une liaison dont
 `certSerial` n'est pas le certificat courant de l'appelant, un `ekId` déjà utilisé, un `createdAt` à plus de
-5 minutes de son horloge ou une validité autre que 45 jours (ADR 0025, point 7). Un compte a au plus trois
+5 minutes de son horloge, une validité autre que 45 jours (ADR 0025, point 7), un autre `kem`, ou une `ekPublic`
+d'une autre taille que celle de son `kem`. Un compte a au plus trois
 sous-clés non expirées pour son certificat courant : au-delà, la publication est refusée (403, ADR 0025,
 point 15) ; celles d'un ancien certificat ne comptent pas. Le serveur ne vérifie de
-`ekPublic` que sa longueur : l'émetteur rejette un secret partagé nul (RFC 9180).
+`ekPublic` que sa longueur. Sous la suite X25519, l'émetteur rejette un secret partagé nul (RFC 9180) ; sous X-Wing,
+la bibliothèque refuse à l'encapsulation une clé ML-KEM dont un coefficient dépasse le modulo (FIPS 203, 7.2).
+
+X-Wing (MSG-50, ADR 0060) suit draft-connolly-cfrg-xwing-kem-11 : la clé privée est une graine de 32 octets, étendue
+par SHAKE256 en 96 octets (64 pour ML-KEM-768, 32 pour X25519). À partir de la version qui la prend en charge,
+l'appareil publie une sous-clé X-Wing à son premier lancement, puis ne publie plus que celles-là, à la rotation comme
+à la reprise d'une publication (une sous-clé X25519 n'est jamais redatée) ; ses sous-clés X25519 encore valides le
+restent jusqu'à leur expiration (45 jours au plus). Un trousseau neuf, à l'inscription ou après une réinitialisation
+(5.6), porte une sous-clé X-Wing et une sous-clé X25519 de transition, publiée juste avant la X-Wing si elle a moins de
+4 minutes, pour les membres pas encore passés à X-Wing ; elle n'est jamais renouvelée (ADR 0060, décision 10). La
+rotation (KEY-21) se juge sur les seules sous-clés X-Wing : aucune valide de moins de 30 jours.
 
 `GET /api/v1/users/{userId}/keys` sert les sous-clés sans leur `certSerial` : ce sont celles du certificat servi avec
 elles, et un client qui vérifie l'une de ces liaisons la reconstruit avec le numéro de série de ce certificat
@@ -322,15 +346,23 @@ autre caractère sont refusés, et la clé DOIT faire exactement 32 caractères 
 ### 5.2 Trousseau
 
 ```
-{ "v": 1, "userId": "<UUID>", "ik": "<PKCS#8 d'IK>",
+{ "v": 2, "userId": "<UUID>", "ik": "<PKCS#8 d'IK>",
   "eks": [{ "ekId": "<16 octets>", "kem": "DHKEM-X25519-HKDF-SHA256", "pkcs8": "<PKCS#8 d'EK>",
+            "createdAt": <ms>, "expiresAt": <ms> },
+          { "ekId": "<16 octets>", "kem": "X-WING", "seed": "<graine de 32 octets>",
             "createdAt": <ms>, "expiresAt": <ms> }],
   "createdAt": <ms> }
 ```
 
+La version 2 (MSG-50, ADR 0060) ajoute les sous-clés X-Wing : leur entrée porte `seed` à la place de `pkcs8`. Le
+client écrit toujours la version 2 et relit encore la version 1, dont les entrées sont toutes X25519. Sur l'appareil,
+la graine X-Wing n'est gardée que chiffrée en AES-256-GCM par une `CryptoKey` non extractable de l'appareil, et n'est
+déchiffrée que le temps d'un décapsulage ou d'un scellement du coffre.
+
 JSON compact, champs dans cet ordre, octets en base64url, dates en millisecondes Unix (nombres JSON). À l'ouverture,
-DOIVENT être refusés : un champ inconnu ou manquant ; un `v` autre que 1 ; un `userId` autre que celui du compte ;
-une liste `eks` vide ; un `ekId` d'une autre taille que 16 octets ; un `kem` autre que `DHKEM-X25519-HKDF-SHA256` ;
+DOIVENT être refusés : un champ inconnu ou manquant ; un `v` autre que 1 ou 2 ; un `userId` autre que celui du compte ;
+une liste `eks` vide ; un `ekId` d'une autre taille que 16 octets ; un `kem` autre que `DHKEM-X25519-HKDF-SHA256`
+(avec `pkcs8`) ou, en version 2, `X-WING` (avec un `seed` de 32 octets) ;
 un base64url invalide ou non canonique ; une clé privée que WebCrypto refuse. Les clés publiques ne sont pas
 stockées : elles se relisent dans la clé privée (le `x` de son JWK).
 
@@ -447,7 +479,12 @@ encapsulée par HPKE pour chaque destinataire, émetteur compris. Le serveur ne 
 ### 6.1 Suite et enveloppe
 
 Suite `SEAL1-X25519-A256GCM-ED25519` : signature Ed25519 ; encapsulation HPKE (RFC 9180) en mode base,
-DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM ; chiffrement du message en AES-256-GCM. L'enveloppe :
+DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM ; chiffrement du message en AES-256-GCM.
+
+Suite `SEAL1-XWING-A256GCM-ED25519` (P2, MSG-50, ADR 0060) : la même, dont seul le KEM change : X-Wing (identifiant
+HPKE 0x647a, X25519 et ML-KEM-768), contre la récolte pour déchiffrement futur ; `enc` y fait 1 120 octets. Sous les
+deux suites, la signature reste Ed25519 (MSG-51) : la falsifier exigerait un ordinateur quantique au moment même de
+l'attaque. L'enveloppe :
 
 ```json
 {
@@ -461,7 +498,7 @@ DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM ; chiffrement du message en
   "ciphertext": "base64url",
   "wraps": [
     { "recipientId": "UUID", "ekId": "base64url, 16 octets",
-      "enc": "base64url, 32 octets", "wrappedCek": "base64url, 48 octets" }
+      "enc": "base64url, 32 octets (1 120 sous X-Wing)", "wrappedCek": "base64url, 48 octets" }
   ]
 }
 ```
@@ -514,7 +551,11 @@ L'émetteur relit `GET /api/v1/users/{userId}/keys` et vérifie :
    certificat (4.4) : `kem` attendu, 45 jours exacts, `createdAt` au plus 5 minutes après cet instant (le serveur
    refuse une sous-clé datée dans le futur, ADR 0025, point 7).
 
-Il prend, parmi les sous-clés non expirées, celle dont `createdAt` est le plus récent. Un certificat ou une seule
+Il prend, parmi les sous-clés non expirées, celle dont `createdAt` est le plus récent. Suite (MSG-50, ADR 0060) : le
+message part en `SEAL1-XWING-A256GCM-ED25519` si chaque destinataire, l'émetteur compris, a une sous-clé X-Wing valide,
+et chacun reçoit alors sa sous-clé X-Wing la plus récente ; sinon en `SEAL1-X25519-A256GCM-ED25519`, avec la sous-clé
+X25519 valide la plus récente de chacun. Un destinataire sans sous-clé valide du `kem` de la suite rend la clé
+indisponible. Un certificat ou une seule
 liaison invalides refusent toutes les clés du destinataire, et l'envoi est annulé (« clé indisponible ») : une
 signature fausse n'est jamais normale (ADR 0030, point 5). Le scellement n'accepte que les sous-clés ainsi choisies,
 et les refuse à leur tour si la sous-clé ou son certificat ont expiré à `sentAt` (ADR 0030, point 8).
@@ -534,8 +575,8 @@ Les vérifications s'exécutent dans cet ordre et échouent fermé : le contenu 
 
 | Étape | Vérification | Échec |
 | --- | --- | --- |
-| 1 | Enveloppe lisible : objet strict (aucun champ inconnu), UUID en minuscules, base64url canonique, tailles, `v` = 1, suite connue ; MSG-21 : chiffré de 24 576 octets au plus, 50 encapsulations au plus, une par destinataire | `integrity_failed` |
-| 3 | L'encapsulation pour soi, dont l'`ekId` est dans le trousseau, ouverte par HPKE | `undecryptable` |
+| 1 | Enveloppe lisible : objet strict (aucun champ inconnu), UUID en minuscules, base64url canonique, tailles (dont `enc` à la taille de la suite), `v` = 1, suite connue ; MSG-21 : chiffré de 24 576 octets au plus, 50 encapsulations au plus, une par destinataire | `integrity_failed` |
+| 3 | L'encapsulation pour soi, dont l'`ekId` est dans le trousseau et désigne une sous-clé du `kem` de la suite, ouverte par HPKE | `undecryptable` |
 | 4 | `Plaintext` déchiffré par AES-256-GCM sous l'AAD | `integrity_failed` |
 | 5 | `SignedPayload` relu strictement, invariants de 6.2 compris (`messageId` UUIDv7 daté de `sentAt`, `senderSeq` ≥ 1, `groupSeq` = 0 en direct, émetteur parmi les destinataires) ; version, suite, identifiants et numéro de série égaux à l'enveloppe | `integrity_failed` |
 | 6 | Certificat de l'émetteur : Autorité, sujet, numéro de série, usage, validité à `serverReceivedAt` (un instant qui n'est pas un entier positif sûr est refusé, jamais ignoré) | `signature_invalid` |
@@ -575,6 +616,24 @@ dans une autre conversation (transfert subreptice), sous un autre `messageId`, s
 un autre numéro de certificat ; signature d'une autre IK ; signature altérée ; Bob absent des
 destinataires signés ; destinataires non triés, pourtant signés.
 
+`vectors/xwing.json` (MSG-50, MSG-51, ADR 0060) reprend le message de `envelope.json` sous la suite
+`SEAL1-XWING-A256GCM-ED25519` :
+- `draft` : le premier vecteur officiel de draft-connolly-cfrg-xwing-kem-11 (`seed`, `pk`, `eseed`, `ct`, `ss`) ;
+- `recipients` : la graine, la clé publique de 1 216 octets et l'`ekId` d'Alice et de Bob, dérivées de « SEAL
+  vecteurs, graine X-Wing : … » ;
+- `message` : comme en `envelope.json`, plus l'aléa de 64 octets (`eseeds`) de chaque encapsulation, l'enveloppe et
+  son empreinte (6.7) ; `serverReceivedAt` en chaîne décimale ;
+- `forgeries` : enveloppes refusées dès l'étape 1 ou 3 (encapsulation altérée, `enc` de 32 octets sous X-Wing,
+  suite X25519 annoncée sur des encapsulations X-Wing, sous-clé X25519 désignée sous X-Wing), avec leur statut ;
+- `signedForgeries` : enveloppes bien formées que le serveur accepte, car il ne relit pas `SignedPayload`, et que le
+  client DOIT refuser à l'étape 5 (suite X25519 signée sous une enveloppe X-Wing) ;
+- `binding` et `bindingRejections` : une liaison X-Wing signée (4.4), puis une clé X-Wing de 32 octets et une clé
+  X25519 de 1 216 octets ;
+- `vault` et `vaultRejections` : un coffre de trousseau v2 avec une sous-clé X25519 et une X-Wing (5.2), celui d'un
+  compte neuf, les octets exacts du trousseau que le client réécrit (`keyringBytes`), sa version 2 où un autre
+  appareil a ajouté une sous-clé X-Wing (`nextVersion`, 5.5), puis les trousseaux refusés ;
+- `proof` : le fichier de preuve (section 11) du message X-Wing, que `verify_proof.py` accepte.
+
 ### 6.7 Empreinte de l'enveloppe (CDC 9, ADR 0046)
 
 Le serveur stocke avec chaque message l'empreinte de son enveloppe visible (colonne `envelope_hash`), que reprend le
@@ -609,7 +668,7 @@ JSON :
   propre ; sinon `error`
   (`{ "code", "retryAfter"? }`, code de la section 14.6 du CDC). Un type inconnu reçoit `error` `VALIDATION_FAILED`.
 - Une chaîne UTF-16 mal formée (surrogat isolé, permis par un échappement JSON) fait refuser la trame : fermeture 1008.
-- Limites (TRN-13, 15.2) : 64 Kio par trame, comptés en octets UTF-8 (au-delà, fermeture) ; 5 connexions par compte
+- Limites (TRN-13, 15.2) : 128 Kio par trame (ADR 0060 : 50 encapsulations X-Wing), comptés en octets UTF-8 (au-delà, fermeture) ; 5 connexions par compte
   (la sixième est fermée en 4429) ; 30 trames par 10 secondes et par connexion. La 31e reçoit
   `error` `{ "code": "RATE_LIMITED", "retryAfter": n }`, `n` en secondes entières, au moins 1 ; la connexion reste.
 - Le client envoie `ping` à l'ouverture puis toutes les 25 secondes, et attend `pong` 10 secondes : sans réponse, il
@@ -692,7 +751,7 @@ comptes concernés ; un compte hors ligne relit par l'API (ADR 0043) :
 | 4408 | Aucune trame depuis 60 secondes |
 | 4429 | Sixième connexion d'un même compte |
 | 1011 | Envoi impossible : client trop lent (plus de 10 secondes ou de 512 Kio en attente) (ADR 0044) |
-| 1009 | Trame de plus de 64 Kio |
+| 1009 | Trame de plus de 128 Kio |
 | 1008 | Trame illisible, à champ inconnu ou binaire |
 
 ### 7.2 Frappe (CDC 11 et 12.2 ; CNV-09, ADR 0056 décision 7)
@@ -835,7 +894,8 @@ Les deux suites (Java et TypeScript) relisent ces vecteurs.
   sa signature. Il ne lit que les formes écrites par SEAL (UUID en minuscules, entiers qui ne sont pas des booléens).
 - `vectors/proof.json` est le fichier de preuve du message principal de `envelope.json`, égalé par la preuve que
   construit le client et accepté par le vérificateur ; `vectors/proof-forgeries.json` en donne une falsification par
-  étape (jeton, déchiffrement, champs signés, certificat révoqué selon la liste fournie, signature, accusé pour un autre
+  étape (jeton, déchiffrement, champs signés dont la suite, suite inconnue, certificat révoqué selon la liste fournie,
+  signature, accusé pour un autre
   `SignedPayload`, antidaté, d'un non-destinataire ou de l'émetteur), que le
   vérificateur doit refuser à cette étape-là (`tools/test_verify_proof.py`, lancé par la CI).
 - Usage : `python3 tools/verify_proof.py seal-preuve-….json --ca-fingerprint EMPREINTE [--crl liste.json]`.

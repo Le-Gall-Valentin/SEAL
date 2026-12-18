@@ -6,6 +6,7 @@ import fr.vlegall.seal.keys.application.port.in.PublishSubkeyUseCase;
 import fr.vlegall.seal.keys.domain.model.IdentityCertificate;
 import fr.vlegall.seal.keys.domain.model.SignedStructure;
 import fr.vlegall.seal.keys.domain.model.SubkeyBinding;
+import fr.vlegall.seal.keys.domain.model.SubkeyKem;
 import fr.vlegall.seal.keys.domain.model.SubkeyPolicy;
 import fr.vlegall.seal.keys.domain.model.SubkeyPublication;
 import fr.vlegall.seal.keys.domain.port.out.CertificationPort;
@@ -44,6 +45,7 @@ public class PublishSubkeyHandler implements PublishSubkeyUseCase {
             UserId user,
             byte[] certSerial,
             byte[] ekId,
+            SubkeyKem kem,
             byte[] ekPublic,
             Instant createdAt,
             Instant expiresAt,
@@ -61,8 +63,11 @@ public class PublishSubkeyHandler implements PublishSubkeyUseCase {
         if (!outOfBounds.isEmpty()) {
             return new SubkeyPublication.OutOfBounds(outOfBounds);
         }
-        SubkeyBinding binding =
-                new SubkeyBinding(user, certSerial, ekId, SubkeyBinding.KEM, ekPublic, created, expires);
+        // MSG-50, ADR 0060 : la taille de la clé suit le mécanisme, 32 octets en X25519, 1 216 en X-Wing.
+        if (ekPublic.length != kem.publicKeyBytes()) {
+            return new SubkeyPublication.OutOfBounds(List.of("ekPublic"));
+        }
+        SubkeyBinding binding = new SubkeyBinding(user, certSerial, ekId, kem, ekPublic, created, expires);
         if (!binding.isSignedBy(current.get().ikPublic(), signature)) {
             events.signatureRejected(user, SignedStructure.SUBKEY_BINDING);
             return new SubkeyPublication.InvalidSignature();

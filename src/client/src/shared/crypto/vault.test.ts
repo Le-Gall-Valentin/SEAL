@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { KEM, XWING_KEM } from './identity'
 import { createKeyring, generateKeyring, keyringSecrets, openVault } from './keyring'
 import { generateRecoveryKey } from './recovery'
 import {
@@ -95,13 +96,18 @@ describe('KEY-02, KEY-40 : génération du trousseau', () => {
     )
   })
 
-  it('KEY-21, KEY-32 : une sous-clé de 45 jours, un ekId de 16 octets, la version 1 et les tailles du serveur', async () => {
+  it('KEY-21, KEY-32, MSG-50 : une sous-clé X-Wing et une X25519 de 45 jours, des ekId de 16 octets, la version 1 et les tailles du serveur', async () => {
     const { keyring: created, vault } = await generateKeyring(userId, generateRecoveryKey(), NOW)
 
-    expect(created.subkeys).toHaveLength(1)
-    expect(created.subkeys[0]?.ekId).toHaveLength(16)
-    expect(created.subkeys[0]?.createdAt).toBe(NOW)
-    expect(created.subkeys[0]?.expiresAt).toBe(NOW + 45 * DAY_MS)
+    // ADR 0060 (décision 10) : la X25519 de transition laisse écrire les membres pas encore passés à X-Wing.
+    expect(created.subkeys.map((subkey) => subkey.kem)).toEqual([XWING_KEM, KEM])
+    expect(created.subkeys.map((subkey) => subkey.publicKey.length)).toEqual([1216, 32])
+    for (const subkey of created.subkeys) {
+      expect(subkey.ekId).toHaveLength(16)
+      expect(subkey.createdAt).toBe(NOW)
+      expect(subkey.expiresAt).toBe(NOW + 45 * DAY_MS)
+    }
+    expect(created.subkeys[0]?.ekId).not.toEqual(created.subkeys[1]?.ekId)
     expect(created.createdAt).toBe(NOW)
     expect(vault.vaultVersion).toBe(1)
     expect(vault.salt).toHaveLength(32)
