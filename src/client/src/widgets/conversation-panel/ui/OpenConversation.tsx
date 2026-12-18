@@ -135,6 +135,15 @@ export function OpenConversation({
             counterpart?.deleted === true ? title : firstNameOf(counterpart?.displayName ?? title),
           ),
         })
+  // ADR 0061 (décisions 7, 8 et 14) : ni composeur ni texte de départ tant que le journal n'a pas dit qui est parti.
+  const closed = conversation.left || counterpartDeleted(conversation, me)
+  const closingText = !conversation.left
+    ? t('deletedDirect')
+    : history === null
+      ? null
+      : departureOf(history, me) === 'removed'
+        ? t('removedFromGroup')
+        : t('leftGroup')
   return (
     <>
       {journal.state === 'compromised' && <GroupIntegrityAlert />}
@@ -166,16 +175,14 @@ export function OpenConversation({
         onCompare={onCompare}
         variant={variant}
       />
-      {conversation.left || counterpartDeleted(conversation, me) ? (
-        <p
-          className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
-        >
-          {!conversation.left
-            ? t('deletedDirect')
-            : departureOf(history ?? [], me) === 'removed'
-              ? t('removedFromGroup')
-              : t('leftGroup')}
-        </p>
+      {closed ? (
+        closingText !== null && (
+          <p
+            className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
+          >
+            {closingText}
+          </p>
+        )
       ) : (
         <Composer
           placeholder={placeholder}

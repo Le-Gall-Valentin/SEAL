@@ -1055,6 +1055,17 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.sends).toEqual([])
   })
 
+  it('CNV-07, ADR 0061 (décision 14) : groupe quitté, journal pas encore vérifié, rien sous le fil', async () => {
+    fake.journal = { state: 'pending' }
+    fake.set(thread({ messages: [view(1, 'u1', 'Avant le départ')] }))
+    const { screen } = await show({ ...GROUP, left: true })
+
+    await expect.element(screen.getByText('Avant le départ')).toBeVisible()
+    expect(screen.getByText(/Vous avez quitté ce groupe/).elements()).toHaveLength(0)
+    expect(screen.getByText(/Vous avez été retiré de ce groupe/).elements()).toHaveLength(0)
+    expect(screen.getByRole('textbox').query()).toBeNull()
+  })
+
   it('CNV-07, ADR 0056 (décision 9) : un groupe quitté se relit, sans composeur, ni pointeur de lecture, ni accusé', async () => {
     fake.set(thread({ messages: [view(1, 'u1', 'Avant le départ')] }))
     const { screen } = await show({ ...GROUP, left: true, unreadCount: 2 })
