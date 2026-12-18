@@ -170,7 +170,9 @@ les requêtes numérotées sont plus bas.
    recharge : mêmes refus qu'à l'étape 5. Bob recharge : « Identité SEAL modifiée ». Requête 4 pour revenir.
 7. **Certificat hors du journal.** Requête 6 : la ligne du certificat de Bob sort du journal de transparence, comme
    s'il avait été émis sans y être inscrit ; elle affiche l'index retiré. Bob recharge : « Certificat hors du journal
-   de transparence », SEAL est bloqué. Requête 7, avec cet index, pour la remettre, puis Bob recharge.
+   de transparence », SEAL est bloqué. Le journal a maintenant un trou : le serveur refuse de le signer, et toute page
+   ouverte qui le relit (Alice, Carole, au retour sur l'onglet) se bloque aussi. Requête 7, avec cet index, pour
+   remettre la ligne, puis Alice, Bob et Carole rechargent.
 8. **Empreintes.** Alice clique sur la pastille de clé de Bob, compare les 16 blocs avec ceux de Bob (Paramètres ›
    Sécurité, « Mes clés »), puis « Marquer comme vérifiée ».
 9. **Changement de clé.** Bob se connecte dans un navigateur neuf. Sous « Clé de récupération perdue ? », il choisit
@@ -193,7 +195,7 @@ Chaque scénario a son test automatique, lancé par la CI.
 | Rejeu | Renvoyer une enveloppe déjà acceptée sur la WebSocket | `DUPLICATE_MESSAGE` ; le client l'ignore de toute façon | `MessagesWebSocketIT` « 16.1 Rejeu, IDOR » |
 | Certificat falsifié | Requête 2, puis Alice recharge ; requête 2 de nouveau pour revenir | « Signature invalide — contenu masqué » ; « Clé indisponible : un membre n’a pas de clé utilisable pour l’instant. » à l'envoi | `e2e/demo.spec.ts` « 16.1 Certificat falsifié » |
 | Substitution de clé par le serveur | Requête 3, puis Alice et Bob rechargent ; requête 4 pour revenir | Chez Alice, les refus du certificat falsifié ; chez Bob, « Identité SEAL modifiée » | `e2e/demo.spec.ts` « 16.1 Substitution de clé » et « KEY-52, KEY-34, KEY-51 » |
-| Certificat émis hors du journal (P2) | Requête 6, puis Bob recharge ; requête 7 pour revenir | Chez Bob, « Certificat hors du journal de transparence », SEAL bloqué | `e2e/demo.spec.ts` « 16.1 Certificat émis hors du journal » ; `TransparencyLogIT` |
+| Certificat émis hors du journal (P2) | Requête 6, puis Bob recharge ; requête 7, puis toutes les pages rechargent | Chez Bob, « Certificat hors du journal de transparence », SEAL bloqué | `e2e/demo.spec.ts` « 16.1 Certificat émis hors du journal » ; `TransparencyLogIT` |
 | Membre fantôme | Carole quitte le groupe, puis requête 5 | « Intégrité du groupe compromise », envoi bloqué | `e2e/settings.spec.ts` « GRP-13, 16.1 Membre fantôme » |
 | XSS stockée | Envoyer `<img src=x onerror=alert(1)>` | Affiché comme texte ; la CSP bloquerait tout script | `e2e/settings.spec.ts` « SEC-02 » ; `e2e/csp.spec.ts` |
 | CSRF | Formulaire POST depuis une autre origine | 403 | `CsrfIT` « Attaque CSRF (16.1) » |

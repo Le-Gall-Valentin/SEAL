@@ -1,6 +1,7 @@
 package fr.vlegall.seal.pki.application.handler;
 
-import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogAppender;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogReader;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -8,7 +9,7 @@ import java.util.List;
 import java.util.OptionalLong;
 
 /** Journal de transparence en mémoire (KEY-15) : les feuilles et les numéros de série, dans l'ordre d'ajout. */
-final class InMemoryTransparencyLog implements TransparencyLog {
+final class InMemoryTransparencyLog implements TransparencyLogAppender, TransparencyLogReader {
 
     final List<byte[]> serials = new ArrayList<>();
     final List<byte[]> leaves = new ArrayList<>();

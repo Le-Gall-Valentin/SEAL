@@ -3,6 +3,7 @@ package fr.vlegall.seal.pki.domain.model;
 import fr.vlegall.seal.crypto.Canonical;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -39,13 +40,13 @@ public record SignedTreeHead(long treeSize, byte[] rootHash, Instant timestamp) 
     public boolean equals(Object other) {
         return other instanceof SignedTreeHead head
                 && treeSize == head.treeSize
-                && java.util.Arrays.equals(rootHash, head.rootHash)
+                && Arrays.equals(rootHash, head.rootHash)
                 && timestamp.equals(head.timestamp);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(treeSize, java.util.Arrays.hashCode(rootHash), timestamp);
+        return Objects.hash(treeSize, Arrays.hashCode(rootHash), timestamp);
     }
 
     @Override

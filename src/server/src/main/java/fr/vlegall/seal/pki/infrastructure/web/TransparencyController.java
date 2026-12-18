@@ -4,6 +4,7 @@ import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.common.SealException;
 import fr.vlegall.seal.common.web.Base64Url;
 import fr.vlegall.seal.pki.application.port.in.TransparencyQuery;
+import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.pki.infrastructure.web.dto.TransparencyViews.ConsistencyView;
 import fr.vlegall.seal.pki.infrastructure.web.dto.TransparencyViews.InclusionView;
 import fr.vlegall.seal.pki.infrastructure.web.dto.TransparencyViews.SthView;
@@ -33,8 +34,9 @@ public class TransparencyController {
 
     @GetMapping("/inclusion")
     public InclusionView inclusion(@RequestParam String serial, @RequestParam long treeSize) {
-        byte[] decoded =
-                Base64Url.parse(serial).orElseThrow(() -> new SealException(ErrorCode.VALIDATION_FAILED, "serial"));
+        byte[] decoded = Base64Url.parse(serial)
+                .filter(bytes -> bytes.length == SealCertificate.SERIAL_BYTES)
+                .orElseThrow(() -> new SealException(ErrorCode.VALIDATION_FAILED, "serial"));
         return InclusionView.of(transparency.inclusion(decoded, treeSize));
     }
 

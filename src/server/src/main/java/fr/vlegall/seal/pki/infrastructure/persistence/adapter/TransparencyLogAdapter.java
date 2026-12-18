@@ -1,6 +1,7 @@
 package fr.vlegall.seal.pki.infrastructure.persistence.adapter;
 
-import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogAppender;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogReader;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -10,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /** KEY-15 : {@code transparency_log} par {@link JdbcClient}, dans la transaction de l'appelant. */
 @Component
-class TransparencyLogAdapter implements TransparencyLog {
+class TransparencyLogAdapter implements TransparencyLogAppender, TransparencyLogReader {
 
     /** Verrou consultatif de transaction qui sérialise les ajouts : deux émissions ne partagent jamais un index. */
     private static final long APPEND_LOCK = 0x5EA1_0015L;
@@ -39,17 +40,27 @@ class TransparencyLogAdapter implements TransparencyLog {
 
     @Override
     public List<byte[]> leaves(long size) {
-        return jdbc.sql("SELECT leaf_hash FROM transparency_log WHERE leaf_index < :size ORDER BY leaf_index")
+        List<byte[]> leaves = jdbc.sql(
+                        "SELECT leaf_hash FROM transparency_log WHERE leaf_index < :size ORDER BY leaf_index")
                 .param("size", size)
                 .query(byte[].class)
                 .list();
+        if (leaves.size() != size) {
+            throw new IllegalStateException("KEY-15 : journal de transparence non contigu");
+        }
+        return leaves;
     }
 
     @Override
     public long size() {
-        return jdbc.sql("SELECT count(*) FROM transparency_log")
-                .query(Long.class)
+        // ADR 0059 (décision 12) : le nombre de lignes doit valoir l'index suivant ; sinon une ligne a été retirée.
+        long[] counts = jdbc.sql("SELECT count(*), COALESCE(max(leaf_index) + 1, 0) FROM transparency_log")
+                .query((row, number) -> new long[] {row.getLong(1), row.getLong(2)})
                 .single();
+        if (counts[0] != counts[1]) {
+            throw new IllegalStateException("KEY-15 : journal de transparence non contigu");
+        }
+        return counts[0];
     }
 
     @Override

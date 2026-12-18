@@ -6,6 +6,7 @@ import fr.vlegall.seal.common.UserId;
 import fr.vlegall.seal.crypto.Ed25519;
 import fr.vlegall.seal.pki.application.port.in.CertificateDetails;
 import fr.vlegall.seal.pki.domain.model.AuthorityKey;
+import fr.vlegall.seal.pki.domain.model.MerkleTree;
 import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import java.time.Clock;
@@ -43,7 +44,7 @@ class IssueCertificateHandlerTest {
 
         byte[] encoded = certificates.inserted.getFirst().certificate().encode();
         assertThat(log.serials).containsExactly(SERIAL);
-        assertThat(log.leaves).containsExactly(fr.vlegall.seal.pki.domain.model.MerkleTree.leafHash(encoded));
+        assertThat(log.leaves).containsExactly(MerkleTree.leafHash(encoded));
     }
 
     @Test
@@ -97,6 +98,13 @@ class IssueCertificateHandlerTest {
         assertThat(certificates.revoked)
                 .containsExactly(new InMemoryCertificates.Revocation(SERIAL, later, RevocationReason.SUPERSEDED));
         assertThat(certificates.inserted).hasSize(2);
+        // KEY-12, KEY-15 : le certificat renouvelé entre au journal, après le premier.
+        assertThat(log.leaves)
+                .containsExactly(
+                        MerkleTree.leafHash(
+                                certificates.inserted.get(0).certificate().encode()),
+                        MerkleTree.leafHash(
+                                certificates.inserted.get(1).certificate().encode()));
     }
 
     @Test

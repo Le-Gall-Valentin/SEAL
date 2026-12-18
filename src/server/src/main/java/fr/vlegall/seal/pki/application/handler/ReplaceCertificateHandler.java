@@ -9,7 +9,7 @@ import fr.vlegall.seal.pki.domain.model.RevocationReason;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import fr.vlegall.seal.pki.domain.port.out.RandomBytes;
-import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogAppender;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
@@ -26,7 +26,7 @@ public class ReplaceCertificateHandler implements ReplaceCertificateUseCase {
     public ReplaceCertificateHandler(
             AuthoritySigner signer,
             CertificateRepository certificates,
-            TransparencyLog log,
+            TransparencyLogAppender log,
             RandomBytes random,
             Clock clock) {
         this.certificates = certificates;

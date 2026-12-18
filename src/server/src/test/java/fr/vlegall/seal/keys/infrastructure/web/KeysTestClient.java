@@ -24,8 +24,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 
-/** Compte vérifié et sa clé d'identité (KEY-03, KEY-04), pour les tests des clés. */
-final class KeysTestClient {
+/** Compte vérifié et sa clé d'identité (KEY-03, KEY-04), pour les tests des clés et du journal (KEY-15). */
+public final class KeysTestClient {
 
     static final String CHALLENGE = "/api/v1/keys/challenge";
     static final String IDENTITY = "/api/v1/keys/identity";
@@ -35,9 +35,9 @@ final class KeysTestClient {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    final AuthClient client;
-    final UUID id;
-    final Cookie session;
+    public final AuthClient client;
+    public final UUID id;
+    public final Cookie session;
     final Ed25519.GeneratedKey ik;
 
     private final MockMvc mvc;
@@ -53,7 +53,7 @@ final class KeysTestClient {
     }
 
     /** Compte inscrit et vérifié, en session complète, sans clé publiée. */
-    static KeysTestClient account(MockMvc mvc, RecordingMailSender mail, String name) throws Exception {
+    public static KeysTestClient account(MockMvc mvc, RecordingMailSender mail, String name) throws Exception {
         return new KeysTestClient(mvc, TestAccount.register(mvc, mail, name), Ed25519.generate());
     }
 
@@ -96,7 +96,7 @@ final class KeysTestClient {
     }
 
     /** Publie la clé d'identité et renvoie le numéro de série du certificat émis. */
-    byte[] publishIdentity() throws Exception {
+    public byte[] publishIdentity() throws Exception {
         JsonNode certificate =
                 AuthClient.body(putIdentity(proof()).andExpect(status().isOk()).andReturn());
         return Base64Url.decode(certificate.get("serial").asString());

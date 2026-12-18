@@ -7,7 +7,7 @@ import fr.vlegall.seal.pki.application.port.in.TransparencyQuery;
 import fr.vlegall.seal.pki.domain.model.MerkleTree;
 import fr.vlegall.seal.pki.domain.model.SignedTreeHead;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
-import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogReader;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -21,10 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransparencyHandler implements TransparencyQuery {
 
     private final AuthoritySigner signer;
-    private final TransparencyLog log;
+    private final TransparencyLogReader log;
     private final Clock clock;
 
-    public TransparencyHandler(AuthoritySigner signer, TransparencyLog log, Clock clock) {
+    public TransparencyHandler(AuthoritySigner signer, TransparencyLogReader log, Clock clock) {
         this.signer = signer;
         this.log = log;
         this.clock = clock;

@@ -1,8 +1,10 @@
 package fr.vlegall.seal.pki.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.vlegall.seal.crypto.Ed25519;
+import fr.vlegall.seal.support.MerkleProofs;
 import fr.vlegall.seal.support.ProtocolVectors;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -96,5 +98,43 @@ class MerkleTreeTest {
         List<String> values = new ArrayList<>();
         array.forEach(value -> values.add(value.asString()));
         return values;
+    }
+
+    @Test
+    @DisplayName(
+            "KEY-15 : pour 1 à 70 feuilles, chaque chemin et chaque preuve de cohérence passent le vérificateur indépendant")
+    void key15ProofsMatchAnIndependentVerifier() {
+        List<byte[]> all = new ArrayList<>();
+        for (int i = 0; i < 70; i++) {
+            all.add(MerkleProofs.leaf(new byte[] {(byte) i, 1}));
+        }
+        for (int size = 1; size <= 70; size++) {
+            List<byte[]> leaves = all.subList(0, size);
+            byte[] root = MerkleTree.root(leaves);
+            for (int index = 0; index < size; index++) {
+                assertThat(MerkleProofs.inclusion(
+                                leaves.get(index), index, size, MerkleTree.inclusionPath(index, leaves), root))
+                        .as("inclusion %d/%d", index, size)
+                        .isTrue();
+            }
+            for (int first = 1; first < size; first++) {
+                byte[] firstRoot = MerkleTree.root(all.subList(0, first));
+                assertThat(MerkleProofs.consistency(
+                                first, size, firstRoot, root, MerkleTree.consistencyProof(first, leaves)))
+                        .as("cohérence %d→%d", first, size)
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("KEY-15 : un index ou une taille hors de l'arbre est refusé")
+    void key15OutOfRangeIsRefused() {
+        List<byte[]> leaves = leaves(4);
+
+        assertThatThrownBy(() -> MerkleTree.inclusionPath(-1, leaves)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MerkleTree.inclusionPath(4, leaves)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MerkleTree.consistencyProof(0, leaves)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MerkleTree.consistencyProof(4, leaves)).isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -8,7 +8,7 @@ import fr.vlegall.seal.pki.domain.model.SealCertificate;
 import fr.vlegall.seal.pki.domain.port.out.AuthoritySigner;
 import fr.vlegall.seal.pki.domain.port.out.CertificateRepository;
 import fr.vlegall.seal.pki.domain.port.out.RandomBytes;
-import fr.vlegall.seal.pki.domain.port.out.TransparencyLog;
+import fr.vlegall.seal.pki.domain.port.out.TransparencyLogAppender;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,11 +21,14 @@ final class CertificateSigning {
 
     private final AuthoritySigner signer;
     private final CertificateRepository certificates;
-    private final TransparencyLog log;
+    private final TransparencyLogAppender log;
     private final RandomBytes random;
 
     CertificateSigning(
-            AuthoritySigner signer, CertificateRepository certificates, TransparencyLog log, RandomBytes random) {
+            AuthoritySigner signer,
+            CertificateRepository certificates,
+            TransparencyLogAppender log,
+            RandomBytes random) {
         this.signer = Objects.requireNonNull(signer, "signer");
         this.certificates = Objects.requireNonNull(certificates, "certificates");
         this.log = Objects.requireNonNull(log, "log");
