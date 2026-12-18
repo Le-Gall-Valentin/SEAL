@@ -182,16 +182,7 @@ export function Composer({
             className="block field-sizing-content max-h-40 min-h-6 w-full min-w-0 resize-none bg-transparent text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
           />
         </label>
-        <button
-          type="submit"
-          aria-label={t('send')}
-          disabled={!ready}
-          className={`grid size-11 flex-none place-items-center rounded-full ${
-            ready ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'bg-accent-soft-2 text-ink-3'
-          }`}
-        >
-          <SendIcon />
-        </button>
+        <SendButton label={t('send')} ready={ready} />
       </div>
       {blockedText !== undefined && (
         // Accessibilité : la raison du blocage s'annonce avec le champ, pas seulement par son invite.
@@ -200,16 +191,50 @@ export function Composer({
         </span>
       )}
       {failure !== null && <ComposerAlert failure={failure} firstNameOf={firstNameOf} />}
-      <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
-        <span className="inline-flex items-center gap-1">
-          <LockIcon size={12} />
-          {t('encrypted')}
-        </span>
-        {variant === 'large' && (
-          <span>{t(sendWith === 'enter' ? 'keyboardHint' : 'keyboardHintCtrl')}</span>
-        )}
-      </div>
+      <ComposerFooter
+        encrypted={t('encrypted')}
+        keyboardHint={
+          variant === 'large'
+            ? t(sendWith === 'enter' ? 'keyboardHint' : 'keyboardHintCtrl')
+            : undefined
+        }
+      />
     </form>
+  )
+}
+
+/** Maquette Conv-Ordinateur : le bouton d'envoi, plein quand un texte peut partir. */
+function SendButton({ label, ready }: { readonly label: string; readonly ready: boolean }) {
+  return (
+    <button
+      type="submit"
+      aria-label={label}
+      disabled={!ready}
+      className={`grid size-11 flex-none place-items-center rounded-full ${
+        ready ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'bg-accent-soft-2 text-ink-3'
+      }`}
+    >
+      <SendIcon />
+    </button>
+  )
+}
+
+/** Maquettes : « chiffré de bout en bout », et l'aide du clavier sur ordinateur seulement. */
+function ComposerFooter({
+  encrypted,
+  keyboardHint,
+}: {
+  readonly encrypted: string
+  readonly keyboardHint: string | undefined
+}) {
+  return (
+    <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
+      <span className="inline-flex items-center gap-1">
+        <LockIcon size={12} />
+        {encrypted}
+      </span>
+      {keyboardHint !== undefined && <span>{keyboardHint}</span>}
+    </div>
   )
 }
 
