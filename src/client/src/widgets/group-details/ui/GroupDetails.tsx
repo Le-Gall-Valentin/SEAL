@@ -20,13 +20,9 @@ import { useFocusAfterClose } from '@/shared/lib'
 import { Drawer } from '@/shared/ui'
 import { groupDetailsMessages } from '../i18n'
 import { GroupSummary } from './GroupSummary'
-import {
-  EncryptionNotice,
-  LeaveButton,
-  MemberList,
-  MembersHeading,
-  PanelHeader,
-} from './DetailsParts'
+import { PersonPlusIcon } from './icons'
+import { MemberList } from './MemberList'
+import { EncryptionNotice, LeaveButton, MembersHeading, PanelHeader } from './parts'
 
 interface GroupDetailsProps {
   readonly me: string
@@ -121,7 +117,7 @@ export function GroupDetails({
               adding
                 ? {
                     label: t('add'),
-                    withIcon: aside,
+                    icon: aside ? <PersonPlusIcon /> : undefined,
                     onClick: () => {
                       setDialog('add')
                     },
