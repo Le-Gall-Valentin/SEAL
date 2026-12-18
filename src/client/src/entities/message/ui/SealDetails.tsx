@@ -10,7 +10,10 @@ interface SealDetailsProps {
   readonly mine: boolean
   /** « Distribué » ou « Lu » suit le sceau : la flèche se décale vers lui. */
   readonly receiptShown: boolean
-  /** Identifiant définitif de l'auteur vérifié, sans @ ; absent pour un ancien membre. */
+  /**
+   * Identifiant de l'auteur vérifié, sans @ ; pour un ancien membre, celui de son certificat ; absent pour un compte
+   * supprimé (ADR 0061, décision 3).
+   */
   readonly authorUsername: string | undefined
   /** `serverReceivedAt` signé par le jeton d'horodatage (NR-03). */
   readonly receivedAt: number

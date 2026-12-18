@@ -101,8 +101,8 @@ export function useConversationPreviews(
             return next.set(key, entry)
           })
         } catch (error) {
-          // A10, AUTH-52 : une panne ou un certificat à lire plus tard laisse `pending`, retenté à la prochaine action
-          // ou après un délai croissant (ADR 0061, décision 1).
+          // A10, AUTH-52 : l'aperçu reste `pending` ; un certificat à lire plus tard se retente à la prochaine action,
+          // une panne après un délai croissant (ADR 0061, décision 1).
           failed.current.add(key)
           retry.failed(error)
         } finally {
