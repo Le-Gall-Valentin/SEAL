@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
   conversationFailureOf,
   hasNoCounterpart,
   useConversation,
   useConversations,
 } from '@/entities/conversation'
-import { conversationIdOf, conversationPath, ROUTES } from '@/shared/config'
+import { conversationIdOf, conversationPath, openedFromList, ROUTES } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
 import { ConversationList } from '@/widgets/conversation-list'
@@ -71,8 +71,15 @@ export function ConversationsScreen({ me }: { readonly me: string }) {
   const openNew = () => {
     setCreating(true)
   }
+  const location = useLocation()
+  // ADR 0061 (décision 10) : revenir dans l'historique quand le fil vient de la liste ; sinon remplacer l'entrée, pour
+  // que le retour du système ne rouvre pas la conversation quittée.
   const toList = () => {
-    void navigate(ROUTES.HOME)
+    if (openedFromList(location.state)) {
+      void navigate(-1)
+    } else {
+      void navigate(ROUTES.HOME, { replace: true })
+    }
   }
 
   return (

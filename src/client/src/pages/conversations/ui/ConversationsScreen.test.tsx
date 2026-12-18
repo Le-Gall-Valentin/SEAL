@@ -343,6 +343,25 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     )
   })
 
+  it('ADR 0061 (décision 10) : sur téléphone, « Retour » revient dans l’historique ; le retour suivant ne rouvre pas le fil', async () => {
+    const screen = await renderAt('/', 390)
+    await screen.getByRole('link', { name: /Ski du dimanche/ }).click()
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Ski du dimanche' }))
+      .toBeVisible()
+
+    await screen.getByRole('button', { name: 'Retour' }).click()
+    await expect
+      .element(screen.getByRole('heading', { level: 1, name: 'Conversations' }))
+      .toBeVisible()
+    await screen.router.navigate(-1)
+
+    expect(screen.router.state.location.search).toBe('')
+    await expect
+      .element(screen.getByRole('heading', { level: 2, name: 'Ski du dimanche' }))
+      .not.toBeInTheDocument()
+  })
+
   it('CNV-06, A10 : sur téléphone, un autre échec propose « Réessayer » et « Retour »', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 390, () =>
       Promise.reject(new NetworkError()),

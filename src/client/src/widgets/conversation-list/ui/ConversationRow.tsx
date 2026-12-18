@@ -14,7 +14,7 @@ import {
   previewOf,
   useGroupCompromised,
 } from '@/entities/message'
-import { conversationPath } from '@/shared/config'
+import { conversationPath, OPENED_FROM_LIST } from '@/shared/config'
 import { useDateStyle, useMessages } from '@/shared/i18n'
 import { isolate } from '@/shared/lib'
 import { Sceau } from '@/shared/ui'
@@ -51,6 +51,7 @@ export function ConversationRow({
     <li>
       <Link
         to={conversationPath(conversation.id)}
+        state={OPENED_FROM_LIST}
         aria-current={selected ? 'page' : undefined}
         className={`flex items-center gap-3 rounded-[14px] px-2.5 py-3 text-ink no-underline ${
           selected ? 'bg-accent-soft' : 'hover:bg-sunken'

@@ -6,6 +6,8 @@ export {
   conversationPath,
   FRIENDS_INVITATIONS,
   friendsTabOf,
+  OPENED_FROM_LIST,
+  openedFromList,
   ROUTES,
   SETTINGS_ACCOUNT,
   SETTINGS_DANGER,
