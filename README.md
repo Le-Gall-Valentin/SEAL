@@ -168,9 +168,9 @@ les requêtes numérotées sont plus bas.
    Requête 2 une seconde fois pour revenir.
 6. **Substitution de clé.** Requête 3 : dans le certificat de Bob, sa clé d'identité devient celle de Carole. Alice
    recharge : mêmes refus qu'à l'étape 5. Bob recharge : « Identité SEAL modifiée ». Requête 4 pour revenir.
-7. **Certificat hors du journal.** Requête 6 : la ligne du certificat de Bob sort du journal de transparence, comme
-   s'il avait été émis sans y être inscrit ; elle affiche l'index retiré. Bob recharge : « Certificat hors du journal
-   de transparence », SEAL est bloqué. Le journal a maintenant un trou : le serveur refuse de le signer, et toute page
+7. **Certificat hors du journal.** Requête 6 : la ligne du certificat de Bob sort du journal de transparence et les
+   suivantes se resserrent, comme s'il avait été émis sans y être inscrit ; elle affiche l'index retiré. Bob
+   recharge : « Certificat hors du journal de transparence », SEAL est bloqué. Le journal a raccourci : toute page
    ouverte qui le relit (Alice, Carole, au retour sur l'onglet) se bloque aussi. Requête 7, avec cet index, pour
    remettre la ligne, puis Alice, Bob et Carole rechargent.
 8. **Empreintes.** Alice clique sur la pastille de clé de Bob, compare les 16 blocs avec ceux de Bob (Paramètres ›
@@ -245,17 +245,31 @@ UPDATE membership_periods SET left_seq = NULL
 WHERE conversation_id IN (SELECT id FROM conversations WHERE name = 'Raquette à trois')
   AND user_id = (SELECT id FROM users WHERE username = 'carole');
 
--- 6. Certificat hors du journal : la ligne du certificat de Bob sort du journal de transparence ; l'index retiré
---    s'affiche. Le propriétaire de la base le peut, pas le rôle seal_app de l'application.
-DELETE FROM transparency_log
-WHERE serial = (SELECT serial FROM identity_certificates
-                WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL)
-RETURNING leaf_index;
+-- 6. Certificat hors du journal : la ligne du certificat de Bob sort du journal de transparence et les suivantes se
+--    resserrent (un journal troué, le serveur refuse de le signer) ; l'index retiré s'affiche. Le propriétaire de la
+--    base le peut, pas le rôle seal_app de l'application.
+DO $$
+DECLARE removed bigint;
+BEGIN
+  DELETE FROM transparency_log
+  WHERE serial = (SELECT serial FROM identity_certificates
+                  WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL)
+  RETURNING leaf_index INTO removed;
+  UPDATE transparency_log SET leaf_index = leaf_index + 1000000000 WHERE leaf_index > removed;
+  UPDATE transparency_log SET leaf_index = leaf_index - 1000000001 WHERE leaf_index > 1000000000;
+  RAISE NOTICE 'index retiré : %', removed;
+END $$;
 
--- 7. Retour : la ligne revient à son index (remplacez 12 par celui de la requête 6), avec la même feuille.
-INSERT INTO transparency_log (leaf_index, serial, leaf_hash, appended_at)
-SELECT 12, serial, sha256('\x00'::bytea || cert_bytes), now() FROM identity_certificates
-WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL;
+-- 7. Retour : les lignes se décalent et celle de Bob revient à son index (remplacez 12 par celui de la requête 6).
+DO $$
+DECLARE removed bigint := 12;
+BEGIN
+  UPDATE transparency_log SET leaf_index = leaf_index + 1000000001 WHERE leaf_index >= removed;
+  UPDATE transparency_log SET leaf_index = leaf_index - 1000000000 WHERE leaf_index > 1000000000;
+  INSERT INTO transparency_log (leaf_index, serial, leaf_hash, appended_at)
+  SELECT removed, serial, sha256('\x00'::bytea || cert_bytes), now() FROM identity_certificates
+  WHERE user_id = (SELECT id FROM users WHERE username = 'bob') AND revoked_at IS NULL;
+END $$;
 ```
 
 Le modèle de menace complet, avec les mesures et leurs preuves, est dans `src/docs/THREAT_MODEL.md`.

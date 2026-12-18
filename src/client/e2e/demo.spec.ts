@@ -266,8 +266,9 @@ test('16.1 Substitution de clé par le serveur @demo : la clé de Carole dans le
 })
 
 test('16.1 Certificat émis hors du journal @demo : la ligne du certificat de Bob retirée du journal de transparence, SEAL se bloque chez lui', async () => {
-  // KEY-15, ADR 0059 (décision 9) : comme un serveur qui aurait émis le certificat de Bob sans le journaliser. Le
-  // propriétaire de la base passe outre le REVOKE de seal_app ; la ligne revient ensuite à sa place, à l'identique.
+  // KEY-15, ADR 0059 (décision 9) : comme un serveur qui aurait émis le certificat de Bob sans le journaliser. La ligne
+  // sort, et les suivantes se resserrent : un tel journal n'a pas de trou (un trou, le serveur refuse de le signer,
+  // décision 12). Le propriétaire de la base passe outre le REVOKE de seal_app ; tout revient ensuite à l'identique.
   const bobSerial = `(SELECT serial FROM identity_certificates
                       WHERE user_id = (SELECT id FROM users WHERE username = :'bob') AND revoked_at IS NULL)`
   const users = { bob: BOB.username }
@@ -278,6 +279,14 @@ test('16.1 Certificat émis hors du journal @demo : la ligne du certificat de Bo
     users,
   )
   expect(index).toMatch(/^\d+$/u)
+  // Décalage en deux temps : un seul UPDATE de la clé primaire heurterait la ligne voisine.
+  sql(
+    `UPDATE transparency_log SET leaf_index = leaf_index + 1000000000 WHERE leaf_index > :'index'`,
+    { index },
+  )
+  sql(
+    `UPDATE transparency_log SET leaf_index = leaf_index - 1000000001 WHERE leaf_index > 1000000000`,
+  )
   try {
     await bob.reload()
     await expect(
@@ -285,6 +294,13 @@ test('16.1 Certificat émis hors du journal @demo : la ligne du certificat de Bo
     ).toBeVisible()
     await expect(bob.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
   } finally {
+    sql(
+      `UPDATE transparency_log SET leaf_index = leaf_index + 1000000001 WHERE leaf_index >= :'index'`,
+      { index },
+    )
+    sql(
+      `UPDATE transparency_log SET leaf_index = leaf_index - 1000000000 WHERE leaf_index > 1000000000`,
+    )
     sql(
       `INSERT INTO transparency_log (leaf_index, serial, leaf_hash, appended_at)
        SELECT :'index', serial, sha256('\\x00'::bytea || cert_bytes), now() FROM identity_certificates
