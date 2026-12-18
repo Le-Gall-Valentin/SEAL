@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ServedCertificate } from '../certificate'
 import { bytes, concat, list, struct, text, u64, u8, uuid, uuidText } from '../canonical'
-import { openCek, sealCek } from '../hpke'
+import { type CekRecipient, openCek, sealCek } from '../hpke'
 import { KEM } from '../identity'
 import {
   decodeSignedPayload,
@@ -151,10 +151,10 @@ export function describeEnvelopeVectors(vectors: Json, engine: string): void {
         )
         if (recipient === undefined) throw new Error('destinataire du vecteur introuvable')
         const key = {
-          kem: KEM as typeof KEM,
+          kem: KEM,
           privateKey: await vectorX25519Private(base64url(recipient, 'ekPrivate')),
           publicKey: base64url(recipient, 'ekPublic'),
-        }
+        } satisfies CekRecipient
         const info = base64url(wrap, 'info')
 
         expect(

@@ -1,7 +1,8 @@
 /**
- * Trousseau du client (CDC, sections 6.4 et 6.5 ; PROTOCOL.md, section 5.2 ; KEY-40, ADR 0027). IK et EK ne sont
- * extractables que le temps de construire le coffre : la génération les exporte en PKCS#8, scelle le coffre, puis les
- * réimporte non extractables et remet les tampons à zéro. À l'ouverture, le trousseau est relu strictement et ses clés
+ * Trousseau du client (CDC, sections 6.4 et 6.5 ; PROTOCOL.md, section 5.2 ; KEY-40, ADR 0027). IK et les sous-clés
+ * X25519 ne sont extractables que le temps de construire le coffre : la génération les exporte en PKCS#8, scelle le
+ * coffre, puis les réimporte non extractables et remet les tampons à zéro. Une sous-clé X-Wing est une graine de
+ * 32 octets, gardée scellée sous `seedKey` (MSG-50, ADR 0060, décision 6). À l'ouverture, le trousseau est relu strictement et ses clés
  * importées non extractables ; leurs clés publiques se relisent dans le JWK de la clé importée en mémoire (limite
  * assumée, ADR 0027, point 14). Hors de shared/crypto, un trousseau n'est qu'une poignée de données publiques : ses
  * clés privées et la VDK restent dans le segment (ADR 0027, point 12).
@@ -126,7 +127,7 @@ function secretOf(subkey: SubkeyExport): Uint8Array {
   return subkey.kem === KEM ? subkey.pkcs8 : subkey.seed
 }
 
-/** Trousseau en clair, le temps de construire le coffre : PKCS#8 en mémoire seulement (KEY-40). */
+/** Trousseau en clair, le temps de construire le coffre : PKCS#8 et graines en mémoire seulement (KEY-40). */
 export interface KeyringExport {
   readonly userId: string
   readonly ik: Uint8Array

@@ -5,7 +5,7 @@
  * paire X-Wing dérivée de sa graine. Seul shared/crypto importe @hpke (ESLint).
  */
 import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from '@hpke/core'
-import { KEM, type Kem } from './identity'
+import { KEM, type Kem, XWING_KEM } from './identity'
 import { CEK_BYTES } from './protocol'
 import { withXWingPair, XWING } from './xwing'
 
@@ -15,7 +15,7 @@ const SUITES: Record<Kem, CipherSuite> = {
     kdf: new HkdfSha256(),
     aead: new Aes256Gcm(),
   }),
-  'X-WING': new CipherSuite({ kem: XWING, kdf: new HkdfSha256(), aead: new Aes256Gcm() }),
+  [XWING_KEM]: new CipherSuite({ kem: XWING, kdf: new HkdfSha256(), aead: new Aes256Gcm() }),
 }
 
 /** La CEK ne s'ouvre pas : autre clé, autre info, autre AAD, ou un octet altéré. Rien de plus n'est dit. */
@@ -46,7 +46,7 @@ export interface SealedCek {
 /** Le destinataire d'une encapsulation : sa paire X25519, ou la graine de sa sous-clé X-Wing (effacée par l'appelant). */
 export type CekRecipient =
   | { readonly kem: typeof KEM; readonly privateKey: CryptoKey; readonly publicKey: Uint8Array }
-  | { readonly kem: 'X-WING'; readonly seed: Uint8Array }
+  | { readonly kem: typeof XWING_KEM; readonly seed: Uint8Array }
 
 /**
  * Scelle la CEK pour la clé publique du destinataire, sous le KEM de sa sous-clé ; une clé inutilisable lève

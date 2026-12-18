@@ -7,14 +7,18 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Aes256Gcm, CipherSuite, HkdfSha256 } from '@hpke/core'
 import { XWing } from '@hpke/hybridkem-x-wing'
+import { z } from 'zod'
 
-interface Request {
-  readonly publicKey: string
-  readonly info: string
-  readonly aad: string
-  readonly cek: string
-  readonly eseed: string
-}
+/** Une requête écrite par gen_vectors.py : clé publique, info, AAD, CEK et aléa, en base64url. */
+const REQUESTS = z.array(
+  z.strictObject({
+    publicKey: z.string(),
+    info: z.string(),
+    aad: z.string(),
+    cek: z.string(),
+    eseed: z.string(),
+  }),
+)
 
 const TOOLS = new URL('../../protocol/tools/', import.meta.url)
 const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'base64url'))
@@ -22,9 +26,9 @@ const text = (data: ArrayBuffer) => Buffer.from(data).toString('base64url')
 
 const kem = new XWing()
 const suite = new CipherSuite({ kem, kdf: new HkdfSha256(), aead: new Aes256Gcm() })
-const requests = JSON.parse(
-  readFileSync(new URL('xwing-requests.json', TOOLS), 'utf8'),
-) as Request[]
+const requests = REQUESTS.parse(
+  JSON.parse(readFileSync(new URL('xwing-requests.json', TOOLS), 'utf8')),
+)
 const frozen = []
 for (const request of requests) {
   const sealed = await suite.seal(

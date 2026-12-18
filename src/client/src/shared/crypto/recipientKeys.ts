@@ -50,12 +50,15 @@ export interface ChosenSubkey {
   readonly ikPublic: Uint8Array<ArrayBuffer>
   /** ADR 0049 (décision 3) : `notBefore` du certificat, pour le registre des contacts. */
   readonly notBefore: number
+  /**
+   * La plus récente des sous-clés valides, tous KEM confondus (MSG-50) : à afficher seulement. Le scellement choisit
+   * lui-même, parmi les sous-clés gardées par KEM, celle de la suite du message (PROTOCOL.md 6.3).
+   */
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
 }
 
-/** ADR 0030, point 8 : la sous-clé vérifiée, copiée au moment du choix ; la seule que le scellement utilise. */
-/** Une sous-clé vérifiée d'un destinataire, prête à sceller. */
+/** Une sous-clé vérifiée d'un destinataire, copiée au moment du choix, prête à sceller (ADR 0030, point 8). */
 export interface RecipientSubkey {
   readonly ekId: Uint8Array<ArrayBuffer>
   readonly ekPublic: Uint8Array<ArrayBuffer>
