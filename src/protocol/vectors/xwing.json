@@ -198,6 +198,36 @@
       "status": "undecryptable"
     }
   ],
+  "signedForgeries": [
+    {
+      "name": "suite X25519 sign\u00e9e sous une enveloppe X-Wing",
+      "envelope": {
+        "v": 1,
+        "suite": "SEAL1-XWING-A256GCM-ED25519",
+        "messageId": "01a1b34e-fa60-70e1-a2e3-e4e5e6e7e8e9",
+        "conversationId": "0192f7a1-ffff-7000-8000-00000000c0c0",
+        "senderId": "0192f7a1-ffff-7000-8000-00000000a11c",
+        "senderCertSerial": "EBESExQVFhcYGRobHB0eHw",
+        "nonce": "CUW8kGhzKIqKfVXi",
+        "ciphertext": "Cjaxc8q8TYLEdncHz6uR6hXSvvbzf5PXuk0OkRJaW3FHRsC36nB5QZ8OAYU8oNYrGjIToxiax14wXNwFzoNOz3ps-ck3YLeDC4LjWFWfcKzj0uAxX3V6yumdSuXdfdlJZ84geaB-S3DJgEpN-SM62I4eWNJMdQjUNQjsvB7Jgt0Z0XxdYUukUCaB8ADcRusVkYE-G-lP8bh4165msNlALYtEagpd2ZhwD9o9JmiiV6U06pxGy2qMb2aAwjUrDMcuAYoVvva9coqVO2EdChkDZW5-Qlz0ng4We_QKs3c0KkAOM1KjcVaOOv1uKiHgi144zJfqBU3_GsPPkMjlh82gFZB-44Px9P1SAXM4RjIr82vof5gmQ61qHva34a37qBWNL-0SPeguipHbyaHaWXAUGxZ2hkjTva6oW9oBOGGzFRBEVb1DuQX4Yu6frfshE907eLOw7UXgG6DoqIhXgsk",
+        "wraps": [
+          {
+            "recipientId": "0192f7a1-ffff-7000-8000-000000000b0b",
+            "ekId": "8PHy8_T19vf4-fr7_P3-_w",
+            "enc": "Fo-aq8EmfOyiec6HmPMcbwXkuPmSziva1WJEPj1Dyhb1mI4kW9Sr-3q8xP9eLT6uQYDC1I_IxjxbIE8BDE9KnZ1_ZJj0CzyScgTH0u9MEuumXsfDCNif0muJ_-nmA4sIRk8ToS3szq7zuNQZ5Pqw9E2KG68nN2cx48D2JbTc0KB2TCjrZ0ebn40ObTsYLy53TEtRX7OrqRKRSX39rCORA_InYz8xEo62Gfi9RCqYHoT49M70_YMcRpH3JbyxWOZ8ZkMrdoXa7KV3JnGnts1ej8tNZpwrps0WQbRzR85qWWQpmTb5N14iDKhAm741eQTFoUfDvORHA4eS3afN_8C0oT1bScF2yYCXK2soDigyLI_cFfelQzNknUHX5PPlRUAh7SzblxI7YGilE1lkbWQwtQ3K14_Yu8R8q5XKQG9XnHZxS-1XAxhxFGyTSpGNXZDXnuFZNDASnegtGIqXJyzI7igFcRrakCkmoNb1GbTutw8cwxMWUUs1bSJCvk0VN2ICdCC8y9yxxTi0bKoHg0ytKc2XTynAmGn5qyDCyK6_EvUbQyA5TW_epwncvlCsaBe4ngl4N-e1KlqjUaSrDVJFVzdagkzPozD7vJ32ZS8fWcN4PH6TbIyHVdB0blsRYb0zYVGGcCDymdEv5_7S5fMW-6UjFJl4dOexToLwAX5o83Pe1e2FqiTwm-Zh3bnkzjdIYLPeB2-Hb-xaDpFoA26M4jDWrSW1kqUJCjc1P8uOHAu4zq-D7ubTF-VKStDsjWmhPVVAoDgLgVRdPr4pNazzovWvmlVCNYadYe8FhOREp2q7hteqL7YbwQfSKMwSgPwQbxEzDSJhOP75dsRjmbOUHins0nG2XXG_1dqFsj6GZYcxKPEsqiGvSnfDQxNDqRsl51r8yBVSs6O2AKIvjO6XVQh2qrUDssE_HmO9WjhoB1t0rqXcU4-yJb1Yn2exP__89P3VmjEO65mQlYcZmFtehHSuGDLJA8dW0zvYNb3QXMvyy7rrpEpA2Jl-QN7XoVVxeYw6r__CePRhBaO5iUhCGQgAuUImwSvqKBl9ufC3ya36oYei-YowvdDCwolJpYLAhcNP5R4Ym_gCdMJF5m5bDukRIvQ4xlFrXEjflPDkOZM3_Rk1zaCTUM_BYuzcTHTwVC6gQDdITybaHsMopE3RDNl8a3rdhl9pu5818Q3BoPFMXHJqn-lMZ2xSYBEs02Fp62gFqiEMW020UcGftcUZR29GCd84fqdV2CMcTKJMkURGvDxq2VhRz_4ShJV1RP6ad7XbSa3EFI9N6lJ-72zvdnGiM1WTr46WKHx85eShuMe5p0I7mwn54BTI80AH3xGZZQ7N41ezQBHox6TtXECK05YjSZD2Gx9TTZ2PAc3SFcpNd_YZCNy8ZaE0a_YmjALQqO9eWQkX8xcj1w9vpJZM7dnAP_cE4oXnnDfso_2pV9QPPcdg0CdmgDDg73kAD_s1KWCAofnfLLq-gVBiMGvULA",
+            "wrappedCek": "QSH1_JjZxfv8J7MBxCEPD3dDMwH0aNgSZptvx7UbYdhOrVPoJP5FJyG6JfSFXCwC"
+          },
+          {
+            "recipientId": "0192f7a1-ffff-7000-8000-00000000a11c",
+            "ekId": "4OHi4-Tl5ufo6err7O3u7w",
+            "enc": "wzkpzYwG9U3ljJFIAQC_2EVzVHhacsgENsUzlmO6CjUIj0svLlRHuOGo_r3CRrwpwgebjtqqSuD2BXNNdH1iHxOTTiGgP1v4Xa0Sgqt_uwrK4lSy46-32llUvjHH4vrbY1J1YQ56SB79JKE3IkeLBaeftSHfD4Q2rikMa0Eg9NYr8GpvkHbDjKiizN74vNZUR_WT-FZJ92wI3sBCdlx8bYqJERSljJ7_qkENYi5oEtQXqHbOS06jjavHzQ_UsxUaFu736ey7JEaa2JSVXkNwKom4k77QePXXQDouTw4Ki6LXlLxNEFqup2P8bimFwz6AHyMFoZr2l9jAgU2dEBO5_DBclGJ8dj6ttgv_QdPogrQ6SJ9EIbx8PODfaPK3VeI4tz8a362oZJ2MYutXt8_q_BBHNZ75keu5IXH7bLHLSVl7KHVsyJDdsyZDJ4lO3m1BNRRNWNJR_AUE1_tazTVnTjq7GH-CuH4N80ifKqXMbT6_fw9kcazNkSIHlJVwiQNQqeW-dC2N7GtK6GxiBAti_t1UIj6ExmWi-BGpIqNf4AW4K-rkrxWizQ3xUrethDk5YX-AEMa28E2dWvCwmqAbzLDyO_RPMGftjkJH-rTZHuXdSrBUV6nmoaYuUiFZtZnIMr0OHomlkBoVFRevD5NXjXvzTD_jchin-KRWtiuVKHSo8_LPYsHh2zD2eDb63UsV9dVF7e6oBekD6bSI0NFqgmFVa3eRmUOgJ3jnjHtzDhrW12Pg6_R_1RuVKAmFH6h3Yhd2ZE082lEPu9ettkkWTYs0uSbSeRQykNcXhDyqN4-B1XAb86MOGcQJW-eOMu4MMI3gfBOYq57HyAeBrBGKNXZ-mvLC_nDEOQ0j7-XBTJAjRo-fUfahiAcgwgeLjzppDPXBGiFs7TlSdrvSXie2c2f7pho_7Xitp_J1XbnvdClBXSwy7OvDpx1qUkOXdoiQ00DHHH_qm7zmzzJT8_IeChyqNv6XPqxLqTgwr8K1RB6Hab0ibVVlywwkXr6GSBC9QOCg1Y7sYJ-DGYaOZaSwnWGDNwH5qn3yYzkfxg-oOWqQKuGrKVKvljlYZpLkBy2Zsm0AZ99i5dlSzwgB_sIP5bZkhv7SXe6NRJuwBmpCi3itCjntQWv3I7n41-dpQmwQc-IO8iYWG-owTlEu4MxjSARnYQ-9H0dU2NLiZJT6VLSHdol-qi-RecHLRISnIwOYQeAastneq86NB3IYEazJ6s9VE_uTyT8ruVBWJUWfrim_mjjFjkAZYg9y90oaSjAdvYDrimQtQcx9svtzqC_HO1Ox-Ws6L1G0hVXsBaBYQqipEbXqcsLBjucXdzjPkcy62yuN_-17_nHday87LlsmrtIqYo0JpT0xn9Z4SfZRhZlqq4szw528iPVdViZTBAnJGvuFhjvNxUPtZMXAQLgjavtLcvtLS1ETpg0RxDI2RkP8l9BLyiSib1pmNF1CTEeA4vDeVTGGesAcm-3qeIocNg",
+            "wrappedCek": "Tzuc9WKsTWNTyoMLxDDruvbpLkmsPUQxZYjPCkDQ-sT6KFRwaMWP38vtMrL8acCr"
+          }
+        ]
+      },
+      "status": "integrity_failed"
+    }
+  ],
   "binding": {
     "name": "liaison de sous-cl\u00e9 X-Wing",
     "fields": {

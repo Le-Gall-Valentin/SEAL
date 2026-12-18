@@ -176,6 +176,15 @@ export function describeXWingVectors(
       }
     })
 
+    it('MSG-50, PROTOCOL.md 6.5 étape 5 : une suite signée différente de celle de l’enveloppe est refusée', async () => {
+      const forgeries = records(xwing['signedForgeries'])
+      expect(forgeries.length).toBeGreaterThan(0)
+      for (const forgery of forgeries) {
+        const opened = await read(forgery['envelope'])
+        expect(opened.status, string(forgery, 'name')).toBe(string(forgery, 'status'))
+      }
+    })
+
     it('KEY-05, MSG-50 : la liaison de sous-clé X-Wing s’encode à l’octet près et IK la signe', async () => {
       const binding = record(xwing['binding'])
       const fields = record(binding['fields'])

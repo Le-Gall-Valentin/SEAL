@@ -2978,6 +2978,18 @@ def build_xwing(write_requests: bool = False) -> str:
         {"name": "sous-clé X25519 de Bob désignée sous la suite X-Wing",
          "envelope": with_bob(ekId=b64url(BOB_EK_ID)), "status": "undecryptable"},
     ]
+    # PROTOCOL.md 6.5, étape 5 : l'émetteur signe la suite X25519 et envoie sous X-Wing. L'enveloppe est bien formée et
+    # ses encapsulations s'ouvrent ; seul le client, qui relit SignedPayload, la refuse. Le serveur l'accepte.
+    downgraded = encode(signed_payload_struct(dict(fields, suite=SUITE)))
+    downgraded_nonce = sha256("SEAL vecteurs, nonce : X-Wing, suite signée X25519".encode("utf-8"))[:12]
+    downgraded_plaintext = raw_bytes(downgraded) + raw_bytes(sign(IK_SEED, downgraded)) + raw_bytes(b"")
+    signed_forgeries = [
+        {"name": "suite X25519 signée sous une enveloppe X-Wing",
+         "envelope": dict(envelope, nonce=b64url(downgraded_nonce),
+                          ciphertext=b64url(crypto_lib().AESGCM(cek).encrypt(downgraded_nonce, downgraded_plaintext,
+                                                                             aad))),
+         "status": "integrity_failed"},
+    ]
     binding = dict(binding_fields(), ekId=b64url(XWING_EK_IDS[USER_ID]), kem=XWING_KEM,
                    ekPublic=b64url(xwing_keys(XWING_SEEDS[USER_ID])[1]))
     keyring = keyring_document(USER_ID, extra={"v": 2})
@@ -3022,6 +3034,7 @@ def build_xwing(write_requests: bool = False) -> str:
             "envelopeHash": b64url(envelope_hash(envelope)),
         },
         "forgeries": forgeries,
+        "signedForgeries": signed_forgeries,
         "binding": signed("liaison de sous-clé X-Wing", "subkeyBinding", binding, "ik"),
         "bindingRejections": [
             {"name": "X-WING avec une clé de 32 octets", "fields": dict(binding, ekPublic=b64url(EK_PUBLIC))},

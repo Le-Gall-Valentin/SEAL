@@ -332,9 +332,14 @@ function signedFields(signedPayload: Uint8Array): SignedPayloadFields {
   }
 }
 
-/** Étape 5, suite : l'en-tête signé égal à celui de l'enveloppe. */
+/**
+ * Étape 5, suite : l'en-tête signé égal à celui de l'enveloppe, suite comprise (MSG-50) : un émetteur qui signe une
+ * suite et envoie sous l'autre rendrait sa preuve invérifiable (`verify_proof.py`, étape 3). La version, elle, vaut 1
+ * des deux côtés : les deux décodeurs la refusent autrement.
+ */
 function checkSameHeader(fields: SignedPayloadFields, header: EnvelopeHeader): void {
   if (
+    fields.suite !== header.suite ||
     fields.messageId !== header.messageId ||
     fields.conversationId !== header.conversationId ||
     fields.senderId !== header.senderId ||

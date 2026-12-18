@@ -598,6 +598,23 @@ dans une autre conversation (transfert subreptice), sous un autre `messageId`, s
 un autre numéro de certificat ; signature d'une autre IK ; signature altérée ; Bob absent des
 destinataires signés ; destinataires non triés, pourtant signés.
 
+`vectors/xwing.json` (MSG-50, MSG-51, ADR 0060) reprend le message de `envelope.json` sous la suite
+`SEAL1-XWING-A256GCM-ED25519` :
+- `draft` : le premier vecteur officiel de draft-connolly-cfrg-xwing-kem-11 (`seed`, `pk`, `eseed`, `ct`, `ss`) ;
+- `recipients` : la graine, la clé publique de 1 216 octets et l'`ekId` d'Alice et de Bob, dérivées de « SEAL
+  vecteurs, graine X-Wing : … » ;
+- `message` : comme en `envelope.json`, plus l'aléa de 64 octets (`eseeds`) de chaque encapsulation, l'enveloppe et
+  son empreinte (6.7) ;
+- `forgeries` : enveloppes refusées dès l'étape 1 ou 3 (encapsulation altérée, `enc` de 32 octets sous X-Wing,
+  suite X25519 annoncée sur des encapsulations X-Wing, sous-clé X25519 désignée sous X-Wing), avec leur statut ;
+- `signedForgeries` : enveloppes bien formées que le serveur accepte, car il ne relit pas `SignedPayload`, et que le
+  client DOIT refuser à l'étape 5 (suite X25519 signée sous une enveloppe X-Wing) ;
+- `binding` et `bindingRejections` : une liaison X-Wing signée (4.4), puis une clé X-Wing de 32 octets et une clé
+  X25519 de 1 216 octets ;
+- `vault` et `vaultRejections` : un coffre de trousseau v2 avec une sous-clé X-Wing (5.2), les octets exacts du
+  trousseau que le client réécrit (`keyringBytes`), puis les trousseaux refusés ;
+- `proof` : le fichier de preuve (section 11) du message X-Wing, que `verify_proof.py` accepte.
+
 ### 6.7 Empreinte de l'enveloppe (CDC 9, ADR 0046)
 
 Le serveur stocke avec chaque message l'empreinte de son enveloppe visible (colonne `envelope_hash`), que reprend le

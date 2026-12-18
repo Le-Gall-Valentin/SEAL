@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.vlegall.seal.common.ErrorCode;
 import fr.vlegall.seal.messaging.domain.model.MessageException;
+import fr.vlegall.seal.messaging.domain.model.MessageSuite;
 import fr.vlegall.seal.messaging.domain.model.VisibleEnvelope;
 import fr.vlegall.seal.support.ProtocolVectors;
 import java.time.Duration;
@@ -198,5 +199,22 @@ class EnvelopeReaderTest {
         } else {
             assertThat(EnvelopeReader.read(forgery.get("envelope"), receivedAt)).isNotNull();
         }
+    }
+
+    static Stream<JsonNode> xwingSignedForgeries() {
+        return ProtocolVectors.xwing().cases("signedForgeries");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("xwingSignedForgeries")
+    @DisplayName(
+            "MSG-50 : une suite signée différente de l'enveloppe ne se voit pas du serveur, qui ne lit pas SignedPayload")
+    void msg50SignedSuiteIsLeftToTheClient(JsonNode forgery) {
+        Instant receivedAt = Instant.ofEpochMilli(
+                ProtocolVectors.xwing().value("message").get("serverReceivedAt").asLong());
+
+        VisibleEnvelope envelope = EnvelopeReader.read(forgery.get("envelope"), receivedAt);
+
+        assertThat(envelope.suite()).isEqualTo(MessageSuite.XWING);
     }
 }
