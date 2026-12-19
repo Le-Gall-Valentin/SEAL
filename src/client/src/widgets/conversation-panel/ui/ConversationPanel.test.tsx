@@ -367,6 +367,23 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
+  it('CNV-04, constat 12 de l’audit fonctionnel : seul dans le groupe, le sous-titre dit « Vous », capitale comprise', async () => {
+    fake.reset(thread({ messages: [] }))
+    const { screen } = await show({ ...GROUP, members: [member(ME, 'moi', 'Moi Même')] })
+    await expect.element(screen.getByText('Vous', { exact: true })).toBeVisible()
+  })
+
+  it('CNV-07, constat 12 de l’audit fonctionnel : un ancien membre ne lit que les membres restants, sans « et vous »', async () => {
+    fake.reset(thread({ messages: [] }))
+    const { screen } = await show({
+      ...GROUP,
+      left: true,
+      members: [member('u1', 'camille.t', 'Camille Tremblay')],
+    })
+    await expect.element(screen.getByText(/^\u2068Camille\u2069$/u)).toBeVisible()
+    expect(screen.getByText(/et vous/u).elements()).toHaveLength(0)
+  })
+
   it('CNV-04, maquette Conv-Ordinateur : un groupe montre ses membres « … et vous » et le bouton d’infos', async () => {
     const onToggleInfo = vi.fn()
     const screen = await render(

@@ -81,9 +81,10 @@ export function ConversationPanel({
   const title = conversationTitle(conversation, me) ?? ''
   const group = conversation.type === 'GROUP'
   const counterpart = group ? undefined : counterpartOf(conversation, me)
+  // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
+  const others = otherFirstNames(conversation, me).map(isolate)
   const subtitle = group
-    ? // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
-      names.format([...otherFirstNames(conversation, me).map(isolate), t('you')])
+    ? groupSubtitle(others, conversation.left, names.format.bind(names), t('you'), t('youAlone'))
     : counterpart?.deleted === true
       ? ''
       : `@${counterpart?.username ?? ''}`
@@ -150,4 +151,21 @@ const HEADER: Record<ConversationPanelProps['variant'], string> = {
   large: 'gap-2.5 pr-3 pl-4',
   medium: 'gap-2.5 pr-2 pl-3.5',
   small: 'gap-1.5 pr-2.5 pl-1',
+}
+
+/**
+ * CNV-04, maquette Conv-Ordinateur (« Camille, Mathis, Inès et vous ») ; constat 12 de l'audit fonctionnel : seul,
+ * « Vous » ; ancien membre (CNV-07), les membres restants seulement, comme le compte des infos du groupe.
+ */
+function groupSubtitle(
+  others: readonly string[],
+  left: boolean,
+  format: (list: readonly string[]) => string,
+  you: string,
+  youAlone: string,
+): string {
+  if (left) {
+    return format(others)
+  }
+  return others.length === 0 ? youAlone : format([...others, you])
 }
