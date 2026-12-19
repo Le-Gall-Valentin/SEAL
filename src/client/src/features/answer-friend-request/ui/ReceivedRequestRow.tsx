@@ -34,7 +34,7 @@ export function ReceivedRequestRow({
       title={<span className="truncate font-semibold">{name}</span>}
       details={
         <>
-          <span className="truncate font-mono text-[12px] text-ink-3">@{request.username}</span>
+          <span className="truncate font-mono fs-[12px] text-ink-3">@{request.username}</span>
           <RequestTime variant="received" date={request.createdAt} />
         </>
       }
@@ -48,7 +48,7 @@ export function ReceivedRequestRow({
             onClick={() => {
               onBlock(request)
             }}
-            className="min-h-11 rounded-lg bg-transparent px-2.5 text-[14px] font-semibold text-danger disabled:opacity-60"
+            className="min-h-11 rounded-lg bg-transparent px-2.5 fs-[14px] font-semibold text-danger disabled:opacity-60"
           >
             {t('block')}
           </button>
@@ -59,7 +59,7 @@ export function ReceivedRequestRow({
             onClick={() => {
               onDecline(request.id)
             }}
-            className="min-h-11 rounded-lg bg-surface px-3.5 text-[14px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-60"
+            className="min-h-11 rounded-lg bg-surface px-3.5 fs-[14px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-60"
           >
             {t('decline')}
           </button>
@@ -70,7 +70,7 @@ export function ReceivedRequestRow({
             onClick={() => {
               onAccept(request.id)
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent pr-3.5 pl-3 text-[14px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent pr-3.5 pl-3 fs-[14px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
           >
             <CheckIcon />
             {t('accept')}

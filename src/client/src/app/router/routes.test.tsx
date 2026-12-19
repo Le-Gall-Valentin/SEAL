@@ -254,7 +254,7 @@ describe('ADR 0012 : routeur de la couche app', () => {
     },
   )
 
-  it("A10 : une erreur de rendu d'une route affiche l'état « Erreur de chargement », sans pile ni texte anglais", async () => {
+  it("A10 : une erreur de rendu d'une route affiche l'état « Erreur de chargement », sans pile ni texte anglais", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const { screen } = await renderAt(
@@ -270,7 +270,7 @@ describe('ADR 0012 : routeur de la couche app', () => {
     expect(text).not.toMatch(/boom|secret|Unexpected|Error|developer/)
   })
 
-  it('A10 : « Réessayer » refait le rendu de la route', async () => {
+  it('A10 : « Réessayer » refait le rendu de la route', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { screen } = await renderAt(
       '/',
@@ -284,7 +284,7 @@ describe('ADR 0012 : routeur de la couche app', () => {
     await expect.element(screen.getByText('Rétabli')).toBeVisible()
   })
 
-  it("A10 : « Réessayer » remplace l'entrée d'historique et garde la requête, l'ancre et l'état", async () => {
+  it("A10 : « Réessayer » remplace l'entrée d'historique et garde la requête, l'ancre et l'état", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { router, screen } = await renderAt(
       { pathname: '/', search: '?q=1', hash: '#h', state: { s: 1 } },
@@ -305,7 +305,7 @@ describe('ADR 0012 : routeur de la couche app', () => {
     })
   })
 
-  it("A10 : si l'adresse courante est refusée par le routeur, « Réessayer » ramène à l'accueil", async () => {
+  it("A10 : si l'adresse courante est refusée par le routeur, « Réessayer » ramène à l'accueil", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { router, screen } = await renderAt(
       '//evil.example/x',
@@ -330,7 +330,7 @@ describe('ADR 0012 : routeur de la couche app', () => {
     },
   )
 
-  it('AUTH-32, ADR 0032 (point 1) : « Créer mon compte » pour un courriel non garanti mène à la vérification', async () => {
+  it('AUTH-32, ADR 0032 (point 1) : « Créer mon compte » pour un courriel non garanti mène à la vérification', async () => {
     let completed = false
     const apis: Apis = {
       ...fakeApis(null),

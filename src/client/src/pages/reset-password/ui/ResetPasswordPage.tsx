@@ -34,7 +34,7 @@ export function ResetPasswordPage() {
         {connected ? (
           <>
             <header className="flex flex-col gap-1.5">
-              <h1 className="m-0 text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
+              <h1 className="m-0 fs-[26px] leading-[1.15] font-bold tracking-[-0.02em]">
                 {t('title')}
               </h1>
               <p className="m-0 leading-[1.45] text-ink-3">{t('connected')}</p>

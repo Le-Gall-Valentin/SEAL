@@ -198,7 +198,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     })
   })
 
-  it('7.5 étape 2 : une sous-clé manquante annule l’envoi, « clé indisponible »', async () => {
+  it('7.5 étape 2 : une sous-clé manquante annule l’envoi, « clé indisponible »', async () => {
     const { deps, transmitted } = setup({
       choose: (_store, _served, recipientId) =>
         recipientId === BOB
@@ -213,7 +213,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toEqual([])
   })
 
-  it('7.5 étape 2 : un ami sans clé servie annule l’envoi, « clé indisponible »', async () => {
+  it('7.5 étape 2 : un ami sans clé servie annule l’envoi, « clé indisponible »', async () => {
     const { deps } = setup({
       userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
     })
@@ -236,7 +236,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toEqual([])
   })
 
-  it('A10, ADR 0061 (décision 4) : la liste d’amis en panne laisse « clé indisponible », sans lever', async () => {
+  it('A10, ADR 0061 (décision 4) : la liste d’amis en panne laisse « clé indisponible », sans lever', async () => {
     const { deps, transmitted } = setup({
       userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
       isFriend: () => Promise.reject(new Error('503')),
@@ -249,7 +249,7 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
     expect(transmitted).toEqual([])
   })
 
-  it('ADR 0061 (décision 4), GRP-04 : en groupe, un membre sans clé reste « clé indisponible », amitié ou non', async () => {
+  it('ADR 0061 (décision 4), GRP-04 : en groupe, un membre sans clé reste « clé indisponible », amitié ou non', async () => {
     const { deps } = setup({
       userKeys: (userId) => Promise.resolve(userId === BOB ? undefined : served(1)),
       isFriend: () => Promise.resolve(false),

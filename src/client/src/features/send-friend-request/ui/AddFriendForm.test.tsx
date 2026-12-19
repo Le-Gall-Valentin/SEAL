@@ -38,7 +38,7 @@ async function invite(screen: Awaited<ReturnType<typeof mount>>['screen'], input
   await screen.getByRole('button', { name: 'Envoyer l’invitation' }).click()
 }
 
-describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-Ordinateur, ADR 0038)', () => {
+describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-Ordinateur, ADR 0038)', () => {
   it('FRD-01, ADR 0038 (point 1) : invitation envoyée, identifiant normalisé, champ vidé, listes relues', async () => {
     const send = vi.fn(() => Promise.resolve(sent))
     const { screen, client } = await mount(send)
@@ -95,7 +95,7 @@ describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-O
 
     await expect
       .element(
-        screen.getByText('3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.'),
+        screen.getByText('3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.'),
       )
       .toBeVisible()
     expect(send).not.toHaveBeenCalled()
@@ -116,7 +116,7 @@ describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-O
     ['ALREADY_FRIENDS', 409, 'Vous êtes déjà amis'],
     ['REQUEST_ALREADY_PENDING', 409, 'Invitation déjà envoyée'],
     ['CANNOT_INVITE', 403, 'Impossible d’inviter cet utilisateur'],
-  ] as const)('FRD-01, FRD-03 : %s affiche « %s »', async (code, status, text) => {
+  ] as const)('FRD-01, FRD-03 : %s affiche « %s »', async (code, status, text) => {
     const { screen } = await mount(() => Promise.reject(new ApiError(status, code)))
 
     await invite(screen, 'sarah.belanger')
@@ -124,7 +124,7 @@ describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-O
     await expect.element(screen.getByRole('alert')).toHaveTextContent(text)
   })
 
-  it('FRD-01, ADR 0038 (point 8) : « Accepter l’invitation » accepte l’invitation désignée par le 409', async () => {
+  it('FRD-01, ADR 0038 (point 8) : « Accepter l’invitation » accepte l’invitation désignée par le 409', async () => {
     const { screen, onAccept } = await mount(() =>
       Promise.reject(new ApiError(409, 'INCOMING_REQUEST_EXISTS', { requestId: REQUEST })),
     )
@@ -157,7 +157,7 @@ describe('features/send-friend-request : formulaire « Ajouter un ami » (Amis-O
   })
 
   describe('ADR 0038 (point 9) : mesures et jetons d’Amis-Ordinateur et d’Amis-Telephone', () => {
-    it('FRD-01, Amis-Ordinateur : 6 px entre « @ » et la saisie', async () => {
+    it('FRD-01, Amis-Ordinateur : 6 px entre « @ » et la saisie', async () => {
       const { screen } = await mount(vi.fn())
 
       const field = screen.getByLabelText('Identifiant').element()

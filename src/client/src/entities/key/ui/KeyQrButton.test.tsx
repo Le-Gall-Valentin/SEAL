@@ -26,7 +26,7 @@ async function readQr(svg: SVGSVGElement): Promise<string | null> {
   return jsQR(pixels.data, pixels.width, pixels.height)?.data ?? null
 }
 
-describe('entities/key : « Faire scanner votre clé » (KEY-53, ADR 0059, Confiance-Cles)', () => {
+describe('entities/key : « Faire scanner votre clé » (KEY-53, ADR 0059, Confiance-Cles)', () => {
   it('KEY-53 : le bouton ouvre le QR de votre empreinte, avec votre identifiant et les 16 blocs', async () => {
     const screen = await render(
       <KeyQrButton
@@ -49,7 +49,7 @@ describe('entities/key : « Faire scanner votre clé » (KEY-53, ADR 0059, Confi
     await expect
       .element(
         dialog.getByText(
-          'Votre contact scanne ce QR depuis votre conversation, dans « Sécurité de la conversation ». Il ne porte que le numéro de votre compte et l’empreinte de votre clé : rien de secret.',
+          'Votre contact scanne ce QR depuis votre conversation, dans « Sécurité de la conversation ». Il ne porte que le numéro de votre compte et l’empreinte de votre clé : rien de secret.',
         ),
       )
       .toBeVisible()

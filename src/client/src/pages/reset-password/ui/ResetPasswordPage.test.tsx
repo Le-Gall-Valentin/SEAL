@@ -91,7 +91,7 @@ describe('Écran Nouveau-Mot-de-passe', () => {
     await expect.poll(() => router.state.location.hash).toBe('')
   })
 
-  it('ADR 0024 : navigateur connecté, « Se déconnecter » d’abord, sans perdre le lien', async () => {
+  it('ADR 0024 : navigateur connecté, « Se déconnecter » d’abord, sans perdre le lien', async () => {
     const { screen, inspected } = await renderPage(ACTIVE)
 
     await expect
@@ -108,7 +108,7 @@ describe('Écran Nouveau-Mot-de-passe', () => {
     expect(inspected).toEqual([TOKEN])
   })
 
-  it('ADR 0024, point 10 : après « Se déconnecter », le focus va au formulaire', async () => {
+  it('ADR 0024, point 10 : après « Se déconnecter », le focus va au formulaire', async () => {
     const { screen } = await renderPage(ACTIVE)
     await screen.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect.element(screen.getByText('@valentin.dupont', { exact: true })).toBeVisible()

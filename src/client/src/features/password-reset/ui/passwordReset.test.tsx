@@ -83,7 +83,7 @@ async function renderReset(
 }
 
 describe('AUTH-70 : Mot-de-passe-oublie', () => {
-  it('AUTH-70 : demande, puis « Vérifiez votre boîte de réception », quel que soit le compte', async () => {
+  it('AUTH-70 : demande, puis « Vérifiez votre boîte de réception », quel que soit le compte', async () => {
     const { screen, calls } = await renderReset(
       { request: () => Promise.resolve() },
       { path: '/mot-de-passe/oublie' },
@@ -119,7 +119,7 @@ describe('AUTH-70 : Mot-de-passe-oublie', () => {
     await expect.element(screen.getByText(/Microsoft/)).not.toBeInTheDocument()
   })
 
-  it('ADR 0024 : adresse mal formée, et 429 « Trop de tentatives »', async () => {
+  it('ADR 0024 : adresse mal formée, et 429 « Trop de tentatives »', async () => {
     const { screen } = await renderReset(
       {
         request: () =>
@@ -136,7 +136,7 @@ describe('AUTH-70 : Mot-de-passe-oublie', () => {
     await expect.element(screen.getByRole('alert')).toMatchTextContent('Réessayez dans 60 minutes.')
   })
 
-  it('AUTH-70, ADR 0033 (point 6) : un double clic sur « Envoyer le lien » n’envoie qu’une demande', async () => {
+  it('AUTH-70, ADR 0033 (point 6) : un double clic sur « Envoyer le lien » n’envoie qu’une demande', async () => {
     const { screen, calls } = await renderReset(
       { request: () => new Promise<void>(() => undefined) },
       { path: '/mot-de-passe/oublie' },
@@ -221,7 +221,7 @@ describe('AUTH-70, ADR 0022 : Nouveau-Mot-de-passe', () => {
   it.each([
     ['lien expiré', { inspect: () => Promise.reject(new ApiError(422, 'CODE_EXPIRED')) }, TOKEN],
     ['sans jeton', {}, null],
-  ] as const)('ADR 0024 : %s, « Ce lien n’est plus valable. »', async (_cas, api, token) => {
+  ] as const)('ADR 0024 : %s, « Ce lien n’est plus valable. »', async (_cas, api, token) => {
     const { screen } = await renderReset(api, { token })
 
     await expect.element(screen.getByText('Ce lien n’est plus valable.')).toBeVisible()
@@ -261,7 +261,7 @@ describe('AUTH-70, ADR 0022 : Nouveau-Mot-de-passe', () => {
       .toHaveAttribute('data-state', 'unmet')
   })
 
-  it('ADR 0024, point 10 : panne de la lecture du lien, « Réessayer » la relance', async () => {
+  it('ADR 0024, point 10 : panne de la lecture du lien, « Réessayer » la relance', async () => {
     let attempts = 0
     const { screen, calls } = await renderReset({
       inspect: () => {
@@ -285,7 +285,7 @@ describe('AUTH-70, ADR 0022 : Nouveau-Mot-de-passe', () => {
     expect(calls).toEqual([`inspect ${TOKEN}`, `inspect ${TOKEN}`])
   })
 
-  it('SEC-10 : lecture du lien refusée en 429, « Trop de tentatives »', async () => {
+  it('SEC-10 : lecture du lien refusée en 429, « Trop de tentatives »', async () => {
     const { screen } = await renderReset({
       inspect: () => Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 120 })),
     })
@@ -293,7 +293,7 @@ describe('AUTH-70, ADR 0022 : Nouveau-Mot-de-passe', () => {
     await expect.element(screen.getByRole('alert')).toMatchTextContent('Réessayez dans 2 minutes.')
   })
 
-  it('AUTH-70, ADR 0033 (point 6) : un double clic sur « Enregistrer le mot de passe » n’envoie qu’une confirmation', async () => {
+  it('AUTH-70, ADR 0033 (point 6) : un double clic sur « Enregistrer le mot de passe » n’envoie qu’une confirmation', async () => {
     const { screen, calls } = await renderReset({
       confirm: () => new Promise<void>(() => undefined),
     })

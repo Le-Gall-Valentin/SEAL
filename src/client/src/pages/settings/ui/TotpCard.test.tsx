@@ -57,7 +57,7 @@ function renderCard(account: Account, setup: Partial<ITotpSetupApi> = {}) {
 }
 
 describe('pages/settings : carte Double authentification', () => {
-  it('ADR 0055 (décision 6) : désactivée, elle propose « Activer »', async () => {
+  it('ADR 0055 (décision 6) : désactivée, elle propose « Activer »', async () => {
     const screen = await renderCard(ACCOUNT)
 
     await expect
@@ -74,7 +74,7 @@ describe('pages/settings : carte Double authentification', () => {
     await expect.element(screen.getByRole('status')).not.toBeInTheDocument()
   })
 
-  it('AUTH-40 : activée, elle propose « Désactiver » et « 10 codes de secours »', async () => {
+  it('AUTH-40 : activée, elle propose « Désactiver » et « 10 codes de secours »', async () => {
     const screen = await renderCard({ ...ACCOUNT, totpEnabled: true, recoveryCodesLeft: 10 })
 
     await expect
@@ -92,7 +92,7 @@ describe('pages/settings : carte Double authentification', () => {
     [1, '1 code de secours'],
     [0, 'Aucun code de secours'],
   ])(
-    'AUTH-43, ADR 0055 (décision 14) : %i code(s) restant(s), la pastille dit « %s »',
+    'AUTH-43, ADR 0055 (décision 14) : %i code(s) restant(s), la pastille dit « %s »',
     async (left, label) => {
       const screen = await renderCard({ ...ACCOUNT, totpEnabled: true, recoveryCodesLeft: left })
 

@@ -49,7 +49,7 @@ export function LoginPage() {
     <AuthLayout variant="waving">
       <div className="flex flex-col gap-4.5 sm:gap-5">
         <header className="flex flex-col gap-1 sm:gap-1.5">
-          <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">{t('title')}</h1>
+          <h1 className="m-0 fs-[26px] font-bold tracking-[-0.02em]">{t('title')}</h1>
           <p className="m-0 text-ink-3">{t('subtitle')}</p>
         </header>
         <div role="status" className="empty:hidden">
@@ -62,7 +62,7 @@ export function LoginPage() {
           }}
         />
         <OAuthButtons />
-        <p className="m-0 text-center text-[13px] text-ink-3">
+        <p className="m-0 text-center fs-[13px] text-ink-3">
           {t('noAccount')}{' '}
           <Link to={ROUTES.REGISTER} className="font-semibold no-underline">
             {t('createAccount')}

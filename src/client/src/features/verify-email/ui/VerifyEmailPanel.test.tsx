@@ -103,7 +103,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.element(screen.getByText('5 essais par code')).toBeVisible()
   })
 
-  it('AUTH-14 : chaque chiffre fait avancer le focus ; « Vérifier » attend les six', async () => {
+  it('AUTH-14 : chaque chiffre fait avancer le focus ; « Vérifier » attend les six', async () => {
     const { screen } = await renderPanel({})
     const verify = screen.getByRole('button', { name: 'Vérifier' })
 
@@ -134,7 +134,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
       .toMatchTextContent(/Expire dans 1:(30|29)/)
   })
 
-  it('ADR 0024 : sans code vivant, « Ce code a expiré. Renvoyez-en un nouveau. »', async () => {
+  it('ADR 0024 : sans code vivant, « Ce code a expiré. Renvoyez-en un nouveau. »', async () => {
     const { screen } = await renderPanel(
       {},
       {
@@ -148,7 +148,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
       .toHaveTextContent('Ce code a expiré. Renvoyez-en un nouveau.')
   })
 
-  it('ADR 0024 : INVALID_CODE affiche « Code incorrect. » et vide les cases', async () => {
+  it('ADR 0024 : INVALID_CODE affiche « Code incorrect. » et vide les cases', async () => {
     const { screen } = await renderPanel({
       verify: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
     })
@@ -176,7 +176,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     [2, '2 renvois restants cette heure'],
     [1, '1 renvoi restant cette heure'],
     [0, 'Aucun renvoi restant cette heure'],
-  ])('ADR 0024 : %i renvoi(s) : « %s »', async (remaining, text) => {
+  ])('ADR 0024 : %i renvoi(s) : « %s »', async (remaining, text) => {
     const { screen } = await renderPanel(
       {},
       {
@@ -192,7 +192,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
       : expect.element(resend).toBeEnabled())
   })
 
-  it('AUTH-14 : renvoi, « Code envoyé à … », renvois restants relus', async () => {
+  it('AUTH-14 : renvoi, « Code envoyé à … », renvois restants relus', async () => {
     const { screen, calls } = await renderPanel({})
     await screen.getByRole('button', { name: 'Renvoyer le code' }).click()
 
@@ -203,7 +203,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     expect(calls).toEqual(['resend'])
   })
 
-  it('SEC-10 : renvoi refusé en 429, « Trop de tentatives »', async () => {
+  it('SEC-10 : renvoi refusé en 429, « Trop de tentatives »', async () => {
     const { screen } = await renderPanel({
       resend: () => Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 3600 })),
     })
@@ -212,7 +212,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.element(screen.getByRole('alert')).toMatchTextContent('Réessayez dans 60 minutes.')
   })
 
-  it('AUTH-17 : « Modifier le courriel » ouvre le champ sur place, puis envoie le code à la nouvelle adresse', async () => {
+  it('AUTH-17 : « Modifier le courriel » ouvre le champ sur place, puis envoie le code à la nouvelle adresse', async () => {
     const { screen, calls } = await renderPanel({})
     await expect.element(screen.getByText(/Votre compte reste inactif/)).toBeVisible()
     await screen.getByRole('button', { name: 'Modifier le courriel' }).click()
@@ -230,7 +230,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     expect(calls).toEqual(['change noah@uqac.ca'])
   })
 
-  it('AUTH-17 : adresse mal formée, « Adresse invalide. » ; « Annuler » referme le champ', async () => {
+  it('AUTH-17 : adresse mal formée, « Adresse invalide. » ; « Annuler » referme le champ', async () => {
     const { screen } = await renderPanel({})
     await screen.getByRole('button', { name: 'Modifier le courriel' }).click()
     await screen.getByLabelText('Courriel', { exact: true }).fill('noah@')
@@ -272,7 +272,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.element(screen.getByRole('button', { name: 'Vérifier' })).toBeEnabled()
   })
 
-  it('AUTH-17 : sans renvoi restant, « Envoyer le code » reste désactivé (limite partagée)', async () => {
+  it('AUTH-17 : sans renvoi restant, « Envoyer le code » reste désactivé (limite partagée)', async () => {
     const { screen } = await renderPanel(
       {},
       {
@@ -303,7 +303,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.poll(() => calls).toEqual(['verify 503271'])
   })
 
-  it('ADR 0024 : sans code vivant annoncé par /me, « Vérifier » reste désactivé', async () => {
+  it('ADR 0024 : sans code vivant annoncé par /me, « Vérifier » reste désactivé', async () => {
     const { screen } = await renderPanel(
       {},
       {
@@ -329,7 +329,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.element(box(screen, 2)).toHaveValue('0')
   })
 
-  it('ADR 0024, point 10 : le focus va au champ « Courriel » à l’ouverture, et revient au lien à l’annulation', async () => {
+  it('ADR 0024, point 10 : le focus va au champ « Courriel » à l’ouverture, et revient au lien à l’annulation', async () => {
     const { screen } = await renderPanel({})
     await screen.getByRole('button', { name: 'Modifier le courriel' }).click()
 
@@ -350,7 +350,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
 
   const never = () => new Promise<void>(() => undefined)
 
-  it('AUTH-14, ADR 0033 (point 6) : un double clic sur « Vérifier » n’envoie qu’un code', async () => {
+  it('AUTH-14, ADR 0033 (point 6) : un double clic sur « Vérifier » n’envoie qu’un code', async () => {
     const { screen, calls } = await renderPanel({ verify: never })
     await box(screen, 1).fill('503271')
     const submit = screen.getByRole('button', { name: 'Vérifier' })
@@ -366,7 +366,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     expect(calls).toEqual(['verify 503271'])
   })
 
-  it('AUTH-14, ADR 0033 (point 6) : un double clic sur « Renvoyer le code » ne consomme qu’un renvoi', async () => {
+  it('AUTH-14, ADR 0033 (point 6) : un double clic sur « Renvoyer le code » ne consomme qu’un renvoi', async () => {
     const { screen, calls } = await renderPanel({ resend: never })
     const resend = screen.getByRole('button', { name: 'Renvoyer le code' })
     await expect.element(resend).toBeEnabled()
@@ -383,7 +383,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     expect(calls).toEqual(['resend'])
   })
 
-  it('AUTH-17, ADR 0033 (point 6) : un double clic sur « Envoyer le code » ne change le courriel qu’une fois', async () => {
+  it('AUTH-17, ADR 0033 (point 6) : un double clic sur « Envoyer le code » ne change le courriel qu’une fois', async () => {
     const { screen, calls } = await renderPanel({ changeEmail: never })
     await screen.getByRole('button', { name: 'Modifier le courriel' }).click()
     await screen.getByLabelText('Courriel', { exact: true }).fill('noah@uqac.ca')
@@ -399,7 +399,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     expect(calls).toEqual(['change noah@uqac.ca'])
   })
 
-  it('AUTH-14, ADR 0033 (point 6) : une action à la fois ; « Vérifier » ne part pas pendant un renvoi', async () => {
+  it('AUTH-14, ADR 0033 (point 6) : une action à la fois ; « Vérifier » ne part pas pendant un renvoi', async () => {
     const { screen, calls } = await renderPanel({ resend: never })
     await box(screen, 1).fill('503271')
     const resend = screen.getByRole('button', { name: 'Renvoyer le code' }).element()
@@ -432,7 +432,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.poll(() => calls.length).toBe(2)
   })
 
-  it('AUTH-14, ADR 0033 (point 6) : après « Code incorrect. », un second code part', async () => {
+  it('AUTH-14, ADR 0033 (point 6) : après « Code incorrect. », un second code part', async () => {
     let attempts = 0
     const { screen, calls } = await renderPanel({
       verify: () => {
@@ -464,7 +464,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.poll(() => calls).toEqual(['change noah@uqac.ca', 'resend'])
   })
 
-  it('AUTH-14, ADR 0033 (point 6) : après un renvoi réussi, « Vérifier » part', async () => {
+  it('AUTH-14, ADR 0033 (point 6) : après un renvoi réussi, « Vérifier » part', async () => {
     const { screen, calls } = await renderPanel({})
     await screen.getByRole('button', { name: 'Renvoyer le code' }).click()
     await expect
@@ -477,7 +477,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.poll(() => calls).toEqual(['resend', 'verify 503271'])
   })
 
-  it('AUTH-17, ADR 0033 (point 6) : « Annuler » pendant l’envoi n’abandonne pas le changement ; les actions attendent sa réponse', async () => {
+  it('AUTH-17, ADR 0033 (point 6) : « Annuler » pendant l’envoi n’abandonne pas le changement ; les actions attendent sa réponse', async () => {
     let finish: () => void = () => undefined
     const { screen, calls } = await renderPanel({
       changeEmail: () =>
@@ -518,7 +518,7 @@ describe('AUTH-14, AUTH-17 : vérification du courriel', () => {
     await expect.element(screen.getByRole('button', { name: 'Renvoyer le code' })).toBeDisabled()
   })
 
-  it('SEC-10 : un 429 du changement de courriel tient jusqu’à Retry-After, même après « Annuler »', async () => {
+  it('SEC-10 : un 429 du changement de courriel tient jusqu’à Retry-After, même après « Annuler »', async () => {
     const { screen } = await renderPanel({
       changeEmail: () =>
         Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 3600 })),

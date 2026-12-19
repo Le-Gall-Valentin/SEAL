@@ -18,7 +18,7 @@ export function KeyChangeAlert({
   return (
     <div
       role="alert"
-      className="mx-4 mt-3 flex flex-none gap-3 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 text-[13px] leading-[1.4] text-ink-2"
+      className="mx-4 mt-3 flex flex-none gap-3 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 fs-[13px] leading-[1.4] text-ink-2"
     >
       <KeyIcon className="flex-none text-warning" />
       <div className="flex flex-col items-start gap-1">

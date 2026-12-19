@@ -82,7 +82,7 @@ export function ConversationList({
           <h1
             ref={titleRef}
             tabIndex={-1}
-            className={`m-0 font-bold tracking-[-0.025em] outline-none ${variant === 'small' ? 'text-[26px]' : 'text-[20px]'}`}
+            className={`m-0 font-bold tracking-[-0.025em] outline-none ${variant === 'small' ? 'fs-[26px]' : 'fs-[20px]'}`}
           >
             {t('title')}
           </h1>
@@ -91,7 +91,7 @@ export function ConversationList({
               type="button"
               aria-label={t('newConversation')}
               onClick={onNew}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-on-accent hover:bg-accent-hover"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 fs-[13px] font-semibold text-on-accent hover:bg-accent-hover"
             >
               <PlusIcon size={16} />
               {t('newShort')}
@@ -121,7 +121,7 @@ export function ConversationList({
             onChange={(event) => {
               setQuery(event.target.value)
             }}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+            className="h-full min-w-0 flex-1 bg-transparent fs-[15px] text-ink outline-none placeholder:text-ink-3"
           />
         </label>
       </div>

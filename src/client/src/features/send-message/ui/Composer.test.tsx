@@ -123,7 +123,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).toHaveValue('')
   })
 
-  it('ACC-05 : « Ctrl+Entrée » envoie ; Entrée va à la ligne ; l’aide du clavier suit', async () => {
+  it('ACC-05 : « Ctrl+Entrée » envoie ; Entrée va à la ligne ; l’aide du clavier suit', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const screen = await render(
       <CurrentPreferencesProvider value={{ ...DEFAULT_PREFERENCES, sendWith: 'ctrlEnter' }}>
@@ -148,7 +148,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).toHaveValue('')
   })
 
-  it('7.5 : un double envoi est impossible pendant l’envoi ; « Envoyer » est désactivé sans texte', async () => {
+  it('7.5 : un double envoi est impossible pendant l’envoi ; « Envoyer » est désactivé sans texte', async () => {
     let answer: (result: SendResult) => void = () => undefined
     const onSend = vi.fn(() => new Promise<SendResult>((resolve) => (answer = resolve)))
     const { screen, field } = await show(onSend)
@@ -178,7 +178,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).not.toHaveAttribute('readonly')
   })
 
-  it('A10, ADR 0048 décision 16 : une erreur inattendue s’annonce « Envoi refusé. Réessayez. », le texte gardé', async () => {
+  it('A10, ADR 0048 décision 16 : une erreur inattendue s’annonce « Envoi refusé. Réessayez. », le texte gardé', async () => {
     const { screen, field } = await show(() => Promise.reject(new Error('inattendue')))
 
     await userEvent.fill(field, 'Mon message')
@@ -188,7 +188,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).toHaveValue('Mon message')
   })
 
-  it('SEC-10, ADR 0048 décision 16 : après rate_limited, « Envoyer » reste verrouillé jusqu’à l’échéance', async () => {
+  it('SEC-10, ADR 0048 décision 16 : après rate_limited, « Envoyer » reste verrouillé jusqu’à l’échéance', async () => {
     const { screen, field } = await show(() =>
       Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 1 } as const),
     )
@@ -334,7 +334,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     expect(lock?.getAttribute('width')).toBe('12')
   })
 
-  it('7.3 : 4 000 points de code après NFC passent ; au-delà, « 4 000 caractères au plus. », sans envoi', async () => {
+  it('7.3 : 4 000 points de code après NFC passent ; au-delà, « 4 000 caractères au plus. », sans envoi', async () => {
     const onSend = vi.fn(() => Promise.resolve(OK))
     const { screen, field } = await show(onSend)
 
@@ -384,7 +384,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(field).toBeEnabled()
   })
 
-  it('CNV-02 : « Vous n’êtes plus amis », le composeur se désactive ; le texte reste', async () => {
+  it('CNV-02 : « Vous n’êtes plus amis », le composeur se désactive ; le texte reste', async () => {
     const { screen, field } = await show(() =>
       Promise.resolve({ ok: false, reason: 'not_friends' } as SendResult),
     )
@@ -401,7 +401,7 @@ describe('features/send-message : composeur (7.5, CNV-02, ADR 0048, maquette Con
     await expect.element(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled()
   })
 
-  it('Maquettes Conv-Ordinateur, Conv-Tablette et Conv-Telephone-Fil : « Chiffré de bout en bout », et l’aide du clavier sur ordinateur seulement', async () => {
+  it('Maquettes Conv-Ordinateur, Conv-Tablette et Conv-Telephone-Fil : « Chiffré de bout en bout », et l’aide du clavier sur ordinateur seulement', async () => {
     const large = await show(() => Promise.resolve(OK))
     await expect.element(large.screen.getByText('Chiffré de bout en bout')).toBeVisible()
     await expect

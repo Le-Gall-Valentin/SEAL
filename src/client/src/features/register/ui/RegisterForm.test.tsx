@@ -176,7 +176,7 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     expect(checked).toEqual(['valentin.d'])
   })
 
-  it('AUTH-04 : « Proposé à partir de votre courriel » tant que l’identifiant suit le courriel', async () => {
+  it('AUTH-04 : « Proposé à partir de votre courriel » tant que l’identifiant suit le courriel', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
 
     await field(screen, 'Courriel').fill('noah@uqac.ca')
@@ -185,7 +185,7 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     await expect.element(screen.getByText('· Proposé à partir de votre courriel.')).toBeVisible()
   })
 
-  it('AUTH-05 : identifiant saisi et pris, « Déjà pris. » et suggestions à choisir', async () => {
+  it('AUTH-05 : identifiant saisi et pris, « Déjà pris. » et suggestions à choisir', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
     await field(screen, 'Identifiant').fill('valentin.dupont')
 
@@ -208,13 +208,13 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
 
     await expect
       .element(
-        screen.getByText('3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.'),
+        screen.getByText('3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.'),
       )
       .toBeVisible()
     expect(checked).not.toContain('Va')
   })
 
-  it('AUTH-02 : identifiant saisi et réservé, « Réservé. » et suggestions à choisir', async () => {
+  it('AUTH-02 : identifiant saisi et réservé, « Réservé. » et suggestions à choisir', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
     await field(screen, 'Identifiant').fill('admin')
 
@@ -294,7 +294,7 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     }
   })
 
-  it('SEC-10 : 429, « Trop de tentatives » et le délai', async () => {
+  it('SEC-10 : 429, « Trop de tentatives » et le délai', async () => {
     const { screen } = await renderForm(() =>
       Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 61 })),
     )
@@ -305,7 +305,7 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     await expect.element(screen.getByRole('button', { name: 'Créer mon compte' })).toBeDisabled()
   })
 
-  it('SEC-01 : courriel refusé par le serveur, « Adresse invalide. » sous le champ', async () => {
+  it('SEC-01 : courriel refusé par le serveur, « Adresse invalide. » sous le champ', async () => {
     const { screen } = await renderForm(() =>
       Promise.reject(new ApiError(400, 'VALIDATION_FAILED', { fields: ['email'] })),
     )
@@ -315,7 +315,7 @@ describe('AUTH-03 à AUTH-05, AUTH-10, AUTH-11 : formulaire d’inscription', ()
     await expect.element(screen.getByText('Adresse invalide.')).toBeVisible()
   })
 
-  it('AUTH-10, ADR 0033 (point 6) : un double clic sur « Créer mon compte » n’envoie qu’une requête', async () => {
+  it('AUTH-10, ADR 0033 (point 6) : un double clic sur « Créer mon compte » n’envoie qu’une requête', async () => {
     const { screen, sent } = await renderForm(() => new Promise<void>(() => undefined))
     await fillValid(screen)
 

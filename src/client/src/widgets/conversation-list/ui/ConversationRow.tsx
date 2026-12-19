@@ -63,14 +63,16 @@ export function ConversationRow({
         <ConversationAvatar conversation={conversation} me={me} size={44} onAccent={selected} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
+            {/* ADR 0017 : un nom venu d'un autre compte garde sa direction ; seul, il n'a pas besoin d'isolats. */}
             <span
-              className={`min-w-0 flex-1 truncate text-[15px] ${unread ? 'font-bold' : 'font-semibold'}`}
+              dir="auto"
+              className={`min-w-0 flex-1 truncate fs-[15px] ${unread ? 'font-bold' : 'font-semibold'}`}
             >
               {titleOf(conversation, me) ?? ''}
             </span>
             {at !== undefined && (
               <span
-                className={`flex-none text-[12px] ${unread ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
+                className={`flex-none fs-[12px] ${unread ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
               >
                 {listTime(at, now, style)}
               </span>
@@ -79,12 +81,12 @@ export function ConversationRow({
           {(preview !== undefined || unread || compromised || typing) && (
             <span className="flex items-center gap-2">
               {compromised ? (
-                <span className="flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] font-semibold whitespace-nowrap text-danger">
+                <span className="flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden fs-[13px] font-semibold whitespace-nowrap text-danger">
                   <Sceau variant="failed" size={14} decorative />
                   <span className="truncate">{t('previewGroupCompromised')}</span>
                 </span>
               ) : typing ? (
-                <span className="flex min-w-0 flex-1 items-center overflow-hidden text-[13px] font-semibold whitespace-nowrap text-accent-text">
+                <span className="flex min-w-0 flex-1 items-center overflow-hidden fs-[13px] font-semibold whitespace-nowrap text-accent-text">
                   <span className="truncate">{t('previewTyping')}</span>
                 </span>
               ) : preview === undefined ? (
@@ -93,7 +95,7 @@ export function ConversationRow({
                 <PreviewLine conversation={conversation} me={me} view={preview} unread={unread} />
               )}
               {unread && (
-                <span className="grid h-5 min-w-5 flex-none place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent">
+                <span className="grid h-5 min-w-5 flex-none place-items-center rounded-full bg-accent px-1.5 fs-[11px] font-bold text-on-accent">
                   {badgeOf(conversation.unreadCount)}
                 </span>
               )}
@@ -148,7 +150,7 @@ function PreviewLine({
       formerMemberLabel(conversation, userId, view.senderUsername),
   )
   const base =
-    'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden text-[13px] whitespace-nowrap'
+    'flex min-w-0 flex-1 items-center gap-1.25 overflow-hidden fs-[13px] whitespace-nowrap'
   if (preview.kind === 'state') {
     const line = STATE_LINE[preview.state]
     return (

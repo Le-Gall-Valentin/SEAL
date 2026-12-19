@@ -17,6 +17,8 @@ export const conversationSecurityMessages = defineMessages({
     showQr: 'Afficher le QR de votre clé',
     compare:
       'Comparez ces empreintes en personne avec {name}, écran contre écran, ou scannez son QR. Si le motif et les blocs correspondent, marquez la clé comme vérifiée.',
+    // Constat 18 de l'audit fonctionnel (ADR 0062, décisions 3 et 7) : la clé déjà vérifiée, sans lecture de QR offerte.
+    compareVerified: 'Comparez ces empreintes en personne avec {name}, écran contre écran.',
     markVerified: 'Marquer comme vérifiée',
     acceptUnverified: 'Accepter sans vérifier',
   },
@@ -34,6 +36,7 @@ export const conversationSecurityMessages = defineMessages({
     showQr: 'Show your key QR',
     compare:
       'Compare these fingerprints in person with {name}, screen to screen, or scan their QR. If the pattern and the blocks match, mark the key as verified.',
+    compareVerified: 'Compare these fingerprints in person with {name}, screen to screen.',
     markVerified: 'Mark as verified',
     acceptUnverified: 'Accept without verifying',
   },

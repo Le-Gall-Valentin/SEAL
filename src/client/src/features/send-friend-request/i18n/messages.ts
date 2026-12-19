@@ -10,7 +10,7 @@ export const sendFriendRequestMessages = defineMessages({
     submit: 'Envoyer l’invitation',
     help: 'Saisissez l’identifiant exact : SEAL ne propose pas d’annuaire d’utilisateurs.',
     // Texte d'AUTH-01 de l'inscription (entities/account), recopié par tranche (ADR 0017).
-    invalidUsername: '3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.',
+    invalidUsername: '3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.',
     sent: 'Invitation envoyée à {username}.',
     notFound: 'Aucun utilisateur ne porte l’identifiant {username}.',
     incoming: '{username} vous a déjà invité. Acceptez directement !',

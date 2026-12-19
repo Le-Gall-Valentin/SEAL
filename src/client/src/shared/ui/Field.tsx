@@ -9,7 +9,7 @@ export function FieldLabel({
   readonly children: ReactNode
 }) {
   return (
-    <label htmlFor={htmlFor} className="text-[13px] font-semibold text-ink-2">
+    <label htmlFor={htmlFor} className="fs-[13px] font-semibold text-ink-2">
       {children}
     </label>
   )
@@ -24,7 +24,7 @@ export function ErrorText({
   readonly children: ReactNode
 }) {
   return (
-    <span id={id} className="text-[13px] leading-[1.35] font-semibold text-danger">
+    <span id={id} className="fs-[13px] leading-[1.35] font-semibold text-danger">
       {children}
     </span>
   )

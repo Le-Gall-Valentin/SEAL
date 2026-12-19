@@ -73,7 +73,7 @@ describe('Écran Identifiant-OAuth', () => {
     expect(screen.router.state.location.search).toBe('?erreur=REQUEST_REJECTED')
   })
 
-  it('AUTH-32, A10 : attente illisible (réseau), « Impossible de charger » et « Réessayer »', async () => {
+  it('AUTH-32, A10 : attente illisible (réseau), « Impossible de charger » et « Réessayer »', async () => {
     let calls = 0
     const screen = await renderPage(() => {
       calls += 1

@@ -126,7 +126,7 @@ export function GroupDetails({
             }
           />
           {!aside && adding && (
-            <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>
+            <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">{t('addHint')}</p>
           )}
           <MemberList
             me={me}

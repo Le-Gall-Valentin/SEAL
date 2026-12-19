@@ -339,6 +339,15 @@ const SINK_PROPERTIES = [
     WINDOW_NAMES.map((property) => ({ object, property, message: GLOBAL_OBJECT })),
   ),
 ]
+// ACC-05, ADR 0062 (décisions 1 et 8) : une taille de police fixe échapperait au réglage « Taille du texte ». Toute
+// taille `text-` est refusée, valeur arbitraire (`text-[…]`, les couleurs l'étant déjà par l'ADR 0016) ou nommée,
+// préfixe `!` et variantes compris ; seule `fs-[Npx]` fixe une taille.
+const TEXT_SIZE = String.raw`(^|\s|:|!)text-(\[|(xs|sm|base|lg|xl|[2-9]xl)(\s|$|!|\/))`
+const TEXT_SIZE_SYNTAX = ['Literal[value', 'TemplateElement[value.raw'].map((attribute) => ({
+  selector: `${attribute}=/${TEXT_SIZE}/]`,
+  message:
+    'Taille de police par fs-[Npx], jamais text-[…] ni une taille nommée : elle suit la taille du texte (ACC-05, ADR 0062).',
+}))
 const SINK_SYNTAX = [
   {
     selector: 'JSXAttribute[name.name=/^(dangerouslySetInnerHTML|srcDoc)$/]',
@@ -438,6 +447,7 @@ function restrictionsExcept(allowed, { inTests } = { inTests: false }) {
     'no-restricted-syntax': [
       'error',
       ...SINK_SYNTAX,
+      ...TEXT_SIZE_SYNTAX,
       ...denied.flatMap(({ dynamicImport, message }) =>
         dynamicImport
           ? [{ selector: `ImportExpression[source.value=${dynamicImport}]`, message }]

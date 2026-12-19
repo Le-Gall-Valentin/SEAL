@@ -91,7 +91,7 @@ async function lockIsFree(): Promise<boolean> {
 }
 
 describe('KEY-02, KEY-30 : Dialogue-Cle-Recuperation, modèle', () => {
-  it('KEY-02, KEY-30 : rien n’est envoyé avant « Terminer », et seuls les deux groupes tirés confirment la clé', async () => {
+  it('KEY-02, KEY-30 : rien n’est envoyé avant « Terminer », et seuls les deux groupes tirés confirment la clé', async () => {
     const { result } = await renderSetup(await freshStore(), () => undefined)
     await expect.poll(() => result.current.ready).toBe(true)
     const [first, second] = result.current.picked
@@ -108,7 +108,7 @@ describe('KEY-02, KEY-30 : Dialogue-Cle-Recuperation, modèle', () => {
     expect(setupKeys).not.toHaveBeenCalled()
   })
 
-  it('ADR 0029 : « Terminer » génère le trousseau une fois, le garde après un échec, puis rend la main', async () => {
+  it('ADR 0029 : « Terminer » génère le trousseau une fois, le garde après un échec, puis rend la main', async () => {
     const onDone = vi.fn()
     vi.mocked(setupKeys).mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce('done')
     const { result } = await renderSetup(await freshStore(), onDone)
@@ -164,7 +164,7 @@ describe('KEY-02, KEY-30 : Dialogue-Cle-Recuperation, modèle', () => {
     expect(result.current.ready).toBe(false)
   })
 
-  it('ADR 0029, point 3 : un retour du focus pendant « Terminer » ne rend ni le verrou ni la main avant la fin', async () => {
+  it('ADR 0029, point 3 : un retour du focus pendant « Terminer » ne rend ni le verrou ni la main avant la fin', async () => {
     const onDone = vi.fn()
     let finishSetup: () => void = () => undefined
     vi.mocked(setupKeys).mockImplementationOnce(async ({ store }, pending) => {
@@ -191,7 +191,7 @@ describe('KEY-02, KEY-30 : Dialogue-Cle-Recuperation, modèle', () => {
     focusManager.setFocused(undefined)
   })
 
-  it('ADR 0029, point 2 : deux « Terminer » avant le rendu suivant ne lancent qu’une sauvegarde', async () => {
+  it('ADR 0029, point 2 : deux « Terminer » avant le rendu suivant ne lancent qu’une sauvegarde', async () => {
     vi.mocked(setupKeys).mockResolvedValue('done')
     const { result } = await renderSetup(await freshStore(), () => undefined)
     await confirm(result)
@@ -261,7 +261,7 @@ describe('KEY-34, ADR 0036 : Dialogue-Cle-Recuperation à la réinitialisation d
     PREPARED = await generateKeyring(OWNER.userId, generateRecoveryKey(), Date.now())
   })
 
-  it('KEY-34 : « Terminer » prépare la nouvelle identité puis l’envoie ; setupKeys n’est jamais appelé', async () => {
+  it('KEY-34 : « Terminer » prépare la nouvelle identité puis l’envoie ; setupKeys n’est jamais appelé', async () => {
     const onDone = vi.fn()
     vi.mocked(prepareReset).mockResolvedValue(PREPARED)
     vi.mocked(resetIdentity).mockResolvedValue('done')
@@ -358,7 +358,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     return { action: 'regenerate', onReauthRequired }
   }
 
-  it('KEY-35 : le trousseau de l’appareil ne ferme pas le dialogue ; rien n’est envoyé avant « Terminer »', async () => {
+  it('KEY-35 : le trousseau de l’appareil ne ferme pas le dialogue ; rien n’est envoyé avant « Terminer »', async () => {
     const onDone = vi.fn()
     const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
 
@@ -378,7 +378,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(await lockIsFree()).toBe(true)
   })
 
-  it('KEY-35 : « Terminer » protège le coffre par la clé montrée, puis rend la main ; ni setupKeys ni resetIdentity', async () => {
+  it('KEY-35 : « Terminer » protège le coffre par la clé montrée, puis rend la main ; ni setupKeys ni resetIdentity', async () => {
     const onDone = vi.fn()
     vi.mocked(regenerateRecovery).mockResolvedValue()
     const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
@@ -429,7 +429,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(onDone).not.toHaveBeenCalled()
   })
 
-  it('KEY-35 : une erreur réseau garde le texte de l’échec de la sauvegarde et « Terminer » reste possible', async () => {
+  it('KEY-35 : une erreur réseau garde le texte de l’échec de la sauvegarde et « Terminer » reste possible', async () => {
     const onDone = vi.fn()
     vi.mocked(regenerateRecovery).mockRejectedValueOnce(new NetworkError()).mockResolvedValueOnce()
     const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
@@ -442,7 +442,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     await expect.poll(() => onDone.mock.calls.length).toBe(1)
   })
 
-  it('ADR 0054 (décision 18) : « Annuler » avant « Terminer » rend le verrou et la main, sans rien envoyer', async () => {
+  it('ADR 0054 (décision 18) : « Annuler » avant « Terminer » rend le verrou et la main, sans rien envoyer', async () => {
     const onDone = vi.fn()
     const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
     await confirm(result)
@@ -456,7 +456,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(await lockIsFree()).toBe(true)
   })
 
-  it('ADR 0054 (décision 21) : en attente d’un autre onglet, « Annuler » rend la main et abandonne la demande du verrou', async () => {
+  it('ADR 0054 (décision 21) : en attente d’un autre onglet, « Annuler » rend la main et abandonne la demande du verrou', async () => {
     const onDone = vi.fn()
     const { promise: otherTabDone, resolve: finishOtherTab } = Promise.withResolvers<undefined>()
     const otherTab = withLock(KEYS_LOCK, () => otherTabDone)
@@ -474,7 +474,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(regenerateRecovery).not.toHaveBeenCalled()
   })
 
-  it('ADR 0054 (décision 18) : après un refus qui n’a rien écrit (4xx, coffre rejoué, absent ou pris), « Annuler » reste offert', async () => {
+  it('ADR 0054 (décision 18) : après un refus qui n’a rien écrit (4xx, coffre rejoué, absent ou pris), « Annuler » reste offert', async () => {
     for (const refusal of [
       new ApiError(409, 'VAULT_VERSION_CONFLICT'),
       new StaleVaultError(),
@@ -493,7 +493,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     }
   })
 
-  it('ADR 0054 (décision 18), échec fermé : après une panne réseau, le coffre a pu être écrit : « Annuler » n’est plus offert', async () => {
+  it('ADR 0054 (décision 18), échec fermé : après une panne réseau, le coffre a pu être écrit : « Annuler » n’est plus offert', async () => {
     const onDone = vi.fn()
     vi.mocked(regenerateRecovery).mockRejectedValueOnce(new NetworkError())
     const { result } = await renderSetup(await storeWithKeyring(), onDone, regenerate())
@@ -507,7 +507,7 @@ describe('KEY-35, ADR 0054 (décision 2) : Dialogue-Cle-Recuperation à la rég�
     expect(onDone).not.toHaveBeenCalled()
   })
 
-  it('KEY-35, ADR 0054 (décisions 17 et 18) : une VDK périmée ferme le dialogue et fait passer le statut à « stale »', async () => {
+  it('KEY-35, ADR 0054 (décisions 17 et 18) : une VDK périmée ferme le dialogue et fait passer le statut à « stale »', async () => {
     const onDone = vi.fn()
     const client = new QueryClient()
     vi.mocked(regenerateRecovery).mockRejectedValueOnce(new OutdatedVdkError())

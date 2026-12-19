@@ -142,7 +142,7 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
       .toBeVisible()
   })
 
-  it('ACC-08 : « Chargement du journal… », puis « Aucun événement sur les 90 derniers jours. »', async () => {
+  it('ACC-08 : « Chargement du journal… », puis « Aucun événement sur les 90 derniers jours. »', async () => {
     let release = () => {}
     const pending = new Promise<void>((resolve) => {
       release = resolve
@@ -157,7 +157,7 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
     await expect.element(screen.getByRole('list')).not.toBeInTheDocument()
   })
 
-  it('ACC-08 : « Afficher plus » lit la suite par le curseur, désactivé pendant la lecture', async () => {
+  it('ACC-08 : « Afficher plus » lit la suite par le curseur, désactivé pendant la lecture', async () => {
     let release = () => {}
     const pending = new Promise<void>((resolve) => {
       release = resolve
@@ -185,7 +185,7 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
     expect(calls).toEqual(['first', REFUSED.id])
   })
 
-  it('ACC-08, SEC-01 : une réponse refusée annonce l’erreur, et « Réessayer » relit le journal', async () => {
+  it('ACC-08, SEC-01 : une réponse refusée annonce l’erreur, et « Réessayer » relit le journal', async () => {
     const pages: Record<string, SecurityEventsPage | Error> = {
       first: new Error('réponse refusée'),
     }
@@ -203,7 +203,7 @@ describe('pages/settings : carte Journal de sécurité (ACC-08, ADR 0058)', () =
     expect(calls).toEqual(['first', 'first'])
   })
 
-  it('ACC-08 : la suite en échec garde les événements lus et se relit par « Réessayer »', async () => {
+  it('ACC-08 : la suite en échec garde les événements lus et se relit par « Réessayer »', async () => {
     const pages: Record<string, SecurityEventsPage | Error> = {
       first: { items: [LOGIN], next: LOGIN.id },
       [LOGIN.id]: new Error('hors ligne'),

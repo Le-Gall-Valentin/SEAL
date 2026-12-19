@@ -76,7 +76,7 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(admin.getByText('1 membre', { exact: false }).first()).toBeVisible()
   })
 
-  test('CNV-07, ADR 0061 (décision 7) : le membre retiré lit « Vous avez été retiré de ce groupe »', async () => {
+  test('CNV-07, ADR 0061 (décision 7) : le membre retiré lit « Vous avez été retiré de ce groupe »', async () => {
     await openGroup(former)
 
     await expect(
@@ -97,7 +97,7 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(log.getByRole('button', { name: 'Signature vérifiée' })).toHaveCount(2)
   })
 
-  test('ADR 0061 (décision 3) : son message reste signé « @identifiant », sceau vérifié', async () => {
+  test('ADR 0061 (décision 3) : son message reste signé « @identifiant », sceau vérifié', async () => {
     await openGroup(admin)
     const log = admin.getByRole('log')
 
@@ -110,7 +110,40 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(admin.getByText(`Auteur authentifié · @${FORMER.username}`)).toBeVisible()
   })
 
-  test('ADR 0061 (décision 1), KEY-34 : réinitialisée, son ancien message reste vérifié, jamais « en cours »', async ({
+  test('CNV-05, ADR 0062 (décision 2) : une longue conversation s’ouvre en bas, en-tête et composeur à l’écran', async () => {
+    test.setTimeout(120_000)
+    const LONG = 'Fil long'
+    await createGroup(admin, LONG, [{ search: FORMER.username, displayName: FORMER.displayName }])
+    const field = admin.getByRole('textbox', { name: /Écrire dans/ })
+    for (let index = 1; index <= 30; index += 1) {
+      await field.fill(`Message ${String(index)} du fil long`)
+      await field.press('Enter')
+    }
+    await expect(admin.getByText('Message 30 du fil long', { exact: true })).toBeVisible()
+    // Tous partis avant le rechargement : la file d'envoi ne vit qu'en mémoire (KEY-41).
+    await expect(admin.getByRole('log').getByText('En attente')).toHaveCount(0, { timeout: 30_000 })
+
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await admin.setViewportSize({ width, height })
+      await admin.goto('/')
+      await admin.getByRole('link', { name: new RegExp(LONG) }).click()
+      const log = admin.getByRole('log')
+      await expect(log.getByText('Message 30 du fil long', { exact: true })).toBeInViewport()
+      await expect(log.getByText('Message 1 du fil long', { exact: true })).not.toBeInViewport()
+      await expect(admin.getByRole('heading', { level: 2, name: LONG })).toBeInViewport()
+      await expect(admin.getByRole('textbox', { name: /Écrire dans/ })).toBeInViewport()
+      // La coque ne défile pas : seul le fil défile.
+      expect(
+        await admin.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight),
+      ).toBe(true)
+    }
+    await admin.setViewportSize({ width: 1280, height: 720 })
+  })
+
+  test('ADR 0061 (décision 1), KEY-34 : réinitialisée, son ancien message reste vérifié, jamais « en cours »', async ({
     browser,
     baseURL,
   }) => {

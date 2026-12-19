@@ -36,7 +36,7 @@ export function CodeInput({ label, boxLabel, cells, onChange, disabled, boxes }:
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
           value={cell}
           disabled={disabled}
-          className="h-14 max-w-12 min-w-0 flex-1 rounded-[10px] bg-surface text-center font-mono text-[22px] font-medium text-ink inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3 nth-3:mr-2"
+          className="h-14 max-w-12 min-w-0 flex-1 rounded-[10px] bg-surface text-center font-mono fs-[22px] font-medium text-ink inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3 nth-3:mr-2"
           onFocus={(event) => {
             event.target.select()
           }}

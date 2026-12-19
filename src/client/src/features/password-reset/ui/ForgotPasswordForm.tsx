@@ -38,7 +38,7 @@ export function ForgotPasswordForm() {
           </Notice>
         )}
       </div>
-      <div className="flex gap-3 rounded-[14px] bg-sunken px-3.5 py-3 text-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-line">
+      <div className="flex gap-3 rounded-[14px] bg-sunken px-3.5 py-3 fs-[13px] leading-[1.4] text-ink-2 inset-ring inset-ring-line">
         <svg
           width="18"
           height="18"

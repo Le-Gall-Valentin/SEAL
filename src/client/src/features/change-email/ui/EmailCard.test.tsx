@@ -54,7 +54,7 @@ async function typeCode(code: string) {
   await userEvent.keyboard(code)
 }
 
-describe('ACC-02 : « Changer de courriel »', () => {
+describe('ACC-02 : « Changer de courriel »', () => {
   it('ACC-02 : adresse, code reçu, confirmation ; la carte montre la nouvelle adresse et l’annonce', async () => {
     const requested: string[] = []
     const confirmed: string[] = []
@@ -133,7 +133,7 @@ describe('ACC-02 : « Changer de courriel »', () => {
     expect(requested).toEqual(['neuve@exemple.ca', 'neuve@exemple.ca'])
   })
 
-  it('ACC-02 : code refusé, « Code incorrect. » et cases vidées ; code expiré, son texte ; « Renvoyer le code » renvoie la même adresse', async () => {
+  it('ACC-02 : code refusé, « Code incorrect. » et cases vidées ; code expiré, son texte ; « Renvoyer le code » renvoie la même adresse', async () => {
     const requested: string[] = []
     const refusals = [new ApiError(422, 'INVALID_CODE'), new ApiError(422, 'CODE_EXPIRED')]
     const { screen } = await renderCard({
@@ -250,7 +250,7 @@ describe('ACC-02 : « Changer de courriel »', () => {
     expect(requested).toEqual(['refusee@exemple.ca'])
   })
 
-  it('ACC-02 : l’adresse actuelle est signalée « Adresse invalide. » une fois le champ quitté', async () => {
+  it('ACC-02 : l’adresse actuelle est signalée « Adresse invalide. » une fois le champ quitté', async () => {
     const { screen } = await renderCard({
       request: () => Promise.reject(new Error('non attendu')),
       confirm: () => Promise.reject(new Error('non attendu')),
@@ -262,7 +262,7 @@ describe('ACC-02 : « Changer de courriel »', () => {
     await expect.element(screen.getByText('Adresse invalide.')).toBeVisible()
   })
 
-  it('ACC-02, ADR 0024 (point 9) : un renvoi réussi l’annonce, « Code envoyé à … »', async () => {
+  it('ACC-02, ADR 0024 (point 9) : un renvoi réussi l’annonce, « Code envoyé à … »', async () => {
     const { screen } = await renderCard({
       request: () => Promise.resolve(),
       confirm: () => Promise.reject(new Error('non attendu')),

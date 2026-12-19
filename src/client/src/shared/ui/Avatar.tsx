@@ -13,14 +13,14 @@ export const TINT_CLASS: Record<AvatarTint, string> = {
 // Tailles de la maquette : jeton (24) et option (36) du sélecteur d'amis, auteur dans le fil d'un groupe (28), cartes de Securite-Ordinateur (32), profil de la navigation (40), ligne d'ami
 // (44), paramètres (56 et 64).
 const SIZE_CLASS: Record<AvatarProps['size'], string> = {
-  24: 'size-6 text-[10px]',
-  28: 'size-7 text-[10px]',
-  32: 'size-8 text-[12px]',
-  36: 'size-9 text-[13px]',
-  40: 'size-10 text-[13px]',
-  44: 'size-11 text-[16px]',
-  56: 'size-14 text-[20px]',
-  64: 'size-16 text-[23px]',
+  24: 'size-6 fs-[10px]',
+  28: 'size-7 fs-[10px]',
+  32: 'size-8 fs-[12px]',
+  36: 'size-9 fs-[13px]',
+  40: 'size-10 fs-[13px]',
+  44: 'size-11 fs-[16px]',
+  56: 'size-14 fs-[20px]',
+  64: 'size-16 fs-[23px]',
 }
 
 interface AvatarProps {

@@ -6,7 +6,7 @@ import { defineMessages } from '@/shared/i18n'
 export const passwordMessages = defineMessages({
   fr: {
     length: '15 caractères ou plus',
-    context: 'Ni votre identifiant, ni votre courriel, ni « seal »',
+    context: 'Ni votre identifiant, ni votre courriel, ni « seal »',
     blocklist: 'Absent des mots de passe les plus courants',
     composition: 'Aucune règle de composition : une phrase de passe suffit.',
     met: 'respectée',

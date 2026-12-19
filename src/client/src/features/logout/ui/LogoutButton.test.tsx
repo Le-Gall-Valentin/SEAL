@@ -27,7 +27,7 @@ function Probe() {
   return <p>{account.data === undefined ? '…' : (account.data?.username ?? 'anonyme')}</p>
 }
 
-describe('AUTH-53 : « Se déconnecter »', () => {
+describe('AUTH-53 : « Se déconnecter »', () => {
   it('AUTH-53 : ferme la session ; le client oublie le compte et ses données', async () => {
     let loggedIn = true
     let calls = 0

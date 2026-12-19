@@ -84,7 +84,15 @@ async function renderAt(entry: string, width: number, height: number, fakes: Fak
   await page.viewport(width, height)
   const router = createMemoryRouter(
     [
-      { path: '/amis', element: <FriendsPage /> },
+      // ADR 0062 (décision 2) : le cadre à hauteur d'écran de la coque.
+      {
+        path: '/amis',
+        element: (
+          <div data-testid="cadre" className="flex h-dvh flex-col overflow-hidden">
+            <FriendsPage />
+          </div>
+        ),
+      },
       { path: '/', element: <OpenedConversation /> },
     ],
     { initialEntries: [entry] },
@@ -129,7 +137,23 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await page.viewport(1280, 800)
   })
 
-  it('FRD-10, Amis-Ordinateur : titre, onglets, amis triés par nom, compteur, aside « Ajouter un ami »', async () => {
+  it('FRD-10, ADR 0062 (décision 2), Amis-Ordinateur : une longue liste défile dans sa zone, le cadre garde la hauteur de l’écran', async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      friend(100 + index, `Ami Numéro ${String(index)}`, `ami.${String(index)}`),
+    )
+    const { screen } = await renderAt('/amis', 1440, 700, {
+      friends: () => Promise.resolve({ items: many, next: null }),
+    })
+    await expect.element(screen.getByText('Ami Numéro 29')).toBeInTheDocument()
+
+    const frame = screen.getByTestId('cadre').element()
+    expect(frame.getBoundingClientRect().height).toBe(700)
+    const zone = frame.firstElementChild
+    expect(zone === null ? undefined : getComputedStyle(zone).overflowY).toBe('auto')
+    expect(zone !== null && zone.scrollHeight > zone.clientHeight).toBe(true)
+  })
+
+  it('FRD-10, Amis-Ordinateur : titre, onglets, amis triés par nom, compteur, aside « Ajouter un ami »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     await expect.element(screen.getByRole('heading', { level: 1, name: 'Amis' })).toBeVisible()
@@ -158,7 +182,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .toBeVisible()
   })
 
-  it('CNV-01, FRD-11, ADR 0038 (point 3) : le menu offre « Envoyer un message », « Retirer des amis », qui demande confirmation, puis « Bloquer » (FRD-12)', async () => {
+  it('CNV-01, FRD-11, ADR 0038 (point 3) : le menu offre « Envoyer un message », « Retirer des amis », qui demande confirmation, puis « Bloquer » (FRD-12)', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     const more = screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' })
@@ -188,7 +212,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .toBeVisible()
   })
 
-  it('FRD-10, ADR 0038 (point 6) : la recherche filtre sans diacritiques ; sans résultat, « Effacer la recherche »', async () => {
+  it('FRD-10, ADR 0038 (point 6) : la recherche filtre sans diacritiques ; sans résultat, « Effacer la recherche »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     // ADR 0038 (point 9) : pas de croix native de Chromium dans le champ, absente de la maquette.
@@ -204,7 +228,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await screen.getByRole('searchbox', { name: 'Rechercher un ami' }).fill('ines')
     await expect.poll(() => screen.getByRole('listitem').elements().length).toBe(1)
     await screen.getByRole('searchbox', { name: 'Rechercher un ami' }).fill('zzz')
-    await expect.element(screen.getByText('Aucun ami ne correspond à « zzz ».')).toBeVisible()
+    await expect.element(screen.getByText('Aucun ami ne correspond à « zzz ».')).toBeVisible()
     // ADR 0038 (point 9) : la carte « Conversations · recherche » d'Etats.
     await expect
       .element(screen.getByRole('heading', { level: 2, name: 'Aucun résultat' }))
@@ -234,7 +258,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     expect(screen.getByRole('dialog').elements()).toHaveLength(0)
   })
 
-  it('FRD-10, ADR 0038 (point 9), Etats « Amis · compte neuf » : mesures de la carte', async () => {
+  it('FRD-10, ADR 0038 (point 9), Etats « Amis · compte neuf » : mesures de la carte', async () => {
     const { screen } = await renderAt('/amis', 1440, 900, {
       friends: () => Promise.resolve({ items: [], next: null }),
     })
@@ -268,7 +292,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(screen.getByText('Aucune invitation reçue.')).toBeVisible()
   })
 
-  it('FRD-01, ADR 0038 (point 8) : « Accepter l’invitation » du formulaire accepte l’invitation du 409', async () => {
+  it('FRD-01, ADR 0038 (point 8) : « Accepter l’invitation » du formulaire accepte l’invitation du 409', async () => {
     const { screen, accept } = await renderAt('/amis', 1440, 900, {
       send: () =>
         Promise.reject(new ApiError(409, 'INCOMING_REQUEST_EXISTS', { requestId: id(11) })),
@@ -319,7 +343,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       await announcedOnce(screen, 'Cette invitation n’existe plus.')
     })
 
-    it('FRD-01, ADR 0038 (point 9) : un échec réseau s’annonce une fois et garde « Accepter l’invitation »', async () => {
+    it('FRD-01, ADR 0038 (point 9) : un échec réseau s’annonce une fois et garde « Accepter l’invitation »', async () => {
       const { screen } = await renderAt('/amis', 1440, 900, {
         send: incoming,
         accept: () => Promise.reject(new NetworkError()),
@@ -333,7 +357,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
         .toBeEnabled()
     })
 
-    it('FRD-01, ADR 0038 (point 9) : pendant la réponse d’une ligne, « Accepter l’invitation » est inactif', async () => {
+    it('FRD-01, ADR 0038 (point 9) : pendant la réponse d’une ligne, « Accepter l’invitation » est inactif', async () => {
       const { screen } = await renderAt('/amis?onglet=invitations', 1440, 900, {
         send: incoming,
         accept: () => new Promise<void>(() => undefined),
@@ -349,7 +373,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     })
   })
 
-  it('FRD-01, Etats, Amis-Telephone : compte neuf, « Pas encore d’amis » et sa feuille ; aucun défilement horizontal', async () => {
+  it('FRD-01, Etats, Amis-Telephone : compte neuf, « Pas encore d’amis » et sa feuille ; aucun défilement horizontal', async () => {
     const { screen } = await renderAt('/amis', 390, 844, {
       friends: () => Promise.resolve({ items: [], next: null }),
     })
@@ -372,7 +396,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .toBeDisabled()
   })
 
-  it('FRD-11, WCAG 2.4.3 : la confirmation fermée par Échap rend le focus au bouton « Plus d’actions »', async () => {
+  it('FRD-11, WCAG 2.4.3 : la confirmation fermée par Échap rend le focus au bouton « Plus d’actions »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     const more = screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' })
@@ -385,7 +409,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(more).toHaveFocus()
   })
 
-  it('FRD-11, WCAG 2.4.3 : après un retrait réussi, le focus passe au titre « Amis »', async () => {
+  it('FRD-11, WCAG 2.4.3 : après un retrait réussi, le focus passe au titre « Amis »', async () => {
     let removed = false
     const { screen } = await renderAt('/amis', 1440, 900, {
       friends: () =>
@@ -406,7 +430,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(screen.getByRole('heading', { level: 1, name: 'Amis' })).toHaveFocus()
   })
 
-  it('FRD-12, Amis-Ordinateur : « Bloquer », dernier du menu et en --danger, ouvre « Bloquer @ines.cote ? »', async () => {
+  it('FRD-12, Amis-Ordinateur : « Bloquer », dernier du menu et en --danger, ouvre « Bloquer @ines.cote ? »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     await screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' }).click()
@@ -424,7 +448,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .toBeVisible()
   })
 
-  it('FRD-12, WCAG 2.4.3 : le blocage confirmé retire l’ami de la liste ; le focus passe au titre « Amis »', async () => {
+  it('FRD-12, WCAG 2.4.3 : le blocage confirmé retire l’ami de la liste ; le focus passe au titre « Amis »', async () => {
     let blocked = false
     const block = vi.fn(() => {
       blocked = true
@@ -448,7 +472,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     expect(block).toHaveBeenCalledExactlyOnceWith(FRIENDS[1]?.userId)
   })
 
-  it('FRD-12, ADR 0056 (décision 12) : « Bloquer » sur une invitation reçue confirme, bloque l’émetteur et retire l’invitation', async () => {
+  it('FRD-12, ADR 0056 (décision 12) : « Bloquer » sur une invitation reçue confirme, bloque l’émetteur et retire l’invitation', async () => {
     let blocked = false
     const block = vi.fn(() => {
       blocked = true
@@ -472,7 +496,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   })
 
-  it('FRD-11, Amis-Ordinateur : un séparateur précède « Retirer des amis »', async () => {
+  it('FRD-11, Amis-Ordinateur : un séparateur précède « Retirer des amis »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
 
     await screen.getByRole('button', { name: 'Plus d’actions — Inès Côté' }).click()
@@ -514,7 +538,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.poll(() => item.elements().length).toBe(0)
   })
 
-  it('FRD-01, A10 : onglet Invitations, une liste en échec donne l’état d’erreur ; « Réessayer » relit les deux listes', async () => {
+  it('FRD-01, A10 : onglet Invitations, une liste en échec donne l’état d’erreur ; « Réessayer » relit les deux listes', async () => {
     let receivedCalls = 0
     let sentCalls = 0
     const { screen } = await renderAt('/amis?onglet=invitations', 820, 1180, {
@@ -537,7 +561,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     expect(sentCalls).toBe(2)
   })
 
-  it('FRD-01, ADR 0038 (point 4) : dès 1024 px, l’aside « Ajouter un ami » est aussi sur l’onglet Invitations', async () => {
+  it('FRD-01, ADR 0038 (point 4) : dès 1024 px, l’aside « Ajouter un ami » est aussi sur l’onglet Invitations', async () => {
     const { screen } = await renderAt('/amis?onglet=invitations', 1440, 900)
 
     await expect
@@ -566,7 +590,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(sheet).toBeVisible()
   })
 
-  it('FRD-01, ADR 0038 (point 2) : « Aucune invitation envoyée. » et « 1 invitation en attente »', async () => {
+  it('FRD-01, ADR 0038 (point 2) : « Aucune invitation envoyée. » et « 1 invitation en attente »', async () => {
     const { screen } = await renderAt('/amis?onglet=invitations', 820, 1180, {
       received: RECEIVED.slice(0, 1),
       sentApi: () => Promise.resolve({ items: [], next: null }),
@@ -578,7 +602,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .toBeVisible()
   })
 
-  it('FRD-10, ADR 0038 (point 2) : « 1 ami » et la pastille du nombre d’amis', async () => {
+  it('FRD-10, ADR 0038 (point 2) : « 1 ami » et la pastille du nombre d’amis', async () => {
     const { screen } = await renderAt('/amis', 1440, 900, {
       friends: () => Promise.resolve({ items: FRIENDS.slice(0, 1), next: null }),
     })
@@ -587,7 +611,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(screen.getByRole('link', { name: 'Amis 1' })).toBeVisible()
   })
 
-  it('FRD-01, ADR 0038 (point 4) : sur ordinateur, « Ajouter un ami » de l’état vide donne le focus au champ', async () => {
+  it('FRD-01, ADR 0038 (point 4) : sur ordinateur, « Ajouter un ami » de l’état vide donne le focus au champ', async () => {
     const { screen } = await renderAt('/amis', 1440, 900, {
       friends: () => Promise.resolve({ items: [], next: null }),
     })
@@ -664,7 +688,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(screen.getByLabelText('Identifiant')).toHaveFocus()
   })
 
-  it('FRD-10, A10, Etats : un échec de lecture propose « Réessayer »', async () => {
+  it('FRD-10, A10, Etats : un échec de lecture propose « Réessayer »', async () => {
     const { screen } = await renderAt('/amis', 1440, 900, {
       friends: () => Promise.reject(new ApiError(500, 'INTERNAL_ERROR')),
     })
@@ -672,7 +696,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
     await expect.element(screen.getByRole('button', { name: 'Réessayer' })).toBeVisible()
   })
 
-  it('CNV-01, ADR 0041 (point 1) : « Envoyer un message » ouvre la directe, trouvée ou créée', async () => {
+  it('CNV-01, ADR 0041 (point 1) : « Envoyer un message » ouvre la directe, trouvée ou créée', async () => {
     const openDirect = vi.fn(() =>
       Promise.resolve({
         created: false,
@@ -719,7 +743,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       )
   })
 
-  it('CNV-01 : pendant l’ouverture de la directe, « Envoyer un message » est marqué occupé', async () => {
+  it('CNV-01 : pendant l’ouverture de la directe, « Envoyer un message » est marqué occupé', async () => {
     const { screen } = await renderAt('/amis', 1440, 900, {
       openDirect: () => new Promise(() => undefined),
     })
@@ -757,7 +781,7 @@ describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Tele
       .not.toBeInTheDocument()
   })
 
-  it('FRD-10, WCAG 2.4.3 : « Effacer la recherche » rend le focus au champ de recherche', async () => {
+  it('FRD-10, WCAG 2.4.3 : « Effacer la recherche » rend le focus au champ de recherche', async () => {
     const { screen } = await renderAt('/amis', 1440, 900)
     const search = screen.getByRole('searchbox', { name: 'Rechercher un ami' })
     await search.fill('zz')

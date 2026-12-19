@@ -27,14 +27,14 @@ describe('AUTH-14, AUTH-17 : état de Verification-Courriel', () => {
     })
   })
 
-  it('ADR 0024, point 10 : compte à rebours à zéro, message d’expiration, mais « Vérifier » permis', () => {
+  it('ADR 0024, point 10 : compte à rebours à zéro, message d’expiration, mais « Vérifier » permis', () => {
     expect(verificationView({ ...BASE, secondsLeft: 0 })).toMatchObject({
       alert: { kind: 'expired' },
       canVerify: true,
     })
   })
 
-  it('ADR 0024 : aucun code vivant annoncé par /me, message d’expiration et « Vérifier » refusé', () => {
+  it('ADR 0024 : aucun code vivant annoncé par /me, message d’expiration et « Vérifier » refusé', () => {
     expect(verificationView({ ...BASE, codeAlive: false, secondsLeft: null })).toMatchObject({
       alert: { kind: 'expired' },
       canVerify: false,

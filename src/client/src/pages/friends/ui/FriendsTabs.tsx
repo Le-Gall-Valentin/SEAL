@@ -21,7 +21,7 @@ export function FriendsTabs({ tab, friendCount, receivedCount }: FriendsTabsProp
     <nav aria-label={t('sections')} className="flex gap-1 border-b border-line">
       <TabLink to={ROUTES.FRIENDS} current={tab === 'amis'} label={t('tabFriends')}>
         {friendCount !== undefined && (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sunken px-1.5 text-[11px] font-bold text-ink-2 inset-ring inset-ring-line">
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sunken px-1.5 fs-[11px] font-bold text-ink-2 inset-ring inset-ring-line">
             {friendCount}
           </span>
         )}
@@ -31,7 +31,7 @@ export function FriendsTabs({ tab, friendCount, receivedCount }: FriendsTabsProp
           <>
             <span
               aria-hidden="true"
-              className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent"
+              className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 fs-[11px] font-bold text-on-accent"
             >
               {receivedCount}
             </span>

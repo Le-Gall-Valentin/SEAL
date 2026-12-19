@@ -23,8 +23,8 @@ async function show(save: Save, onLockNow = vi.fn()) {
   return { screen, onLockNow }
 }
 
-describe('ACC-05, Parametres-Tablette : carte « Verrouillage automatique »', () => {
-  it('ACC-05 : titre, texte, « Verrouiller après » à 15 minutes et ses trois choix, mot pour mot', async () => {
+describe('ACC-05, Parametres-Tablette : carte « Verrouillage automatique »', () => {
+  it('ACC-05 : titre, texte, « Verrouiller après » à 15 minutes et ses trois choix, mot pour mot', async () => {
     const { screen } = await show((next) => Promise.resolve(next))
 
     await expect
@@ -47,7 +47,7 @@ describe('ACC-05, Parametres-Tablette : carte « Verrouillage automatique »', (
     ).toEqual(['1 minute', '5 minutes', '15 minutes'])
   })
 
-  it('ACC-05 : choisir « 5 minutes » enregistre l’objet entier des préférences', async () => {
+  it('ACC-05 : choisir « 5 minutes » enregistre l’objet entier des préférences', async () => {
     const save = vi.fn<Save>((next) => Promise.resolve(next))
     const { screen } = await show(save)
 
@@ -61,7 +61,7 @@ describe('ACC-05, Parametres-Tablette : carte « Verrouillage automatique »', (
       .toHaveValue('5')
   })
 
-  it('ACC-05 : « Verrouiller maintenant » verrouille', async () => {
+  it('ACC-05 : « Verrouiller maintenant » verrouille', async () => {
     const { screen, onLockNow } = await show((next) => Promise.resolve(next))
 
     await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()

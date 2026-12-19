@@ -11,22 +11,22 @@ export function RecoveryCodes({ codes }: { readonly codes: readonly string[] }) 
     <>
       <div
         role="status"
-        className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 text-[14px] font-semibold text-accent-text inset-ring inset-ring-accent-line"
+        className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 fs-[14px] font-semibold text-accent-text inset-ring inset-ring-accent-line"
       >
         <ShieldCheckIcon className="flex-none" />
         {t('enabled')}
       </div>
-      <p className="m-0 text-[14.5px] leading-[1.45] text-ink-2">{t('keepCodes')}</p>
+      <p className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">{t('keepCodes')}</p>
       <ol
         aria-label={t('codesTitle')}
         className="m-0 grid grid-flow-col grid-cols-2 grid-rows-5 gap-x-4 gap-y-1.5 rounded-[14px] bg-sunken px-4 py-3.5 inset-ring inset-ring-line"
       >
         {codes.map((code, index) => (
           <li key={code} className="flex items-baseline gap-2.5">
-            <span className="font-mono text-[12px] text-ink-3">
+            <span className="font-mono fs-[12px] text-ink-3">
               {String(index + 1).padStart(2, '0')}
             </span>
-            <span className="font-mono text-[13.5px] tracking-[0.02em] whitespace-nowrap text-ink">
+            <span className="font-mono fs-[13.5px] tracking-[0.02em] whitespace-nowrap text-ink">
               {code}
             </span>
           </li>
@@ -35,7 +35,7 @@ export function RecoveryCodes({ codes }: { readonly codes: readonly string[] }) 
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+          className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
           onClick={() => {
             const url = URL.createObjectURL(
               new Blob([recoveryCodesText(codes)], { type: 'text/plain' }),
@@ -52,7 +52,7 @@ export function RecoveryCodes({ codes }: { readonly codes: readonly string[] }) 
         </button>
         <button
           type="button"
-          className="inline-flex h-11 items-center gap-2 rounded-[10px] pr-3.5 pl-3 text-[14.5px] font-semibold text-ink-2"
+          className="inline-flex h-11 items-center gap-2 rounded-[10px] pr-3.5 pl-3 fs-[14.5px] font-semibold text-ink-2"
           onClick={() => {
             // A10 : un refus du presse-papiers ne change rien à l'écran.
             void navigator.clipboard.writeText(recoveryCodesText(codes)).catch(() => undefined)

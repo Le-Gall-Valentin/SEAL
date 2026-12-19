@@ -78,7 +78,7 @@ describe('features/notify-messages : notificateur branché aux préférences (AC
     expect(shown).toHaveBeenCalledWith('SEAL', expect.objectContaining({ body: 'Salut !' }))
   })
 
-  it('7.7, échec fermé : un message dont l’intégrité échoue ne montre que « Nouveau message »', async () => {
+  it('7.7, échec fermé : un message dont l’intégrité échoue ne montre que « Nouveau message »', async () => {
     opener.open.mockResolvedValue(view('integrity_failed'))
     const notify = await notifier(() => false)
 
@@ -88,7 +88,7 @@ describe('features/notify-messages : notificateur branché aux préférences (AC
     expect(shown).toHaveBeenCalledWith('SEAL', expect.objectContaining({ body: 'Nouveau message' }))
   })
 
-  it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, rien n’est ouvert ni montré, sauf « Nouveau message »', async () => {
+  it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, rien n’est ouvert ni montré, sauf « Nouveau message »', async () => {
     const notify = await notifier(() => true)
 
     notify(CONVERSATION, ARRIVED)

@@ -66,7 +66,7 @@ export function DeleteAccountDialog({
         }}
       >
         <DialogBody>
-          <p id={descriptionId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+          <p id={descriptionId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
             {t('warning')}
           </p>
           <FormAlert failure={deletion.formFailure} />
@@ -89,7 +89,7 @@ export function DeleteAccountDialog({
             />
           )}
           {deletion.waiting && (
-            <p role="status" className="m-0 text-[13.5px] leading-[1.45] text-ink-2">
+            <p role="status" className="m-0 fs-[13.5px] leading-[1.45] text-ink-2">
               {t('waiting')}
             </p>
           )}

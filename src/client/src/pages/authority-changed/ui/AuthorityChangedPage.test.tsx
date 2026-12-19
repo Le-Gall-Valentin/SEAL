@@ -21,8 +21,8 @@ async function renderPage(logoutApi: ILogoutApi) {
   )
 }
 
-describe('KEY-11 : page « Autorité SEAL modifiée » (ADR 0027, point 1)', () => {
-  it('KEY-11 : annonce le titre et le texte validés, avec « Se déconnecter » pour seule action', async () => {
+describe('KEY-11 : page « Autorité SEAL modifiée » (ADR 0027, point 1)', () => {
+  it('KEY-11 : annonce le titre et le texte validés, avec « Se déconnecter » pour seule action', async () => {
     const screen = await renderPage({ logout: () => Promise.resolve() })
 
     await expect.element(screen.getByRole('alert')).toBeVisible()
@@ -40,7 +40,7 @@ describe('KEY-11 : page « Autorité SEAL modifiée » (ADR 0027, point 1)', () 
     await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
   })
 
-  it('AUTH-53 : « Se déconnecter » ferme la session derrière le blocage', async () => {
+  it('AUTH-53 : « Se déconnecter » ferme la session derrière le blocage', async () => {
     const logout = vi.fn(() => Promise.resolve())
     const screen = await renderPage({ logout })
 
@@ -51,7 +51,7 @@ describe('KEY-11 : page « Autorité SEAL modifiée » (ADR 0027, point 1)', () 
     })
   })
 
-  it('ADR 0027, point 13 : « Se déconnecter » prend le style d’action de la carte d’Etats', async () => {
+  it('ADR 0027, point 13 : « Se déconnecter » prend le style d’action de la carte d’Etats', async () => {
     const screen = await renderPage({ logout: () => Promise.resolve() })
     const button = screen.getByRole('button', { name: 'Se déconnecter' }).element()
     const card = screen.getByRole('region', { name: 'Autorité SEAL modifiée' }).element()

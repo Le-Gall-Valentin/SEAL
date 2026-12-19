@@ -179,7 +179,7 @@ export function Composer({
               }
             }}
             onKeyDown={onKeyDown}
-            className="block field-sizing-content max-h-40 min-h-6 w-full min-w-0 resize-none bg-transparent text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
+            className="block field-sizing-content max-h-40 min-h-6 w-full min-w-0 resize-none bg-transparent fs-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
           />
         </label>
         <SendButton label={t('send')} ready={ready} />
@@ -228,7 +228,7 @@ function ComposerFooter({
   readonly keyboardHint: string | undefined
 }) {
   return (
-    <div className="mt-1.5 flex justify-between gap-3 px-2 text-[11px] text-ink-3">
+    <div className="mt-1.5 flex justify-between gap-3 px-2 fs-[11px] text-ink-3">
       <span className="inline-flex items-center gap-1">
         <LockIcon size={12} />
         {encrypted}

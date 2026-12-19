@@ -44,7 +44,7 @@ async function renderCard(changeDisplayName: (name: string) => Promise<Account>)
 }
 
 describe('ACC-03 : carte Profil', () => {
-  it('ACC-03 : avatar à initiales, nom affiché, identifiant en lecture seule ; « Enregistrer » inactif sans changement', async () => {
+  it('ACC-03 : avatar à initiales, nom affiché, identifiant en lecture seule ; « Enregistrer » inactif sans changement', async () => {
     const screen = await renderCard(() => Promise.reject(new Error('non attendu')))
 
     await expect.element(screen.getByRole('heading', { name: 'Profil' })).toBeVisible()
@@ -79,7 +79,7 @@ describe('ACC-03 : carte Profil', () => {
     expect(sent).toEqual(['Léa Tremblay'])
   })
 
-  it('ACC-03 : un caractère de direction est signalé une fois le champ quitté, et « Enregistrer » reste inactif', async () => {
+  it('ACC-03 : un caractère de direction est signalé une fois le champ quitté, et « Enregistrer » reste inactif', async () => {
     const screen = await renderCard(() => Promise.reject(new Error('non attendu')))
 
     await screen.getByLabelText('Nom affiché').fill('Valentin‮tnod')
@@ -128,7 +128,7 @@ describe('ACC-03 : carte Profil', () => {
     expect(document.querySelectorAll('img')).toHaveLength(0)
   })
 
-  it('ACC-03 : pendant l’envoi, « Nom affiché » ne se modifie plus', async () => {
+  it('ACC-03 : pendant l’envoi, « Nom affiché » ne se modifie plus', async () => {
     let finish: (account: Account) => void = () => undefined
     const screen = await renderCard(
       () =>

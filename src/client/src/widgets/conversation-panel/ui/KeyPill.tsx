@@ -61,7 +61,7 @@ export function KeyPill({ me, conversation, small, open, onCompare, buttonRef }:
       onClick={() => {
         onCompare(userId)
       }}
-      className={`inline-flex flex-none items-center gap-1.5 rounded-full pl-2 text-[12px] font-semibold ${
+      className={`inline-flex flex-none items-center gap-1.5 rounded-full pl-2 fs-[12px] font-semibold ${
         small ? 'h-11 pr-2.5' : 'h-9 pr-3'
       } ${
         changed

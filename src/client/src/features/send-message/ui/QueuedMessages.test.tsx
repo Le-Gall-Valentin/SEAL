@@ -9,7 +9,7 @@ const A = '0193a1b2-0000-7000-8000-0000000000aa'
 const B = '0193a1b2-0000-7000-8000-0000000000bb'
 
 describe('features/send-message : messages en attente dans le fil (MSG-10, maquette Etats-Securite)', () => {
-  it('MSG-10 : chaque message de la file s’affiche en bulle sortante « En attente » ; un refus montre sa raison', async () => {
+  it('MSG-10 : chaque message de la file s’affiche en bulle sortante « En attente » ; un refus montre sa raison', async () => {
     let queue: ReturnType<typeof useOfflineQueue> | undefined
     function Thread() {
       queue = useOfflineQueue()

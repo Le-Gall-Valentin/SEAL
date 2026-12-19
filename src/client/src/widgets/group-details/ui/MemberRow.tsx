@@ -50,16 +50,14 @@ export function MemberRow({
       <Avatar initials={initialsOf(member.displayName)} tint={tintOf(member.userId)} size={36} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="truncate text-[15px] font-semibold">
+          <span className="truncate fs-[15px] font-semibold">
             {isMe ? t('you') : member.displayName}
           </span>
           {member.role === 'ADMIN' && <Tag accent>{t('admin')}</Tag>}
           {!isMe && !friend && <Tag>{t('notFriend')}</Tag>}
         </span>
-        <span className="truncate font-mono text-[12px] text-ink-3">@{member.username}</span>
-        {state !== undefined && (
-          <span className={`text-[12px] ${state.color}`}>{t(state.text)}</span>
-        )}
+        <span className="truncate font-mono fs-[12px] text-ink-3">@{member.username}</span>
+        {state !== undefined && <span className={`fs-[12px] ${state.color}`}>{t(state.text)}</span>}
       </div>
       {fingerprint !== undefined && <Empreinte fingerprint={fingerprint} size={30} />}
       {onRemove && (

@@ -102,7 +102,7 @@ async function renderDialog(
   return { screen, onReauthenticated }
 }
 
-describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
+describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
   it('AUTH-55 : mot de passe accepté, l’écran est prévenu une fois et le dialogue se ferme', async () => {
     const sent: string[] = []
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
@@ -131,7 +131,34 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(onReauthenticated).toHaveBeenCalledTimes(1)
   })
 
-  it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
+  it('AUTH-55, constat 18 de l’audit fonctionnel : un identifiant caché accompagne le mot de passe, pour le gestionnaire de mots de passe', async () => {
+    const { screen } = await renderDialog(PASSWORD_ONLY, {
+      reauthenticate: () => Promise.resolve(),
+    })
+
+    const dialog = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(dialog.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
+    const hidden = dialog.element().querySelector('input[autocomplete="username"]')
+    expect(hidden).not.toBeNull()
+    expect(hidden?.getAttribute('value')).toBe('valentin')
+    expect(hidden?.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('AUTH-55, WCAG 2.4.3, ADR 0062 (décision 8) : rouvert, le dialogue porte le focus au mot de passe, jamais à l’identifiant caché', async () => {
+    const { screen } = await renderDialog(PASSWORD_ONLY, {
+      reauthenticate: () => Promise.resolve(),
+    })
+    const password = screen.getByLabelText('Mot de passe', { exact: true })
+    await expect.element(password).toBeVisible()
+
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    await screen.getByRole('button', { name: 'Rouvrir' }).click()
+
+    await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toHaveFocus()
+  })
+
+  it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
       reauthenticate: () => Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS')),
     })
@@ -212,7 +239,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(screen.getByRole('button', { name: 'Confirmer' }).elements()).toHaveLength(0)
   })
 
-  it('AUTH-55 : un fournisseur lié mais plus configuré n’est pas proposé ; mot de passe et fournisseur : « ou » entre les deux', async () => {
+  it('AUTH-55 : un fournisseur lié mais plus configuré n’est pas proposé ; mot de passe et fournisseur : « ou » entre les deux', async () => {
     const { screen } = await renderDialog(
       { passwordSet: true, providers: ['google', 'github'], identities: [] },
       { reauthenticate: () => Promise.resolve() },
@@ -225,7 +252,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(screen.getByRole('link', { name: 'Continuer avec Google' }).elements()).toHaveLength(0)
   })
 
-  it('CDC 3 : après la réussite comme après « Annuler », le mot de passe ne reste pas dans le cache des mutations', async () => {
+  it('CDC 3 : après la réussite comme après « Annuler », le mot de passe ne reste pas dans le cache des mutations', async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
     })
@@ -315,7 +342,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
       expect(onReauthenticated).toHaveBeenCalledTimes(1)
     })
 
-    it('AUTH-55 : un code refusé annonce « Code incorrect. » et vide le champ ; « Utiliser le mot de passe » revient', async () => {
+    it('AUTH-55 : un code refusé annonce « Code incorrect. » et vide le champ ; « Utiliser le mot de passe » revient', async () => {
       const { screen, onReauthenticated } = await renderDialog(
         PASSWORD_ONLY,
         {

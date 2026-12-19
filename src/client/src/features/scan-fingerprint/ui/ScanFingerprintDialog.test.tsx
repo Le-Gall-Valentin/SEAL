@@ -32,7 +32,7 @@ async function open(camera: FakeCamera, onVerify = vi.fn(() => Promise.resolve(t
 const stopped = (camera: FakeCamera) =>
   camera.opened.every((stream) => stream.getTracks().every((track) => track.readyState === 'ended'))
 
-describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 0059, Confiance-Cles)', () => {
+describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 0059, Confiance-Cles)', () => {
   it('KEY-53 : le QR de Bob vérifie sa clé, une seule fois, et la caméra s’arrête', async () => {
     const camera = await qrCamera(fingerprintQrPayload(BOB.userId, BOB.fingerprint))
     const { dialog, onVerify } = await open(camera)
@@ -130,7 +130,7 @@ describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 00
     expect(stopped(camera)).toBe(true)
   })
 
-  it('ADR 0059 (décision 4) : la caméra qui répond après « Annuler » s’arrête aussitôt', async () => {
+  it('ADR 0059 (décision 4) : la caméra qui répond après « Annuler » s’arrête aussitôt', async () => {
     const real = await qrCamera('https://exemple.ca')
     const camera = deferredCamera(real)
     const { dialog } = await open(camera)
@@ -162,7 +162,7 @@ describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 00
     expect(live).toHaveLength(1)
   })
 
-  it('ADR 0059 : pendant l’enregistrement, le cadre reste, occupé, et seul « Annuler » désactivé s’affiche', async () => {
+  it('ADR 0059 : pendant l’enregistrement, le cadre reste, occupé, et seul « Annuler » désactivé s’affiche', async () => {
     const camera = await qrCamera(fingerprintQrPayload(BOB.userId, BOB.fingerprint))
     const { dialog } = await open(
       camera,
@@ -190,7 +190,7 @@ describe('features/scan-fingerprint : « Scanner le QR de … » (KEY-53, ADR 00
       .toMatchTextContent(/Aucune caméra sur cet appareil/)
   })
 
-  it('KEY-53 : la clé vérifiée masque le bouton, mais le dialogue ouvert reste jusqu’à « Terminé »', async () => {
+  it('KEY-53 : la clé vérifiée masque le bouton, mais le dialogue ouvert reste jusqu’à « Terminé »', async () => {
     const camera = await qrCamera(fingerprintQrPayload(BOB.userId, BOB.fingerprint))
     let available = true
     const screen = await render(

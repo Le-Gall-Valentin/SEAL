@@ -79,7 +79,7 @@ async function renderPage(
 }
 
 describe('KEY-33, KEY-34 : page Restauration-Appareil', () => {
-  it('KEY-33, KEY-34 : textes de la maquette, le formulaire du compte, « Se déconnecter » et « Clé de récupération perdue ? »', async () => {
+  it('KEY-33, KEY-34 : textes de la maquette, le formulaire du compte, « Se déconnecter » et « Clé de récupération perdue ? »', async () => {
     const screen = await renderPage()
 
     await expect
@@ -125,7 +125,7 @@ describe('KEY-33, KEY-34 : page Restauration-Appareil', () => {
     await expect.element(screen.getByText('Clé de récupération perdue ?')).toBeVisible()
   })
 
-  it('KEY-34, ADR 0036 (point 3) : la confirmation annonce l’historique illisible ; « Annuler » ne lance rien', async () => {
+  it('KEY-34, ADR 0036 (point 3) : la confirmation annonce l’historique illisible ; « Annuler » ne lance rien', async () => {
     const screen = await renderPage()
 
     await screen.getByRole('button', { name: 'Réinitialiser mon identité…' }).click()
@@ -145,7 +145,7 @@ describe('KEY-33, KEY-34 : page Restauration-Appareil', () => {
     expect(screen.getByText('mode reset').query()).toBeNull()
   })
 
-  it('KEY-34, AUTH-55 : « Réinitialiser » ouvre la clé en mode reset ; un 403 ouvre la ré-authentification, puis la relance ; la fin relit les clés', async () => {
+  it('KEY-34, AUTH-55 : « Réinitialiser » ouvre la clé en mode reset ; un 403 ouvre la ré-authentification, puis la relance ; la fin relit les clés', async () => {
     const onRestored = vi.fn()
     const screen = await renderPage(onRestored)
     await screen.getByRole('button', { name: 'Réinitialiser mon identité…' }).click()

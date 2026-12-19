@@ -10,7 +10,7 @@ import {
 } from './routes'
 
 describe('ACC-03, ADR 0035 : sous-page des paramètres sur téléphone', () => {
-  it('ACC-03, ADR 0054 (décision 5) : « compte » ouvre Compte, « securite » Sécurité ; toute autre valeur, ou aucune, n’est pas une sous-page', () => {
+  it('ACC-03, ADR 0054 (décision 5) : « compte » ouvre Compte, « securite » Sécurité ; toute autre valeur, ou aucune, n’est pas une sous-page', () => {
     expect(settingsSectionOf(new URLSearchParams('section=compte'))).toBe('compte')
     expect(settingsSectionOf(new URLSearchParams('section=securite'))).toBe('securite')
     expect(settingsSectionOf(new URLSearchParams('section=preferences'))).toBe('preferences')
@@ -36,7 +36,7 @@ describe('ACC-03, ADR 0035 : sous-page des paramètres sur téléphone', () => {
 })
 
 describe('FRD-10, ADR 0038 (point 5) : onglet de l’écran Amis', () => {
-  it('ADR 0038 (point 5) : seul « invitations » ouvre les invitations ; tout le reste ouvre les amis', () => {
+  it('ADR 0038 (point 5) : seul « invitations » ouvre les invitations ; tout le reste ouvre les amis', () => {
     expect(friendsTabOf(new URL(FRIENDS_INVITATIONS, 'https://localhost').searchParams)).toBe(
       'invitations',
     )

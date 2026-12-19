@@ -105,7 +105,7 @@ const SIGNER: IGroupOpSigner = {
 }
 
 describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 0041)', () => {
-  it('CNV-01, ADR 0041 (point 3) : « Message direct » d’abord ; un ami choisi, « Ouvrir la conversation » l’ouvre', async () => {
+  it('CNV-01, ADR 0041 (point 3) : « Message direct » d’abord ; un ami choisi, « Ouvrir la conversation » l’ouvre', async () => {
     const openDirect = vi.fn(() =>
       Promise.resolve({
         created: false,
@@ -132,7 +132,7 @@ describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 
     expect(openDirect).toHaveBeenCalledWith(INES.userId)
   })
 
-  it('CNV-03, GRP-01 : en « Groupe », « Créer le groupe (n) » compte le créateur et attend un nom et un membre', async () => {
+  it('CNV-03, GRP-01 : en « Groupe », « Créer le groupe (n) » compte le créateur et attend un nom et un membre', async () => {
     const createGroup = vi.fn(() => Promise.resolve(VIEW))
     const { screen, onOpened } = await open({ group: { createGroup } })
 
@@ -188,7 +188,7 @@ describe('widgets/new-conversation : Nouvelle conversation (CNV-01, CNV-03, ADR 
     expect(onOpened).not.toHaveBeenCalled()
   })
 
-  it('CNV-01, ADR 0041 (point 3) : « Annuler » ferme la fenêtre', async () => {
+  it('CNV-01, ADR 0041 (point 3) : « Annuler » ferme la fenêtre', async () => {
     const { screen, onClose } = await open()
 
     await screen.getByRole('button', { name: 'Annuler' }).click()

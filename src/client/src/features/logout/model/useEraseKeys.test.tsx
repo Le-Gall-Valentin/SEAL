@@ -109,7 +109,7 @@ describe('KEY-42, ADR 0054 (décision 1) : se déconnecter et effacer les clés 
     expect(await keyringAfter(name)).toBeDefined()
   })
 
-  it('KEY-42 : clés effacées mais déconnexion ratée, l’erreur réseau s’affiche et « Réessayer » termine', async () => {
+  it('KEY-42 : clés effacées mais déconnexion ratée, l’erreur réseau s’affiche et « Réessayer » termine', async () => {
     const { store, name } = await deviceWithKeys()
     const logout = vi
       .fn<() => Promise<void>>()
@@ -129,7 +129,7 @@ describe('KEY-42, ADR 0054 (décision 1) : se déconnecter et effacer les clés 
     expect(await keyringAfter(name)).toBeUndefined()
   })
 
-  it('KEY-42 : « Annuler » efface l’échec affiché', async () => {
+  it('KEY-42 : « Annuler » efface l’échec affiché', async () => {
     const { store } = await deviceWithKeys()
     vi.mocked(eraseKeyStore).mockRejectedValueOnce(new DOMException('suppression refusée'))
     const reload = vi.fn()
@@ -185,7 +185,7 @@ describe('KEY-42, ADR 0054 (décision 1) : se déconnecter et effacer les clés 
     expect(await keyringAfter(name)).toBeUndefined()
   })
 
-  it('KEY-42 : « Se déconnecter » seul garde les clés de l’appareil', async () => {
+  it('KEY-42 : « Se déconnecter » seul garde les clés de l’appareil', async () => {
     const { store, name } = await deviceWithKeys()
     const logout = vi.fn(() => Promise.resolve())
     const wrapper = wrapperFor(store, { logout }, new QueryClient())

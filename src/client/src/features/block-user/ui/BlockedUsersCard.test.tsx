@@ -28,8 +28,8 @@ async function show(api: Partial<IBlocksApi>) {
   )
 }
 
-describe('FRD-12 : carte « Utilisateurs bloqués » (ADR 0056, point 5)', () => {
-  it('FRD-12 : titre, explication et « Aucun utilisateur bloqué. »', async () => {
+describe('FRD-12 : carte « Utilisateurs bloqués » (ADR 0056, point 5)', () => {
+  it('FRD-12 : titre, explication et « Aucun utilisateur bloqué. »', async () => {
     const screen = await show({})
 
     await expect
@@ -41,7 +41,7 @@ describe('FRD-12 : carte « Utilisateurs bloqués » (ADR 0056, point 5)', () =>
     await expect.element(screen.getByText('Aucun utilisateur bloqué.')).toBeVisible()
   })
 
-  it('FRD-12 : une ligne « @camille », sa date, et « Débloquer » qui la retire', async () => {
+  it('FRD-12 : une ligne « @camille », sa date, et « Débloquer » qui la retire', async () => {
     let blocked = [CAMILLE]
     const unblock = vi.fn<IBlocksApi['unblock']>(() => {
       blocked = []

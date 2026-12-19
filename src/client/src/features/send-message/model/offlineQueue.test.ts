@@ -61,7 +61,7 @@ describe('features/send-message : file hors ligne (MSG-10, ADR 0056 décision 8)
     expect(isOffline(true, 'restored')).toBe(false)
   })
 
-  it('ADR 0056 (décision 26) : « Hors ligne » si le navigateur l’est, ou si la connexion est coupée avec un message en attente', () => {
+  it('ADR 0056 (décision 26) : « Hors ligne » si le navigateur l’est, ou si la connexion est coupée avec un message en attente', () => {
     expect(showsOfflineNotice(false, 'live', false)).toBe(true)
     expect(showsOfflineNotice(true, 'cut', true)).toBe(true)
     // Coupure sans file : « Reconnexion… » ; en ligne, une file qui attend sa prochaine tentative : aucun bandeau.

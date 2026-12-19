@@ -125,6 +125,17 @@ function SettingsStandIn() {
   )
 }
 
+/** ADR 0062 (décision 2) : un écran plus haut que l'écran, qui défile dans sa propre zone, comme le fil. */
+function LongStandIn() {
+  return (
+    <div data-testid="zone" className="min-h-0 flex-1 overflow-y-auto">
+      {Array.from({ length: 120 }, (_, index) => (
+        <p key={index}>Message {index}</p>
+      ))}
+    </div>
+  )
+}
+
 let reauthenticate: (password: string) => Promise<void> = () => Promise.resolve()
 
 async function renderAt(
@@ -145,6 +156,7 @@ async function renderAt(
           { path: '/parametres', element: <SettingsStandIn /> },
           { path: '/amis', element: <p>Écran des amis</p> },
           { path: '/file', element: <QueueStandIn /> },
+          { path: '/long', element: <LongStandIn /> },
         ],
       },
     ],
@@ -238,7 +250,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     await expect.element(screen.getByText('Écran des paramètres')).toBeVisible()
   })
 
-  it('ACC-03, ADR 0035 : « Mon profil » montre les initiales du nom affiché et mène aux paramètres', async () => {
+  it('ACC-03, ADR 0035 : « Mon profil » montre les initiales du nom affiché et mène aux paramètres', async () => {
     const { router, screen } = await renderAt('/', 1440, 900)
 
     const profile = screen.getByRole('link', { name: 'Mon profil' })
@@ -288,7 +300,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     },
   )
 
-  it('FRD-04, ADR 0038 : une invitation au singulier ; au-delà de 99, « 99+ »', async () => {
+  it('FRD-04, ADR 0038 : une invitation au singulier ; au-delà de 99, « 99+ »', async () => {
     const one = await renderAt('/', 820, 1180, 1)
     await expect.element(one.screen.getByRole('link', { name: 'Amis, 1 invitation' })).toBeVisible()
     await one.screen.unmount()
@@ -315,7 +327,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     expect(listeners).toHaveLength(1)
   })
 
-  it('TRN-15, ADR 0044 (décision 6), maquette Etats : coupure → « Reconnexion… », rétablissement → « Connexion rétablie », sans requête', async () => {
+  it('TRN-15, ADR 0044 (décision 6), maquette Etats : coupure → « Reconnexion… », rétablissement → « Connexion rétablie », sans requête', async () => {
     let reads = 0
     const { screen } = await renderAt('/', 1440, 900, 0, () => {
       reads += 1
@@ -333,7 +345,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     expect(reads).toBe(before)
   })
 
-  it('MSG-10, ADR 0056 (décision 8), maquette Etats : un message en attente remplace « Reconnexion… » par « Hors ligne », et avertit à la fermeture', async () => {
+  it('MSG-10, ADR 0056 (décision 8), maquette Etats : un message en attente remplace « Reconnexion… » par « Hors ligne », et avertit à la fermeture', async () => {
     const { screen } = await renderAt('/file', 1440, 900)
     await expect.element(screen.getByRole('button', { name: 'Écrire hors ligne' })).toBeVisible()
     listeners.at(-1)?.onStatus('cut')
@@ -434,7 +446,7 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-05 : verrouillé, la page quitte le DOM et la ré-authentification s’ouvre ; « Annuler » laisse verrouillé', async () => {
+  it('ACC-05 : verrouillé, la page quitte le DOM et la ré-authentification s’ouvre ; « Annuler » laisse verrouillé', async () => {
     const { screen } = await renderAt('/parametres', 1440, 900)
 
     await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
@@ -495,7 +507,7 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
     expect(document.body.textContent).not.toContain('La confirmation vaut 10 minutes.')
   })
 
-  it('WCAG 2.4.3 : « Annuler » rend le focus à « Déverrouiller » ; le déverrouillage, au titre de la page', async () => {
+  it('WCAG 2.4.3 : « Annuler » rend le focus à « Déverrouiller » ; le déverrouillage, au titre de la page', async () => {
     const { screen } = await renderAt('/parametres', 1440, 900)
     await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
 
@@ -530,5 +542,76 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
 
     const again = await renderAt('/parametres', 1440, 900)
     await expect.element(again.screen.getByText('Écran des paramètres')).toBeVisible()
+  })
+})
+
+/** La coque : l'élément qui contient la zone de contenu de l'écran. */
+function shellOf(zone: Element): Element | null {
+  return zone.parentElement?.parentElement ?? null
+}
+
+describe('CNV-05, ADR 0062 (décisions 2 et 4), maquettes Conv-Ordinateur et Conv-Telephone-Fil : cadre à hauteur d’écran', () => {
+  afterEach(async () => {
+    await page.viewport(1280, 800)
+    delete document.documentElement.dataset['textSize']
+  })
+
+  it.each([
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ])(
+    'CNV-05 : à %i × %i, la coque tient dans l’écran et l’écran défile dans sa propre zone',
+    async (width, height) => {
+      const { screen } = await renderAt('/long', width, height)
+      const zone = screen.getByTestId('zone')
+      await expect.element(zone).toBeInTheDocument()
+
+      const box = zone.element()
+      expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
+      expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+      // La coque ne grandit pas avec son contenu : rien ne la fait défiler.
+      expect(shellOf(box)?.getBoundingClientRect().height).toBe(height)
+    },
+  )
+
+  it('CNV-05 : sur téléphone, la barre du bas reste entière à l’écran, sous la zone qui défile', async () => {
+    const { screen } = await renderAt('/long', 390, 844)
+    const zone = screen.getByTestId('zone')
+    await expect.element(zone).toBeInTheDocument()
+
+    const bar = screen.getByRole('navigation', { name: 'Navigation principale' }).element()
+    const barBox = bar.getBoundingClientRect()
+    expect(barBox.bottom).toBeLessThanOrEqual(844)
+    expect(barBox.top).toBeGreaterThanOrEqual(zone.element().getBoundingClientRect().bottom - 1)
+  })
+
+  it('CNV-05, ADR 0062 (décision 4) : sous 640 px de haut (téléphone en paysage), la coque garde 640 px et tout reste atteignable', async () => {
+    const { screen } = await renderAt('/long', 740, 360)
+    const zone = screen.getByTestId('zone')
+    await expect.element(zone).toBeInTheDocument()
+
+    const shell = shellOf(zone.element())
+    expect(shell?.getBoundingClientRect().height).toBe(640)
+    // Le document défile jusqu'au bas de la coque : rien n'est coupé.
+    expect(document.documentElement.scrollHeight).toBeGreaterThanOrEqual(640)
+  })
+
+  it('ACC-05, ADR 0062 (décision 5) : en « Grande », chaque libellé de la barre tient dans son lien', async () => {
+    document.documentElement.dataset['textSize'] = 'large'
+    const { screen } = await renderAt('/long', 1440, 900)
+    await expect.element(screen.getByTestId('zone')).toBeInTheDocument()
+
+    const links = screen
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('link')
+      .elements()
+      .filter((link) => link.querySelector('span') !== null)
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      for (const label of link.querySelectorAll('span')) {
+        expect(label.scrollWidth).toBeLessThanOrEqual(link.clientWidth)
+      }
+    }
   })
 })

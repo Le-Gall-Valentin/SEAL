@@ -21,11 +21,11 @@ export function SentRequestRow({ request, busy, onRevoke }: SentRequestRowProps)
     <RequestRow
       initials={usernameInitials(request.username)}
       tint={tintOf(request.userId)}
-      title={<span className="truncate font-mono text-[14px] font-semibold">{username}</span>}
+      title={<span className="truncate font-mono fs-[14px] font-semibold">{username}</span>}
       details={<RequestTime variant="sent" date={request.createdAt} />}
       actions={
         <>
-          <span className="inline-flex h-5.5 items-center gap-1 rounded-full px-2 text-[12px] font-semibold text-ink-2 inset-ring inset-ring-line-strong">
+          <span className="inline-flex h-5.5 items-center gap-1 rounded-full px-2 fs-[12px] font-semibold text-ink-2 inset-ring inset-ring-line-strong">
             <ClockIcon />
             {t('pending')}
           </span>
@@ -36,7 +36,7 @@ export function SentRequestRow({ request, busy, onRevoke }: SentRequestRowProps)
             onClick={() => {
               onRevoke(request.id)
             }}
-            className="min-h-11 rounded-lg px-3 text-[14px] font-semibold text-ink-2 hover:bg-sunken disabled:opacity-60"
+            className="min-h-11 rounded-lg px-3 fs-[14px] font-semibold text-ink-2 hover:bg-sunken disabled:opacity-60"
           >
             {t('revoke')}
           </button>

@@ -11,7 +11,7 @@ export function PrimaryButton({ disabled = false, children }: PrimaryButtonProps
     <button
       type="submit"
       disabled={disabled}
-      className="h-11 rounded-[10px] bg-accent font-sans text-[14.5px] font-semibold text-on-accent disabled:opacity-55"
+      className="h-11 rounded-[10px] bg-accent font-sans fs-[14.5px] font-semibold text-on-accent disabled:opacity-55"
     >
       {children}
     </button>

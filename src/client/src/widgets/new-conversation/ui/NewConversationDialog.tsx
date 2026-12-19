@@ -131,7 +131,7 @@ export function NewConversationDialog({ me, open, onClose, onOpened }: NewConver
                   choose(option)
                 }}
                 onKeyDown={onKindKey}
-                className={`h-9.5 rounded-lg font-sans text-[13px] font-semibold ${
+                className={`h-9.5 rounded-lg font-sans fs-[13px] font-semibold ${
                   kind === option
                     ? 'bg-surface text-ink shadow-segment inset-ring inset-ring-line'
                     : 'text-ink-2'

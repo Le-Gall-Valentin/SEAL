@@ -8,7 +8,7 @@ import { ProviderLogo } from './ProviderLogo'
 export function OrSeparator() {
   const t = useMessages(oauthProviderMessages)
   return (
-    <div className="flex items-center gap-3 text-[13px] text-ink-3">
+    <div className="flex items-center gap-3 fs-[13px] text-ink-3">
       <span className="h-px flex-1 bg-line" />
       {t('or')}
       <span className="h-px flex-1 bg-line" />
@@ -38,7 +38,7 @@ export function ProviderLinks({
           key={provider}
           href={`/oauth2/authorization/${provider}`}
           onClick={onFollow}
-          className="flex h-11 items-center gap-3 rounded-[10px] bg-surface pr-3.5 pl-2.5 font-sans text-[14.5px] font-semibold text-ink no-underline inset-ring inset-ring-line-strong"
+          className="flex h-11 items-center gap-3 rounded-[10px] bg-surface pr-3.5 pl-2.5 font-sans fs-[14.5px] font-semibold text-ink no-underline inset-ring inset-ring-line-strong"
         >
           <span aria-hidden="true" className="grid size-6 place-items-center">
             <ProviderLogo provider={provider} size={18} />
@@ -47,7 +47,7 @@ export function ProviderLinks({
             {t('continueWith', { provider: name(provider) })}
           </span>
           {provider === 'microsoft' && (
-            <span className="text-[13px] font-normal text-ink-3">{t('uqacAccount')}</span>
+            <span className="fs-[13px] font-normal text-ink-3">{t('uqacAccount')}</span>
           )}
         </a>
       ))}

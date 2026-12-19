@@ -27,11 +27,11 @@ export function Outcome({
   return (
     <div
       role={tone.role}
-      className={`flex gap-2.5 rounded-[14px] px-3.5 py-3 text-[13px] leading-[1.4] inset-ring ${tone.frame}`}
+      className={`flex gap-2.5 rounded-[14px] px-3.5 py-3 fs-[13px] leading-[1.4] inset-ring ${tone.frame}`}
     >
       <span className={`mt-px inline-flex flex-none ${tone.title}`}>{icon}</span>
       <span className="flex flex-col gap-0.75">
-        <strong className={`text-[14px] ${tone.title}`}>{title}</strong>
+        <strong className={`fs-[14px] ${tone.title}`}>{title}</strong>
         <span className="text-ink-2">{text}</span>
       </span>
     </div>

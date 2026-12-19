@@ -29,10 +29,10 @@ export function GroupSummary({
     <div className="flex flex-col items-center gap-1.5 text-center">
       <ConversationAvatar conversation={conversation} me={me} size={72} />
       {/* ACC-03 : des marques combinantes empilées restent dans le titre, que le rembourrage laisse respirer. */}
-      <h3 className="m-0 -mb-1 overflow-hidden py-1 text-[20px] font-bold tracking-[-0.015em] wrap-anywhere">
+      <h3 className="m-0 -mb-1 overflow-hidden py-1 fs-[20px] font-bold tracking-[-0.015em] wrap-anywhere">
         {conversation.name}
       </h3>
-      <p className="m-0 text-[13px] text-ink-3">
+      <p className="m-0 fs-[13px] text-ink-3">
         {count === 1 ? t('metaOne', { date }) : t('meta', { count: String(count), date })}
       </p>
       {onRename && (

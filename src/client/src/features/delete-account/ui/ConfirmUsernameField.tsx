@@ -23,11 +23,11 @@ export function ConfirmUsernameField({
   const stateId = `${id}-etat`
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] leading-[1.4] font-semibold text-ink-2">
+      <label htmlFor={id} className="fs-[13px] leading-[1.4] font-semibold text-ink-2">
         {t('confirmLabel')} <span className="font-mono font-medium text-ink">{username}</span>
       </label>
       <div className="flex h-11 items-center gap-1.5 rounded-[10px] bg-surface px-3 inset-ring inset-ring-line-strong focus-within:ring-3 focus-within:ring-focus-glow focus-within:inset-ring-accent">
-        <span aria-hidden="true" className="font-mono text-[15px] text-ink-3">
+        <span aria-hidden="true" className="font-mono fs-[15px] text-ink-3">
           @
         </span>
         <input
@@ -39,7 +39,7 @@ export function ConfirmUsernameField({
           autoCapitalize="none"
           disabled={disabled}
           aria-describedby={stateId}
-          className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[15px] tracking-[0.01em] text-ink outline-none"
+          className="min-w-0 flex-1 border-0 bg-transparent font-mono fs-[15px] tracking-[0.01em] text-ink outline-none"
           onChange={(event) => {
             onChange(event.target.value)
           }}
@@ -53,7 +53,7 @@ export function ConfirmUsernameField({
       <span
         id={stateId}
         aria-live="polite"
-        className="flex items-center gap-1.5 text-[13px] font-semibold text-accent-text empty:hidden"
+        className="flex items-center gap-1.5 fs-[13px] font-semibold text-accent-text empty:hidden"
       >
         {confirmed && (
           <>

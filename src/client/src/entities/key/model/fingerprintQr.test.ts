@@ -6,7 +6,7 @@ const FINGERPRINT = '29E9C1694564624662CCEA21BAE28389594171A501E7BE963EE4D56DFE1
 const PAYLOAD = `SEAL-fpr-v1:${USER}:${FINGERPRINT.toLowerCase()}`
 
 describe('entities/key : QR de l’empreinte (KEY-53, ADR 0059)', () => {
-  it('KEY-53 : « SEAL-fpr-v1:<userId>:<empreinte> », identifiant et empreinte en minuscules', () => {
+  it('KEY-53 : « SEAL-fpr-v1:<userId>:<empreinte> », identifiant et empreinte en minuscules', () => {
     expect(fingerprintQrPayload(USER.toUpperCase(), FINGERPRINT)).toBe(PAYLOAD)
   })
 

@@ -48,7 +48,7 @@ function LoadedPrivacyCards({ headingLevel, privacy, change, failure }: LoadedPr
     <div className="flex flex-col gap-3.5 sm:gap-4 lg:gap-5">
       {failure !== null && <FailureAlert failure={failure} />}
       <section aria-labelledby={id} className={CARD}>
-        <Heading id={id} className="m-0 text-[16px] font-bold">
+        <Heading id={id} className="m-0 fs-[16px] font-bold">
           {t('invitations')}
         </Heading>
         <SegmentedControl

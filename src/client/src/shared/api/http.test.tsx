@@ -208,7 +208,7 @@ describe('shared/api : client HTTP de SEAL', () => {
   })
 
   it.each(['abc', '-5', '1.5', ''])(
-    'SEC-10 : un Retry-After illisible (« %s ») ne donne aucun délai',
+    'SEC-10 : un Retry-After illisible (« %s ») ne donne aucun délai',
     async (value) => {
       stubFetch(() => problem(429, { status: 429, code: 'RATE_LIMITED' }, { 'Retry-After': value }))
 

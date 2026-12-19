@@ -70,7 +70,7 @@ async function mount(api: Partial<Api>) {
 }
 
 describe('features/answer-friend-request : invitations reçues et envoyées (Amis-Tablette, ADR 0038)', () => {
-  it('API-01, ADR 0038 : reçue avec nom, identifiant et date ; envoyée par l’identifiant seul, « En attente »', async () => {
+  it('API-01, ADR 0038 : reçue avec nom, identifiant et date ; envoyée par l’identifiant seul, « En attente »', async () => {
     const { screen } = await mount({})
 
     await expect.element(screen.getByText('Sarah Bélanger')).toBeVisible()
@@ -94,7 +94,7 @@ describe('features/answer-friend-request : invitations reçues et envoyées (Ami
     ['Accepter — Sarah Bélanger', 'accept', received.id],
     ['Refuser — Sarah Bélanger', 'decline', received.id],
     ['Révoquer — @antoine.roy', 'revoke', sent.id],
-  ] as const)('FRD-01 : « %s » appelle %s puis relit les listes', async (name, action, id) => {
+  ] as const)('FRD-01 : « %s » appelle %s puis relit les listes', async (name, action, id) => {
     const call = vi.fn(() => Promise.resolve())
     const { screen, invalidate } = await mount({ [action]: call })
 
@@ -129,7 +129,7 @@ describe('features/answer-friend-request : invitations reçues et envoyées (Ami
     await expect.poll(() => invalidate.mock.calls).toContainEqual([{ queryKey: ['friends'] }])
   })
 
-  it('FRD-12, ADR 0056 (décision 12) : « Bloquer », avant « Refuser », confie l’émetteur au blocage', async () => {
+  it('FRD-12, ADR 0056 (décision 12) : « Bloquer », avant « Refuser », confie l’émetteur au blocage', async () => {
     const { screen } = await mount({})
     const block = screen.getByRole('button', { name: 'Bloquer — Sarah Bélanger' })
 

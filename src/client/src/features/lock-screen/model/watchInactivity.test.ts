@@ -39,7 +39,7 @@ describe('features/lock-screen : inactivité (ACC-05, ADR 0056 décision 4)', ()
   })
 
   it.each(['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'])(
-    'ACC-05 : « %s » repousse le délai',
+    'ACC-05 : « %s » repousse le délai',
     (type) => {
       watch()
 

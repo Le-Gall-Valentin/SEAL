@@ -84,7 +84,7 @@ export function ConversationSecurity({
           id={titleId}
           ref={titleRef}
           tabIndex={-1}
-          className="m-0 flex-1 text-[16px] font-bold outline-none"
+          className="m-0 flex-1 fs-[16px] font-bold outline-none"
         >
           {t('title')}
         </h2>
@@ -99,12 +99,12 @@ export function ConversationSecurity({
       </div>
       <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4.5">
         {direct && (
-          <p className="m-0 text-[13px] leading-[1.45] text-ink-3">{t('encryption', { name })}</p>
+          <p className="m-0 fs-[13px] leading-[1.45] text-ink-3">{t('encryption', { name })}</p>
         )}
         {key?.status === 'changed' && (
           <div
             role="alert"
-            className="flex gap-2.5 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 text-[13px] leading-[1.4]"
+            className="flex gap-2.5 rounded-[14px] border border-warning-line bg-warning-soft px-3.5 py-3 fs-[13px] leading-[1.4]"
           >
             <KeyIcon className="flex-none text-warning" />
             <div className="flex flex-col gap-0.75">
@@ -147,7 +147,9 @@ export function ConversationSecurity({
         >
           {mine !== undefined && <Empreinte fingerprint={mine} size={64} blocks />}
         </KeyCard>
-        <p className="m-0 text-[13px] leading-[1.45] text-ink-3">{t('compare', { name })}</p>
+        <p className="m-0 fs-[13px] leading-[1.45] text-ink-3">
+          {t(key?.status === 'verified' ? 'compareVerified' : 'compare', { name })}
+        </p>
         {comparable && (
           <KeyActions
             contact={{
@@ -210,10 +212,10 @@ function KeyCard({
       <div className="flex items-center gap-2.5">
         <Avatar initials={initialsOf(member.displayName)} tint={tintOf(member.userId)} size={32} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <strong id={titleId} className="truncate text-[14px]">
+          <strong id={titleId} className="truncate fs-[14px]">
             {title}
           </strong>
-          <span className="truncate font-mono text-[12px] text-ink-3">@{member.username}</span>
+          <span className="truncate font-mono fs-[12px] text-ink-3">@{member.username}</span>
         </span>
         {action}
       </div>

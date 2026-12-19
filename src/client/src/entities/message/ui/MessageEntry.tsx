@@ -125,7 +125,7 @@ function Bubble({
       }
     >
       {author !== undefined && body !== null && (
-        <span className="mb-px block text-[12px] font-bold text-accent-text">{author}</span>
+        <span className="mb-px block fs-[12px] font-bold text-accent-text">{author}</span>
       )}
       {body === null ? (
         <>

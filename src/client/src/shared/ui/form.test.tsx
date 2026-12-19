@@ -46,7 +46,7 @@ describe('Champs, alertes et bouton des formulaires (maquette des écrans d’au
     expect(typed).toBe('valentin')
   })
 
-  it('AUTH-20 : le mot de passe est masqué, et « Afficher le mot de passe » le montre puis le cache', async () => {
+  it('AUTH-20 : le mot de passe est masqué, et « Afficher le mot de passe » le montre puis le cache', async () => {
     const screen = await render(<ControlledPassword />)
 
     const input = screen.getByLabelText('Mot de passe', { exact: true })
@@ -62,7 +62,7 @@ describe('Champs, alertes et bouton des formulaires (maquette des écrans d’au
     await expect.element(input).toHaveAttribute('type', 'password')
   })
 
-  it('AUTH-22 : un champ désactivé désactive aussi son bouton « Afficher »', async () => {
+  it('AUTH-22 : un champ désactivé désactive aussi son bouton « Afficher »', async () => {
     const screen = await render(<ControlledPassword disabled />)
 
     await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toBeDisabled()
@@ -83,7 +83,7 @@ describe('Champs, alertes et bouton des formulaires (maquette des écrans d’au
     await expect.element(alert.getByText('Réessayez plus tard.', { exact: true })).toBeVisible()
   })
 
-  it('AUTH-33, ADR 0033 (point 1) : une alerte titrée prend l’espacement de « Trop de tentatives », une alerte simple garde le sien', async () => {
+  it('AUTH-33, ADR 0033 (point 1) : une alerte titrée prend l’espacement de « Trop de tentatives », une alerte simple garde le sien', async () => {
     const screen = await render(
       <>
         <Alert variant="error" title="Ce courriel a déjà un compte">
@@ -165,7 +165,7 @@ describe('Champs, alertes et bouton des formulaires (maquette des écrans d’au
       'Réessayez dans 15 minutes. Vous pouvez aussi réinitialiser votre mot de passe.',
     ],
   ] as const)(
-    'SEC-10, ADR 0015 : « Trop de tentatives », %i minute(s)',
+    'SEC-10, ADR 0015 : « Trop de tentatives », %i minute(s)',
     async (minutes, hint, text) => {
       const screen = await render(<RateLimitedAlert minutes={minutes} hint={hint} />)
 

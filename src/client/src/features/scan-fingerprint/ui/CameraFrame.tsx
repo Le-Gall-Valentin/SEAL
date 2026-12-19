@@ -30,7 +30,7 @@ export function CameraFrame({
       {status !== undefined && (
         <span
           role="status"
-          className="absolute inset-x-0 bottom-3 text-center text-[13px] text-camera-fg"
+          className="absolute inset-x-0 bottom-3 text-center fs-[13px] text-camera-fg"
         >
           {status}
         </span>

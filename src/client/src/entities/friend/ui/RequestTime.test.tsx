@@ -29,7 +29,7 @@ describe('entities/friend : date d’une invitation (ADR 0038, point 2)', () => 
     ['received', local(22, 9), 'Reçue hier'],
     ['sent', local(20, 12), 'Envoyée il y a 3 jours'],
     ['sent', local(12, 12), 'Envoyée le 12 nov.'],
-  ] as const)('FRD-01, ADR 0038 : %s le %s → « %s »', async (variant, at, text) => {
+  ] as const)('FRD-01, ADR 0038 : %s le %s → « %s »', async (variant, at, text) => {
     const time = await shown(variant, at)
 
     expect(time?.textContent).toBe(text)

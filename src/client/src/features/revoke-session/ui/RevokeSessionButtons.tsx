@@ -18,7 +18,7 @@ export function RevokeSessionButton({
       aria-label={t('revokeLabel', { label })}
       disabled={disabled}
       onClick={onRevoke}
-      className="min-h-11 flex-none rounded-[8px] px-3 text-[14px] font-semibold text-ink-2 disabled:opacity-55"
+      className="min-h-11 flex-none rounded-[8px] px-3 fs-[14px] font-semibold text-ink-2 disabled:opacity-55"
     >
       {t('revoke')}
     </button>
@@ -39,7 +39,7 @@ export function RevokeOthersButton({
       type="button"
       disabled={disabled}
       onClick={onRevoke}
-      className="-ml-1 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] pr-3 pl-2.5 text-[14px] font-semibold text-danger disabled:opacity-55"
+      className="-ml-1 inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] pr-3 pl-2.5 fs-[14px] font-semibold text-danger disabled:opacity-55"
     >
       <svg
         width="18"

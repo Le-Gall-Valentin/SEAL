@@ -27,12 +27,12 @@ export function ProfileCard({
       aria-labelledby={`${id}-titre`}
       className="flex flex-col gap-4 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-6"
     >
-      <Heading id={`${id}-titre`} className="m-0 text-[16px] font-bold">
+      <Heading id={`${id}-titre`} className="m-0 fs-[16px] font-bold">
         {t('profile')}
       </Heading>
       <div className="flex items-center gap-4">
         <Avatar initials={initialsOf(account.displayName)} size={64} />
-        <span className="text-[13px] leading-[1.4] text-ink-3">{t('avatarNote')}</span>
+        <span className="fs-[13px] leading-[1.4] text-ink-3">{t('avatarNote')}</span>
       </div>
       <FormAlert failure={form.formFailure} />
       <form
@@ -52,11 +52,11 @@ export function ProfileCard({
           disabled={form.locked || form.pending}
         />
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-identifiant`} className="text-[13px] font-semibold text-ink-2">
+          <label htmlFor={`${id}-identifiant`} className="fs-[13px] font-semibold text-ink-2">
             {t('username')}
           </label>
           <div className="flex h-11 items-center gap-1.5 rounded-[10px] bg-sunken px-3 text-ink-3 inset-ring inset-ring-line">
-            <span aria-hidden="true" className="font-mono text-[15px]">
+            <span aria-hidden="true" className="font-mono fs-[15px]">
               @
             </span>
             <input
@@ -64,23 +64,23 @@ export function ProfileCard({
               value={account.username}
               readOnly
               aria-describedby={`${id}-note`}
-              className="min-w-0 flex-1 border-0 bg-transparent font-mono text-[15px] tracking-[0.01em] text-ink outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent font-mono fs-[15px] tracking-[0.01em] text-ink outline-none"
             />
             <LockIcon size={18} />
           </div>
-          <span id={`${id}-note`} className="flex items-center gap-1.5 text-[13px] text-ink-3">
+          <span id={`${id}-note`} className="flex items-center gap-1.5 fs-[13px] text-ink-3">
             <LockIcon size={14} />
             {t('usernameLocked')}
           </span>
         </div>
         <div className="flex items-center justify-end gap-3">
-          <span role="status" className="text-[13px] font-semibold text-accent-text">
+          <span role="status" className="fs-[13px] font-semibold text-accent-text">
             {form.saved ? t('saved') : ''}
           </span>
           <button
             type="submit"
             disabled={!form.canSubmit}
-            className="h-11 rounded-[10px] bg-accent px-4.5 font-sans text-[14.5px] font-semibold text-on-accent disabled:opacity-55"
+            className="h-11 rounded-[10px] bg-accent px-4.5 font-sans fs-[14.5px] font-semibold text-on-accent disabled:opacity-55"
           >
             {t('save')}
           </button>

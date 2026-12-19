@@ -47,9 +47,9 @@ export function AnomalyWarning({
     <div
       role="group"
       aria-label={title}
-      className={`box-border flex max-w-full flex-col gap-0.75 rounded-xl border border-warning-line bg-warning-soft px-3 py-2.25 text-[12.5px] leading-[1.4] ${mine ? 'self-end' : 'self-start'}`}
+      className={`box-border flex max-w-full flex-col gap-0.75 rounded-xl border border-warning-line bg-warning-soft px-3 py-2.25 fs-[12.5px] leading-[1.4] ${mine ? 'self-end' : 'self-start'}`}
     >
-      <span className="text-[13px] font-bold text-warning">{title}</span>
+      <span className="fs-[13px] font-bold text-warning">{title}</span>
       <span className="text-ink-2">
         {senderName === undefined ? t(keys.anonymous, params) : t(keys.text, params)}
       </span>

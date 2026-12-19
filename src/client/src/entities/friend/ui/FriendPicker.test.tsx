@@ -56,6 +56,35 @@ function Picker({
 }
 
 describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
+  it('FRD-20, constat 18 de l’audit fonctionnel : l’aide des flèches et d’Entrée ne s’affiche pas sur un écran tactile', async () => {
+    const screen = await render(<Picker />)
+    const keys = screen.getByText(/pour choisir/u)
+    await expect.element(keys).toBeInTheDocument()
+    await expect.element(keys).toHaveClass('pointer-coarse:hidden')
+    // La feuille livrée masque bien cette classe sur un pointeur grossier (écran tactile), media imbriqué ou non.
+    const hides = (rules: CSSRuleList, coarse: boolean, selected: boolean): boolean =>
+      [...rules].some((rule) => {
+        if (rule instanceof CSSMediaRule) {
+          return hides(
+            rule.cssRules,
+            coarse || rule.conditionText.includes('pointer: coarse'),
+            selected,
+          )
+        }
+        if (rule instanceof CSSStyleRule) {
+          const isClass = selected || rule.selectorText.includes('pointer-coarse\\:hidden')
+          return (
+            (isClass && coarse && rule.style.display === 'none') ||
+            hides(rule.cssRules, coarse, isClass)
+          )
+        }
+        return rule instanceof CSSGroupingRule && hides(rule.cssRules, coarse, selected)
+      })
+    expect([...document.styleSheets].some((sheet) => hides(sheet.cssRules, false, false))).toBe(
+      true,
+    )
+  })
+
   it('FRD-20 : la saisie classe les amis et surligne la correspondance ; Entrée ajoute et vide la saisie', async () => {
     const onSelect = vi.fn()
     const screen = await render(<Picker onSelect={onSelect} />)
@@ -147,7 +176,7 @@ describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
     await expect.element(input).not.toHaveAttribute('aria-controls')
   })
 
-  it('FRD-20 : un clic sur une option l’ajoute ; « Retirer » la rend à la liste', async () => {
+  it('FRD-20 : un clic sur une option l’ajoute ; « Retirer » la rend à la liste', async () => {
     const screen = await render(<Picker />)
 
     await screen.getByRole('option', { name: /Camille Tremblay/u }).click()
@@ -253,7 +282,7 @@ describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
     await expect.element(screen.getByText('Meilleures correspondances')).toBeVisible()
   })
 
-  it('FRD-20, A10 : pendant le chargement, rien ne dit « pas encore d’amis » ; un échec propose de réessayer', async () => {
+  it('FRD-20, A10 : pendant le chargement, rien ne dit « pas encore d’amis » ; un échec propose de réessayer', async () => {
     const loading = await render(
       <FriendPicker
         label="Membres"

@@ -43,7 +43,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
   })
 
-  it('NR-04, maquette Conv-Ordinateur : sur son message, « Distribué » puis « Lu » après le sceau', async () => {
+  it('NR-04, maquette Conv-Ordinateur : sur son message, « Distribué » puis « Lu » après le sceau', async () => {
     const delivered = await render(
       <MessageEntry view={view('verified')} {...COMMON} mine receipt="delivered" />,
     )
@@ -58,14 +58,14 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     expect(read.container.querySelector('[aria-label="Distribué"]')).toBeNull()
   })
 
-  it('NR-04 : sans accusé vérifié, ni « Distribué » ni « Lu »', async () => {
+  it('NR-04 : sans accusé vérifié, ni « Distribué » ni « Lu »', async () => {
     const screen = await render(<MessageEntry view={view('verified')} {...COMMON} mine />)
 
     await expect.element(screen.getByText('12 h 40')).toBeVisible()
     expect(screen.container.querySelector('[aria-label="Lu"], [aria-label="Distribué"]')).toBeNull()
   })
 
-  it('NR-03, maquette Signes : le sceau d’un message vérifié ouvre la carte « Message scellé » et ses actions', async () => {
+  it('NR-03, maquette Signes : le sceau d’un message vérifié ouvre la carte « Message scellé » et ses actions', async () => {
     const screen = await render(
       <MessageEntry
         view={view('verified', { serverReceivedAt: new Date(2026, 10, 5, 13, 2, 41).getTime() })}
@@ -110,11 +110,17 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
   })
 
   it('Maquette Signes (audit F1, F9) : la carte d’un message reçu court reste à l’écran, flèche vers la bulle, sceau cerclé', async () => {
+    // Tailwind ne génère que les classes de l'application : largeur et marges se fixent par le DOM.
     const screen = await render(
-      <div className="w-[390px] pt-[260px] pl-4">
+      <div data-testid="cadre">
         <MessageEntry view={view('verified', { body: 'Ok' })} {...COMMON} authorUsername="lea_t" />
       </div>,
     )
+    const frame = screen.getByTestId('cadre').element()
+    frame.style.width = '390px'
+    frame.style.paddingTop = '260px'
+    frame.style.paddingLeft = '16px'
+    expect(frame.getBoundingClientRect().width).toBe(390)
     const seal = screen.getByRole('button', { name: 'Signature vérifiée' })
     expect(getComputedStyle(seal.element()).boxShadow).toBe('none')
 
@@ -191,7 +197,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     )
   })
 
-  it('7.7, ADR 0048 (décisions 8 et 9) : signature invalide, rouge, l’émetteur annoncé, l’heure, sans « En savoir plus »', async () => {
+  it('7.7, ADR 0048 (décisions 8 et 9) : signature invalide, rouge, l’émetteur annoncé, l’heure, sans « En savoir plus »', async () => {
     const screen = await render(
       <MessageEntry
         view={view('signature_invalid', { serverReceivedAt: at(9, 25) })}
@@ -209,7 +215,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByText('En savoir plus')).not.toBeInTheDocument()
   })
 
-  it('ADR 0048 (décision 8) : un émetteur annoncé hors de la conversation devient « l’expéditeur annoncé »', async () => {
+  it('ADR 0048 (décision 8) : un émetteur annoncé hors de la conversation devient « l’expéditeur annoncé »', async () => {
     const screen = await render(<MessageEntry view={view('signature_invalid')} {...COMMON} />)
 
     expect(

@@ -5,7 +5,7 @@ import { linkState, minutesLeft, readResetToken, resetFailureOf } from './resetL
 const TOKEN = 'Ab0-_'.repeat(8) + 'xyz'
 
 describe('ADR 0022 : jeton lu dans le fragment du lien', () => {
-  it('ADR 0022, point 2 : « #jeton= » suivi de 43 caractères base64url', () => {
+  it('ADR 0022, point 2 : « #jeton= » suivi de 43 caractères base64url', () => {
     expect(TOKEN).toHaveLength(43)
     expect(readResetToken(`#jeton=${TOKEN}`)).toBe(TOKEN)
   })
@@ -18,12 +18,12 @@ describe('ADR 0022 : jeton lu dans le fragment du lien', () => {
     `#jeton=${TOKEN.slice(1)}`,
     `#token=${TOKEN}`,
     `#jeton=${TOKEN.slice(0, 42)}=`,
-  ])('ADR 0022 : « %s » ne donne aucun jeton', (hash) => {
+  ])('ADR 0022 : « %s » ne donne aucun jeton', (hash) => {
     expect(readResetToken(hash)).toBeNull()
   })
 })
 
-describe('Nouveau-Mot-de-passe : « Ce lien expire dans N minutes »', () => {
+describe('Nouveau-Mot-de-passe : « Ce lien expire dans N minutes »', () => {
   it('ADR 0022 : minutes restantes, arrondies au-dessus, une au moins', () => {
     const now = Date.parse('2026-11-13T20:00:00Z')
     expect(minutesLeft(new Date('2026-11-13T20:24:00Z'), now)).toBe(24)

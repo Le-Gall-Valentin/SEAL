@@ -14,7 +14,7 @@ export function KeysWaitingPage() {
   return (
     <StatePage>
       <section className="flex w-full max-w-95 flex-col items-start gap-4 rounded-[18px] bg-surface p-5.5 inset-ring inset-ring-line">
-        <p role="status" className="m-0 text-[14px] leading-[1.45] text-ink-2">
+        <p role="status" className="m-0 fs-[14px] leading-[1.45] text-ink-2">
           {t('text')}
         </p>
         <LogoutButton variant="outlined" />

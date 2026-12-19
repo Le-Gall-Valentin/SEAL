@@ -13,7 +13,7 @@ function JournalError({ onRetry, busy }: { readonly onRetry: () => void; readonl
   return (
     <div
       role="alert"
-      className="flex items-center gap-2.5 rounded-[14px] border border-danger-line bg-danger-soft px-3.5 py-3 text-[13px] leading-[1.4] text-danger"
+      className="flex items-center gap-2.5 rounded-[14px] border border-danger-line bg-danger-soft px-3.5 py-3 fs-[13px] leading-[1.4] text-danger"
     >
       <svg
         width="18"
@@ -34,7 +34,7 @@ function JournalError({ onRetry, busy }: { readonly onRetry: () => void; readonl
       <button
         type="button"
         disabled={busy}
-        className="-my-2.5 -mr-2 min-h-11 flex-none rounded-[8px] bg-transparent px-3 font-sans text-[14px] font-semibold text-danger disabled:text-ink-3"
+        className="-my-2.5 -mr-2 min-h-11 flex-none rounded-[8px] bg-transparent px-3 font-sans fs-[14px] font-semibold text-danger disabled:text-ink-3"
         onClick={onRetry}
       >
         {t('journalRetry')}
@@ -60,13 +60,13 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
       className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <Heading id={`${id}-titre`} className="m-0 text-[16px] font-bold">
+        <Heading id={`${id}-titre`} className="m-0 fs-[16px] font-bold">
           {t('journalTitle')}
         </Heading>
-        <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('journalText')}</p>
+        <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">{t('journalText')}</p>
       </div>
       {journal.isPending && (
-        <p role="status" className="m-0 text-[13.5px] text-ink-3">
+        <p role="status" className="m-0 fs-[13.5px] text-ink-3">
           {t('journalLoading')}
         </p>
       )}
@@ -79,7 +79,7 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
         />
       )}
       {journal.isSuccess && events.length === 0 && (
-        <p className="m-0 rounded-[14px] bg-sunken p-4 text-[13.5px] text-ink-2 inset-ring inset-ring-line">
+        <p className="m-0 rounded-[14px] bg-sunken p-4 fs-[13.5px] text-ink-2 inset-ring inset-ring-line">
           {t('journalEmpty')}
         </p>
       )}
@@ -102,7 +102,7 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
         <button
           type="button"
           disabled={journal.isFetchingNextPage}
-          className="-ml-1 min-h-11 self-start rounded-[10px] bg-transparent px-3 font-sans text-[14px] font-semibold text-ink-2 disabled:text-ink-3"
+          className="-ml-1 min-h-11 self-start rounded-[10px] bg-transparent px-3 font-sans fs-[14px] font-semibold text-ink-2 disabled:text-ink-3"
           onClick={() => {
             void journal.fetchNextPage()
           }}
@@ -111,7 +111,7 @@ export function SecurityJournalCard({ headingLevel }: { readonly headingLevel: 2
         </button>
       )}
       {events.length > 0 && !journal.hasNextPage && (
-        <p className="m-0 text-[13px] text-ink-3">{t('journalEnd')}</p>
+        <p className="m-0 fs-[13px] text-ink-3">{t('journalEnd')}</p>
       )}
     </section>
   )

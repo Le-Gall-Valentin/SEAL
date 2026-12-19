@@ -12,7 +12,7 @@ export function Tag({
 }) {
   return (
     <span
-      className={`inline-flex h-5.5 items-center rounded-full px-2 text-[12px] font-semibold ${
+      className={`inline-flex h-5.5 items-center rounded-full px-2 fs-[12px] font-semibold ${
         accent ? 'bg-accent-soft text-accent-text' : 'text-ink-2 inset-ring inset-ring-line-strong'
       }`}
     >
@@ -33,7 +33,7 @@ export function LinkButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-accent-text"
+      className="inline-flex min-h-9 items-center gap-1.5 fs-[13px] font-semibold text-accent-text"
     >
       {children}
     </button>
@@ -54,7 +54,7 @@ export function PanelHeader({
 }) {
   return (
     <div className="flex min-h-16 items-center gap-2 border-b border-line py-2 pr-2 pl-5">
-      <h2 id={titleId} className="m-0 flex-1 text-[16px] font-bold">
+      <h2 id={titleId} className="m-0 flex-1 fs-[16px] font-bold">
         {title}
       </h2>
       <button
@@ -91,7 +91,7 @@ export function MembersHeading({
         id={id}
         ref={headingRef}
         tabIndex={-1}
-        className="m-0 text-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase outline-none"
+        className="m-0 fs-[12px] font-bold tracking-[0.08em] text-ink-3 uppercase outline-none"
       >
         {title}
       </h3>
@@ -117,7 +117,7 @@ export function LeaveButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 items-center gap-2 self-center text-[14px] font-semibold text-danger"
+      className="inline-flex min-h-11 items-center gap-2 self-center fs-[14px] font-semibold text-danger"
     >
       <LeaveIcon />
       {label}
@@ -128,7 +128,7 @@ export function LeaveButton({
 /** Conv-Ordinateur : la mention du chiffrement de bout en bout, dans l'aside seulement. */
 export function EncryptionNotice({ text }: { readonly text: string }) {
   return (
-    <p className="m-0 flex gap-2.5 rounded-[14px] border border-line bg-accent-soft px-3 py-2.5 text-[13px] leading-[1.4] text-accent-text">
+    <p className="m-0 flex gap-2.5 rounded-[14px] border border-line bg-accent-soft px-3 py-2.5 fs-[13px] leading-[1.4] text-accent-text">
       <ShieldIcon />
       {text}
     </p>

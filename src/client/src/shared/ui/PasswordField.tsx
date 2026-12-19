@@ -54,7 +54,7 @@ export function PasswordField({
           aria-invalid={hasError ? true : undefined}
           aria-describedby={description === '' ? undefined : description}
           onBlur={onBlur}
-          className="min-w-0 flex-1 border-0 bg-transparent font-sans text-[15px] text-ink outline-none disabled:text-ink-3"
+          className="min-w-0 flex-1 border-0 bg-transparent font-sans fs-[15px] text-ink outline-none disabled:text-ink-3"
           onChange={(event) => {
             onChange(event.target.value)
           }}

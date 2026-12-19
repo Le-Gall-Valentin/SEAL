@@ -17,7 +17,7 @@ export function LinkButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`h-9 flex-none rounded-[8px] px-3 text-[14px] font-semibold disabled:opacity-55 ${linked ? 'text-ink-2' : 'bg-surface text-ink inset-ring inset-ring-line-strong'}`}
+      className={`h-9 flex-none rounded-[8px] px-3 fs-[14px] font-semibold disabled:opacity-55 ${linked ? 'text-ink-2' : 'bg-surface text-ink inset-ring inset-ring-line-strong'}`}
     >
       {linked ? t('unlink') : t('link')}
     </button>

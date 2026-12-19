@@ -11,9 +11,9 @@ export function GroupIntegrityAlert() {
   return (
     <div
       role="alert"
-      className="mx-4 mt-3 flex flex-none flex-col gap-1.5 rounded-[14px] border border-danger-line bg-danger-soft px-3.5 py-3 text-[13px] leading-[1.4]"
+      className="mx-4 mt-3 flex flex-none flex-col gap-1.5 rounded-[14px] border border-danger-line bg-danger-soft px-3.5 py-3 fs-[13px] leading-[1.4]"
     >
-      <span className="flex items-center gap-2 text-[14px] font-bold text-danger">
+      <span className="flex items-center gap-2 fs-[14px] font-bold text-danger">
         <Sceau variant="failed" size={16} decorative />
         {t('groupCompromisedTitle')}
       </span>

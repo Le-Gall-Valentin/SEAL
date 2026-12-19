@@ -20,7 +20,7 @@ function deps(overrides: Partial<NotifierDeps> = {}) {
 const ALL: NotificationPreferences = { desktop: true, sound: true, preview: false }
 
 describe('features/notify-messages : notification d’un message reçu (ACC-05, ADR 0056)', () => {
-  it('ACC-05 : onglet caché, aperçu masqué : « SEAL », « Nouveau message », sans ouvrir le message', async () => {
+  it('ACC-05 : onglet caché, aperçu masqué : « SEAL », « Nouveau message », sans ouvrir le message', async () => {
     const d = deps()
 
     await notifyIncoming(d, ALL, CONVERSATION)
@@ -43,7 +43,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     expect(d.show).toHaveBeenCalledWith('SEAL', expect.objectContaining({ body: 'Salut !' }))
   })
 
-  it('ACC-05, 7.7, échec fermé : un message non vérifié ne montre que « Nouveau message »', async () => {
+  it('ACC-05, 7.7, échec fermé : un message non vérifié ne montre que « Nouveau message »', async () => {
     const d = deps({ previewText: () => Promise.resolve(null) })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
@@ -54,7 +54,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     )
   })
 
-  it('ACC-05, A10 : une ouverture en échec ne montre que « Nouveau message »', async () => {
+  it('ACC-05, A10 : une ouverture en échec ne montre que « Nouveau message »', async () => {
     const d = deps({ previewText: () => Promise.reject(new Error('trousseau')) })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)
@@ -90,7 +90,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     },
   )
 
-  it('ACC-05 : « Son » coupé, aucun signal', async () => {
+  it('ACC-05 : « Son » coupé, aucun signal', async () => {
     const d = deps()
 
     await notifyIncoming(d, { ...ALL, sound: false }, CONVERSATION)
@@ -99,7 +99,7 @@ describe('features/notify-messages : notification d’un message reçu (ACC-05, 
     expect(d.show).toHaveBeenCalledTimes(1)
   })
 
-  it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, l’aperçu affiché ne montre que « Nouveau message »', async () => {
+  it('ACC-05, ADR 0056 (décision 4) : SEAL verrouillé, l’aperçu affiché ne montre que « Nouveau message »', async () => {
     const d = deps({ isLocked: () => true })
 
     await notifyIncoming(d, { ...ALL, preview: true }, CONVERSATION)

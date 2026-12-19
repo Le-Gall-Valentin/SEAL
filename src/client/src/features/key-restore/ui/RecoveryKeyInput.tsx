@@ -20,7 +20,7 @@ export function RecoveryKeyInput({ groups, onEnter, disabled }: RecoveryKeyInput
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   return (
     <div className="flex flex-col gap-2">
-      <span id={labelId} className="text-[13px] font-semibold text-ink-2">
+      <span id={labelId} className="fs-[13px] font-semibold text-ink-2">
         {t('label')}
       </span>
       <div
@@ -42,7 +42,7 @@ export function RecoveryKeyInput({ groups, onEnter, disabled }: RecoveryKeyInput
             autoComplete="off"
             spellCheck={false}
             autoCapitalize="characters"
-            className="h-11 w-full min-w-0 rounded-[10px] bg-surface text-center font-mono text-[15px] font-medium tracking-[0.08em] text-ink uppercase inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3"
+            className="h-11 w-full min-w-0 rounded-[10px] bg-surface text-center font-mono fs-[15px] font-medium tracking-[0.08em] text-ink uppercase inset-ring inset-ring-line-strong outline-none focus:ring-3 focus:inset-ring-[1.5px] focus:ring-focus-glow focus:inset-ring-accent disabled:bg-sunken disabled:text-ink-3"
             onChange={(event) => {
               boxes.current[onEnter(index, event.target.value)]?.focus()
             }}
@@ -55,7 +55,7 @@ export function RecoveryKeyInput({ groups, onEnter, disabled }: RecoveryKeyInput
           />
         ))}
       </div>
-      <span id={hintId} className="text-[13px] leading-[1.4] text-ink-3">
+      <span id={hintId} className="fs-[13px] leading-[1.4] text-ink-3">
         {t('hint')}
       </span>
     </div>

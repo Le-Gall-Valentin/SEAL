@@ -45,7 +45,7 @@ interface PasswordRulesListProps {
 export function PasswordRulesList({ rules, children }: PasswordRulesListProps) {
   const t = useMessages(passwordMessages)
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px] leading-[1.35] text-ink-3">
+    <ul className="m-0 flex list-none flex-col gap-1 p-0 fs-[13px] leading-[1.35] text-ink-3">
       {RULES.map((rule) => (
         <Rule key={rule} state={rules[rule]}>
           {t(rule)}

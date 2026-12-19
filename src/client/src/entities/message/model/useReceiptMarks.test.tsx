@@ -41,8 +41,8 @@ function receipt(kind: 1 | 2, signature = 'A'.repeat(86)): ReceiptView {
   }
 }
 
-describe('entities/message : « Distribué » et « Lu » de ses messages (NR-04, NR-05, ADR 0049 décision 13)', () => {
-  it('NR-05 : l’accusé vérifié de Bob montre « Distribué », puis son READ relayé montre « Lu »', async () => {
+describe('entities/message : « Distribué » et « Lu » de ses messages (NR-04, NR-05, ADR 0049 décision 13)', () => {
+  it('NR-05 : l’accusé vérifié de Bob montre « Distribué », puis son READ relayé montre « Lu »', async () => {
     const { client, wrapper } = setup([], { receipts: new Map([[MESSAGE, [receipt(1)]]]) })
     const { result } = await renderHook(() => useReceiptMarks([MINE], ME), { wrapper })
 

@@ -10,18 +10,27 @@ import { useStartDirect } from '@/features/start-direct-conversation'
 import { conversationPath, friendsTabOf } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery } from '@/shared/lib'
-import { LoadErrorState } from '@/shared/ui'
+import { LoadErrorState, ScrollArea } from '@/shared/ui'
 import { friendsPageMessages } from '../i18n'
 import { AddFriendAside, AddFriendButton } from './AddFriend'
 import { FriendList } from './FriendList'
 import { FriendsTabs } from './FriendsTabs'
 import { InvitationsPanel } from './InvitationsPanel'
 
+/** ADR 0062 (décision 2), Amis-Ordinateur : l'écran défile dans sa zone, dans le cadre à hauteur d'écran de la coque. */
+export function FriendsPage() {
+  return (
+    <ScrollArea>
+      <FriendsContent />
+    </ScrollArea>
+  )
+}
+
 /**
  * Écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Telephone ; ADR 0038) : onglets Amis et Invitations ; dès
  * 1024 px, l'aside « Ajouter un ami » ; en dessous, le bouton rond et la feuille (point 4).
  */
-export function FriendsPage() {
+function FriendsContent() {
   const t = useMessages(friendsPageMessages)
   const large = useMediaQuery(LARGE_SCREEN)
   const [params] = useSearchParams()
@@ -67,7 +76,7 @@ export function FriendsPage() {
         <h1
           ref={title}
           tabIndex={-1}
-          className="m-0 text-[26px] font-bold tracking-[-0.025em] outline-none"
+          className="m-0 fs-[26px] font-bold tracking-[-0.025em] outline-none"
         >
           {t('title')}
         </h1>

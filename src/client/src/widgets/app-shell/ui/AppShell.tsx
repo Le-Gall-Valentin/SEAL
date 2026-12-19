@@ -138,9 +138,12 @@ function Shell({ realtime, focusTitle }: ShellProps) {
     (location.pathname === ROUTES.SETTINGS && settingsSectionOf(params) !== null) ||
     (location.pathname === ROUTES.HOME && conversationIdOf(params) !== null)
   return (
-    <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
+    // ADR 0062 (décisions 2 et 4), maquettes Conv-Ordinateur et Conv-Telephone-Fil : la coque tient à la hauteur de
+    // l'écran, mais au moins 640 px (`min-height: 640px`) ; chaque écran fait défiler ses propres zones (liste, fil,
+    // contenu), et sur un écran plus bas, le document défile.
+    <div className="flex h-dvh min-h-160 flex-col overflow-hidden bg-bg font-sans text-ink sm:flex-row">
       <Rail />
-      <div ref={content} className="flex min-w-0 flex-1 flex-col outline-none">
+      <div ref={content} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         <RealtimeBanner status={realtime} offline={offlineNotice} />
         <Outlet />
       </div>
@@ -206,7 +209,7 @@ function useCountedEntries(): Record<'friends' | 'conversations', CountedEntry> 
 }
 
 const BADGE =
-  'absolute grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent'
+  'absolute grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 fs-[11px] font-bold text-on-accent'
 
 /** Ordinateur et tablette : rail vertical à gauche. */
 function Rail() {
@@ -215,7 +218,7 @@ function Rail() {
   return (
     <nav
       aria-label={t('mainNav')}
-      className="sticky top-0 hidden h-screen w-18 flex-none flex-col items-center gap-2 border-r border-line bg-sunken pt-3.5 pb-4 sm:flex lg:w-22"
+      className="hidden w-18 flex-none flex-col items-center gap-2 border-r border-line bg-sunken pt-3.5 pb-4 sm:flex lg:w-22"
     >
       <Link
         to={ROUTES.HOME}
@@ -263,7 +266,7 @@ function RailLink({ to, text, name, icon, end, badge }: DestinationProps) {
       end={end}
       aria-label={name}
       className={({ isActive }) =>
-        `relative grid size-13 place-items-center rounded-[14px] no-underline lg:flex lg:h-auto lg:min-h-15 lg:w-19 lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:text-[10.5px] lg:font-semibold ${
+        `relative grid size-13 place-items-center rounded-[14px] no-underline lg:flex lg:h-auto lg:min-h-15 lg:w-full lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:fs-[10.5px] lg:font-semibold ${
           isActive ? 'bg-accent-soft-2 text-accent-text lg:bg-accent-soft' : 'text-ink-3'
         }`
       }
@@ -303,7 +306,7 @@ function BottomBar() {
   return (
     <nav
       aria-label={t('mainNav')}
-      className="sticky bottom-0 grid h-16 flex-none grid-cols-3 border-t border-line bg-surface sm:hidden"
+      className="grid h-16 flex-none grid-cols-3 border-t border-line bg-surface sm:hidden"
     >
       {DESTINATIONS.map(({ to, label, icon, end, counter }) => {
         const entry = counter === null ? null : counted[counter]
@@ -314,7 +317,7 @@ function BottomBar() {
             end={end}
             aria-label={entry !== null && entry.badge !== null ? entry.name : undefined}
             className={({ isActive }) =>
-              `group flex flex-col items-center justify-center gap-0.75 text-[11px] font-semibold no-underline ${
+              `group flex flex-col items-center justify-center gap-0.75 fs-[11px] font-semibold no-underline ${
                 isActive ? 'text-accent-text' : 'text-ink-3'
               }`
             }

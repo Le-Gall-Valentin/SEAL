@@ -65,7 +65,7 @@ describe('entities/account-session : adaptateur des sessions (AUTH-54)', () => {
     await expect(accountSessionsApi.sessions()).rejects.toThrow()
   })
 
-  it('AUTH-54 : révoquer une session encode son identifiant ; « les autres » part en un appel', async () => {
+  it('AUTH-54 : révoquer une session encode son identifiant ; « les autres » part en un appel', async () => {
     await accountSessionsApi.revoke('a/b?c')
     await accountSessionsApi.revokeOthers()
 

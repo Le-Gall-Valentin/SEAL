@@ -13,7 +13,7 @@ function Field({ invalid = false }: { readonly invalid?: boolean }) {
 }
 
 describe('entities/conversation : champ du nom et refus (ADR 0041, point 4)', () => {
-  it('GRP-01, SEC-01, ADR 0041 (point 9) : « Nom du groupe », 256 unités au plus, sans placeholder', async () => {
+  it('GRP-01, SEC-01, ADR 0041 (point 9) : « Nom du groupe », 256 unités au plus, sans placeholder', async () => {
     const screen = await render(<Field />)
     const input = screen.getByRole('textbox', { name: 'Nom du groupe' })
 

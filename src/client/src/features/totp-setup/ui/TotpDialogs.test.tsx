@@ -178,7 +178,7 @@ describe('features/totp-setup : Dialogue-2FA', () => {
     expect(document.body.textContent).not.toContain('KQ7M')
   })
 
-  it('AUTH-44 : un code faux annonce « Code incorrect. » et vide les cases', async () => {
+  it('AUTH-44 : un code faux annonce « Code incorrect. » et vide les cases', async () => {
     const { screen } = await renderDialog('enable', {
       enable: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
     })
@@ -267,7 +267,7 @@ describe('features/totp-setup : Dialogue-2FA', () => {
   })
 
   describe('cas d’erreur', () => {
-    it('SEC-10 : un 429 à l’activation annonce « Trop de tentatives » et bloque les cases', async () => {
+    it('SEC-10 : un 429 à l’activation annonce « Trop de tentatives » et bloque les cases', async () => {
       const { screen } = await renderDialog('enable', {
         enable: () => Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 300 })),
       })
@@ -295,7 +295,7 @@ describe('features/totp-setup : Dialogue-2FA', () => {
         .toBeDisabled()
     })
 
-    it('AUTH-44 : un code refusé à la désactivation annonce « Code incorrect. » ; le dialogue reste', async () => {
+    it('AUTH-44 : un code refusé à la désactivation annonce « Code incorrect. » ; le dialogue reste', async () => {
       const { screen } = await renderDialog('disable', {
         disable: () => Promise.reject(new ApiError(422, 'INVALID_CODE')),
       })

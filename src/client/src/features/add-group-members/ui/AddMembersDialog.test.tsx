@@ -91,7 +91,7 @@ const SIGNER: IGroupOpSigner = {
 }
 
 describe('features/add-group-members : Ajouter des membres (GRP-03, GRP-04, ADR 0041)', () => {
-  it('GRP-03, FRD-20 : les membres présents ne sont pas proposés ; « Ajouter (n) » ajoute les amis choisis', async () => {
+  it('GRP-03, FRD-20 : les membres présents ne sont pas proposés ; « Ajouter (n) » ajoute les amis choisis', async () => {
     const admit = vi.fn(() =>
       Promise.resolve({ ...GROUP, members: [...GROUP.members, member(INES)] }),
     )

@@ -32,10 +32,10 @@ export function LinkedAccountsCard({
       className="flex flex-col gap-4 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-6"
     >
       <div>
-        <Heading id={titleId} className="m-0 text-[16px] font-bold">
+        <Heading id={titleId} className="m-0 fs-[16px] font-bold">
           {t('linkedTitle')}
         </Heading>
-        <p className="mt-1 mb-0 text-[13px] leading-[1.35] text-ink-3">{t('linkedDescription')}</p>
+        <p className="mt-1 mb-0 fs-[13px] leading-[1.35] text-ink-3">{t('linkedDescription')}</p>
       </div>
       {actions.failure !== null && <LinkFailureAlert failure={actions.failure} />}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -54,10 +54,10 @@ export function LinkedAccountsCard({
               <span className="flex flex-wrap items-center gap-2 font-semibold">
                 {name(provider)}
                 {provider === 'microsoft' && (
-                  <span className="text-[13px] font-normal text-ink-3">{t('uqacAccount')}</span>
+                  <span className="fs-[13px] font-normal text-ink-3">{t('uqacAccount')}</span>
                 )}
               </span>
-              <span className="min-w-0 text-[13px] text-ink-3">
+              <span className="min-w-0 fs-[13px] text-ink-3">
                 {identity === null ? (
                   t('notLinked')
                 ) : (
@@ -66,7 +66,7 @@ export function LinkedAccountsCard({
                     {identity.email !== null && (
                       <>
                         {' · '}
-                        <span className="font-mono text-[12.5px] break-all">{identity.email}</span>
+                        <span className="font-mono fs-[12.5px] break-all">{identity.email}</span>
                       </>
                     )}
                   </>

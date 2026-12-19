@@ -260,7 +260,7 @@ describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 1
     expect(hasNoCounterpart(conversation({}), ME)).toBe(false)
   })
 
-  it('ACC-07 : un ancien membre supprimé est reconnu par sa période ; son message est signé « Compte supprimé »', () => {
+  it('ACC-07 : un ancien membre supprimé est reconnu par sa période ; son message est signé « Compte supprimé »', () => {
     const group = conversation({
       memberships: [
         { userId: ME, joinedSeq: 0, leftSeq: null, deleted: false },
@@ -277,7 +277,7 @@ describe('entities/conversation : compte supprimé (ACC-07, ADR 0055 décision 1
     expect(senderFirstName(group, 'paul', 'Compte supprimé')).toBeUndefined()
   })
 
-  it('ADR 0061 (décision 3), ACC-07 : un ancien membre se nomme « @identifiant » vérifié, jamais un compte supprimé', () => {
+  it('ADR 0061 (décision 3), ACC-07 : un ancien membre se nomme « @identifiant » vérifié, jamais un compte supprimé', () => {
     const group = conversation({
       memberships: [
         { userId: 'LEA', joinedSeq: 0, leftSeq: 3, deleted: true },

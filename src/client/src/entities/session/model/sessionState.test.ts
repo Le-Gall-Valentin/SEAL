@@ -27,7 +27,7 @@ describe('entities/session : orientation selon le compte courant', () => {
     expect(destinationFor('mfa')).toBe('/double-authentification')
   })
 
-  it('AUTH-24 : une session qui attend le TOTP est « mfa », quel que soit le compte lu avant', () => {
+  it('AUTH-24 : une session qui attend le TOTP est « mfa », quel que soit le compte lu avant', () => {
     expect(sessionStateOf(null, true)).toBe('mfa')
     expect(sessionStateOf(ACCOUNT, true)).toBe('mfa')
     expect(sessionStateOf(ACCOUNT, false)).toBe('active')

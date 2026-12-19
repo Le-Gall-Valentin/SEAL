@@ -8,12 +8,12 @@ import type { MessageEntryProps } from './messageEntryProps'
 /** Bloc rouge : Etats-Securite (ordinateur, tablette) ; Conv-Telephone-Fil, plus aéré (sa colonne fait 88 %). */
 const REFUSED = {
   regular: {
-    box: 'max-w-full gap-1.25 rounded-[4px_14px_14px_14px] px-3 py-2.5 text-[12.5px]',
-    title: 'gap-1.5 text-[13px]',
+    box: 'max-w-full gap-1.25 rounded-[4px_14px_14px_14px] px-3 py-2.5 fs-[12.5px]',
+    title: 'gap-1.5 fs-[13px]',
   },
   roomy: {
-    box: 'max-w-full gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 text-[13px]',
-    title: 'gap-2 text-[14px]',
+    box: 'max-w-full gap-1.5 rounded-[4px_16px_16px_16px] px-3.5 py-3 fs-[13px]',
+    title: 'gap-2 fs-[14px]',
   },
 } as const
 
@@ -51,12 +51,12 @@ export function RefusedMessage({
         ) : (
           <>
             {t('signatureInvalidBefore')}
-            <span className="font-mono text-[12px]">{isolate(`@${claimedUsername}`)}</span>
+            <span className="font-mono fs-[12px]">{isolate(`@${claimedUsername}`)}</span>
             {t('signatureInvalidAfter')}
           </>
         )}
       </span>
-      <span className="self-end text-[11.5px] text-ink-3">
+      <span className="self-end fs-[11.5px] text-ink-3">
         {t('hiddenAt', { time: clockLabel(at, style) })}
       </span>
     </div>
@@ -68,10 +68,10 @@ export function UnreadableMessage({ at }: { readonly at: number }) {
   const t = useMessages(messageMessages)
   const style = useDateStyle()
   return (
-    <div className="box-border flex max-w-full items-center gap-2 self-start rounded-[4px_14px_14px_14px] bg-sunken px-3 py-2.25 text-[13.5px] text-ink-3 italic inset-ring inset-ring-line">
+    <div className="box-border flex max-w-full items-center gap-2 self-start rounded-[4px_14px_14px_14px] bg-sunken px-3 py-2.25 fs-[13.5px] text-ink-3 italic inset-ring inset-ring-line">
       <LockIcon size={14} />
       <span>{t('undecryptable')}</span>
-      <span className="text-[11.5px] not-italic">{clockLabel(at, style)}</span>
+      <span className="fs-[11.5px] not-italic">{clockLabel(at, style)}</span>
     </div>
   )
 }

@@ -7,7 +7,9 @@ import {
   DialogBody,
   DialogFooter,
   FailureAlert,
+  focusFirstField,
   FormAlert,
+  HiddenUsernameField,
   ModalDialog,
   PasswordField,
   TextField,
@@ -57,7 +59,9 @@ export function ReauthDialog({
   useEffect(() => {
     if (shownMode.current !== reauth.mode) {
       shownMode.current = reauth.mode
-      form.current?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus()
+      if (form.current !== null) {
+        focusFirstField(form.current)
+      }
     }
   }, [reauth.mode])
   const cancel = () => {
@@ -84,7 +88,7 @@ export function ReauthDialog({
         <DialogBody>
           {methods.failed && <FailureAlert failure={{ kind: 'unexpected' }} />}
           {methods.loaded && (
-            <p id={descriptionId} className="m-0 text-[14.5px] leading-[1.45] text-ink-2">
+            <p id={descriptionId} className="m-0 fs-[14.5px] leading-[1.45] text-ink-2">
               {byCode
                 ? t(unlocking ? 'lockTotpIntro' : 'totpIntro')
                 : passwordSet
@@ -107,6 +111,10 @@ export function ReauthDialog({
             />
           )}
           {passwordSet && !byCode && (
+            // Constat 18 de l'audit fonctionnel : l'identifiant caché lie le mot de passe à son compte.
+            <HiddenUsernameField username={methods.username} />
+          )}
+          {passwordSet && !byCode && (
             <PasswordField
               label={t('password')}
               autoComplete="current-password"
@@ -120,7 +128,7 @@ export function ReauthDialog({
           {totp && passwordSet && (
             <button
               type="button"
-              className="-ml-3 inline-flex min-h-11 items-center self-start rounded-[10px] px-3 font-sans text-[14px] font-semibold text-accent-text"
+              className="-ml-3 inline-flex min-h-11 items-center self-start rounded-[10px] px-3 font-sans fs-[14px] font-semibold text-accent-text"
               onClick={byCode ? reauth.choosePassword : reauth.chooseTotp}
             >
               {byCode ? t('usePassword') : t('useTotp')}

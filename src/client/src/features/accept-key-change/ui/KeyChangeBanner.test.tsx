@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { KeyChangeBanner } from './KeyChangeBanner'
 
 describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquette Etats-Securite)', () => {
-  it('KEY-51 : « La clé de Camille a changé » au-dessus du message, « Accepter » au-dessous', async () => {
+  it('KEY-51 : « La clé de Camille a changé » au-dessus du message, « Accepter » au-dessous', async () => {
     const onAccept = vi.fn(() => Promise.resolve(true))
     const screen = await render(
       <KeyChangeBanner name="Camille" onAccept={onAccept}>
@@ -31,7 +31,7 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     )
   })
 
-  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » avant « Accepter », qui ouvre la comparaison', async () => {
+  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » avant « Accepter », qui ouvre la comparaison', async () => {
     const onCompare = vi.fn()
     const onAccept = vi.fn(() => Promise.resolve(true))
     const screen = await render(
@@ -51,7 +51,7 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     expect(onAccept).not.toHaveBeenCalled()
   })
 
-  it('ADR 0048 (décision 12) : sans comparaison possible (ancien membre), seul « Accepter » reste', async () => {
+  it('ADR 0048 (décision 12) : sans comparaison possible (ancien membre), seul « Accepter » reste', async () => {
     const screen = await render(
       <KeyChangeBanner
         name={undefined}
@@ -84,7 +84,7 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     await expect.element(accept).toBeEnabled()
   })
 
-  it('ADR 0048 décision 12 : pour un ancien membre, « La clé d’un ancien membre a changé »', async () => {
+  it('ADR 0048 décision 12 : pour un ancien membre, « La clé d’un ancien membre a changé »', async () => {
     const screen = await render(
       <KeyChangeBanner name={undefined} onAccept={() => Promise.resolve(true)}>
         <p>texte</p>
@@ -94,7 +94,7 @@ describe('features/accept-key-change : alerte de clé modifiée (KEY-51, maquett
     await expect.element(screen.getByText('La clé d’un ancien membre a changé')).toBeVisible()
   })
 
-  it('ADR 0048 décision 11 : une clé qui n’est plus celle en attente le dit sous « Accepter »', async () => {
+  it('ADR 0048 décision 11 : une clé qui n’est plus celle en attente le dit sous « Accepter »', async () => {
     const screen = await render(
       <KeyChangeBanner name="Camille" onAccept={() => Promise.resolve(false)}>
         <p>texte</p>

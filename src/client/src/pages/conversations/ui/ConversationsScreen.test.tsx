@@ -225,7 +225,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   })
 
-  it('CNV-04, maquette Etats : sur ordinateur, la liste et « Vos conversations sont scellées » sans conversation choisie', async () => {
+  it('CNV-04, maquette Etats : sur ordinateur, la liste et « Vos conversations sont scellées » sans conversation choisie', async () => {
     const screen = await renderAt('/', 1440)
 
     await expect
@@ -252,7 +252,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .not.toBeInTheDocument()
   })
 
-  it('CNV-04, maquettes Conv-Telephone-Liste et Conv-Telephone-Fil : sur téléphone, la liste ou le fil, et « Retour »', async () => {
+  it('CNV-04, maquettes Conv-Telephone-Liste et Conv-Telephone-Fil : sur téléphone, la liste ou le fil, et « Retour »', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 390)
 
     await expect
@@ -284,7 +284,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .toBeVisible()
   })
 
-  it('CNV-01 : « Nouvelle conversation » ouvre le dialogue', async () => {
+  it('CNV-01 : « Nouvelle conversation » ouvre le dialogue', async () => {
     const screen = await renderAt('/', 1440)
 
     await screen.getByRole('button', { name: 'Nouvelle conversation' }).first().click()
@@ -343,7 +343,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     )
   })
 
-  it('ADR 0061 (décision 10) : sur téléphone, « Retour » revient dans l’historique ; le retour suivant ne rouvre pas le fil', async () => {
+  it('ADR 0061 (décision 10) : sur téléphone, « Retour » revient dans l’historique ; le retour suivant ne rouvre pas le fil', async () => {
     const screen = await renderAt('/', 390)
     await screen.getByRole('link', { name: /Ski du dimanche/ }).click()
     await expect
@@ -362,7 +362,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .not.toBeInTheDocument()
   })
 
-  it('CNV-06, A10 : sur téléphone, un autre échec propose « Réessayer » et « Retour »', async () => {
+  it('CNV-06, A10 : sur téléphone, un autre échec propose « Réessayer » et « Retour »', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 390, () =>
       Promise.reject(new NetworkError()),
     )
@@ -462,7 +462,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('CNV-04, maquette Conv-Tablette : à 820 px, « Infos du groupe » ouvre le tiroir, Échap le ferme et rend le focus', async () => {
+  it('CNV-04, maquette Conv-Tablette : à 820 px, « Infos du groupe » ouvre le tiroir, Échap le ferme et rend le focus', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 820)
     await expect
       .element(screen.getByRole('complementary', { name: 'Infos du groupe' }))
@@ -498,7 +498,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .not.toBeInTheDocument()
   })
 
-  it('CNV-04, WCAG 2.4.3 : « Fermer le panneau » rend le focus à « Infos du groupe »', async () => {
+  it('CNV-04, WCAG 2.4.3 : « Fermer le panneau » rend le focus à « Infos du groupe »', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 1440)
 
     await screen.getByRole('button', { name: 'Fermer le panneau' }).click()
@@ -506,7 +506,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await expect.element(screen.getByRole('button', { name: 'Infos du groupe' })).toHaveFocus()
   })
 
-  it('KEY-52, ADR 0054 (décision 6), Securite-Ordinateur : la pastille de clé ouvre l’aside, « Fermer le panneau » lui rend le focus', async () => {
+  it('KEY-52, ADR 0054 (décision 6), Securite-Ordinateur : la pastille de clé ouvre l’aside, « Fermer le panneau » lui rend le focus', async () => {
     const screen = await renderAt(`/?conversation=${MATHIS.id}`, 1440, {
       get: () => Promise.resolve(MATHIS),
       contacts: [contact('u2')],
@@ -545,7 +545,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
     await expect.element(pill).toHaveFocus()
   })
 
-  it('KEY-52, ADR 0054 (décision 6) : en groupe, « Comparer les empreintes » remplace les infos par le panneau, qui les rend en se fermant', async () => {
+  it('KEY-52, ADR 0054 (décision 6) : en groupe, « Comparer les empreintes » remplace les infos par le panneau, qui les rend en se fermant', async () => {
     const screen = await renderAt(`/?conversation=${SKI.id}`, 1440, {
       contacts: [contact('u1', true)],
     })
@@ -580,7 +580,7 @@ describe('pages/conversations : écran Conversations (CNV-04, ADR 0041)', () => 
       .toBeVisible()
   })
 
-  it('CNV-04, maquette Etats : sans aucune conversation, pas de « Vos conversations sont scellées » en plus de « Aucune conversation »', async () => {
+  it('CNV-04, maquette Etats : sans aucune conversation, pas de « Vos conversations sont scellées » en plus de « Aucune conversation »', async () => {
     const screen = await renderAt('/', 1440, {
       list: () => Promise.resolve({ items: [], next: null }),
     })

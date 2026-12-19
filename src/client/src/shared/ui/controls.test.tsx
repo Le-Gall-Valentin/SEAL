@@ -51,7 +51,7 @@ describe('shared/ui : sélecteur segmenté (Parametres-Telephone-Preferences)', 
 })
 
 describe('shared/ui : interrupteur décrit (Parametres-Telephone-Preferences)', () => {
-  it('ACC-05 : « Notifications du bureau » porte son explication', async () => {
+  it('ACC-05 : « Notifications du bureau » porte son explication', async () => {
     const screen = await render(
       <Switch
         label="Notifications du bureau"

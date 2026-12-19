@@ -39,11 +39,11 @@ export function StateCard({ heading: Heading, title, text, actions }: StateCardP
             <path d="M12 7.5v5.2M12 16.2h.01" />
           </svg>
         </span>
-        <Heading id={titleId} className="mt-3.5 text-[18px] font-bold tracking-[-0.01em]">
+        <Heading id={titleId} className="mt-3.5 fs-[18px] font-bold tracking-[-0.01em]">
           {title}
         </Heading>
         {text === undefined ? null : (
-          <p className="mt-1.5 text-[14px] leading-[1.45] text-ink-2">{text}</p>
+          <p className="mt-1.5 fs-[14px] leading-[1.45] text-ink-2">{text}</p>
         )}
       </div>
       {actions === undefined ? null : <div className="mt-auto flex pt-4">{actions}</div>}

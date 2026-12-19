@@ -86,7 +86,7 @@ describe('KEY-33 : Restauration-Appareil, modèle', () => {
     await expect.poll(() => onRestored.mock.calls.length).toBe(1)
   })
 
-  it('KEY-33, ADR 0033 (point 6) : un double clic sur « Restaurer » ne lance qu’une restauration', async () => {
+  it('KEY-33, ADR 0033 (point 6) : un double clic sur « Restaurer » ne lance qu’une restauration', async () => {
     vi.mocked(restoreKeys).mockResolvedValue(undefined)
     const onRestored = vi.fn()
     const { result } = await renderRestore(onRestored)

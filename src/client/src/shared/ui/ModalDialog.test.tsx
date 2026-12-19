@@ -156,7 +156,7 @@ describe('ACC-01, ACC-02, ADR 0035 (point 1) : fenêtre modale des paramètres',
     expect(getComputedStyle(plain ?? document.body).paddingTop).toBe('20px')
   })
 
-  it('KEY-42, ADR 0054 (décision 1) : Dialogue-Effacer-Cles : son pictogramme à la place du triangle, sans « Fermer »', async () => {
+  it('KEY-42, ADR 0054 (décision 1) : Dialogue-Effacer-Cles : son pictogramme à la place du triangle, sans « Fermer »', async () => {
     const screen = await render(
       <Harness danger icon={<svg data-testid="cle" />} closeButton={false} />,
     )
@@ -204,7 +204,7 @@ describe('ACC-01, ACC-02, ADR 0035 (point 1) : fenêtre modale des paramètres',
     expect(dialog.element().matches(':modal')).toBe(true)
   })
 
-  it('ACC-01, ADR 0035 : « Fermer », « Annuler » et Échap ferment ; le focus revient au bouton d’origine', async () => {
+  it('ACC-01, ADR 0035 : « Fermer », « Annuler » et Échap ferment ; le focus revient au bouton d’origine', async () => {
     const screen = await render(<Harness />)
     const opener = screen.getByRole('button', { name: 'Ouvrir' })
 
@@ -223,7 +223,7 @@ describe('ACC-01, ACC-02, ADR 0035 (point 1) : fenêtre modale des paramètres',
     await expect.element(opener).toHaveFocus()
   })
 
-  it('ACC-01, ADR 0035 : pendant un envoi, ni « Fermer », ni « Annuler », ni Échap ne ferment la fenêtre', async () => {
+  it('ACC-01, ADR 0035 : pendant un envoi, ni « Fermer », ni « Annuler », ni Échap ne ferment la fenêtre', async () => {
     const screen = await render(<Harness closable={false} />)
     await screen.getByRole('button', { name: 'Ouvrir' }).click()
 

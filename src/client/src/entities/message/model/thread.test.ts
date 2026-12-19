@@ -39,20 +39,20 @@ function view(senderId: string | null, receivedAt: number, overrides: Partial<Me
 }
 
 describe('entities/message : règles d’affichage du fil (CNV-05, 7.7, maquette Conv-Ordinateur)', () => {
-  it('CNV-05 : l’heure d’un message, « 13 h 02 », « 9 h 25 », à l’heure locale', () => {
+  it('CNV-05 : l’heure d’un message, « 13 h 02 », « 9 h 25 », à l’heure locale', () => {
     expect(clockLabel(at(30, 13, 2))).toBe('13 h 02')
     expect(clockLabel(at(30, 9, 25))).toBe('9 h 25')
     expect(clockLabel(at(30, 0, 5))).toBe('0 h 05')
   })
 
-  it('CNV-05 : séparateurs « Aujourd’hui », « Hier », puis le jour en toutes lettres ; l’année si elle diffère', () => {
+  it('CNV-05 : séparateurs « Aujourd’hui », « Hier », puis le jour en toutes lettres ; l’année si elle diffère', () => {
     expect(dayLabel(at(30, 0, 1), NOW)).toBe('Aujourd’hui')
     expect(dayLabel(at(29, 23, 59), NOW)).toBe('Hier')
     expect(dayLabel(at(23, 13, 2), NOW)).toBe('lundi 23 novembre')
     expect(dayLabel(new Date(2025, 11, 31, 10, 0).getTime(), NOW)).toBe('mercredi 31 décembre 2025')
   })
 
-  it('CNV-04 : heure de la liste, « 25 min » sous une heure, l’heure le jour même, « Hier », le jour abrégé dans la semaine, puis la date', () => {
+  it('CNV-04 : heure de la liste, « 25 min » sous une heure, l’heure le jour même, « Hier », le jour abrégé dans la semaine, puis la date', () => {
     expect(listTime(NOW - 25 * 60_000, NOW)).toBe('25 min')
     expect(listTime(NOW - 10_000, NOW)).toBe('1 min')
     expect(listTime(at(30, 9, 25), NOW)).toBe('9 h 25')
@@ -109,7 +109,7 @@ describe('entities/message : règles d’affichage du fil (CNV-05, 7.7, maquette
     ])
   })
 
-  it('7.7 : un message hors de « verified » forme son propre groupe ; un message sans auteur vérifié n’est pas le sien', () => {
+  it('7.7 : un message hors de « verified » forme son propre groupe ; un message sans auteur vérifié n’est pas le sien', () => {
     const messages = [
       view(CAMILLE, at(30, 13, 2)),
       view(CAMILLE, at(30, 13, 3), { status: 'key_changed' }),
@@ -157,7 +157,7 @@ describe('entities/message : règles d’affichage du fil (CNV-05, 7.7, maquette
 })
 
 describe('entities/message : date de la carte du sceau (maquette Signes, NR-03)', () => {
-  it('Maquette Signes : « 5 nov. 2026 · 13:02:41 », à l’heure locale, à la seconde', () => {
+  it('Maquette Signes : « 5 nov. 2026 · 13:02:41 », à l’heure locale, à la seconde', () => {
     expect(sealDateLabel(new Date(2026, 10, 5, 13, 2, 41).getTime())).toBe('5 nov. 2026 · 13:02:41')
     expect(sealDateLabel(new Date(2026, 6, 1, 9, 5, 7).getTime())).toBe('1 juil. 2026 · 09:05:07')
     expect(sealDateLabel(new Date(2027, 4, 31, 0, 0, 0).getTime())).toBe('31 mai 2027 · 00:00:00')
@@ -169,7 +169,7 @@ describe('entities/message : langue et format de l’heure (ACC-05, ADR 0056)', 
   const FR_12 = { language: 'fr', timeFormat: 'h12' } as const
   const EN_12 = { language: 'en', timeFormat: 'h12' } as const
 
-  it('ACC-05 : 24 h en anglais « 13:02 », 12 h « 2:32 PM » dans les deux langues', () => {
+  it('ACC-05 : 24 h en anglais « 13:02 », 12 h « 2:32 PM » dans les deux langues', () => {
     expect(clockLabel(at(30, 13, 2), EN_24)).toBe('13:02')
     // Même forme que la date du sceau, « 09:25:41 » : deux chiffres pour l'heure (ACC-05).
     expect(clockLabel(at(30, 9, 25), EN_24)).toBe('09:25')

@@ -126,7 +126,7 @@ describe('KEY-52 : clé du contact lue à l’ouverture d’une directe (ADR 005
     expect(userKeys).not.toHaveBeenCalled()
   })
 
-  it('KEY-52, ADR 0054 (décision 20) : un contact connu réinitialisé depuis passe en « Clé modifiée » dès l’ouverture', async () => {
+  it('KEY-52, ADR 0054 (décision 20) : un contact connu réinitialisé depuis passe en « Clé modifiée » dès l’ouverture', async () => {
     const { entries, wrapper } = setup(SERVED)
     entries.set(BOB, known(BOB_FORMER_IK))
 
@@ -143,7 +143,7 @@ describe('KEY-52 : clé du contact lue à l’ouverture d’une directe (ADR 005
       .toEqual({ status: 'changed', ikPublic: BOB_IK })
   })
 
-  it('KEY-52, ADR 0054 (décision 20) : une clé d’avant la réinitialisation restée en cache est relue au serveur, sans fausse « Clé modifiée »', async () => {
+  it('KEY-52, ADR 0054 (décision 20) : une clé d’avant la réinitialisation restée en cache est relue au serveur, sans fausse « Clé modifiée »', async () => {
     const client = new QueryClient()
     client.setQueryData(userKeysKey(BOB), SERVED_BEFORE_RESET)
     const { entries, userKeys, wrapper } = setup(SERVED, client)

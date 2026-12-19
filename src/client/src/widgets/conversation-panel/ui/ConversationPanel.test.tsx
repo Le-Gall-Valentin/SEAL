@@ -274,7 +274,7 @@ async function show(conversation: Conversation | null, client = new QueryClient(
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <ClockProvider clock={clock}>
-        <div className="flex h-screen flex-col">{children}</div>
+        <div className="flex h-dvh flex-col">{children}</div>
       </ClockProvider>
     </QueryClientProvider>
   )
@@ -322,7 +322,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await page.viewport(1280, 800)
   })
 
-  it('CNV-04, ADR 0017 : des prénoms écrits de droite à gauche restent isolés dans « … et vous »', async () => {
+  it('CNV-04, ADR 0017 : des prénoms écrits de droite à gauche restent isolés dans « … et vous »', async () => {
     const rtl: Conversation = {
       ...GROUP,
       members: [
@@ -352,7 +352,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     )
   })
 
-  it('CNV-04, ACC-05 : en anglais, les membres se lisent « …, and you »', async () => {
+  it('CNV-04, ACC-05 : en anglais, les membres se lisent « …, and you »', async () => {
     const screen = await render(
       <LanguageProvider language="en">
         <Panel conversation={GROUP} />
@@ -367,7 +367,24 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
-  it('CNV-04, maquette Conv-Ordinateur : un groupe montre ses membres « … et vous » et le bouton d’infos', async () => {
+  it('CNV-04, constat 12 de l’audit fonctionnel : seul dans le groupe, le sous-titre dit « Vous », capitale comprise', async () => {
+    fake.reset(thread({ messages: [] }))
+    const { screen } = await show({ ...GROUP, members: [member(ME, 'moi', 'Moi Même')] })
+    await expect.element(screen.getByText('Vous', { exact: true })).toBeVisible()
+  })
+
+  it('CNV-07, constat 12 de l’audit fonctionnel : un ancien membre ne lit que les membres restants, sans « et vous »', async () => {
+    fake.reset(thread({ messages: [] }))
+    const { screen } = await show({
+      ...GROUP,
+      left: true,
+      members: [member('u1', 'camille.t', 'Camille Tremblay')],
+    })
+    await expect.element(screen.getByText(/^\u2068Camille\u2069$/u)).toBeVisible()
+    expect(screen.getByText(/et vous/u).elements()).toHaveLength(0)
+  })
+
+  it('CNV-04, maquette Conv-Ordinateur : un groupe montre ses membres « … et vous » et le bouton d’infos', async () => {
     const onToggleInfo = vi.fn()
     const screen = await render(
       <ConversationPanel
@@ -399,7 +416,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(screen.getByRole('button', { name: 'Retour' })).not.toBeInTheDocument()
   })
 
-  it('GRP-05 : fil vide, annonce de l’arrivée dans un groupe, et le composeur « Écrire dans Équipe 8INF138… »', async () => {
+  it('GRP-05 : fil vide, annonce de l’arrivée dans un groupe, et le composeur « Écrire dans Équipe 8INF138… »', async () => {
     const { screen } = await show(GROUP)
 
     await expect.element(screen.getByText('Aucun message')).toBeVisible()
@@ -427,7 +444,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.observed.at(-1)).toEqual([ME, undefined])
   })
 
-  it('CNV-05, maquette Conv-Telephone-Fil : en directe, « Écrire à Mathis… »', async () => {
+  it('CNV-05, maquette Conv-Telephone-Fil : en directe, « Écrire à Mathis… »', async () => {
     const { screen } = await show(DIRECT)
 
     await expect
@@ -435,7 +452,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
       .toBeVisible()
   })
 
-  it('ACC-07, ADR 0055 (décision 9), ADR 0061 (décision 8) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans composeur', async () => {
+  it('ACC-07, ADR 0055 (décision 9), ADR 0061 (décision 8) : la directe d’un compte supprimé s’intitule « Compte supprimé », sans composeur', async () => {
     const { screen } = await show({
       ...DIRECT,
       members: [
@@ -453,7 +470,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(screen.getByRole('textbox').query()).toBeNull()
   })
 
-  it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {
+  it('Maquette Etats : pendant la lecture du fil, son squelette ; en échec, « Réessayer » relit', async () => {
     const reload = vi.fn()
     fake.reset(thread({ loading: true }))
     const { screen } = await show(GROUP)
@@ -467,7 +484,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('CNV-05, maquette Conv-Ordinateur : « Messages avec … » en journal, par jour et par auteur, l’auteur en tête de son groupe', async () => {
+  it('CNV-05, maquette Conv-Ordinateur : « Messages avec … » en journal, par jour et par auteur, l’auteur en tête de son groupe', async () => {
     fake.reset(
       thread({
         messages: [
@@ -493,7 +510,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(log.getByText('Moi Même')).not.toBeInTheDocument()
   })
 
-  it('ACC-07, ADR 0055 (décision 14) : le message d’un ancien membre supprimé est signé « Compte supprimé »', async () => {
+  it('ACC-07, ADR 0055 (décision 14) : le message d’un ancien membre supprimé est signé « Compte supprimé »', async () => {
     fake.reset(
       thread({
         messages: [view(1, 'u9', 'Bonjour à tous.'), view(2, 'u8', 'Je pars bientôt.')],
@@ -530,7 +547,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(screen.getByText(/fantome/).elements()).toHaveLength(0)
   })
 
-  it('ADR 0061 (décision 3), CNV-07 : le message vérifié d’un ancien membre est signé « @identifiant » du certificat', async () => {
+  it('ADR 0061 (décision 3), CNV-07 : le message vérifié d’un ancien membre est signé « @identifiant » du certificat', async () => {
     fake.reset(
       thread({
         messages: [
@@ -551,7 +568,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.element(screen.getByText('Auteur authentifié · @carole_audit')).toBeVisible()
   })
 
-  it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
+  it('NR-04, maquette Conv-Ordinateur : son message lu porte « Lu », et le fil fait accuser jusqu’au pointeur', async () => {
     fake.receipts = new Map([['m2', 'read']])
     const messages = [view(1, 'u1', 'salut'), view(2, ME, 'bonjour')]
     fake.reset(thread({ messages }))
@@ -613,7 +630,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(getComputedStyle(box).maxWidth).toBe('100%')
   })
 
-  it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
+  it('KEY-51 : un message à la clé modifiée porte l’alerte ; « Accepter » passe l’IK montrée', async () => {
     const shown = new Uint8Array(32).fill(9)
     fake.reset(
       thread({
@@ -661,7 +678,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.observed.some(([, contact]) => contact === 'u2')).toBe(false)
   })
 
-  it('KEY-51, ADR 0048 décision 11 : plusieurs messages à la nouvelle clé d’un contact, une seule pastille et un seul « Accepter », pour le dernier', async () => {
+  it('KEY-51, ADR 0048 décision 11 : plusieurs messages à la nouvelle clé d’un contact, une seule pastille et un seul « Accepter », pour le dernier', async () => {
     const older = new Uint8Array(32).fill(8)
     const latest = new Uint8Array(32).fill(9)
     fake.reset(
@@ -683,7 +700,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.accepts).toEqual([['u1', latest]])
   })
 
-  it('KEY-51 : deux réinitialisations, « Accepter » sous le dernier message signé par la clé en attente', async () => {
+  it('KEY-51 : deux réinitialisations, « Accepter » sous le dernier message signé par la clé en attente', async () => {
     const older = new Uint8Array(32).fill(8)
     const latest = new Uint8Array(32).fill(9)
     fake.reset(
@@ -716,7 +733,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.compares).toEqual(['u1'])
   })
 
-  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » du message à la clé modifiée ouvre la comparaison', async () => {
+  it('KEY-52, maquette Etats-Securite : « Comparer les empreintes » du message à la clé modifiée ouvre la comparaison', async () => {
     const shown = new Uint8Array(32).fill(9)
     fake.reset(
       thread({ messages: [view(1, 'u2', 'Bonjour', 'key_changed', { signerIkPublic: shown })] }),
@@ -782,7 +799,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(screen.getByRole('button', { name: /comparer les empreintes/ }).query()).toBeNull()
   })
 
-  it('KEY-52, maquette Conv-Ordinateur : en groupe, « Clé modifiée » pour un membre dont la clé attend, sinon rien', async () => {
+  it('KEY-52, maquette Conv-Ordinateur : en groupe, « Clé modifiée » pour un membre dont la clé attend, sinon rien', async () => {
     fake.contactKeys = new Map([
       ['u2', { status: 'verified', ikPublic: new Uint8Array(32).fill(4) }],
       ['u3', { status: 'changed', ikPublic: new Uint8Array(32).fill(5) }],
@@ -1005,7 +1022,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     } satisfies SendTarget)
   })
 
-  it('CNV-09, maquette Conv-Ordinateur : « Inès écrit » au bas du fil, avec son avatar ; son message efface la bulle', async () => {
+  it('CNV-09, maquette Conv-Ordinateur : « Inès écrit » au bas du fil, avec son avatar ; son message efface la bulle', async () => {
     fake.set(thread({ messages: [view(1, 'u1', 'Salut')] }))
     const { screen, client } = await show(GROUP)
     await expect.element(screen.getByText('Salut')).toBeVisible()
@@ -1038,7 +1055,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(fake.typings).toBe(2)
   })
 
-  it('MSG-10, maquette Etats-Securite : hors ligne, le message attend « En attente » au bas du fil, le champ vidé, rien d’envoyé', async () => {
+  it('MSG-10, maquette Etats-Securite : hors ligne, le message attend « En attente » au bas du fil, le champ vidé, rien d’envoyé', async () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={new QueryClient()}>
         <ClockProvider clock={clock}>
@@ -1087,7 +1104,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     ).toBe(true)
   })
 
-  it('CNV-07, ADR 0061 (décision 7) : un membre retiré par l’administrateur lit « Vous avez été retiré de ce groupe »', async () => {
+  it('CNV-07, ADR 0061 (décision 7) : un membre retiré par l’administrateur lit « Vous avez été retiré de ce groupe »', async () => {
     const before = { conversationId: 'g', seq: 1, opHash: 'A'.repeat(43), admin: 'u1', name: 'Ski' }
     fake.journal = {
       state: 'verified',
@@ -1168,7 +1185,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     await expect.poll(() => reads).toBe(2)
   })
 
-  it('CNV-04, maquette Conv-Telephone-Fil : une directe montre l’identifiant, « Retour » sur téléphone, sans annonce ni infos', async () => {
+  it('CNV-04, maquette Conv-Telephone-Fil : une directe montre l’identifiant, « Retour » sur téléphone, sans annonce ni infos', async () => {
     const onBack = vi.fn()
     const screen = await render(
       <ConversationPanel
@@ -1203,7 +1220,7 @@ describe('widgets/conversation-panel : en-tête, fil et composeur (CNV-04, CNV-0
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('CNV-04, maquette Etats : sans conversation choisie, « Vos conversations sont scellées » propose d’en commencer une', async () => {
+  it('CNV-04, maquette Etats : sans conversation choisie, « Vos conversations sont scellées » propose d’en commencer une', async () => {
     const onNew = vi.fn()
     const screen = await render(
       <ConversationPanel

@@ -10,7 +10,7 @@ import { isReservedUsername, isUsernameWellFormed, usernameSuggestionFrom } from
 
 describe('AUTH-01, AUTH-02 : forme de l’identifiant et noms réservés', () => {
   it.each(['val', 'valentin.dupont2', 'a_b.c', 'abcdefghijklmnopqrst', '123'])(
-    'AUTH-01 : « %s » est bien formé',
+    'AUTH-01 : « %s » est bien formé',
     (username) => {
       expect(isUsernameWellFormed(username)).toBe(true)
     },
@@ -27,7 +27,7 @@ describe('AUTH-01, AUTH-02 : forme de l’identifiant et noms réservés', () =>
     'val entin',
     'valéntin',
     '',
-  ])('AUTH-01 : « %s » est mal formé', (username) => {
+  ])('AUTH-01 : « %s » est mal formé', (username) => {
     expect(isUsernameWellFormed(username)).toBe(false)
   })
 
@@ -91,7 +91,7 @@ describe('ADR 0019, point 5 : forme du courriel', () => {
     "o'neil@exemple.co.uk",
     'élodie@exemple.ca',
     'élodie@exemple.ca',
-  ])('« %s » est bien formé, après NFC', (email) => {
+  ])('« %s » est bien formé, après NFC', (email) => {
     expect(isEmailWellFormed(email)).toBe(true)
   })
 
@@ -115,11 +115,11 @@ describe('ADR 0019, point 5 : forme du courriel', () => {
     `a@${'b'.repeat(64)}.ca`,
     `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(60)}.ca`,
     'val‎entin@exemple.ca',
-  ])('« %s » est mal formé', (email) => {
+  ])('« %s » est mal formé', (email) => {
     expect(isEmailWellFormed(email)).toBe(false)
   })
 
-  it('AUTH-11 : partie locale, avant le premier « + » ou « @ »', () => {
+  it('AUTH-11 : partie locale, avant le premier « + » ou « @ »', () => {
     expect(localPartOf('annabelle+seal@exemple.ca')).toBe('annabelle')
     expect(localPartOf('valentin@exemple.ca')).toBe('valentin')
     expect(localPartOf('a@b+c.ca')).toBe('a')
@@ -129,7 +129,7 @@ describe('ADR 0019, point 5 : forme du courriel', () => {
 
 describe('AUTH-10 : nom affiché', () => {
   it.each(['Valentin Dupont', 'V', 'é'.repeat(50), '\u{1F9AD}'.repeat(50), '👩‍💻 Valentin'])(
-    '« %s » est accepté',
+    '« %s » est accepté',
     (name) => {
       expect(isDisplayNameValid(name)).toBe(true)
     },
@@ -144,7 +144,7 @@ describe('AUTH-10 : nom affiché', () => {
     ['direction', 'Val‮entin'],
     ['séparateur de ligne', 'Val entin'],
     ['demi-paire isolée', 'Val\uD800entin'],
-  ])('« %s » est refusé', (_cas, name) => {
+  ])('« %s » est refusé', (_cas, name) => {
     expect(isDisplayNameValid(name)).toBe(false)
   })
 
@@ -195,7 +195,7 @@ describe('SEC-01, ADR 0042 : lecture d’un nom reçu du serveur', () => {
     ['usage privé', 'Val\uE000entin'],
     ['séparateur de ligne', 'Val\u2028entin'],
     ['demi-paire isolée', 'Val\uD800entin'],
-  ])('SEC-01, ADR 0042 : « %s » reste refusé à la lecture', (_cas, name) => {
+  ])('SEC-01, ADR 0042 : « %s » reste refusé à la lecture', (_cas, name) => {
     expect(isDisplayNameReadable(name)).toBe(false)
   })
 })

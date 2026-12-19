@@ -39,16 +39,16 @@ export function TotpCard({
     >
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Heading id={`${id}-titre`} className="m-0 text-[16px] font-bold">
+          <Heading id={`${id}-titre`} className="m-0 fs-[16px] font-bold">
             {t('totpTitle')}
           </Heading>
-          <p className="m-0 text-[13px] leading-[1.4] text-ink-3">
+          <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">
             {enabled ? t('totpOn') : t('totpOff')}
           </p>
         </div>
         <button
           type="button"
-          className="-mt-1.5 -mr-1.5 min-h-11 flex-none rounded-[8px] px-3 text-[14px] font-semibold text-ink-2"
+          className="-mt-1.5 -mr-1.5 min-h-11 flex-none rounded-[8px] px-3 fs-[14px] font-semibold text-ink-2"
           onClick={() => {
             setOpen(enabled ? 'disable' : 'enable')
           }}
@@ -59,7 +59,7 @@ export function TotpCard({
       {enabled && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 text-[13.5px] leading-[1.35] text-ink-2 inset-ring inset-ring-accent-line"
+          className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-3.5 py-3 fs-[13.5px] leading-[1.35] text-ink-2 inset-ring inset-ring-accent-line"
         >
           <svg
             width="18"
@@ -79,7 +79,7 @@ export function TotpCard({
           <span className="min-w-0 flex-1">{t('totpEnabled')}</span>
           <button
             type="button"
-            className="-my-3 min-h-11 flex-none font-mono text-[12px] text-ink-3"
+            className="-my-3 min-h-11 flex-none font-mono fs-[12px] text-ink-3"
             onClick={() => {
               setOpen('codes')
             }}

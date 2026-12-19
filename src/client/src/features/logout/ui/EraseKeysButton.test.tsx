@@ -26,7 +26,7 @@ function token(name: string): string {
 
 const BUTTON = 'Se déconnecter et effacer les clés de cet appareil'
 
-describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les clés de cet appareil »', () => {
+describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les clés de cet appareil »', () => {
   it('KEY-42 : le bouton, en --danger, ouvre Dialogue-Effacer-Cles mot pour mot, sans rien effacer', async () => {
     const model = state()
     vi.mocked(useEraseKeys).mockReturnValue(model)
@@ -50,7 +50,7 @@ describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les cl�
     expect(model.erase).not.toHaveBeenCalled()
   })
 
-  it('KEY-42 : « Effacer et se déconnecter » lance l’effacement', async () => {
+  it('KEY-42 : « Effacer et se déconnecter » lance l’effacement', async () => {
     const model = state()
     vi.mocked(useEraseKeys).mockReturnValue(model)
     const screen = await render(<EraseKeysButton variant="list" />)
@@ -61,7 +61,7 @@ describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les cl�
     expect(model.erase).toHaveBeenCalledTimes(1)
   })
 
-  it('KEY-42 : « Annuler » ferme sans effacer et oublie l’échec affiché', async () => {
+  it('KEY-42 : « Annuler » ferme sans effacer et oublie l’échec affiché', async () => {
     const model = state()
     vi.mocked(useEraseKeys).mockReturnValue(model)
     const screen = await render(<EraseKeysButton variant="nav" />)
@@ -85,7 +85,7 @@ describe('KEY-42, ADR 0054 (décision 1) : « Se déconnecter et effacer les cl�
     await expect.element(screen.getByRole('alert')).toHaveTextContent(text)
   })
 
-  it('KEY-42 : pendant l’effacement, ni « Annuler » ni l’envoi ne répondent', async () => {
+  it('KEY-42 : pendant l’effacement, ni « Annuler » ni l’envoi ne répondent', async () => {
     vi.mocked(useEraseKeys).mockReturnValue(state({ pending: true }))
     const screen = await render(<EraseKeysButton variant="nav" />)
     await screen.getByRole('button', { name: BUTTON }).click()

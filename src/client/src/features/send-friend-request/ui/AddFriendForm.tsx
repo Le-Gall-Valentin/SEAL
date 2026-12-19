@@ -63,7 +63,7 @@ export function AddFriendForm({
         >
           <FieldLabel htmlFor={id}>{t('username')}</FieldLabel>
           <div className="flex h-11 items-center gap-1.5 rounded-[10px] bg-surface px-3 inset-ring inset-ring-line-strong focus-within:ring-3 focus-within:ring-focus-glow focus-within:inset-ring-accent">
-            <span aria-hidden="true" className="font-mono text-[15px] text-ink-3">
+            <span aria-hidden="true" className="font-mono fs-[15px] text-ink-3">
               @
             </span>
             <input
@@ -79,14 +79,14 @@ export function AddFriendForm({
               maxLength={INVITED_USERNAME_MAX_LENGTH}
               aria-invalid={form.formatInvalid}
               aria-describedby={form.formatInvalid ? errorId : undefined}
-              className="h-full min-w-0 flex-1 bg-transparent font-mono text-[15px] tracking-[0.01em] text-ink outline-none"
+              className="h-full min-w-0 flex-1 bg-transparent font-mono fs-[15px] tracking-[0.01em] text-ink outline-none"
             />
           </div>
         </div>
         <button
           type="submit"
           disabled={form.locked || form.pending}
-          className={`inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent pr-4 pl-3.5 text-[14.5px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-55 ${variant === 'sheet' ? 'flex-1' : ''}`}
+          className={`inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent pr-4 pl-3.5 fs-[14.5px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-55 ${variant === 'sheet' ? 'flex-1' : ''}`}
         >
           <PersonPlusIcon />
           {t('submit')}
@@ -108,7 +108,7 @@ export function AddFriendForm({
           acceptIssue !== null && acceptIssue.kind !== 'gone' ? acceptIssue : form.formFailure
         }
       />
-      <p className="text-[13px] leading-[1.4] text-ink-3">{t('help')}</p>
+      <p className="fs-[13px] leading-[1.4] text-ink-3">{t('help')}</p>
     </form>
   )
 }
@@ -142,7 +142,7 @@ function Outcome({ outcome, onAccept, accepting }: OutcomeProps) {
                 onClick={() => {
                   onAccept(outcome.requestId)
                 }}
-                className="self-start text-[13px] font-semibold text-accent-text underline underline-offset-[0.2em] hover:text-accent-hover disabled:opacity-60"
+                className="self-start fs-[13px] font-semibold text-accent-text underline underline-offset-[0.2em] hover:text-accent-hover disabled:opacity-60"
               >
                 {t('accept')}
               </button>

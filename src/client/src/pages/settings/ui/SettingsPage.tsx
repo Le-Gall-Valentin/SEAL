@@ -32,7 +32,7 @@ import {
 } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
-import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
+import { Avatar, LoadErrorState, LockIcon, ScrollArea } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import {
   AccountIcon,
@@ -99,7 +99,7 @@ export function SettingsPage() {
   return (
     <div className="flex min-h-0 flex-1">
       {wide && <SectionsNav section={section} />}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <ScrollArea className="flex min-w-0 flex-col">
         {!wide && <BackLink />}
         <main className="min-w-0 flex-1">
           <div
@@ -138,7 +138,7 @@ export function SettingsPage() {
             )}
           </div>
         </main>
-      </div>
+      </ScrollArea>
     </div>
   )
 }
@@ -281,7 +281,7 @@ function SectionTitle({
   const Heading = level === 1 ? 'h1' : 'h2'
   return (
     <header className="flex min-h-10 items-center sm:min-h-11">
-      <Heading className="m-0 text-[26px] font-bold tracking-[-0.025em] sm:tracking-[-0.02em]">
+      <Heading className="m-0 fs-[26px] font-bold tracking-[-0.025em] sm:tracking-[-0.02em]">
         {t(SECTION_TITLE[section])}
       </Heading>
     </header>
@@ -297,11 +297,13 @@ const NAV_OTHER = 'text-ink-2'
 function SectionsNav({ section }: { readonly section: SettingsSection }) {
   const t = useMessages(settingsMessages)
   return (
+    // ADR 0062 (décision 2), Parametres-Ordinateur : la colonne tient à la hauteur du cadre, « Se déconnecter » en bas ;
+    // seul le contenu défile.
     <nav
       aria-label={t('sections')}
-      className="flex w-58 flex-none flex-col gap-3 border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
+      className="flex w-58 flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
     >
-      <h1 className="m-0 flex min-h-11 items-center px-2 text-[20px] font-bold tracking-[-0.025em] lg:min-h-0">
+      <h1 className="m-0 flex min-h-11 items-center px-2 fs-[20px] font-bold tracking-[-0.025em] lg:min-h-0">
         {t('title')}
       </h1>
       <div className="flex flex-col gap-0.5">
@@ -370,9 +372,9 @@ function PhoneList({
   const t = useMessages(settingsMessages)
   const fingerprint = useFingerprint(useOwnIdentity(account.id)?.ikPublic)
   return (
-    <main className="flex flex-col gap-3.5 px-4 pt-4 pb-6">
+    <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-4 pb-6">
       <header className="flex min-h-11 items-center">
-        <h1 className="m-0 text-[26px] font-bold tracking-[-0.025em]">{t('title')}</h1>
+        <h1 className="m-0 fs-[26px] font-bold tracking-[-0.025em]">{t('title')}</h1>
       </header>
       {returnError !== null && <ReauthReturnAlert error={returnError} />}
       <Link
@@ -381,10 +383,10 @@ function PhoneList({
       >
         <Avatar initials={initialsOf(account.displayName)} size={56} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-          <span className="truncate text-[17px] font-bold tracking-[-0.01em]">
+          <span className="truncate fs-[17px] font-bold tracking-[-0.01em]">
             {account.displayName}
           </span>
-          <span className="flex min-w-0 items-center gap-1.25 font-mono text-[13px] text-ink-3">
+          <span className="flex min-w-0 items-center gap-1.25 font-mono fs-[13px] text-ink-3">
             <span className="truncate">@{account.username}</span>
             <LockIcon size={13} label={t('usernameFinal')} />
           </span>
@@ -439,8 +441,8 @@ function PhoneList({
             <DangerIcon size={19} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[15.5px] font-semibold">{t('danger')}</span>
-            <span className="text-[13px] leading-[1.3] text-ink-3">{t('dangerSummary')}</span>
+            <span className="fs-[15.5px] font-semibold">{t('danger')}</span>
+            <span className="fs-[13px] leading-[1.3] text-ink-3">{t('dangerSummary')}</span>
           </span>
           <ChevronRight />
         </Link>
@@ -476,8 +478,8 @@ function PhoneSection({
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[15.5px] font-semibold">{title}</span>
-        <span className="text-[13px] leading-[1.3] text-ink-3">{summary}</span>
+        <span className="fs-[15.5px] font-semibold">{title}</span>
+        <span className="fs-[13px] leading-[1.3] text-ink-3">{summary}</span>
       </span>
       <ChevronRight />
     </Link>
@@ -491,7 +493,7 @@ function BackLink() {
     <div className="flex h-13 flex-none items-center px-2 py-1">
       <Link
         to={ROUTES.SETTINGS}
-        className="inline-flex min-h-11 items-center gap-1 rounded-[10px] pr-3 pl-1.5 text-[15px] font-semibold text-accent-text no-underline"
+        className="inline-flex min-h-11 items-center gap-1 rounded-[10px] pr-3 pl-1.5 fs-[15px] font-semibold text-accent-text no-underline"
       >
         <ChevronLeft />
         {t('back')}

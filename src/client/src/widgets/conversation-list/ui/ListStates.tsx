@@ -5,10 +5,10 @@ import { conversationListMessages } from '../i18n'
 
 // Cartes d'Etats, comme celles d'Amis (ADR 0038, point 9).
 const STATE = 'flex flex-col items-center px-5.5 pt-8 pb-6 text-center'
-const STATE_TITLE = 'm-0 mt-3 text-[18px] font-bold tracking-[-0.01em]'
-const STATE_TEXT = 'm-0 mt-1.5 max-w-65 text-[14px] leading-[1.45] text-pretty text-ink-2'
+const STATE_TITLE = 'm-0 mt-3 fs-[18px] font-bold tracking-[-0.01em]'
+const STATE_TEXT = 'm-0 mt-1.5 max-w-65 fs-[14px] leading-[1.45] text-pretty text-ink-2'
 const STATE_BUTTON =
-  'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 text-[14.5px] font-semibold'
+  'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 fs-[14.5px] font-semibold'
 
 /** Maquette Etats : aucune conversation, la mascotte invite à en commencer une. */
 export function EmptyState({ onNew }: { readonly onNew: () => void }) {

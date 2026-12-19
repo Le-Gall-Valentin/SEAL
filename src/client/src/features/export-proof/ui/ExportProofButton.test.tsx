@@ -14,7 +14,7 @@ vi.mock('../model/useExportProof', () => ({
 
 const VIEW = { messageId: '0193a1b2-0000-7000-8000-000000000001' } as MessageView
 
-describe('features/export-proof : bouton « Exporter une preuve » (NR-06, ADR 0049 décision 14)', () => {
+describe('features/export-proof : bouton « Exporter une preuve » (NR-06, ADR 0049 décision 14)', () => {
   it('NR-06 : le bouton exporte la preuve de son message', async () => {
     const screen = await render(<ExportProofButton conversationId="c" me="me" view={VIEW} />)
 

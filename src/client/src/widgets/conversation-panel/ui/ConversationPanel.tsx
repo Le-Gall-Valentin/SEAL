@@ -13,6 +13,7 @@ import { conversationPanelMessages } from '../i18n'
 import { OpenConversation } from './OpenConversation'
 import { BackIcon, InfoIcon } from './icons'
 import { KeyPill } from './KeyPill'
+import { groupSubtitle } from '../model/groupSubtitle'
 
 interface ConversationPanelProps {
   readonly me: string
@@ -63,14 +64,14 @@ export function ConversationPanel({
     return (
       <section className="flex flex-1 flex-col items-center justify-center px-6 text-center">
         <Phoque variant="neutral" size={96} />
-        <h2 className="m-0 mt-3 text-[18px] font-bold tracking-[-0.01em]">{t('sealedTitle')}</h2>
-        <p className="m-0 mt-1.5 max-w-72 text-[14px] leading-[1.45] text-pretty text-ink-2">
+        <h2 className="m-0 mt-3 fs-[18px] font-bold tracking-[-0.01em]">{t('sealedTitle')}</h2>
+        <p className="m-0 mt-1.5 max-w-72 fs-[14px] leading-[1.45] text-pretty text-ink-2">
           {t('sealedText')}
         </p>
         <button
           type="button"
           onClick={onNew}
-          className="mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+          className="mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
         >
           <PlusIcon />
           {t('newConversation')}
@@ -81,9 +82,13 @@ export function ConversationPanel({
   const title = conversationTitle(conversation, me) ?? ''
   const group = conversation.type === 'GROUP'
   const counterpart = group ? undefined : counterpartOf(conversation, me)
+  // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
+  const others = otherFirstNames(conversation, me).map(isolate)
   const subtitle = group
-    ? // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
-      names.format([...otherFirstNames(conversation, me).map(isolate), t('you')])
+    ? groupSubtitle(others, conversation.left, names.format.bind(names), {
+        you: t('you'),
+        youAlone: t('youAlone'),
+      })
     : counterpart?.deleted === true
       ? ''
       : `@${counterpart?.username ?? ''}`
@@ -106,8 +111,8 @@ export function ConversationPanel({
         <div
           className={`flex min-w-0 flex-1 flex-col gap-px ${variant === 'small' ? 'px-1' : 'px-1.5 py-1'}`}
         >
-          <h2 className="m-0 truncate text-[16px] font-bold">{title}</h2>
-          <span className={`truncate text-[12px] text-ink-3 ${group ? '' : 'font-mono'}`}>
+          <h2 className="m-0 truncate fs-[16px] font-bold">{title}</h2>
+          <span className={`truncate fs-[12px] text-ink-3 ${group ? '' : 'font-mono'}`}>
             {subtitle}
           </span>
         </div>

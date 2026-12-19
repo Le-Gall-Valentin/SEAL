@@ -35,7 +35,7 @@ export function ScanFingerprintButton({
           onClick={() => {
             setOpen(true)
           }}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-surface text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-surface fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong disabled:opacity-55"
         >
           <CameraIcon />
           {t('button', { name: isolate(contact.firstName) })}

@@ -73,23 +73,21 @@ export function SecurityEventRow({ event }: { readonly event: SecurityEvent }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <span
-            className={`text-[14.5px] font-semibold ${description.danger ? 'text-danger' : ''}`}
-          >
+          <span className={`fs-[14.5px] font-semibold ${description.danger ? 'text-danger' : ''}`}>
             {label}
           </span>
-          <time dateTime={event.occurredAt.toISOString()} className="text-[12.5px] text-ink-3">
+          <time dateTime={event.occurredAt.toISOString()} className="fs-[12.5px] text-ink-3">
             {eventDateLabel(event.occurredAt, style)}
           </time>
         </span>
         {(device !== null || event.ipPrefix !== null) && (
-          <span className="flex flex-wrap items-center gap-1.25 text-[13px] text-ink-3">
+          <span className="flex flex-wrap items-center gap-1.25 fs-[13px] text-ink-3">
             {device}
             {device !== null && event.ipPrefix !== null && ' · '}
             {event.ipPrefix !== null && (
               <>
                 <GlobeIcon />
-                <span className="font-mono text-[12px]">{event.ipPrefix}</span>
+                <span className="font-mono fs-[12px]">{event.ipPrefix}</span>
               </>
             )}
           </span>

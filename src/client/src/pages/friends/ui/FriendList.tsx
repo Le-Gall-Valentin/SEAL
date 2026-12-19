@@ -24,11 +24,11 @@ const CARD = 'rounded-[18px] bg-surface inset-ring inset-ring-line'
 const SEARCH_MAX_LENGTH = 64
 // ADR 0038 (point 9) : cartes d'Etats, « Amis · compte neuf » et « Conversations · recherche ».
 const STATE = 'flex flex-col items-center px-5.5 pt-5.5 pb-6 text-center'
-const STATE_TITLE = 'm-0 mt-3 text-[18px] font-bold tracking-[-0.01em]'
+const STATE_TITLE = 'm-0 mt-3 fs-[18px] font-bold tracking-[-0.01em]'
 const STATE_TEXT =
-  'm-0 mt-1.5 min-h-[41px] max-w-65 text-[14px] leading-[1.45] text-pretty text-ink-2'
+  'm-0 mt-1.5 min-h-[41px] max-w-65 fs-[14px] leading-[1.45] text-pretty text-ink-2'
 const STATE_BUTTON =
-  'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 text-[14.5px] font-semibold'
+  'mt-4 inline-flex h-11 items-center gap-2 rounded-[10px] pr-4 pl-3 fs-[14.5px] font-semibold'
 
 /** FRD-10 : carte de la liste d'Amis-Ordinateur, recherche locale (ADR 0038, point 6), état « compte neuf » d'Etats. */
 export function FriendList({
@@ -75,10 +75,10 @@ export function FriendList({
             onChange={(event) => {
               setQuery(event.target.value)
             }}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+            className="h-full min-w-0 flex-1 bg-transparent fs-[15px] text-ink outline-none placeholder:text-ink-3"
           />
         </label>
-        <span className="text-[13px] whitespace-nowrap text-ink-3">
+        <span className="fs-[13px] whitespace-nowrap text-ink-3">
           {friends.length === 1
             ? t('oneFriend')
             : t('friendCount', { count: String(friends.length) })}
@@ -116,9 +116,7 @@ export function FriendList({
               />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{friend.displayName}</span>
-                <span className="truncate font-mono text-[12px] text-ink-3">
-                  @{friend.username}
-                </span>
+                <span className="truncate font-mono fs-[12px] text-ink-3">@{friend.username}</span>
               </div>
               <button
                 type="button"

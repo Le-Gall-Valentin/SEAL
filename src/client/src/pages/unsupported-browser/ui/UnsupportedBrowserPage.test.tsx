@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { UnsupportedBrowserPage } from './UnsupportedBrowserPage'
 
-describe('KEY-01 : page « Navigateur non pris en charge » (ADR 0027, point 1)', () => {
+describe('KEY-01 : page « Navigateur non pris en charge » (ADR 0027, point 1)', () => {
   it('KEY-01 : annonce le titre du CDC et le texte validé, sans aucun bouton', async () => {
     const screen = await render(<UnsupportedBrowserPage />)
 

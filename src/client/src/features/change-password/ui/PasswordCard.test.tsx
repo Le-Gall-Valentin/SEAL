@@ -47,7 +47,7 @@ async function renderCard(
   return screen
 }
 
-describe('ACC-01 : « Changer le mot de passe »', () => {
+describe('ACC-01 : « Changer le mot de passe »', () => {
   it('ACC-01 : mots de passe et option cochée par défaut partent ; le dialogue se ferme et la réussite est annoncée', async () => {
     const sent: PasswordChange[] = []
     const screen = await renderCard((change) => {
@@ -70,6 +70,18 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
     expect(sent).toEqual([
       { currentPassword: 'ancienne phrase', newPassword: STRONG, signOutOtherSessions: true },
     ])
+  })
+
+  it('ACC-01, ADR 0062 (décision 6) : un identifiant caché lie les mots de passe au compte, pour le gestionnaire', async () => {
+    const screen = await renderCard(() => Promise.resolve())
+
+    const dialog = screen.getByRole('dialog', { name: 'Changer le mot de passe' })
+    await expect.element(dialog).toBeVisible()
+    const hidden = dialog.element().querySelector('input[autocomplete="username"]')
+    expect(hidden?.getAttribute('value')).toBe('valentin.dupont')
+    expect(hidden?.hasAttribute('hidden')).toBe(true)
+    // Le focus va au mot de passe actuel, pas à l'identifiant caché.
+    await expect.element(dialog.getByLabelText('Mot de passe actuel')).toHaveFocus()
   })
 
   it('ACC-01, ADR 0034 : l’option décochée part décochée', async () => {
@@ -103,7 +115,7 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
       .toBeDisabled()
   })
 
-  it('ACC-01 : mot de passe actuel refusé, « Mot de passe actuel incorrect. » sous le champ vidé ; le dialogue reste', async () => {
+  it('ACC-01 : mot de passe actuel refusé, « Mot de passe actuel incorrect. » sous le champ vidé ; le dialogue reste', async () => {
     const screen = await renderCard(() => Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS')))
 
     const current = screen.getByLabelText('Mot de passe actuel')
@@ -154,7 +166,7 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
       .toHaveAttribute('aria-checked', 'true')
   })
 
-  it('ACC-01, AUTH-11 : la confirmation doit être identique ; la note « Aucune règle de composition » est là', async () => {
+  it('ACC-01, AUTH-11 : la confirmation doit être identique ; la note « Aucune règle de composition » est là', async () => {
     const screen = await renderCard(() => Promise.reject(new Error('non attendu')))
 
     await expect.element(screen.getByText(/Aucune règle de composition/)).toBeVisible()
@@ -168,7 +180,7 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
       .toBeDisabled()
   })
 
-  it('CDC 3 : après la réussite comme après « Annuler », aucun mot de passe ne reste dans le cache des mutations', async () => {
+  it('CDC 3 : après la réussite comme après « Annuler », aucun mot de passe ne reste dans le cache des mutations', async () => {
     const client = queryClient()
     const secrets = () =>
       JSON.stringify(
@@ -233,7 +245,7 @@ describe('AUTH-12 : mot de passe divulgué', () => {
   })
 })
 
-describe('ACC-04, ADR 0055 : « Définir un mot de passe » d’un compte sans mot de passe', () => {
+describe('ACC-04, ADR 0055 : « Définir un mot de passe » d’un compte sans mot de passe', () => {
   async function renderDefine(
     changePassword: (change: PasswordChange) => Promise<void>,
     onReauthRequired: (retry: () => void) => void = () => undefined,

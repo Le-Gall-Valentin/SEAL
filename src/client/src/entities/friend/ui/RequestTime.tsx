@@ -36,7 +36,7 @@ export function RequestTime({ variant, date }: RequestTimeProps) {
     }
   })()
   return (
-    <time dateTime={date.toISOString()} className="text-[12px] text-ink-3">
+    <time dateTime={date.toISOString()} className="fs-[12px] text-ink-3">
       {t(variant, { age: text })}
     </time>
   )

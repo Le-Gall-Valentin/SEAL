@@ -29,15 +29,10 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
       className="flex flex-col gap-3.5 rounded-[18px] bg-surface p-4 inset-ring inset-ring-line sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <Heading
-          ref={title}
-          id={id}
-          tabIndex={-1}
-          className="m-0 text-[16px] font-bold outline-none"
-        >
+        <Heading ref={title} id={id} tabIndex={-1} className="m-0 fs-[16px] font-bold outline-none">
           {t('blockedTitle')}
         </Heading>
-        <p className="m-0 text-[13px] leading-[1.4] text-ink-3">{t('blockedText')}</p>
+        <p className="m-0 fs-[13px] leading-[1.4] text-ink-3">{t('blockedText')}</p>
       </div>
       <FormAlert failure={unblocking.formFailure} />
       {blocked.isError ? (
@@ -48,7 +43,7 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
           }}
         />
       ) : blocked.data?.length === 0 ? (
-        <p className="m-0 text-[14px] text-ink-3">{t('none')}</p>
+        <p className="m-0 fs-[14px] text-ink-3">{t('none')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {blocked.data?.map((user) => (
@@ -57,8 +52,8 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
               className="flex items-center gap-3 border-b border-line py-2.5 first:pt-0 last:border-b-0 last:pb-0"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate font-mono text-[14px]">@{user.username}</span>
-                <time dateTime={user.blockedAt.toISOString()} className="text-[12.5px] text-ink-3">
+                <span className="truncate font-mono fs-[14px]">@{user.username}</span>
+                <time dateTime={user.blockedAt.toISOString()} className="fs-[12.5px] text-ink-3">
                   {date.format(user.blockedAt)}
                 </time>
               </span>
@@ -69,7 +64,7 @@ export function BlockedUsersCard({ headingLevel }: BlockedUsersCardProps) {
                 onClick={() => {
                   unblocking.unblock(user.userId)
                 }}
-                className="min-h-11 rounded-[10px] px-3.5 text-[14px] font-semibold text-accent-text inset-ring inset-ring-line-strong disabled:opacity-55"
+                className="min-h-11 rounded-[10px] px-3.5 fs-[14px] font-semibold text-accent-text inset-ring inset-ring-line-strong disabled:opacity-55"
               >
                 {t('unblock')}
               </button>

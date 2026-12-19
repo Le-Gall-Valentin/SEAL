@@ -41,7 +41,7 @@ export function KeyActions({
           type="button"
           disabled={busy}
           onClick={onVerify}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent text-[14.5px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-55"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent fs-[14.5px] font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-55"
         >
           <CheckIcon />
           {t('markVerified')}
@@ -52,7 +52,7 @@ export function KeyActions({
           type="button"
           disabled={busy}
           onClick={onAccept}
-          className="-mt-2 h-11 rounded-[10px] text-[14px] font-semibold text-ink-2 disabled:opacity-55"
+          className="-mt-2 h-11 rounded-[10px] fs-[14px] font-semibold text-ink-2 disabled:opacity-55"
         >
           {t('acceptUnverified')}
         </button>

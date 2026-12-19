@@ -76,7 +76,7 @@ describe('KEY-52 : état de la clé de chaque contact, pour le panneau, l’en-t
     expect(result.current.has(UNKNOWN)).toBe(false)
   })
 
-  it('KEY-52 : « Marquer comme vérifiée » se voit aussitôt, sans requête', async () => {
+  it('KEY-52 : « Marquer comme vérifiée » se voit aussitôt, sans requête', async () => {
     const wrapper = setup(new Map([[BOB, entry(BOB, true)]]))
     const { result } = await renderHook(
       () => ({ keys: useContactKeys(ME, [BOB]), registry: useContactRegistry(ME) }),

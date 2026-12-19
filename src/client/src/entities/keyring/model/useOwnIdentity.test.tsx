@@ -40,7 +40,7 @@ function wrapperWith(certificate: StoredCertificate | undefined) {
   )
 }
 
-describe('KEY-52 : la clé d’identité de ce compte, pour « Votre clé » et « Mes clés »', () => {
+describe('KEY-52 : la clé d’identité de ce compte, pour « Votre clé » et « Mes clés »', () => {
   it('KEY-52 : l’IK, l’identifiant et la date du certificat enregistré sur l’appareil', async () => {
     const { result } = await renderHook(() => useOwnIdentity(ME), {
       wrapper: wrapperWith(CERTIFICATE),

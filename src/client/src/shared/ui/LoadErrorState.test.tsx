@@ -10,8 +10,8 @@ function visibleShadows(element: Element): string[] {
     .filter((shadow) => shadow !== 'rgba(0, 0, 0, 0) 0px 0px 0px 0px')
 }
 
-describe('ADR 0012 : état « Erreur de chargement » de la maquette (écran Etats)', () => {
-  it('A10 : annonce le titre de la maquette et propose « Réessayer », sans la phrase sur le réseau', async () => {
+describe('ADR 0012 : état « Erreur de chargement » de la maquette (écran Etats)', () => {
+  it('A10 : annonce le titre de la maquette et propose « Réessayer », sans la phrase sur le réseau', async () => {
     const screen = await render(<LoadErrorState heading="h1" onRetry={() => undefined} />)
 
     await expect.element(screen.getByRole('alert')).toBeVisible()
@@ -21,7 +21,7 @@ describe('ADR 0012 : état « Erreur de chargement » de la maquette (écran Eta
     expect(screen.container.textContent).toBe('Impossible de chargerRéessayer')
   })
 
-  it('A10 : « Réessayer » appelle onRetry une fois par clic', async () => {
+  it('A10 : « Réessayer » appelle onRetry une fois par clic', async () => {
     const onRetry = vi.fn()
     const screen = await render(<LoadErrorState heading="h1" onRetry={onRetry} />)
 

@@ -25,7 +25,7 @@ export function LoadErrorState({ heading, onRetry, extra }: LoadErrorStateProps)
         <div className="flex flex-wrap items-start gap-2">
           <button
             type="button"
-            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 font-sans text-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
+            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-surface pr-4 pl-3 font-sans fs-[14.5px] font-semibold text-ink inset-ring inset-ring-line-strong"
             onClick={onRetry}
           >
             <svg

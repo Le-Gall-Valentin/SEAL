@@ -48,7 +48,7 @@ describe('features/remove-friend : confirmation du retrait (FRD-11, ADR 0038)', 
       .toBeVisible()
   })
 
-  it('FRD-11 : « Retirer » retire l’ami, ferme et relit les listes', async () => {
+  it('FRD-11 : « Retirer » retire l’ami, ferme et relit les listes', async () => {
     const unfriend = vi.fn(() => Promise.resolve())
     const { screen, invalidate, onClose } = await mount(unfriend)
 
@@ -67,7 +67,7 @@ describe('features/remove-friend : confirmation du retrait (FRD-11, ADR 0038)', 
     await expect.poll(() => onClose.mock.calls.length).toBe(1)
   })
 
-  it('FRD-11 : « Annuler » et Échap ne retirent rien', async () => {
+  it('FRD-11 : « Annuler » et Échap ne retirent rien', async () => {
     const unfriend = vi.fn(() => Promise.resolve())
     const { screen, onClose } = await mount(unfriend)
 
@@ -89,7 +89,7 @@ describe('features/remove-friend : confirmation du retrait (FRD-11, ADR 0038)', 
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('FRD-11 : pendant l’envoi, « Annuler » est inactif et Échap ne ferme pas', async () => {
+  it('FRD-11 : pendant l’envoi, « Annuler » est inactif et Échap ne ferme pas', async () => {
     const { screen, onClose } = await mount(() => new Promise<void>(() => undefined))
 
     await screen.getByRole('button', { name: 'Retirer', exact: true }).click()

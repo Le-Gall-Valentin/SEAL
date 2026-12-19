@@ -151,7 +151,7 @@ describe('entities/message : conversation ouverte (CDC 7.7, CNV-05, KEY-41)', ()
     await expect.poll(() => result.current.messages[0]?.status).toBe('verified')
   })
 
-  it('KEY-52, ADR 0054 : une clé adoptée ailleurs (panneau « Sécurité de la conversation ») rejuge les messages', async () => {
+  it('KEY-52, ADR 0054 : une clé adoptée ailleurs (panneau « Sécurité de la conversation ») rejuge les messages', async () => {
     const known: ContactEntry = {
       ownerId: ME,
       userId: BOB,

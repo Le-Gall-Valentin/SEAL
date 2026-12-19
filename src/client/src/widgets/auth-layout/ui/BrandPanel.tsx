@@ -29,7 +29,7 @@ export function BrandPanel() {
       <Wordmark variant="panel" />
       <div className="flex w-full max-w-[448px] flex-col gap-7 self-center">
         <Phoque variant="waving" size={200} />
-        <p className="m-0 text-[34px] leading-[1.12] font-bold tracking-[-0.03em] text-balance">
+        <p className="m-0 fs-[34px] leading-[1.12] font-bold tracking-[-0.03em] text-balance">
           {t('tagline')}
         </p>
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
@@ -59,7 +59,7 @@ export function BrandPanel() {
           </Bullet>
         </ul>
       </div>
-      <p className="m-0 font-mono text-[12px] tracking-[0.08em] text-ink-3 uppercase">
+      <p className="m-0 font-mono fs-[12px] tracking-[0.08em] text-ink-3 uppercase">
         {t('acronym')}
       </p>
     </aside>

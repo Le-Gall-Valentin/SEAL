@@ -310,7 +310,7 @@ describe('AUTH-16 : gardes de route selon le compte courant', () => {
     expect(router.state.location.pathname).toBe('/double-authentification')
   })
 
-  it('A10 : /me injoignable affiche « Impossible de charger », et « Réessayer » relit le compte', async () => {
+  it('A10 : /me injoignable affiche « Impossible de charger », et « Réessayer » relit le compte', async () => {
     let calls = 0
     const { screen } = await renderAt('/', () => {
       calls += 1
@@ -393,7 +393,7 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
     await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('A10 : /pki/ca injoignable affiche « Impossible de charger », et « Réessayer » relance le contrôle', async () => {
+  it('A10 : /pki/ca injoignable affiche « Impossible de charger », et « Réessayer » relance le contrôle', async () => {
     let calls = 0
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE), {
       authority: {
@@ -469,7 +469,7 @@ describe('KEY-11 : la zone du compte actif attend le contrôle de l’Autorité 
       await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
     })
 
-    it('ADR 0027 : au retour, un contrôle en échec mène à « Impossible de charger »', async () => {
+    it('ADR 0027 : au retour, un contrôle en échec mène à « Impossible de charger »', async () => {
       const { screen } = await reenter(() => Promise.reject(new NetworkError()))
 
       await expect
@@ -556,7 +556,7 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect.element(screen.getByText('Accueil')).not.toBeInTheDocument()
   })
 
-  it('A10, ADR 0029 (point 10) : un état des clés en échec affiche « Impossible de charger » et « Se déconnecter », et « Réessayer » le relit', async () => {
+  it('A10, ADR 0029 (point 10) : un état des clés en échec affiche « Impossible de charger » et « Se déconnecter », et « Réessayer » le relit', async () => {
     keys.status = () => Promise.reject(new NetworkError())
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
 
@@ -582,7 +582,7 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     expect(screen.getByRole('button', { name: 'Réessayer' }).query()).toBeNull()
   })
 
-  it('ADR 0029, point 10 : une relecture ratée à la fin du dialogue mène à « Impossible de charger », pas à une page blanche', async () => {
+  it('ADR 0029, point 10 : une relecture ratée à la fin du dialogue mène à « Impossible de charger », pas à une page blanche', async () => {
     keys.status = () => Promise.resolve('setup')
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
     await expect.element(screen.getByRole('button', { name: 'Dialogue de la clé' })).toBeVisible()
@@ -594,7 +594,7 @@ describe('KEY-02, KEY-33 : la zone du compte actif attend un trousseau complet (
     await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
   })
 
-  it('ADR 0029, point 13 : un onglet qui attend le verrou tenu par un autre le dit, avec « Se déconnecter », sans écran du compte', async () => {
+  it('ADR 0029, point 13 : un onglet qui attend le verrou tenu par un autre le dit, avec « Se déconnecter », sans écran du compte', async () => {
     keys.status = () => new Promise(() => undefined)
     keys.waiting = true
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
@@ -633,7 +633,7 @@ describe('KEY-15, ADR 0059 (décision 7) : certificat hors du journal de transpa
     transparency.owners.length = 0
   })
 
-  it('KEY-15 : un certificat hors du journal bloque, avec « Se déconnecter » pour seule issue', async () => {
+  it('KEY-15 : un certificat hors du journal bloque, avec « Se déconnecter » pour seule issue', async () => {
     transparency.verdict = () => Promise.resolve('unlogged')
     const { screen } = await renderAt('/', () => Promise.resolve(ACTIVE))
 

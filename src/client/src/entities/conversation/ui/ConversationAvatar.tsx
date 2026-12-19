@@ -17,9 +17,9 @@ interface ConversationAvatarProps {
 // Maquette Conv-Ordinateur : mosaïque de 40 (en-tête), 44 (liste) et 72 px (infos du groupe).
 const MOSAIC: Record<Size, { readonly box: string; readonly big: string; readonly small: string }> =
   {
-    40: { box: 'size-10 gap-[1.5px]', big: 'pl-0.75 text-[14px]', small: 'text-[10px]' },
-    44: { box: 'size-11 gap-[1.5px]', big: 'pl-1 text-[15px]', small: 'text-[11px]' },
-    72: { box: 'size-18 gap-0.5', big: 'pl-1.25 text-[24px]', small: 'text-[17px]' },
+    40: { box: 'size-10 gap-[1.5px]', big: 'pl-0.75 fs-[14px]', small: 'fs-[10px]' },
+    44: { box: 'size-11 gap-[1.5px]', big: 'pl-1 fs-[15px]', small: 'fs-[11px]' },
+    72: { box: 'size-18 gap-0.5', big: 'pl-1.25 fs-[24px]', small: 'fs-[17px]' },
   }
 
 /** Première lettre d'un nom, en capitale ; les initiales seulement, jamais de photo (CDC, section 2). */

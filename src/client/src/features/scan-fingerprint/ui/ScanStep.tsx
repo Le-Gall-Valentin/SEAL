@@ -45,7 +45,7 @@ export function ScanStep({
             videoRef={videoRef}
             status={notSeal ? t('notSeal') : t('searching')}
           />
-          <p className="m-0 text-[14px] leading-[1.45] text-ink-2">{t('help', { name })}</p>
+          <p className="m-0 fs-[14px] leading-[1.45] text-ink-2">{t('help', { name })}</p>
         </>
       )}
       {state === 'denied' && (

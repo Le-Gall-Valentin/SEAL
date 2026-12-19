@@ -44,7 +44,7 @@ test('TRN-20, TRN-21 : le client est servi en HTTPS sous la CSP stricte, sans vi
   expect(requests.filter((url) => !url.startsWith(`${baseURL ?? ''}/`))).toEqual([])
 })
 
-test('TRN-21 : l’onglet porte l’icône du phoque (Mascotte, pose « favicon »), servie par l’origine', async ({
+test('TRN-21 : l’onglet porte l’icône du phoque (Mascotte, pose « favicon »), servie par l’origine', async ({
   page,
 }) => {
   await page.goto('/connexion')

@@ -178,7 +178,7 @@ export function OpenConversation({
       {closed ? (
         closingText !== null && (
           <p
-            className={`m-0 flex-none border-t border-line bg-surface text-center text-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
+            className={`m-0 flex-none border-t border-line bg-surface text-center fs-[13.5px] leading-[1.45] text-ink-2 ${LEFT_PADDING[variant]}`}
           >
             {closingText}
           </p>

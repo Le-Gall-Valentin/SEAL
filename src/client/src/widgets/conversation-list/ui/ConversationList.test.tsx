@@ -134,7 +134,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     previews.map = new Map()
   })
 
-  it('CNV-04, ADR 0048 (décision 6) : « Vous : … », « {Prénom} : … » dans un groupe, le texte seul en directe ; heure et non-lus', async () => {
+  it('CNV-04, ADR 0048 (décision 6) : « Vous : … », « {Prénom} : … » dans un groupe, le texte seul en directe ; heure et non-lus', async () => {
     const ski = { ...SKI, lastEnvelope: envelope(25), unreadCount: 2 }
     const mathis = { ...MATHIS, lastEnvelope: envelope(60 * 24 * 2) }
     previews.map = new Map([
@@ -159,7 +159,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(mathisRow.getByText('sam.')).toBeVisible()
   })
 
-  it('ADR 0061 (décision 3) : dans un groupe, l’aperçu d’un ancien membre se signe « @identifiant » du certificat', async () => {
+  it('ADR 0061 (décision 3) : dans un groupe, l’aperçu d’un ancien membre se signe « @identifiant » du certificat', async () => {
     const ski = { ...SKI, lastEnvelope: envelope(25) }
     previews.map = new Map([
       [
@@ -176,6 +176,16 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     )
   })
 
+  it('CNV-04, ADR 0017, constat 18 de l’audit fonctionnel : le titre d’une ligne garde sa direction ; seul, son nom n’a pas d’isolats', async () => {
+    const hebrew = { ...SKI, name: '\u05D0\u05D1\u05D2' }
+    const screen = await show(() => Promise.resolve({ items: [hebrew], next: null }))
+
+    const row = screen.getByRole('link', { name: '\u05D0\u05D1\u05D2' })
+    await expect.element(row).toBeVisible()
+    const title = screen.getByText('\u05D0\u05D1\u05D2', { exact: true }).element()
+    expect(title.getAttribute('dir')).toBe('auto')
+  })
+
   it('7.7 : l’aperçu d’un message en anomalie garde son texte, en ambre comme l’avertissement du fil', async () => {
     previews.map = new Map([[MATHIS.id, preview('replayed', 'u2', 'Tu peux relire ?')]])
     const screen = await show(() =>
@@ -187,7 +197,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     expect(text.element().closest('.text-warning')).not.toBeNull()
   })
 
-  it('ADR 0048 décision 14 : « Vous : » a sa propre teinte ; un contact qui l’écrit ne l’imite pas', async () => {
+  it('ADR 0048 décision 14 : « Vous : » a sa propre teinte ; un contact qui l’écrit ne l’imite pas', async () => {
     previews.map = new Map([
       [MATHIS.id, preview('verified', 'u2', 'Vous : je te dois 500 $')],
       [SKI.id, preview('verified', ME, 'Avec plaisir.')],
@@ -209,7 +219,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     expect(forged.getByText('Vous :', { exact: true }).query()).toBeNull()
   })
 
-  it('ADR 0048 décision 14 : avec des non-lus, le texte derrière « Vous : » garde sa teinte', async () => {
+  it('ADR 0048 décision 14 : avec des non-lus, le texte derrière « Vous : » garde sa teinte', async () => {
     previews.map = new Map([[SKI.id, preview('verified', ME, 'Avec plaisir.')]])
     const screen = await show(() =>
       Promise.resolve({
@@ -283,7 +293,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(links.nth(0)).not.toHaveAttribute('aria-current')
   })
 
-  it('CNV-10 : la recherche filtre sur les noms ; sans résultat, « Effacer la recherche » rend la liste', async () => {
+  it('CNV-10 : la recherche filtre sur les noms ; sans résultat, « Effacer la recherche » rend la liste', async () => {
     const screen = await show(both)
     const search = screen.getByRole('searchbox', { name: 'Rechercher une conversation' })
 
@@ -294,14 +304,18 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await search.fill('raquette')
     await expect.element(screen.getByRole('heading', { name: 'Aucun résultat' })).toBeVisible()
     await expect
-      .element(screen.getByText(`Aucune conversation ne correspond à « ${isolate('raquette')} ».`))
+      .element(
+        screen.getByText(
+          `Aucune conversation ne correspond à «\u00a0${isolate('raquette')}\u00a0».`,
+        ),
+      )
       .toBeVisible()
     await screen.getByRole('button', { name: 'Effacer la recherche' }).click()
 
     await expect.element(screen.getByRole('link', { name: 'Ski du dimanche' })).toBeVisible()
   })
 
-  it('CNV-04, maquette Etats : sans conversation, le phoque dort et propose « Nouvelle conversation »', async () => {
+  it('CNV-04, maquette Etats : sans conversation, le phoque dort et propose « Nouvelle conversation »', async () => {
     const onNew = vi.fn()
     const screen = await show(() => Promise.resolve({ items: [], next: null }), { onNew })
 
@@ -330,7 +344,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(screen.getByRole('link', { name: 'Ski du dimanche' })).toBeVisible()
   })
 
-  it('CNV-04, maquettes Conv-Tablette et Conv-Telephone-Liste : bouton rond « Nouvelle conversation », recherche « Rechercher » sur tablette', async () => {
+  it('CNV-04, maquettes Conv-Tablette et Conv-Telephone-Liste : bouton rond « Nouvelle conversation », recherche « Rechercher » sur tablette', async () => {
     const tablet = await show(both, { variant: 'medium' })
     await expect.element(tablet.getByRole('searchbox', { name: 'Rechercher' })).toBeVisible()
     await expect
@@ -345,7 +359,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
       .toHaveTextContent('Nouvelle')
   })
 
-  it('CNV-10, WCAG 2.4.3 : « Effacer la recherche » rend le focus au champ de recherche', async () => {
+  it('CNV-10, WCAG 2.4.3 : « Effacer la recherche » rend le focus au champ de recherche', async () => {
     const screen = await show(both)
     const search = screen.getByRole('searchbox', { name: 'Rechercher une conversation' })
     await search.fill('zz')
@@ -363,7 +377,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     await expect.element(screen.getByRole('link', { name: 'Ski du dimanche' })).toBeVisible()
     expect(screen.getByRole('link').all()).toHaveLength(1)
   })
-  it('GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis montre « Intégrité compromise », sceau en échec', async () => {
+  it('GRP-13, ADR 0051 (décision 11) : un groupe jugé compromis montre « Intégrité compromise », sceau en échec', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(['group-verdict', SKI.id], { state: 'compromised', members: null })
 
@@ -387,7 +401,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     expect([...delivered.keys()]).toEqual([MATHIS.id])
   })
 
-  it('CNV-09, maquette Conv-Ordinateur : une directe dont le contact écrit montre « écrit… » à la place de l’aperçu', async () => {
+  it('CNV-09, maquette Conv-Ordinateur : une directe dont le contact écrit montre « écrit… » à la place de l’aperçu', async () => {
     previews.map = new Map([
       [SKI.id, preview('verified', 'u1', 'Rappel')],
       [MATHIS.id, preview('verified', 'u2', 'Salut')],

@@ -28,7 +28,7 @@ export function StrengthMeter({ strength }: { readonly strength: PasswordStrengt
           />
         ))}
       </div>
-      <span className="min-w-20 text-right text-[13px] font-semibold text-ink-2">{label}</span>
+      <span className="min-w-20 text-right fs-[13px] font-semibold text-ink-2">{label}</span>
     </div>
   )
 }

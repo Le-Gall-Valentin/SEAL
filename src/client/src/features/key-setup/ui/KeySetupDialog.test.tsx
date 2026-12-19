@@ -38,7 +38,7 @@ async function renderWith(setup: KeySetup) {
 }
 
 describe('KEY-30 : Dialogue-Cle-Recuperation, étape 1', () => {
-  it('KEY-30 : textes de la maquette, les 8 groupes numérotés, le .txt et pas de « Copier » (ADR 0029, point 1)', async () => {
+  it('KEY-30 : textes de la maquette, les 8 groupes numérotés, le .txt et pas de « Copier » (ADR 0029, point 1)', async () => {
     const setup = state()
     const screen = await renderWith(setup)
     const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })
@@ -77,7 +77,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 1', () => {
 })
 
 describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
-  it('KEY-30 : les deux groupes tirés, numérotés de 1 à 8, et « Terminer » inactif sans confirmation', async () => {
+  it('KEY-30 : les deux groupes tirés, numérotés de 1 à 8, et « Terminer » inactif sans confirmation', async () => {
     const setup = state({ step: 2 })
     const screen = await renderWith(setup)
 
@@ -119,7 +119,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
       .not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('KEY-30, KEY-35, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur avec la régénération, et « Terminer » lance la sauvegarde', async () => {
+  it('KEY-30, KEY-35, ADR 0029 (point 9) : clé confirmée : le statut, le texte au futur avec la régénération, et « Terminer » lance la sauvegarde', async () => {
     const setup = state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true })
     const screen = await renderWith(setup)
 
@@ -136,7 +136,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
     expect(setup.finish).toHaveBeenCalledOnce()
   })
 
-  it('KEY-35, ADR 0054 (décision 11) : en variante « regenerate », la clé confirmée annonce que les autres appareils la demanderont', async () => {
+  it('KEY-35, ADR 0054 (décision 11) : en variante « regenerate », la clé confirmée annonce que les autres appareils la demanderont', async () => {
     vi.mocked(useKeySetup).mockReturnValue(
       state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true }),
     )
@@ -159,7 +159,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
       .toBeVisible()
   })
 
-  it('ADR 0029, points 5 et 9 : un échec réseau s’annonce, sans le texte de sauvegarde, et « Terminer » reste disponible ; en cours, il est inactif', async () => {
+  it('ADR 0029, points 5 et 9 : un échec réseau s’annonce, sans le texte de sauvegarde, et « Terminer » reste disponible ; en cours, il est inactif', async () => {
     const failed = await renderWith(
       state({ step: 2, confirmed: true, failure: { kind: 'network' } }),
     )
@@ -185,7 +185,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
     await expect.element(saving.getByRole('button', { name: 'Terminer' })).toBeDisabled()
   })
 
-  it('Accessibilité : « Revoir la clé » rend le focus à la fenêtre, qui annonce l’étape 1', async () => {
+  it('Accessibilité : « Revoir la clé » rend le focus à la fenêtre, qui annonce l’étape 1', async () => {
     const setup = state({ step: 2 })
     const screen = await renderWith(setup)
     await expect.element(screen.getByLabelText('Groupe 3')).toHaveFocus()
@@ -199,7 +199,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
       .toHaveFocus()
   })
 
-  it('Dialogue-Cle-Recuperation : au clavier, « Terminer » porte l’anneau de focus de la maquette', async () => {
+  it('Dialogue-Cle-Recuperation : au clavier, « Terminer » porte l’anneau de focus de la maquette', async () => {
     const screen = await renderWith(state({ step: 2, typed: ['T7PA', 'K4VE'], confirmed: true }))
     await expect.element(screen.getByLabelText('Groupe 3')).toHaveFocus()
 
@@ -219,7 +219,7 @@ describe('KEY-30 : Dialogue-Cle-Recuperation, étape 2', () => {
 })
 
 describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)', () => {
-  it('KEY-34 : en variante « reset », le modèle reçoit le relais de la ré-authentification ; sinon, rien', async () => {
+  it('KEY-34 : en variante « reset », le modèle reçoit le relais de la ré-authentification ; sinon, rien', async () => {
     const onDone = vi.fn()
     const onReauthRequired = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(state())
@@ -242,7 +242,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(vi.mocked(useKeySetup).mock.calls.at(-1)).toEqual([OWNER, onDone, undefined])
   })
 
-  it('KEY-35, ADR 0054 : en variante « regenerate », le modèle régénère la clé et reçoit le même relais', async () => {
+  it('KEY-35, ADR 0054 : en variante « regenerate », le modèle régénère la clé et reçoit le même relais', async () => {
     const onDone = vi.fn()
     const onReauthRequired = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(state())
@@ -291,7 +291,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(screen.getByText('attente de l’autre onglet').query()).toBeNull()
   })
 
-  it('SEC-10, ADR 0036 (point 7) : une limite atteinte s’annonce « Trop de tentatives », avec son délai', async () => {
+  it('SEC-10, ADR 0036 (point 7) : une limite atteinte s’annonce « Trop de tentatives », avec son délai', async () => {
     const screen = await renderWith(
       state({ step: 2, confirmed: true, failure: { kind: 'rate-limited', minutes: 120 } }),
     )
@@ -303,7 +303,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     ).toBeNull()
   })
 
-  it('KEY-35, ADR 0054 (décision 21) : en variante « regenerate », l’attente d’un autre onglet s’affiche en fenêtre modale, avec « Annuler » et Échap', async () => {
+  it('KEY-35, ADR 0054 (décision 21) : en variante « regenerate », l’attente d’un autre onglet s’affiche en fenêtre modale, avec « Annuler » et Échap', async () => {
     const cancel = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(
       state({ ready: false, waiting: true, cancelable: true, cancel }),
@@ -329,7 +329,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(cancel).toHaveBeenCalledTimes(2)
   })
 
-  it('KEY-35, ADR 0054 (décision 18) : en variante « regenerate », vraie fenêtre modale ; « Annuler » aux deux étapes, et Échap', async () => {
+  it('KEY-35, ADR 0054 (décision 18) : en variante « regenerate », vraie fenêtre modale ; « Annuler » aux deux étapes, et Échap', async () => {
     const cancel = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: true, cancel }))
     const screen = await render(
@@ -365,7 +365,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     expect(cancel).toHaveBeenCalledTimes(3)
   })
 
-  it('ADR 0054 (décision 18) : sans issue sûre (« Annuler » non offert), ni bouton ni Échap ne ferment', async () => {
+  it('ADR 0054 (décision 18) : sans issue sûre (« Annuler » non offert), ni bouton ni Échap ne ferment', async () => {
     const cancel = vi.fn()
     vi.mocked(useKeySetup).mockReturnValue(state({ cancelable: false, cancel }))
     const screen = await render(
@@ -385,7 +385,7 @@ describe('KEY-34 : Dialogue-Cle-Recuperation à la réinitialisation (ADR 0036)'
     await expect.element(screen.getByRole('dialog')).toBeVisible()
   })
 
-  it('ADR 0029 : à la première connexion, la fenêtre reste seule sur le fond, sans « Annuler »', async () => {
+  it('ADR 0029 : à la première connexion, la fenêtre reste seule sur le fond, sans « Annuler »', async () => {
     const screen = await renderWith(state())
 
     const dialog = screen.getByRole('dialog', { name: 'Votre clé de récupération' })

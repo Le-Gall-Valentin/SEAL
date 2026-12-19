@@ -28,7 +28,7 @@ describe('ADR 0012 : ErrorBoundary racine, hors du routeur', () => {
     await expect.element(screen.getByText('Rétabli')).toBeVisible()
   })
 
-  it("A10 : une erreur de rendu affiche l'état « Erreur de chargement », sans pile ni texte anglais", async () => {
+  it("A10 : une erreur de rendu affiche l'état « Erreur de chargement », sans pile ni texte anglais", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const screen = await render(
@@ -43,7 +43,7 @@ describe('ADR 0012 : ErrorBoundary racine, hors du routeur', () => {
     expect(document.body.textContent).not.toMatch(/boom|secret|Error/)
   })
 
-  it('A10 : « Réessayer » refait le rendu des enfants', async () => {
+  it('A10 : « Réessayer » refait le rendu des enfants', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const screen = await render(
       <ErrorBoundary>

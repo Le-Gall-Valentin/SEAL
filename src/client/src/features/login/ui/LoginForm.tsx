@@ -59,7 +59,7 @@ export function LoginForm({ onSubmit }: LoginFormProps = {}) {
         />
         <Link
           to={ROUTES.FORGOT_PASSWORD}
-          className="-mt-3 -mb-2 inline-flex min-h-11 items-center self-end text-[13px] font-semibold no-underline sm:mt-[-8px] sm:mb-0 sm:min-h-8"
+          className="-mt-3 -mb-2 inline-flex min-h-11 items-center self-end fs-[13px] font-semibold no-underline sm:mt-[-8px] sm:mb-0 sm:min-h-8"
         >
           {t('forgotPassword')}
         </Link>

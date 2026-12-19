@@ -24,11 +24,11 @@ export function KeyChangeBanner({ name, onAccept, onCompare, children }: KeyChan
   const [stale, setStale] = useState(false)
   return (
     <div className="flex flex-col gap-2">
-      <span className="self-center rounded-xl bg-warning-soft px-2.5 py-1 text-center text-[11.5px] text-ink-2 inset-ring inset-ring-warning-line">
+      <span className="self-center rounded-xl bg-warning-soft px-2.5 py-1 text-center fs-[11.5px] text-ink-2 inset-ring inset-ring-warning-line">
         {name === undefined ? t('changedFormer') : t('changed', { name: isolate(name) })}
       </span>
       {children}
-      <div className="flex gap-3.5 text-[12.5px] font-semibold">
+      <div className="flex gap-3.5 fs-[12.5px] font-semibold">
         {onCompare !== undefined && (
           <button type="button" onClick={onCompare} className="min-h-7 text-warning underline">
             {t('compare')}

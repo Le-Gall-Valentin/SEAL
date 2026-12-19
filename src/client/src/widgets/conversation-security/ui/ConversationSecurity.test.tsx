@@ -129,7 +129,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversation » (Securite-Ordinateur)', () => {
+describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversation » (Securite-Ordinateur)', () => {
   it('KEY-51, KEY-52 : clé modifiée, les textes de la maquette, et les deux empreintes calculées', async () => {
     const { screen } = await show('changed')
 
@@ -177,7 +177,23 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
       .toBeVisible()
   })
 
-  it('KEY-52 : « Marquer comme vérifiée » vérifie la clé montrée ; l’alerte et les boutons disparaissent', async () => {
+  it('KEY-52, constat 18 de l’audit fonctionnel : une clé déjà vérifiée n’invite plus à la marquer comme vérifiée', async () => {
+    const { screen } = await show('verified')
+
+    await expect
+      .element(
+        screen.getByText(
+          `Comparez ces empreintes en personne avec ${CAMILLE_NAME}, écran contre écran.`,
+          { exact: true },
+        ),
+      )
+      .toBeVisible()
+    expect(screen.getByText(/marquez la clé comme vérifiée/u).elements()).toHaveLength(0)
+    // ADR 0062 (décision 7) : la lecture du QR n'est plus offerte, le texte ne la propose plus.
+    expect(screen.getByRole('button', { name: /^Scanner le QR/u }).elements()).toHaveLength(0)
+  })
+
+  it('KEY-52 : « Marquer comme vérifiée » vérifie la clé montrée ; l’alerte et les boutons disparaissent', async () => {
     const { screen, entries } = await show('changed')
     const theirs = screen.getByRole('group', { name: THEIR_KEY })
     await expect.poll(textOf(theirs)).toContain(NEW_FPR)
@@ -195,7 +211,7 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
       .not.toBeInTheDocument()
   })
 
-  it('KEY-51 : « Accepter sans vérifier » adopte la clé, qui reste à vérifier', async () => {
+  it('KEY-51 : « Accepter sans vérifier » adopte la clé, qui reste à vérifier', async () => {
     const { screen, entries } = await show('changed')
     await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(NEW_FPR)
 
@@ -209,7 +225,7 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
       .toBeVisible()
   })
 
-  it('KEY-52 : une clé non vérifiée s’offre à la vérification, sans alerte ni « Accepter sans vérifier »', async () => {
+  it('KEY-52 : une clé non vérifiée s’offre à la vérification, sans alerte ni « Accepter sans vérifier »', async () => {
     const { screen } = await show('unverified')
 
     await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(OLD_FPR)
@@ -239,7 +255,7 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
     expect(screen.getByRole('button', { name: 'Copier l’empreinte' }).query()).toBeNull()
   })
 
-  it('KEY-52 : « Copier l’empreinte » copie les 16 blocs de la clé du contact', async () => {
+  it('KEY-52 : « Copier l’empreinte » copie les 16 blocs de la clé du contact', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     const { screen } = await show('unverified')
     await expect.poll(textOf(screen.getByRole('group', { name: THEIR_KEY }))).toContain(OLD_FPR)
@@ -256,7 +272,7 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
     expect(screen.getByText(/Chaque message est chiffré pour/).query()).toBeNull()
   })
 
-  it('KEY-52, A10 : une panne du stockage laisse la clé non vérifiée, et « Marquer comme vérifiée » réessayable', async () => {
+  it('KEY-52, A10 : une panne du stockage laisse la clé non vérifiée, et « Marquer comme vérifiée » réessayable', async () => {
     const { screen, entries, updates } = await show('unverified', {
       beforeUpdate: () => Promise.reject(new DOMException('stockage indisponible')),
     })
@@ -309,7 +325,7 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversat
     expect(entries.get(CAMILLE.userId)?.pending?.ikPublic).toEqual(NEW_IK)
   })
 
-  it('ADR 0054 (décision 6) : l’aside se ferme par « Fermer le panneau », le tiroir par « Fermer »', async () => {
+  it('ADR 0054 (décision 6) : l’aside se ferme par « Fermer le panneau », le tiroir par « Fermer »', async () => {
     const aside = await show('verified')
     await aside.screen.getByRole('button', { name: 'Fermer le panneau' }).click()
     expect(aside.onClose).toHaveBeenCalledTimes(1)

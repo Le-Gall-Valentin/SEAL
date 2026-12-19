@@ -13,7 +13,7 @@ export const conversationListMessages = defineMessages({
     emptyTitle: 'Aucune conversation',
     emptyText: 'Écrivez à un ami pour commencer. Tout sera chiffré de bout en bout.',
     noMatchTitle: 'Aucun résultat',
-    noMatch: 'Aucune conversation ne correspond à « {query} ».',
+    noMatch: 'Aucune conversation ne correspond à « {query} ».',
     clearSearch: 'Effacer la recherche',
     // CNV-04, aperçus (maquette Conv-Ordinateur ; textes absents de la maquette : ADR 0048, décision 2).
     previewYou: 'Vous :',
