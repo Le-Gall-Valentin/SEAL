@@ -177,6 +177,20 @@ describe('KEY-52, ADR 0054 (décision 6) : panneau « Sécurité de la conversa
       .toBeVisible()
   })
 
+  it('KEY-52, constat 18 de l’audit fonctionnel : une clé déjà vérifiée n’invite plus à la marquer comme vérifiée', async () => {
+    const { screen } = await show('verified')
+
+    await expect
+      .element(
+        screen.getByText(
+          `Comparez ces empreintes en personne avec ${CAMILLE_NAME}, écran contre écran, ou scannez son QR.`,
+          { exact: true },
+        ),
+      )
+      .toBeVisible()
+    expect(screen.getByText(/marquez la clé comme vérifiée/u).elements()).toHaveLength(0)
+  })
+
   it('KEY-52 : « Marquer comme vérifiée » vérifie la clé montrée ; l’alerte et les boutons disparaissent', async () => {
     const { screen, entries } = await show('changed')
     const theirs = screen.getByRole('group', { name: THEIR_KEY })

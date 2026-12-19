@@ -78,7 +78,9 @@ export function ModalDialog({
     if (open && !dialog.open) {
       dialog.showModal()
       // showModal place le focus sur « Fermer », premier élément focalisable : le premier champ le prend.
-      dialog.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled])')?.focus()
+      dialog
+        .querySelector<HTMLElement>('input:not([disabled]):not([hidden]), textarea:not([disabled])')
+        ?.focus()
     } else if (!open && dialog.open) {
       dialog.close()
     }

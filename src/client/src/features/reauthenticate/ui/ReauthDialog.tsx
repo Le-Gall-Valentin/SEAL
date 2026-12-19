@@ -57,7 +57,7 @@ export function ReauthDialog({
   useEffect(() => {
     if (shownMode.current !== reauth.mode) {
       shownMode.current = reauth.mode
-      form.current?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus()
+      form.current?.querySelector<HTMLInputElement>('input:not([disabled]):not([hidden])')?.focus()
     }
   }, [reauth.mode])
   const cancel = () => {
@@ -105,6 +105,10 @@ export function ReauthDialog({
               disabled={reauth.locked}
               error={reauth.failure?.kind === 'invalid-code' ? t('invalidCode') : null}
             />
+          )}
+          {passwordSet && !byCode && (
+            // Constat 18 de l'audit fonctionnel : l'identifiant caché lie le mot de passe à son compte.
+            <input type="text" hidden readOnly autoComplete="username" value={methods.username} />
           )}
           {passwordSet && !byCode && (
             <PasswordField

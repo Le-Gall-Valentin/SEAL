@@ -159,7 +159,8 @@ export function FriendPicker({
       </div>
       <div className="flex flex-col gap-0.5 fs-[12px] text-ink-3">
         <span>{t('pickerHint')}</span>
-        <span>{t('pickerKeys')}</span>
+        {/* Constat 18 de l'audit fonctionnel : sans clavier, l'aide des touches n'a pas d'objet. */}
+        <span className="pointer-coarse:hidden">{t('pickerKeys')}</span>
       </div>
       {loading ? null : failed ? (
         <LoadErrorState heading="h3" onRetry={onRetry ?? (() => undefined)} />

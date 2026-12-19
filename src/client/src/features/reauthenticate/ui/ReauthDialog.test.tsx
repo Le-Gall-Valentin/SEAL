@@ -131,6 +131,19 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(onReauthenticated).toHaveBeenCalledTimes(1)
   })
 
+  it('AUTH-55, constat 18 de l’audit fonctionnel : un identifiant caché accompagne le mot de passe, pour le gestionnaire de mots de passe', async () => {
+    const { screen } = await renderDialog(PASSWORD_ONLY, {
+      reauthenticate: () => Promise.resolve(),
+    })
+
+    const dialog = screen.getByRole('dialog', { name: 'Confirmez votre identité' })
+    await expect.element(dialog.getByLabelText('Mot de passe', { exact: true })).toBeVisible()
+    const hidden = dialog.element().querySelector('input[autocomplete="username"]')
+    expect(hidden).not.toBeNull()
+    expect(hidden?.getAttribute('value')).toBe('valentin')
+    expect(hidden?.hasAttribute('hidden')).toBe(true)
+  })
+
   it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
       reauthenticate: () => Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS')),

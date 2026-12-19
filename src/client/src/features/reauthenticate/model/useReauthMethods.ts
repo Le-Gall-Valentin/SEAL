@@ -17,6 +17,8 @@ export interface ReauthMethods {
   readonly providers: readonly OAuthProviderId[]
   /** AUTH-55, ADR 0055 (décision 14) : le compte a un TOTP actif, dont le code confirme aussi. */
   readonly totp: boolean
+  /** L'identifiant du compte, que le gestionnaire de mots de passe associe au mot de passe (constat 18). */
+  readonly username: string
 }
 
 /**
@@ -43,5 +45,6 @@ export function useReauthMethods(open: boolean): ReauthMethods {
     passwordSet: methods.data?.passwordSet === true,
     providers: (methods.data?.providers ?? []).filter((provider) => configured.includes(provider)),
     totp: account.data?.totpEnabled === true,
+    username: account.data?.username ?? '',
   }
 }

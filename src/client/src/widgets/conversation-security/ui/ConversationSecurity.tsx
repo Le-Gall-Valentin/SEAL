@@ -147,7 +147,9 @@ export function ConversationSecurity({
         >
           {mine !== undefined && <Empreinte fingerprint={mine} size={64} blocks />}
         </KeyCard>
-        <p className="m-0 fs-[13px] leading-[1.45] text-ink-3">{t('compare', { name })}</p>
+        <p className="m-0 fs-[13px] leading-[1.45] text-ink-3">
+          {t(key?.status === 'verified' ? 'compareVerified' : 'compare', { name })}
+        </p>
         {comparable && (
           <KeyActions
             contact={{

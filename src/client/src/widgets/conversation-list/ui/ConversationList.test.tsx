@@ -176,6 +176,16 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     )
   })
 
+  it('ADR 0017, constat 18 de l’audit fonctionnel : le titre d’une ligne garde sa direction ; seul, son nom n’a pas d’isolats', async () => {
+    const hebrew = { ...SKI, name: '\u05D0\u05D1\u05D2' }
+    const screen = await show(() => Promise.resolve({ items: [hebrew], next: null }))
+
+    const row = screen.getByRole('link', { name: '\u05D0\u05D1\u05D2' })
+    await expect.element(row).toBeVisible()
+    const title = screen.getByText('\u05D0\u05D1\u05D2', { exact: true }).element()
+    expect(title.getAttribute('dir')).toBe('auto')
+  })
+
   it('7.7 : l’aperçu d’un message en anomalie garde son texte, en ambre comme l’avertissement du fil', async () => {
     previews.map = new Map([[MATHIS.id, preview('replayed', 'u2', 'Tu peux relire ?')]])
     const screen = await show(() =>

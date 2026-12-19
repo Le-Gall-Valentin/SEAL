@@ -56,6 +56,13 @@ function Picker({
 }
 
 describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
+  it('FRD-20, constat 18 de l’audit fonctionnel : l’aide des flèches et d’Entrée ne s’affiche pas sur un écran tactile', async () => {
+    const screen = await render(<Picker />)
+    const keys = screen.getByText(/pour choisir/u)
+    await expect.element(keys).toBeInTheDocument()
+    await expect.element(keys).toHaveClass('pointer-coarse:hidden')
+  })
+
   it('FRD-20 : la saisie classe les amis et surligne la correspondance ; Entrée ajoute et vide la saisie', async () => {
     const onSelect = vi.fn()
     const screen = await render(<Picker onSelect={onSelect} />)

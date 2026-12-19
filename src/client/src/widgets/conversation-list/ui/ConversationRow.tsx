@@ -63,7 +63,9 @@ export function ConversationRow({
         <ConversationAvatar conversation={conversation} me={me} size={44} onAccent={selected} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
+            {/* ADR 0017 : un nom venu d'un autre compte garde sa direction ; seul, il n'a pas besoin d'isolats. */}
             <span
+              dir="auto"
               className={`min-w-0 flex-1 truncate fs-[15px] ${unread ? 'font-bold' : 'font-semibold'}`}
             >
               {titleOf(conversation, me) ?? ''}
