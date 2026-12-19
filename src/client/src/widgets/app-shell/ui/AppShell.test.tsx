@@ -545,9 +545,15 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
   })
 })
 
-describe('ADR 0062 (décision 2), maquettes Conv-Ordinateur et Conv-Telephone-Fil : cadre à hauteur d’écran', () => {
+/** La coque : l'élément qui contient la zone de contenu de l'écran. */
+function shellOf(zone: Element): Element | null {
+  return zone.parentElement?.parentElement ?? null
+}
+
+describe('CNV-05, ADR 0062 (décisions 2 et 4), maquettes Conv-Ordinateur et Conv-Telephone-Fil : cadre à hauteur d’écran', () => {
   afterEach(async () => {
     await page.viewport(1280, 800)
+    delete document.documentElement.dataset['textSize']
   })
 
   it.each([
@@ -555,7 +561,7 @@ describe('ADR 0062 (décision 2), maquettes Conv-Ordinateur et Conv-Telephone-Fi
     [820, 1180],
     [390, 844],
   ])(
-    'à %i × %i, la coque tient dans l’écran et l’écran défile dans sa propre zone',
+    'CNV-05 : à %i × %i, la coque tient dans l’écran et l’écran défile dans sa propre zone',
     async (width, height) => {
       const { screen } = await renderAt('/long', width, height)
       const zone = screen.getByTestId('zone')
@@ -565,8 +571,47 @@ describe('ADR 0062 (décision 2), maquettes Conv-Ordinateur et Conv-Telephone-Fi
       expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
       expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
       // La coque ne grandit pas avec son contenu : rien ne la fait défiler.
-      const shell = box.closest('.bg-bg')
-      expect(shell?.getBoundingClientRect().height).toBe(height)
+      expect(shellOf(box)?.getBoundingClientRect().height).toBe(height)
     },
   )
+
+  it('CNV-05 : sur téléphone, la barre du bas reste entière à l’écran, sous la zone qui défile', async () => {
+    const { screen } = await renderAt('/long', 390, 844)
+    const zone = screen.getByTestId('zone')
+    await expect.element(zone).toBeInTheDocument()
+
+    const bar = screen.getByRole('navigation', { name: 'Navigation principale' }).element()
+    const barBox = bar.getBoundingClientRect()
+    expect(barBox.bottom).toBeLessThanOrEqual(844)
+    expect(barBox.top).toBeGreaterThanOrEqual(zone.element().getBoundingClientRect().bottom - 1)
+  })
+
+  it('ADR 0062 (décision 4) : sous 640 px de haut (téléphone en paysage), la coque garde 640 px et tout reste atteignable', async () => {
+    const { screen } = await renderAt('/long', 740, 360)
+    const zone = screen.getByTestId('zone')
+    await expect.element(zone).toBeInTheDocument()
+
+    const shell = shellOf(zone.element())
+    expect(shell?.getBoundingClientRect().height).toBe(640)
+    // Le document défile jusqu'au bas de la coque : rien n'est coupé.
+    expect(document.documentElement.scrollHeight).toBeGreaterThanOrEqual(640)
+  })
+
+  it('ACC-05, ADR 0062 (décision 5) : en « Grande », chaque libellé de la barre tient dans son lien', async () => {
+    document.documentElement.dataset['textSize'] = 'large'
+    const { screen } = await renderAt('/long', 1440, 900)
+    await expect.element(screen.getByTestId('zone')).toBeInTheDocument()
+
+    const links = screen
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('link')
+      .elements()
+      .filter((link) => link.querySelector('span') !== null)
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      for (const label of link.querySelectorAll('span')) {
+        expect(label.scrollWidth).toBeLessThanOrEqual(link.clientWidth)
+      }
+    }
+  })
 })
