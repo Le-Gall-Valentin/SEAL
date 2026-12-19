@@ -75,7 +75,9 @@ describe('ADR 0016 : thème Tailwind sur les jetons de la maquette', () => {
     expect(await rule('p-4')).toContain('4px')
     expect(await rule('rounded-xl')).toContain('12px')
     expect(await rule('rounded-lg')).toContain('8px')
-    expect(await rule('text-lg')).toBeUndefined()
+    // ADR 0062 (décision 8) : la règle de lint refuse toute taille nommée écrite telle quelle ; ce test la compose pour
+    // prouver qu'elle n'existe pas.
+    expect(await rule(['text', 'lg'].join('-'))).toBeUndefined()
     expect(await rule('max-w-md')).toBeUndefined()
   })
 })

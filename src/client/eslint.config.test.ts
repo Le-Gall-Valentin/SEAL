@@ -471,9 +471,28 @@ describe('ADR 0012, point 2 : puits XSS, styles en ligne et fuites, interdits pa
       "export const SIZES = { small: 'px-3 text-[13.5px]' } as const\n",
       'no-restricted-syntax',
     )
+    // ADR 0062 (décision 8) : aucune autre taille ne passe, préfixe `!` et variantes compris.
+    for (const className of [
+      '!text-[14px]',
+      'text-[14px]!',
+      'md:text-[14px]',
+      'text-[1rem]',
+      'text-[0.875rem]',
+      'text-[calc(14px*2)]',
+      'text-[clamp(12px,2vw,16px)]',
+      'text-sm',
+      'lg:text-base',
+      'text-2xl',
+    ]) {
+      await expectForbidden(
+        SHARED_UI,
+        `export const B = () => <p className="px-3 ${className}" />\n`,
+        'no-restricted-syntax',
+      )
+    }
     await expectPermitted(
       SHARED_UI,
-      "export const B = () => <p className='fs-[14px] text-ink' />\n",
+      "export const B = () => <p className='fs-[14px] text-ink text-ink-3 text-center text-accent-text text-on-accent' />\n",
     )
   })
 
