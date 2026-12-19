@@ -60,6 +60,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
   const counter = { last: reserved }
   const drafts: MessageDraft[] = []
   const transmitted: number[] = []
+  const released: number[] = []
   const observe = vi.fn<ContactRegistry['observe']>(() => Promise.resolve('known'))
   const sendBlocked = vi.fn<ContactRegistry['sendBlocked']>(() => Promise.resolve(false))
   const identityReplaced = vi.fn()
@@ -83,6 +84,13 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     reserveSeq: (target) => {
       counter.last = Math.max(counter.last, target.lastSenderSeq ?? 0) + 1
       return counter.last
+    },
+    // Même règle que createSeqReservations : un numéro rendu n'est repris que s'il est encore le dernier réservé.
+    releaseSeq: (_target, senderSeq) => {
+      released.push(senderSeq)
+      if (counter.last === senderSeq) {
+        counter.last = senderSeq - 1
+      }
     },
     transmit: (_envelope, senderSeq) => {
       transmitted.push(senderSeq)
@@ -108,7 +116,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     },
     ...overrides,
   }
-  return { deps, drafts, transmitted, observe, sendBlocked, identityReplaced }
+  return { deps, drafts, transmitted, released, observe, sendBlocked, identityReplaced }
 }
 
 describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
@@ -372,6 +380,84 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       retryAfterSeconds: 3,
     })
     expect(transmitted).toHaveLength(1)
+  })
+
+  it('MSG-26, 7.5 étape 3 : un envoi refusé par la limite rend son senderSeq, que l’envoi suivant reprend', async () => {
+    let calls = 0
+    const { deps, transmitted, released } = setup({
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        calls += 1
+        return calls === 1
+          ? Promise.reject(new ApiError(0, 'RATE_LIMITED', { retryAfterSeconds: 3 }))
+          : Promise.resolve(ACK)
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ reason: 'rate_limited' })
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ ok: true, senderSeq: 5 })
+
+    expect(transmitted).toEqual([5, 5])
+    expect(released).toEqual([5])
+  })
+
+  it('ADR 0047 point 3, 7.5 étape 3 : la reprise après RECIPIENTS_MISMATCH ne saute aucun senderSeq', async () => {
+    let calls = 0
+    const { deps, transmitted } = setup({
+      readTarget: () => Promise.resolve(TARGET),
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        calls += 1
+        return calls === 1
+          ? Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH'))
+          : Promise.resolve(ACK)
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ ok: true, senderSeq: 5 })
+    expect(transmitted).toEqual([5, 5])
+  })
+
+  it.each<[string, Error]>([
+    ['CNV-02 : NOT_FRIENDS', new ApiError(403, 'NOT_FRIENDS')],
+    ['KEY-34 : CERTIFICATE_REVOKED', new ApiError(403, 'CERTIFICATE_REVOKED')],
+    ['un refus définitif', new ApiError(400, 'VALIDATION_FAILED')],
+    ['TRN-15 : une coupure', new NetworkError()],
+    ['A10 : une erreur inattendue', new Error('accusé illisible')],
+  ])('7.5 étape 3 : %s pendant msg.send rend le senderSeq', async (_cas, error) => {
+    const { deps, released } = setup({ transmit: () => Promise.reject(error) })
+
+    await sendMessage(deps, TARGET, 'x').catch(() => undefined)
+
+    expect(released).toEqual([5])
+  })
+
+  it('A10, 7.5 étape 3 : un scellement qui échoue rend le senderSeq, sans rien envoyer', async () => {
+    const { deps, transmitted, released } = setup({
+      seal: () => Promise.reject(new Error('scellement impossible')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).rejects.toThrow('scellement impossible')
+    expect(transmitted).toEqual([])
+    expect(released).toEqual([5])
+  })
+
+  it('MSG-27, A08 : après un accusé pour un autre messageId, le senderSeq reste pris', async () => {
+    const { deps, released } = setup({
+      transmit: () => Promise.resolve({ ...ACK, messageId: 'autre' }),
+    })
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(released).toEqual([])
+  })
+
+  it('7.5 : un envoi accusé garde son senderSeq', async () => {
+    const { deps, released } = setup()
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(released).toEqual([])
   })
 
   it.each<[string, Error, unknown]>([

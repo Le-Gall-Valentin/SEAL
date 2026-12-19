@@ -7,6 +7,7 @@ import { recheckKeys, useKeyStore } from '@/entities/keyring'
 import { readUserKeys, useMessagesApi } from '@/entities/message'
 import { ownCertificateSerial } from '@/shared/crypto'
 import { useClock } from '@/shared/lib'
+import { createSeqReservations } from './seqReservations'
 import { type SendResult, type SendTarget, sendMessage } from './sendMessage'
 import { useSendMessageApi } from './sendMessagePort'
 
@@ -25,8 +26,8 @@ export function useSendMessage(
   const client = useQueryClient()
   const clock = useClock()
   const isFriend = useIsFriend()
-  // ADR 0046 décision 3 : le dernier senderSeq réservé par cet appareil, par conversation.
-  const reserved = useRef(new Map<string, number>())
+  // ADR 0046 décision 3 : les senderSeq réservés par cet appareil, par conversation ; MSG-26 : un envoi refusé rend le sien.
+  const seqs = useRef(createSeqReservations())
 
   return useCallback(
     async (target, body) => {
@@ -47,11 +48,9 @@ export function useSendMessage(
           userKeys: (memberId, fresh) => readUserKeys(client, messages, memberId, fresh),
           contacts,
           readTarget,
-          reserveSeq: (current) => {
-            const next =
-              Math.max(reserved.current.get(current.id) ?? 0, current.lastSenderSeq ?? 0) + 1
-            reserved.current.set(current.id, next)
-            return next
+          reserveSeq: (current) => seqs.current.reserve(current),
+          releaseSeq: (current, senderSeq) => {
+            seqs.current.release(current, senderSeq)
           },
           transmit: (envelope, senderSeq) => transport.transmit(envelope, senderSeq),
           identityReplaced,

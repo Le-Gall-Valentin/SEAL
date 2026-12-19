@@ -72,6 +72,8 @@ export interface SendDeps {
    * dernier de la vue et du dernier réservé par cet appareil) ; deux envois simultanés en reçoivent deux distincts.
    */
   readonly reserveSeq: (target: SendTarget) => number
+  /** MSG-26, 7.5 étape 3 : rend le `senderSeq` d'un envoi qui n'a pas abouti (voir SeqReservations.release). */
+  readonly releaseSeq: (target: SendTarget, senderSeq: number) => void
   /** `msg.send`, puis son accusé ; lève ApiError (trame `error`) ou NetworkError. */
   readonly transmit: (envelope: EnvelopeWire, senderSeq: number) => Promise<SendAck>
   /** KEY-34 : l'identité de cet appareil a été remplacée ailleurs. */
@@ -185,25 +187,26 @@ async function sendWithOneRetry(
       return prepared
     }
     const senderSeq = deps.reserveSeq(current)
-    // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
-    const envelope = await (deps.seal ?? sealMessage)(deps.keyring, {
-      conversationId: current.id,
-      conversationType: current.type === 'DIRECT' ? 1 : 2,
-      senderCertSerial: prepared.serial,
-      sentAt: deps.now(),
-      senderSeq,
-      groupSeq: current.type === 'GROUP' ? current.groupSeq : 0,
-      body,
-      recipients: prepared.recipients,
-    })
+    let sent: { readonly messageId: string; readonly ack: SendAck }
     try {
-      const ack = await deps.transmit(envelope, senderSeq)
-      // MSG-27, A08 : un accusé vaut pour l'enveloppe envoyée, et pour elle seule.
-      if (ack.messageId !== envelope.messageId) {
-        return { ok: false, reason: 'refused', code: 'ACK_MISMATCH' }
-      }
-      return { ok: true, senderSeq, ...ack }
+      // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
+      const envelope = await (deps.seal ?? sealMessage)(deps.keyring, {
+        conversationId: current.id,
+        conversationType: current.type === 'DIRECT' ? 1 : 2,
+        senderCertSerial: prepared.serial,
+        sentAt: deps.now(),
+        senderSeq,
+        groupSeq: current.type === 'GROUP' ? current.groupSeq : 0,
+        body,
+        recipients: prepared.recipients,
+      })
+      sent = { messageId: envelope.messageId, ack: await deps.transmit(envelope, senderSeq) }
     } catch (error) {
+      // MSG-26, 7.5 étape 3 : un envoi qui n'a pas abouti rend son numéro, que le suivant reprend ; sinon ses
+      // destinataires verraient un trou (« un message n'est jamais arrivé », 7.7 étape 9). Sans risque si le message a
+      // tout de même été stocké (coupure après l'envoi) : le serveur refuse un senderSeq déjà stocké par
+      // DUPLICATE_MESSAGE (ADR 0046, décision 3), et la reprise relit la vue.
+      deps.releaseSeq(current, senderSeq)
       if (!(error instanceof ApiError)) {
         throw error
       }
@@ -235,6 +238,12 @@ async function sendWithOneRetry(
         return { ok: false, reason: 'refused', code: error.code }
       }
       current = reread
+      continue
     }
+    // MSG-27, A08 : un accusé vaut pour l'enveloppe envoyée, et pour elle seule ; le numéro reste alors pris.
+    if (sent.ack.messageId !== sent.messageId) {
+      return { ok: false, reason: 'refused', code: 'ACK_MISMATCH' }
+    }
+    return { ok: true, senderSeq, ...sent.ack }
   }
 }
