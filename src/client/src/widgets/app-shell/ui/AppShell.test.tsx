@@ -125,6 +125,17 @@ function SettingsStandIn() {
   )
 }
 
+/** ADR 0062 (décision 2) : un écran plus haut que l'écran, qui défile dans sa propre zone, comme le fil. */
+function LongStandIn() {
+  return (
+    <div data-testid="zone" className="min-h-0 flex-1 overflow-y-auto">
+      {Array.from({ length: 120 }, (_, index) => (
+        <p key={index}>Message {index}</p>
+      ))}
+    </div>
+  )
+}
+
 let reauthenticate: (password: string) => Promise<void> = () => Promise.resolve()
 
 async function renderAt(
@@ -145,6 +156,7 @@ async function renderAt(
           { path: '/parametres', element: <SettingsStandIn /> },
           { path: '/amis', element: <p>Écran des amis</p> },
           { path: '/file', element: <QueueStandIn /> },
+          { path: '/long', element: <LongStandIn /> },
         ],
       },
     ],
@@ -531,4 +543,30 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
     const again = await renderAt('/parametres', 1440, 900)
     await expect.element(again.screen.getByText('Écran des paramètres')).toBeVisible()
   })
+})
+
+describe('ADR 0062 (décision 2), maquettes Conv-Ordinateur et Conv-Telephone-Fil : cadre à hauteur d’écran', () => {
+  afterEach(async () => {
+    await page.viewport(1280, 800)
+  })
+
+  it.each([
+    [1440, 900],
+    [820, 1180],
+    [390, 844],
+  ])(
+    'à %i × %i, la coque tient dans l’écran et l’écran défile dans sa propre zone',
+    async (width, height) => {
+      const { screen } = await renderAt('/long', width, height)
+      const zone = screen.getByTestId('zone')
+      await expect.element(zone).toBeInTheDocument()
+
+      const box = zone.element()
+      expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
+      expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+      // La coque ne grandit pas avec son contenu : rien ne la fait défiler.
+      const shell = box.closest('.bg-bg')
+      expect(shell?.getBoundingClientRect().height).toBe(height)
+    },
+  )
 })

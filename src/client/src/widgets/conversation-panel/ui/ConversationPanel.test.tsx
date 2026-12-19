@@ -274,7 +274,7 @@ async function show(conversation: Conversation | null, client = new QueryClient(
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <ClockProvider clock={clock}>
-        <div className="flex h-screen flex-col">{children}</div>
+        <div className="flex h-dvh flex-col">{children}</div>
       </ClockProvider>
     </QueryClientProvider>
   )

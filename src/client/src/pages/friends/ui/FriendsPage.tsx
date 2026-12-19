@@ -17,11 +17,20 @@ import { FriendList } from './FriendList'
 import { FriendsTabs } from './FriendsTabs'
 import { InvitationsPanel } from './InvitationsPanel'
 
+/** ADR 0062 (décision 2), Amis-Ordinateur : l'écran défile dans sa zone, dans le cadre à hauteur d'écran de la coque. */
+export function FriendsPage() {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <FriendsContent />
+    </div>
+  )
+}
+
 /**
  * Écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Telephone ; ADR 0038) : onglets Amis et Invitations ; dès
  * 1024 px, l'aside « Ajouter un ami » ; en dessous, le bouton rond et la feuille (point 4).
  */
-export function FriendsPage() {
+function FriendsContent() {
   const t = useMessages(friendsPageMessages)
   const large = useMediaQuery(LARGE_SCREEN)
   const [params] = useSearchParams()

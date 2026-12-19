@@ -138,9 +138,11 @@ function Shell({ realtime, focusTitle }: ShellProps) {
     (location.pathname === ROUTES.SETTINGS && settingsSectionOf(params) !== null) ||
     (location.pathname === ROUTES.HOME && conversationIdOf(params) !== null)
   return (
-    <div className="flex min-h-screen flex-col bg-bg font-sans text-ink sm:flex-row">
+    // ADR 0062 (décision 2), maquettes Conv-Ordinateur et Conv-Telephone-Fil : la coque tient à la hauteur de l'écran
+    // et ne défile jamais ; chaque écran fait défiler ses propres zones (liste, fil, contenu).
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg font-sans text-ink sm:flex-row">
       <Rail />
-      <div ref={content} className="flex min-w-0 flex-1 flex-col outline-none">
+      <div ref={content} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         <RealtimeBanner status={realtime} offline={offlineNotice} />
         <Outlet />
       </div>
@@ -215,7 +217,7 @@ function Rail() {
   return (
     <nav
       aria-label={t('mainNav')}
-      className="sticky top-0 hidden h-screen w-18 flex-none flex-col items-center gap-2 border-r border-line bg-sunken pt-3.5 pb-4 sm:flex lg:w-22"
+      className="hidden w-18 flex-none flex-col items-center gap-2 border-r border-line bg-sunken pt-3.5 pb-4 sm:flex lg:w-22"
     >
       <Link
         to={ROUTES.HOME}

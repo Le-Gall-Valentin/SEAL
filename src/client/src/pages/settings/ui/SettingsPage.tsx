@@ -99,7 +99,7 @@ export function SettingsPage() {
   return (
     <div className="flex min-h-0 flex-1">
       {wide && <SectionsNav section={section} />}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         {!wide && <BackLink />}
         <main className="min-w-0 flex-1">
           <div
@@ -297,11 +297,11 @@ const NAV_OTHER = 'text-ink-2'
 function SectionsNav({ section }: { readonly section: SettingsSection }) {
   const t = useMessages(settingsMessages)
   return (
-    // ADR 0062 (décision 2), Parametres-Ordinateur : la colonne reste à la hauteur de l'écran, « Se déconnecter » en
-    // bas ; seul le contenu défile avec la page.
+    // ADR 0062 (décision 2), Parametres-Ordinateur : la colonne tient à la hauteur du cadre, « Se déconnecter » en bas ;
+    // seul le contenu défile.
     <nav
       aria-label={t('sections')}
-      className="sticky top-0 flex h-screen w-58 flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
+      className="flex w-58 flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-surface px-3 pt-6 pb-5 lg:w-70 lg:px-4 lg:py-8"
     >
       <h1 className="m-0 flex min-h-11 items-center px-2 fs-[20px] font-bold tracking-[-0.025em] lg:min-h-0">
         {t('title')}
@@ -372,7 +372,7 @@ function PhoneList({
   const t = useMessages(settingsMessages)
   const fingerprint = useFingerprint(useOwnIdentity(account.id)?.ikPublic)
   return (
-    <main className="flex flex-col gap-3.5 px-4 pt-4 pb-6">
+    <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-4 pb-6">
       <header className="flex min-h-11 items-center">
         <h1 className="m-0 fs-[26px] font-bold tracking-[-0.025em]">{t('title')}</h1>
       </header>

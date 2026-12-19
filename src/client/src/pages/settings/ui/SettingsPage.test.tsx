@@ -749,8 +749,10 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
       const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true }).element()
       expect(sections.getBoundingClientRect().height).toBeLessThanOrEqual(height)
       expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
-      // La page défile, la colonne reste en place.
-      expect(getComputedStyle(sections).position).toBe('sticky')
+      // Dans le cadre à hauteur d'écran de la coque, seul le contenu défile ; la colonne reste en place.
+      const content = screen.getByRole('main').element().parentElement
+      expect(content === null ? undefined : getComputedStyle(content).overflowY).toBe('auto')
+      expect(getComputedStyle(sections).position).toBe('static')
     },
   )
 
