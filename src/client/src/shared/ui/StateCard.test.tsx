@@ -42,8 +42,9 @@ describe('ADR 0027 : carte d’état bloquant, d’après l’état « Erreur d
   })
 
   it('ADR 0027 : un texte long et une action tiennent dans la carte, qui grandit sans rien couper', async () => {
+    // Tailwind ne génère que les classes de l'application : la largeur se fixe par le DOM.
     const screen = await render(
-      <div className="w-80">
+      <div data-testid="cadre">
         <StateCard
           heading="h1"
           title="Autorité SEAL modifiée"
@@ -52,7 +53,9 @@ describe('ADR 0027 : carte d’état bloquant, d’après l’état « Erreur d
         />
       </div>,
     )
+    screen.getByTestId('cadre').element().style.width = '320px'
     const card = screen.getByRole('region').element()
+    expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(320)
     const text = screen.getByText(LONG_TEXT).element()
     const action = screen.getByRole('button').element()
 

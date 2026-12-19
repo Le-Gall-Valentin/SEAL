@@ -110,11 +110,17 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
   })
 
   it('Maquette Signes (audit F1, F9) : la carte d’un message reçu court reste à l’écran, flèche vers la bulle, sceau cerclé', async () => {
+    // Tailwind ne génère que les classes de l'application : largeur et marges se fixent par le DOM.
     const screen = await render(
-      <div className="w-[390px] pt-[260px] pl-4">
+      <div data-testid="cadre">
         <MessageEntry view={view('verified', { body: 'Ok' })} {...COMMON} authorUsername="lea_t" />
       </div>,
     )
+    const frame = screen.getByTestId('cadre').element()
+    frame.style.width = '390px'
+    frame.style.paddingTop = '260px'
+    frame.style.paddingLeft = '16px'
+    expect(frame.getBoundingClientRect().width).toBe(390)
     const seal = screen.getByRole('button', { name: 'Signature vérifiée' })
     expect(getComputedStyle(seal.element()).boxShadow).toBe('none')
 
