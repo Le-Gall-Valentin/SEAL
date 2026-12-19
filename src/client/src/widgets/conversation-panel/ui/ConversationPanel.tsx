@@ -13,6 +13,7 @@ import { conversationPanelMessages } from '../i18n'
 import { OpenConversation } from './OpenConversation'
 import { BackIcon, InfoIcon } from './icons'
 import { KeyPill } from './KeyPill'
+import { groupSubtitle } from '../model/groupSubtitle'
 
 interface ConversationPanelProps {
   readonly me: string
@@ -84,7 +85,10 @@ export function ConversationPanel({
   // ADR 0017 : chaque prénom vient d'un autre compte et garde sa direction d'écriture.
   const others = otherFirstNames(conversation, me).map(isolate)
   const subtitle = group
-    ? groupSubtitle(others, conversation.left, names.format.bind(names), t('you'), t('youAlone'))
+    ? groupSubtitle(others, conversation.left, names.format.bind(names), {
+        you: t('you'),
+        youAlone: t('youAlone'),
+      })
     : counterpart?.deleted === true
       ? ''
       : `@${counterpart?.username ?? ''}`
@@ -151,21 +155,4 @@ const HEADER: Record<ConversationPanelProps['variant'], string> = {
   large: 'gap-2.5 pr-3 pl-4',
   medium: 'gap-2.5 pr-2 pl-3.5',
   small: 'gap-1.5 pr-2.5 pl-1',
-}
-
-/**
- * CNV-04, maquette Conv-Ordinateur (« Camille, Mathis, Inès et vous ») ; constat 12 de l'audit fonctionnel : seul,
- * « Vous » ; ancien membre (CNV-07), les membres restants seulement, comme le compte des infos du groupe.
- */
-function groupSubtitle(
-  others: readonly string[],
-  left: boolean,
-  format: (list: readonly string[]) => string,
-  you: string,
-  youAlone: string,
-): string {
-  if (left) {
-    return format(others)
-  }
-  return others.length === 0 ? youAlone : format([...others, you])
 }
