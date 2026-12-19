@@ -18,6 +18,7 @@ function Sample() {
 
 afterEach(() => {
   delete document.documentElement.dataset['textSize']
+  document.documentElement.style.removeProperty('font-size')
 })
 
 describe('ACC-05, ADR 0062 : la taille du texte ne change que le texte', () => {
@@ -42,4 +43,14 @@ describe('ACC-05, ADR 0062 : la taille du texte ne change que le texte', () => {
       expect(getComputedStyle(document.body).zoom).toBe('1')
     },
   )
+
+  it('ACC-05, ADR 0062 (décision 7) : la taille de base suit celle choisie dans le navigateur', async () => {
+    // Taille de police par défaut du navigateur portée à 20 px par l'utilisateur.
+    document.documentElement.style.setProperty('font-size', '20px')
+    document.documentElement.dataset['textSize'] = 'large'
+    const screen = await render(<Sample />)
+
+    const inherited = getComputedStyle(screen.getByTestId('herite').element()).fontSize
+    expect(Number.parseFloat(inherited)).toBeCloseTo(20 * 1.15, 2)
+  })
 })

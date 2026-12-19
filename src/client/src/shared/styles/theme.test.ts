@@ -124,7 +124,7 @@ describe('ACC-05 : taille du texte et densité (ADR 0056)', () => {
     expect(GLOBAL_CSS).toMatch(
       /@utility fs-\*\s*\{\s*font-size: calc\(--value\(\[length\]\) \* var\(--text-scale\)\);/,
     )
-    expect(GLOBAL_CSS).toContain('font-size: calc(16px * var(--text-scale));')
+    expect(GLOBAL_CSS).toContain('font-size: calc(1rem * var(--text-scale));')
     expect(GLOBAL_CSS).not.toContain('zoom')
   })
 
