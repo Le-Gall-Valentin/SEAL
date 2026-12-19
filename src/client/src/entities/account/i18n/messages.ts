@@ -8,7 +8,7 @@ export const accountMessages = defineMessages({
     available: 'Disponible',
     fromEmail: '· Proposé à partir de votre courriel.',
     taken: 'Déjà pris.',
-    invalidUsername: '3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.',
+    invalidUsername: '3 à 20 caractères : minuscules, chiffres, et « . » ou « _ » entre deux.',
     reserved: 'Réservé.',
     suggestions: 'Suggestions :',
     finalTitle: 'Identifiant définitif.',

@@ -21,8 +21,8 @@ async function renderPage(logoutApi: ILogoutApi) {
   )
 }
 
-describe('KEY-15 : page « Certificat hors du journal de transparence » (ADR 0059, décision 7)', () => {
-  it('KEY-15 : annonce le titre et le texte validés, avec « Se déconnecter » pour seule action', async () => {
+describe('KEY-15 : page « Certificat hors du journal de transparence » (ADR 0059, décision 7)', () => {
+  it('KEY-15 : annonce le titre et le texte validés, avec « Se déconnecter » pour seule action', async () => {
     const screen = await renderPage({ logout: () => Promise.resolve() })
 
     await expect.element(screen.getByRole('alert')).toBeVisible()
@@ -45,7 +45,7 @@ describe('KEY-15 : page « Certificat hors du journal de transparence » (ADR 00
     await expect.element(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
   })
 
-  it('AUTH-53 : « Se déconnecter » ferme la session derrière le blocage', async () => {
+  it('AUTH-53 : « Se déconnecter » ferme la session derrière le blocage', async () => {
     const logout = vi.fn(() => Promise.resolve())
     const screen = await renderPage({ logout })
 
@@ -56,7 +56,7 @@ describe('KEY-15 : page « Certificat hors du journal de transparence » (ADR 00
     })
   })
 
-  it('ADR 0059 : « Se déconnecter » prend le style d’action de la carte de Confiance-Cles', async () => {
+  it('ADR 0059 : « Se déconnecter » prend le style d’action de la carte de Confiance-Cles', async () => {
     const screen = await renderPage({ logout: () => Promise.resolve() })
     const button = screen.getByRole('button', { name: 'Se déconnecter' }).element()
     const card = screen

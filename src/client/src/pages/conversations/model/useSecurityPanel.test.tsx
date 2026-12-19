@@ -7,7 +7,7 @@ const TWO = 'conversation-2'
 const BOB = 'bob'
 const CAROL = 'carol'
 
-describe('KEY-52, ADR 0054 (décision 6) : le panneau « Sécurité de la conversation »', () => {
+describe('KEY-52, ADR 0054 (décision 6) : le panneau « Sécurité de la conversation »', () => {
   it('KEY-52 : s’ouvre sur le membre comparé, passe à un autre, puis se referme au second clic sur le même', async () => {
     const { result, act } = await renderHook(() => useSecurityPanel(ONE))
 

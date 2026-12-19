@@ -104,7 +104,7 @@ describe('entities/message : aperçus de la liste (CNV-04, ADR 0048 décision 6,
     await expect.poll(() => result.current.get(CONV)?.status).toBe('verified')
   })
 
-  it('KEY-51, ADR 0048 décision 11 : après l’acceptation de la clé, l’aperçu passe de « Clé modifiée » à vérifié', async () => {
+  it('KEY-51, ADR 0048 décision 11 : après l’acceptation de la clé, l’aperçu passe de « Clé modifiée » à vérifié', async () => {
     const known: ContactEntry = {
       ownerId: ME,
       userId: BOB,

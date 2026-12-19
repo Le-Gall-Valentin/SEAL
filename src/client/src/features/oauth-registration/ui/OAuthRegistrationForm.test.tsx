@@ -118,7 +118,7 @@ const field = (screen: Awaited<ReturnType<typeof renderForm>>['screen'], label: 
   screen.getByLabelText(label, { exact: true })
 
 describe('Identifiant-OAuth : formulaire', () => {
-  it('AUTH-04, AUTH-32 : identifiant proposé depuis le courriel, nom pré-rempli, avertissement « définitif »', async () => {
+  it('AUTH-04, AUTH-32 : identifiant proposé depuis le courriel, nom pré-rempli, avertissement « définitif »', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
 
     await expect.element(field(screen, 'Identifiant')).toHaveValue('valentin.dupont')
@@ -131,7 +131,7 @@ describe('Identifiant-OAuth : formulaire', () => {
     await expect.element(screen.getByRole('button', { name: 'Créer mon compte' })).toBeEnabled()
   })
 
-  it('AUTH-32 : « Créer mon compte » envoie les deux champs, puis relit le compte', async () => {
+  it('AUTH-32 : « Créer mon compte » envoie les deux champs, puis relit le compte', async () => {
     const { screen, sent } = await renderForm(() => Promise.resolve())
 
     await screen.getByRole('button', { name: 'Créer mon compte' }).click()
@@ -149,7 +149,7 @@ describe('Identifiant-OAuth : formulaire', () => {
     await expect.element(submit).toBeEnabled()
   })
 
-  it('AUTH-05 : un identifiant pris au retour du serveur s’affiche « Déjà pris. »', async () => {
+  it('AUTH-05 : un identifiant pris au retour du serveur s’affiche « Déjà pris. »', async () => {
     const { screen } = await renderForm(() => Promise.reject(new ApiError(409, 'USERNAME_TAKEN')))
 
     await screen.getByRole('button', { name: 'Créer mon compte' }).click()
@@ -194,7 +194,7 @@ describe('Identifiant-OAuth : formulaire', () => {
     await expect.element(screen.getByRole('button', { name: 'Créer mon compte' })).toBeDisabled()
   })
 
-  it('AUTH-32, ADR 0033 (point 6) : un double clic sur « Créer mon compte » n’envoie qu’une requête', async () => {
+  it('AUTH-32, ADR 0033 (point 6) : un double clic sur « Créer mon compte » n’envoie qu’une requête', async () => {
     const { screen, sent } = await renderForm(() => new Promise<void>(() => undefined))
 
     const submit = screen.getByRole('button', { name: 'Créer mon compte' })
@@ -242,7 +242,7 @@ describe('Identifiant-OAuth : formulaire', () => {
     },
   )
 
-  it('AUTH-04 : « Proposé à partir de votre courriel » disparaît dès que l’identifiant est modifié', async () => {
+  it('AUTH-04 : « Proposé à partir de votre courriel » disparaît dès que l’identifiant est modifié', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
     await expect.element(screen.getByText('· Proposé à partir de votre courriel.')).toBeVisible()
 

@@ -369,7 +369,7 @@ describe('entities/message : vérification d’un message reçu (7.7)', () => {
     expect(view?.status).toBe('key_changed')
   })
 
-  it('ADR 0047 décision 7, KEY-51 : un message « de soi » signé par une autre IK que celle du trousseau rend signature_invalid', async () => {
+  it('ADR 0047 décision 7, KEY-51 : un message « de soi » signé par une autre IK que celle du trousseau rend signature_invalid', async () => {
     const forged = await openEntry(
       deps(verified(1, { senderId: ME }), {
         keyring: { userId: ME, identityPublicKey: new Uint8Array(32).fill(1) } as Keyring,

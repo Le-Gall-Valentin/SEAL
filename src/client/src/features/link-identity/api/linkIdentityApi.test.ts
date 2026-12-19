@@ -16,7 +16,7 @@ describe('features/link-identity : adaptateur des comptes liés (ACC-04)', () =>
     calls.length = 0
   })
 
-  it('ACC-04 : « Lier » prépare le départ, « Délier » retire l’identité', async () => {
+  it('ACC-04 : « Lier » prépare le départ, « Délier » retire l’identité', async () => {
     await linkIdentityApi.startLink('github')
     await linkIdentityApi.unlink('microsoft')
 

@@ -8,7 +8,7 @@ export const scanFingerprintMessages = defineMessages({
     title: 'Scanner le QR de {name}',
     camera: 'Image de la caméra',
     searching: 'Recherche d’un QR…',
-    help: 'Placez dans le cadre le QR de {name} : il s’affiche chez {name} dans Paramètres › Sécurité, ou sur « Votre clé » dans votre conversation. Aucune image ne quitte cet appareil.',
+    help: 'Placez dans le cadre le QR de {name} : il s’affiche chez {name} dans Paramètres › Sécurité, ou sur « Votre clé » dans votre conversation. Aucune image ne quitte cet appareil.',
     notSeal: 'Ce QR n’est pas une empreinte SEAL.',
     verifiedTitle: 'Clé de {name} vérifiée',
     verifiedText: 'Son QR correspond à la clé que vous voyez pour {name}.',

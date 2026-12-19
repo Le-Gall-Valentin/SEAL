@@ -190,7 +190,7 @@ describe('entities/conversation : adaptateur de la liste et du détail (14.5, AD
     ['un champ inconnu', { ...group, createdBy: ME }],
     ['un identifiant mal formé', { ...group, members: [member(ME, 'Pas Bon', 'Moi')] }],
     [
-      'un membre sans « deleted »',
+      'un membre sans « deleted »',
       { ...direct, members: [{ userId: ME, username: 'moi', displayName: 'Moi', role: 'MEMBER' }] },
     ],
     [

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formatCountdown, secondsUntil, verifyFailureOf } from './code'
 import { ApiError, NetworkError } from '@/shared/lib'
 
-describe('AUTH-14 : compte à rebours « Expire dans »', () => {
+describe('AUTH-14 : compte à rebours « Expire dans »', () => {
   it('AUTH-14 : minutes et secondes, comme la maquette', () => {
     expect(formatCountdown(521)).toBe('8:41')
     expect(formatCountdown(600)).toBe('10:00')

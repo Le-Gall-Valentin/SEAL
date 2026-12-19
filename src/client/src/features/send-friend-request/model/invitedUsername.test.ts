@@ -6,7 +6,7 @@ describe('features/send-friend-request : saisie de l’identifiant (ADR 0037, po
     ['sarah.belanger', 'sarah.belanger'],
     ['  @Sarah.Belanger ', 'sarah.belanger'],
     ['@LEA_2', 'lea_2'],
-  ])('ADR 0037 : « %s » devient « %s », comme au serveur', (input, expected) => {
+  ])('ADR 0037 : « %s » devient « %s », comme au serveur', (input, expected) => {
     expect(normalizeInvitedUsername(input)).toBe(expected)
   })
 
@@ -22,7 +22,7 @@ describe('features/send-friend-request : saisie de l’identifiant (ADR 0037, po
     '\tsarah',
     ' sarah',
     'a'.repeat(21),
-  ])('AUTH-01, ADR 0037 (point 10) : « %s » est refusé sans requête', (input) => {
+  ])('AUTH-01, ADR 0037 (point 10) : « %s » est refusé sans requête', (input) => {
     expect(normalizeInvitedUsername(input)).toBeNull()
   })
 })

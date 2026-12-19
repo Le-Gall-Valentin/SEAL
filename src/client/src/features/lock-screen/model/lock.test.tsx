@@ -20,7 +20,7 @@ describe('features/lock-screen : verrou de la coque (ACC-05, ADR 0056 décision 
     rememberScreenLock(false)
   })
 
-  it('ACC-05 : « Verrouiller après 5 minutes », verrouille au bout de 5 minutes sans action, pas avant', async () => {
+  it('ACC-05 : « Verrouiller après 5 minutes », verrouille au bout de 5 minutes sans action, pas avant', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const screen = await render(
       <>

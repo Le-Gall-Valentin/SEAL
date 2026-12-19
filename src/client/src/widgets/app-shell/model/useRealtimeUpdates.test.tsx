@@ -272,7 +272,7 @@ describe('widgets/app-shell : mises à jour en direct (FRD-04, CNV-04, TRN-15)',
     expect(reads.conversations).toHaveBeenCalledOnce()
   })
 
-  it('ACC-05 : msg.new d’un autre, onglet caché, notifie « Nouveau message » ; le sien, rien', async () => {
+  it('ACC-05 : msg.new d’un autre, onglet caché, notifie « Nouveau message » ; le sien, rien', async () => {
     const shown = vi.fn()
     vi.stubGlobal(
       'Notification',

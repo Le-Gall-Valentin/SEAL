@@ -102,7 +102,7 @@ async function renderDialog(
   return { screen, onReauthenticated }
 }
 
-describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
+describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
   it('AUTH-55 : mot de passe accepté, l’écran est prévenu une fois et le dialogue se ferme', async () => {
     const sent: string[] = []
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
@@ -131,7 +131,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(onReauthenticated).toHaveBeenCalledTimes(1)
   })
 
-  it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
+  it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
       reauthenticate: () => Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS')),
     })
@@ -212,7 +212,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(screen.getByRole('button', { name: 'Confirmer' }).elements()).toHaveLength(0)
   })
 
-  it('AUTH-55 : un fournisseur lié mais plus configuré n’est pas proposé ; mot de passe et fournisseur : « ou » entre les deux', async () => {
+  it('AUTH-55 : un fournisseur lié mais plus configuré n’est pas proposé ; mot de passe et fournisseur : « ou » entre les deux', async () => {
     const { screen } = await renderDialog(
       { passwordSet: true, providers: ['google', 'github'], identities: [] },
       { reauthenticate: () => Promise.resolve() },
@@ -225,7 +225,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(screen.getByRole('link', { name: 'Continuer avec Google' }).elements()).toHaveLength(0)
   })
 
-  it('CDC 3 : après la réussite comme après « Annuler », le mot de passe ne reste pas dans le cache des mutations', async () => {
+  it('CDC 3 : après la réussite comme après « Annuler », le mot de passe ne reste pas dans le cache des mutations', async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } },
     })
@@ -315,7 +315,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
       expect(onReauthenticated).toHaveBeenCalledTimes(1)
     })
 
-    it('AUTH-55 : un code refusé annonce « Code incorrect. » et vide le champ ; « Utiliser le mot de passe » revient', async () => {
+    it('AUTH-55 : un code refusé annonce « Code incorrect. » et vide le champ ; « Utiliser le mot de passe » revient', async () => {
       const { screen, onReauthenticated } = await renderDialog(
         PASSWORD_ONLY,
         {

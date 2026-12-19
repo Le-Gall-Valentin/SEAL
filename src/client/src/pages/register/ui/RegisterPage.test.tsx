@@ -57,7 +57,7 @@ describe('Écran Inscription', () => {
     await expect.element(screen.getByText(/Continuer avec/)).not.toBeInTheDocument()
   })
 
-  it('AUTH-30, AUTH-35 : les boutons des fournisseurs configurés, après « Créer mon compte »', async () => {
+  it('AUTH-30, AUTH-35 : les boutons des fournisseurs configurés, après « Créer mon compte »', async () => {
     const screen = await renderRegister(['github'])
 
     const github = screen.getByRole('link', { name: 'Continuer avec GitHub' })

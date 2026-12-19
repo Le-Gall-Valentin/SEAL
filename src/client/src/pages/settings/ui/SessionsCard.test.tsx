@@ -72,7 +72,7 @@ async function renderCard(
 }
 
 describe('pages/settings : carte Sessions actives', () => {
-  it('AUTH-54 : « Cette session » d’abord, sans bouton, active maintenant ; les autres datées en minutes', async () => {
+  it('AUTH-54 : « Cette session » d’abord, sans bouton, active maintenant ; les autres datées en minutes', async () => {
     const { screen } = await renderCard([PHONE, CURRENT])
 
     await expect.element(screen.getByRole('heading', { name: 'Sessions actives' })).toBeVisible()
@@ -88,7 +88,7 @@ describe('pages/settings : carte Sessions actives', () => {
       .not.toBeInTheDocument()
   })
 
-  it('AUTH-54 : « Révoquer » retire la ligne', async () => {
+  it('AUTH-54 : « Révoquer » retire la ligne', async () => {
     const { screen, calls } = await renderCard([CURRENT, PHONE])
 
     await screen.getByRole('button', { name: 'Révoquer la session Safari · iOS' }).click()
@@ -97,7 +97,7 @@ describe('pages/settings : carte Sessions actives', () => {
     expect(calls).toEqual([`revoke ${PHONE.id}`])
   })
 
-  it('AUTH-54 : « Déconnecter les autres sessions » ne garde que la courante, puis disparaît', async () => {
+  it('AUTH-54 : « Déconnecter les autres sessions » ne garde que la courante, puis disparaît', async () => {
     const { screen, calls } = await renderCard([CURRENT, PHONE, UNKNOWN])
 
     await expect.element(screen.getByText('Appareil inconnu')).toBeVisible()
@@ -123,7 +123,7 @@ describe('pages/settings : carte Sessions actives', () => {
     await expect.element(screen.getByText('Safari · iOS')).toBeVisible()
   })
 
-  it('A10 : la liste illisible annonce « Impossible de charger » ; « Réessayer » la relit', async () => {
+  it('A10 : la liste illisible annonce « Impossible de charger » ; « Réessayer » la relit', async () => {
     let calls = 0
     const { screen } = await renderCard([CURRENT], {
       sessions: () => {

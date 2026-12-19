@@ -24,7 +24,7 @@ function view(status: MessageStatus, senderId: string | null, body: string | nul
 }
 
 describe('entities/message : aperçu de la liste (CNV-04, ADR 0048 décision 6)', () => {
-  it('CNV-04 : son propre message, « Vous : » ; dans un groupe, le prénom de l’auteur ; en directe, le texte seul', () => {
+  it('CNV-04 : son propre message, « Vous : » ; dans un groupe, le prénom de l’auteur ; en directe, le texte seul', () => {
     expect(previewOf(view('verified', ME, 'Avec plaisir.'), ME, true, firstNameOf)).toEqual({
       kind: 'mine',
       text: 'Avec plaisir.',

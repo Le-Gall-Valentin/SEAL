@@ -63,7 +63,7 @@ describe('AUTH-11 : politique des mots de passe, d’après les vecteurs du serv
     },
   )
 
-  it('ADR 0024 : liste de blocage absente, la règle reste « non vérifiée », jamais respectée', () => {
+  it('ADR 0024 : liste de blocage absente, la règle reste « non vérifiée », jamais respectée', () => {
     const context = { username: 'valentin', email: 'valentin@exemple.ca' }
 
     expect(evaluatePassword('le phoque nage dans le port', context, null)).toEqual({

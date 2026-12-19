@@ -26,7 +26,7 @@ async function renderWith(restore: KeyRestore) {
 }
 
 describe('KEY-33 : Restauration-Appareil, formulaire', () => {
-  it('KEY-33 : 8 cases nommées dans le groupe « Clé de récupération », l’aide et la note de la maquette', async () => {
+  it('KEY-33 : 8 cases nommées dans le groupe « Clé de récupération », l’aide et la note de la maquette', async () => {
     const screen = await renderWith(state())
     const group = screen.getByRole('group', { name: 'Clé de récupération' })
 

@@ -147,7 +147,7 @@ describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
     await expect.element(input).not.toHaveAttribute('aria-controls')
   })
 
-  it('FRD-20 : un clic sur une option l’ajoute ; « Retirer » la rend à la liste', async () => {
+  it('FRD-20 : un clic sur une option l’ajoute ; « Retirer » la rend à la liste', async () => {
     const screen = await render(<Picker />)
 
     await screen.getByRole('option', { name: /Camille Tremblay/u }).click()
@@ -253,7 +253,7 @@ describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
     await expect.element(screen.getByText('Meilleures correspondances')).toBeVisible()
   })
 
-  it('FRD-20, A10 : pendant le chargement, rien ne dit « pas encore d’amis » ; un échec propose de réessayer', async () => {
+  it('FRD-20, A10 : pendant le chargement, rien ne dit « pas encore d’amis » ; un échec propose de réessayer', async () => {
     const loading = await render(
       <FriendPicker
         label="Membres"

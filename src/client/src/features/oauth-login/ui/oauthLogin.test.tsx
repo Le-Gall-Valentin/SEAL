@@ -16,8 +16,8 @@ function withProviders(api: IOAuthProvidersApi, children: ReactNode) {
   )
 }
 
-describe('ADR 0033 : boutons « Continuer avec… »', () => {
-  it('AUTH-30, AUTH-35 : un lien de même origine par fournisseur configuré, dans l’ordre, après « ou »', async () => {
+describe('ADR 0033 : boutons « Continuer avec… »', () => {
+  it('AUTH-30, AUTH-35 : un lien de même origine par fournisseur configuré, dans l’ordre, après « ou »', async () => {
     const screen = await render(
       withProviders({ providers: () => Promise.resolve(['google', 'github']) }, <OAuthButtons />),
     )
@@ -46,7 +46,7 @@ describe('ADR 0033 : boutons « Continuer avec… »', () => {
     return screen
   }
 
-  it('OPS-03, ADR 0024 (point 3) : sans fournisseur, ni boutons ni « ou »', async () => {
+  it('OPS-03, ADR 0024 (point 3) : sans fournisseur, ni boutons ni « ou »', async () => {
     const screen = await renderSettled(() => Promise.resolve([]))
 
     await expect.element(screen.getByText('ou', { exact: true })).not.toBeInTheDocument()

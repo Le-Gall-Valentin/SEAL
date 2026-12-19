@@ -87,7 +87,7 @@ describe('features/totp-login : Verification-2FA', () => {
     await expect.poll(meCalls).toBeGreaterThan(before)
   })
 
-  it('AUTH-42 : INVALID_CODE annonce « Code incorrect. » et vide les cases', async () => {
+  it('AUTH-42 : INVALID_CODE annonce « Code incorrect. » et vide les cases', async () => {
     const { screen } = await renderPanel(() => Promise.reject(new ApiError(422, 'INVALID_CODE')))
     await screen.getByLabelText('Code d’authentification — 1/6').click()
     await typeCode('000000')
@@ -98,7 +98,7 @@ describe('features/totp-login : Verification-2FA', () => {
     await expect.element(screen.getByLabelText('Code d’authentification — 1/6')).toHaveValue('')
   })
 
-  it('AUTH-42 : 429 affiche « Trop de tentatives » et bloque la saisie', async () => {
+  it('AUTH-42 : 429 affiche « Trop de tentatives » et bloque la saisie', async () => {
     const { screen } = await renderPanel(() =>
       Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 240 })),
     )
@@ -111,7 +111,7 @@ describe('features/totp-login : Verification-2FA', () => {
     await expect.element(screen.getByRole('button', { name: 'Vérifier' })).toBeDisabled()
   })
 
-  it('AUTH-43 : « Utiliser un code de secours » ouvre un champ ; la saisie part normalisée', async () => {
+  it('AUTH-43 : « Utiliser un code de secours » ouvre un champ ; la saisie part normalisée', async () => {
     const { screen, sent } = await renderPanel(() => Promise.resolve())
 
     await screen.getByRole('button', { name: 'Utiliser un code de secours' }).click()

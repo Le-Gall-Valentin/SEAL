@@ -234,7 +234,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     await expect.element(screen.getByRole('button', { name: 'Fermer le panneau' })).toBeVisible()
   })
 
-  it('GRP-04 : « Vous », « Admin » et « Pas dans vos amis » pour un membre qui n’est pas un ami', async () => {
+  it('GRP-04 : « Vous », « Admin » et « Pas dans vos amis » pour un membre qui n’est pas un ami', async () => {
     const { screen } = await show(group('ADMIN'), 'aside')
     await expect.element(screen.getByText('Pas dans vos amis').first()).toBeVisible()
     const rows = screen
@@ -247,7 +247,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     expect(rows[2]).toMatch(/Mathis Bouchard.*Pas dans vos amis.*@mathis_b/u)
   })
 
-  it('GRP-03, maquette Conv-Tablette : un membre ajoute et part, sans renommer ni retirer ; tiroir à « Fermer »', async () => {
+  it('GRP-03, maquette Conv-Tablette : un membre ajoute et part, sans renommer ni retirer ; tiroir à « Fermer »', async () => {
     const { screen } = await show(group('MEMBER'), 'drawer')
 
     await expect.element(screen.getByRole('dialog', { name: 'Infos du groupe' })).toBeVisible()
@@ -276,7 +276,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     expect(screen.getByRole('button', { name: /^Retirer/u }).query()).toBeNull()
   })
 
-  it('GRP-03 : « Quitter le groupe », confirmé, ramène à la liste', async () => {
+  it('GRP-03 : « Quitter le groupe », confirmé, ramène à la liste', async () => {
     const leave = vi.fn(() => Promise.resolve())
     const { screen, onLeft } = await show(group('MEMBER'), 'aside', { leave })
 
@@ -419,7 +419,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
     expect(getComputedStyle(title).overflowY).toBe('hidden')
   })
 
-  it('ADR 0052 décision 5 : sur un groupe compromis, ni ajout, ni renommage, ni retrait ; « Quitter » reste ; le membre hors du journal n’est pas listé', async () => {
+  it('ADR 0052 décision 5 : sur un groupe compromis, ni ajout, ni renommage, ni retrait ; « Quitter » reste ; le membre hors du journal n’est pas listé', async () => {
     const { screen } = await show(group('ADMIN'), 'aside', {
       standing: { state: 'compromised', members: [ME, 'u1', 'u3'] },
     })
@@ -467,7 +467,7 @@ describe('widgets/group-details : infos du groupe (GRP-03, GRP-04, ADR 0041)', (
 })
 
 describe('KEY-52, ADR 0054 (décision 7) : empreinte et état de la clé des membres (Conv-Ordinateur, Conv-Tablette)', () => {
-  it('KEY-52 : « Clé vérifiée », « Clé non vérifiée », « Clé modifiée » et le motif de 30 px, en lecture seule', async () => {
+  it('KEY-52 : « Clé vérifiée », « Clé non vérifiée », « Clé modifiée » et le motif de 30 px, en lecture seule', async () => {
     const { screen } = await show(group('MEMBER'), 'aside', {
       contacts: [contact('u1', 'verified'), contact('u2', 'changed'), contact('u3', 'unverified')],
       ownIk: new Uint8Array(32).fill(7),

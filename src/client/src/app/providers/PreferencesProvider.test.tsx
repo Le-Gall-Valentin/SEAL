@@ -88,7 +88,7 @@ describe('app : préférences appliquées à l’interface (ACC-05, ADR 0056)', 
     }
   })
 
-  it('ACC-05 : « Sombre » pose data-theme="dark" et le fond #0E120B ; langue, taille, densité et heure suivent', async () => {
+  it('ACC-05 : « Sombre » pose data-theme="dark" et le fond #0E120B ; langue, taille, densité et heure suivent', async () => {
     const screen = await render(setup(ACCOUNT, () => Promise.resolve(DARK)))
 
     await expect.element(screen.getByText('Hello h12')).toBeVisible()
@@ -122,7 +122,7 @@ describe('app : préférences appliquées à l’interface (ACC-05, ADR 0056)', 
     await expect.element(screen.getByText('accusés false')).toBeVisible()
   })
 
-  it('ACC-05 : « Système » suit prefers-color-scheme', async () => {
+  it('ACC-05 : « Système » suit prefers-color-scheme', async () => {
     const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
     const screen = await render(setup(ACCOUNT, () => Promise.resolve(DEFAULT_PREFERENCES)))
 

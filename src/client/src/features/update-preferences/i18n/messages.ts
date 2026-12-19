@@ -41,7 +41,7 @@ export const preferencesMessages = defineMessages({
     preview: 'Aperçu du contenu',
     show: 'Afficher',
     hide: 'Masquer',
-    previewHelp: 'Masqué, la notification indique seulement « Nouveau message ».',
+    previewHelp: 'Masqué, la notification indique seulement « Nouveau message ».',
     brand: 'SEAL',
     now: 'maintenant',
     newMessage: 'Nouveau message',

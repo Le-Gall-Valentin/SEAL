@@ -109,7 +109,7 @@ async function renderCard(
 }
 
 describe('ACC-07 : Dialogue-Suppression', () => {
-  it('ACC-07 : « Supprimer définitivement » reste inactif tant que l’identifiant diffère', async () => {
+  it('ACC-07 : « Supprimer définitivement » reste inactif tant que l’identifiant diffère', async () => {
     const { dialog } = await renderCard({})
     const submit = dialog.getByRole('button', { name: 'Supprimer définitivement' })
 

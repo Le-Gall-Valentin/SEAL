@@ -250,7 +250,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     await expect.element(screen.getByText('Écran des paramètres')).toBeVisible()
   })
 
-  it('ACC-03, ADR 0035 : « Mon profil » montre les initiales du nom affiché et mène aux paramètres', async () => {
+  it('ACC-03, ADR 0035 : « Mon profil » montre les initiales du nom affiché et mène aux paramètres', async () => {
     const { router, screen } = await renderAt('/', 1440, 900)
 
     const profile = screen.getByRole('link', { name: 'Mon profil' })
@@ -300,7 +300,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     },
   )
 
-  it('FRD-04, ADR 0038 : une invitation au singulier ; au-delà de 99, « 99+ »', async () => {
+  it('FRD-04, ADR 0038 : une invitation au singulier ; au-delà de 99, « 99+ »', async () => {
     const one = await renderAt('/', 820, 1180, 1)
     await expect.element(one.screen.getByRole('link', { name: 'Amis, 1 invitation' })).toBeVisible()
     await one.screen.unmount()
@@ -327,7 +327,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     expect(listeners).toHaveLength(1)
   })
 
-  it('TRN-15, ADR 0044 (décision 6), maquette Etats : coupure → « Reconnexion… », rétablissement → « Connexion rétablie », sans requête', async () => {
+  it('TRN-15, ADR 0044 (décision 6), maquette Etats : coupure → « Reconnexion… », rétablissement → « Connexion rétablie », sans requête', async () => {
     let reads = 0
     const { screen } = await renderAt('/', 1440, 900, 0, () => {
       reads += 1
@@ -345,7 +345,7 @@ describe('ACC-03, ADR 0035 (point 3) : navigation principale', () => {
     expect(reads).toBe(before)
   })
 
-  it('MSG-10, ADR 0056 (décision 8), maquette Etats : un message en attente remplace « Reconnexion… » par « Hors ligne », et avertit à la fermeture', async () => {
+  it('MSG-10, ADR 0056 (décision 8), maquette Etats : un message en attente remplace « Reconnexion… » par « Hors ligne », et avertit à la fermeture', async () => {
     const { screen } = await renderAt('/file', 1440, 900)
     await expect.element(screen.getByRole('button', { name: 'Écrire hors ligne' })).toBeVisible()
     listeners.at(-1)?.onStatus('cut')
@@ -446,7 +446,7 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
     await page.viewport(1280, 800)
   })
 
-  it('ACC-05 : verrouillé, la page quitte le DOM et la ré-authentification s’ouvre ; « Annuler » laisse verrouillé', async () => {
+  it('ACC-05 : verrouillé, la page quitte le DOM et la ré-authentification s’ouvre ; « Annuler » laisse verrouillé', async () => {
     const { screen } = await renderAt('/parametres', 1440, 900)
 
     await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
@@ -507,7 +507,7 @@ describe('ACC-05, ADR 0056 (décision 4) : verrouillage', () => {
     expect(document.body.textContent).not.toContain('La confirmation vaut 10 minutes.')
   })
 
-  it('WCAG 2.4.3 : « Annuler » rend le focus à « Déverrouiller » ; le déverrouillage, au titre de la page', async () => {
+  it('WCAG 2.4.3 : « Annuler » rend le focus à « Déverrouiller » ; le déverrouillage, au titre de la page', async () => {
     const { screen } = await renderAt('/parametres', 1440, 900)
     await screen.getByRole('button', { name: 'Verrouiller maintenant' }).click()
 

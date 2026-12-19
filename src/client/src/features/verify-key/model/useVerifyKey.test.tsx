@@ -62,7 +62,7 @@ function useVerifyAndVersion() {
   return { verify: useVerifyKey(ME), version: useContactsVersion(ME) }
 }
 
-describe('features/verify-key : « Marquer comme vérifiée » (KEY-52, ADR 0054 décision 9)', () => {
+describe('features/verify-key : « Marquer comme vérifiée » (KEY-52, ADR 0054 décision 9)', () => {
   it('KEY-52 : la clé montrée devient vérifiée et la version du registre change', async () => {
     const { entries, wrapper } = setup(false)
     const { result } = await renderHook(useVerifyAndVersion, { wrapper })

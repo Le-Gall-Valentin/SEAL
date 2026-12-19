@@ -5,7 +5,7 @@ import { StateCard } from './StateCard'
 const LONG_TEXT =
   'La clé de l’Autorité SEAL a changé depuis votre première connexion sur cet appareil. Par sécurité, SEAL est bloqué : prévenez l’administrateur du serveur.'
 
-describe('ADR 0027 : carte d’état bloquant, d’après l’état « Erreur de chargement » (écran Etats)', () => {
+describe('ADR 0027 : carte d’état bloquant, d’après l’état « Erreur de chargement » (écran Etats)', () => {
   it('ADR 0027 : annonce le titre au niveau demandé et le texte, sans action', async () => {
     const screen = await render(<StateCard heading="h1" title="Titre" text="Texte" />)
 

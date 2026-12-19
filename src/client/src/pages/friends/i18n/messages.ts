@@ -26,7 +26,7 @@ export const friendsPageMessages = defineMessages({
     noReceived: 'Aucune invitation reçue.',
     noSent: 'Aucune invitation envoyée.',
     noMatchTitle: 'Aucun résultat',
-    noMatch: 'Aucun ami ne correspond à « {query} ».',
+    noMatch: 'Aucun ami ne correspond à « {query} ».',
     clearSearch: 'Effacer la recherche',
     emptyTitle: 'Pas encore d’amis',
     emptyText: 'Invitez quelqu’un avec son identifiant. Vous ne pouvez écrire qu’à vos amis.',

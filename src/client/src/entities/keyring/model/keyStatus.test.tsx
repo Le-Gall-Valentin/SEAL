@@ -70,7 +70,7 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
     await second.unmount()
   })
 
-  it('A10 : une première lecture qui échoue n’est pas relancée d’elle-même, et « failed » le dit', async () => {
+  it('A10 : une première lecture qui échoue n’est pas relancée d’elle-même, et « failed » le dit', async () => {
     const { server, store } = await interrupted()
     server.fail('readOwnKeys', 'before')
 
@@ -81,7 +81,7 @@ describe('KEY-02, KEY-33 : statut des clés dans la zone du compte (ADR 0029, po
     expect(server.calls).toEqual(['readOwnKeys'])
   })
 
-  it('ADR 0029, point 13 : un verrou tenu par un autre onglet fait attendre, et « waiting » le dit jusqu’au statut', async () => {
+  it('ADR 0029, point 13 : un verrou tenu par un autre onglet fait attendre, et « waiting » le dit jusqu’au statut', async () => {
     const { server, store } = await interrupted()
     let release: () => void = () => undefined
     const holder = withLock(
@@ -200,7 +200,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
     await unmount()
   })
 
-  it('KEY-21, ADR 0054 (décision 12) : sans sous-clé encore valide (46 jours), la rotation se fait avant « ready »', async () => {
+  it('KEY-21, ADR 0054 (décision 12) : sans sous-clé encore valide (46 jours), la rotation se fait avant « ready »', async () => {
     const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS)
     const published: number[] = []
 
@@ -218,7 +218,7 @@ describe('KEY-21 : rotation des sous-clés au démarrage des clés prêtes (ADR 
     await unmount()
   })
 
-  it('KEY-21, A10, ADR 0054 (décision 12) : sans sous-clé encore valide, une rotation qui échoue ne rend pas « ready » : « failed »', async () => {
+  it('KEY-21, A10, ADR 0054 (décision 12) : sans sous-clé encore valide, une rotation qui échoue ne rend pas « ready » : « failed »', async () => {
     const { server, store, clock } = await publishedThen(VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS)
     server.fail('readOwnKeys', 'before')
 
@@ -256,7 +256,7 @@ describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () 
     return { server, here, clock }
   }
 
-  it('KEY-35, ADR 0054 (décision 11) : la rotation ne relit plus le coffre par la VDK de cet appareil → « stale »', async () => {
+  it('KEY-35, ADR 0054 (décision 11) : la rotation ne relit plus le coffre par la VDK de cet appareil → « stale »', async () => {
     const { server, here, clock } = await regeneratedElsewhere(
       VECTOR_SUBKEY_CREATED_AT + 30 * DAY_MS,
     )
@@ -268,7 +268,7 @@ describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () 
     await unmount()
   })
 
-  it('KEY-35, ADR 0054 (décisions 11 et 12) : sans sous-clé valide et avec une VDK périmée, le statut est « stale » d’emblée', async () => {
+  it('KEY-35, ADR 0054 (décisions 11 et 12) : sans sous-clé valide et avec une VDK périmée, le statut est « stale » d’emblée', async () => {
     const { server, here, clock } = await regeneratedElsewhere(
       VECTOR_SUBKEY_CREATED_AT + 46 * DAY_MS,
     )
@@ -280,10 +280,10 @@ describe('KEY-35 : VDK périmée sur cet appareil (ADR 0054, décision 11)', () 
   })
 })
 
-describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisions 16 et 17)', () => {
+describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisions 16 et 17)', () => {
   const DAY_MS = 86_400_000
 
-  it('KEY-35, ADR 0054 (décision 17) : un retour du focus garde « stale » ; la restauration le lève et relance la rotation', async () => {
+  it('KEY-35, ADR 0054 (décision 17) : un retour du focus garde « stale » ; la restauration le lève et relance la rotation', async () => {
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)
@@ -317,7 +317,7 @@ describe('KEY-35 : statut « stale » tenu et coffre rejoué (ADR 0054, décisio
     await unmount()
   })
 
-  it('PROTOCOL.md 5.3, ADR 0054 (décision 16) : un ancien coffre rejoué, qui perd une sous-clé, ne donne pas « stale »', async () => {
+  it('PROTOCOL.md 5.3, ADR 0054 (décision 16) : un ancien coffre rejoué, qui perd une sous-clé, ne donne pas « stale »', async () => {
     let now = NOW
     const clock = () => now
     const server = fakeKeysServer(VECTOR_CERTIFICATE, clock)

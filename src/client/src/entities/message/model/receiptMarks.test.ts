@@ -5,8 +5,8 @@ const ME = '0192f7a1-0000-7000-8000-0000000000a1'
 const BOB = '0192f7a1-0000-7000-8000-0000000000b1'
 const CAROL = '0192f7a1-0000-7000-8000-0000000000c1'
 
-describe('entities/message : « Distribué » et « Lu » (NR-04, ADR 0049 décision 13, maquette Conv-Ordinateur)', () => {
-  it('NR-04 : « Distribué » quand chaque destinataire a un accusé vérifié, « Lu » quand chacun a un READ', () => {
+describe('entities/message : « Distribué » et « Lu » (NR-04, ADR 0049 décision 13, maquette Conv-Ordinateur)', () => {
+  it('NR-04 : « Distribué » quand chaque destinataire a un accusé vérifié, « Lu » quand chacun a un READ', () => {
     expect(markOf([ME, BOB, CAROL], ME, [{ recipientId: BOB, kind: 1 }])).toBeNull()
     expect(
       markOf([ME, BOB, CAROL], ME, [

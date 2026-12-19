@@ -115,7 +115,7 @@ describe('entities/message : journal vérifié d’un groupe (GRP-12, GRP-13, AD
     await expect.poll(() => result.current).toEqual({ state: 'compromised', reason: 'chain' })
   })
 
-  it('GRP-13, 16.1 « Membre fantôme » : une liste du serveur différente, relue, marque le groupe compromis', async () => {
+  it('GRP-13, 16.1 « Membre fantôme » : une liste du serveur différente, relue, marque le groupe compromis', async () => {
     const { wrapper, client } = setup([], {
       keyring: KEYRING,
       groupOps: new Map([[GROUP, CHAIN]]),

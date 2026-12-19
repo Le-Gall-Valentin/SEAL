@@ -32,7 +32,7 @@ describe('AUTH-20 : composants de marque des écrans d’authentification (Phoqu
     expect(sizeOf(screen.getByRole('img').element())).toEqual({ width: size, height: size })
   })
 
-  it.each([8, 10, 18] as const)('KEY-50 : Sceau « Signature vérifiée », %i px', async (size) => {
+  it.each([8, 10, 18] as const)('KEY-50 : Sceau « Signature vérifiée », %i px', async (size) => {
     const screen = await render(<Sceau variant="verified" size={size} />)
 
     const image = screen.getByRole('img', { name: 'Signature vérifiée' })
@@ -62,7 +62,7 @@ describe('AUTH-20 : composants de marque des écrans d’authentification (Phoqu
     expect(screen.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('ADR 0024, point 10 : Wordmark, « seal » suivi d’un sceau décoratif', async () => {
+  it('ADR 0024, point 10 : Wordmark, « seal » suivi d’un sceau décoratif', async () => {
     const screen = await render(<Wordmark variant="panel" />)
 
     await expect.element(screen.getByText('seal')).toBeVisible()

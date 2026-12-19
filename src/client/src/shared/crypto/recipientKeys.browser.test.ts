@@ -280,7 +280,7 @@ describe('KEY-20 : sous-clé d’un destinataire, vérifiée avant usage (ADR 00
     ).toBe('certificate')
   })
 
-  it('KEY-20, ADR 0030 (point 5) : une réponse mal formée du serveur donne « clé indisponible », jamais une autre erreur', async () => {
+  it('KEY-20, ADR 0030 (point 5) : une réponse mal formée du serveur donne « clé indisponible », jamais une autre erreur', async () => {
     const ring = await keyring()
     const older = await served(ring, 0)
     const store = await pinnedStore()

@@ -76,7 +76,7 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(admin.getByText('1 membre', { exact: false }).first()).toBeVisible()
   })
 
-  test('CNV-07, ADR 0061 (décision 7) : le membre retiré lit « Vous avez été retiré de ce groupe »', async () => {
+  test('CNV-07, ADR 0061 (décision 7) : le membre retiré lit « Vous avez été retiré de ce groupe »', async () => {
     await openGroup(former)
 
     await expect(
@@ -97,7 +97,7 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await expect(log.getByRole('button', { name: 'Signature vérifiée' })).toHaveCount(2)
   })
 
-  test('ADR 0061 (décision 3) : son message reste signé « @identifiant », sceau vérifié', async () => {
+  test('ADR 0061 (décision 3) : son message reste signé « @identifiant », sceau vérifié', async () => {
     await openGroup(admin)
     const log = admin.getByRole('log')
 
@@ -143,7 +143,7 @@ test.describe('@demo ADR 0061 : un ancien membre, retiré puis réinitialisé', 
     await admin.setViewportSize({ width: 1280, height: 720 })
   })
 
-  test('ADR 0061 (décision 1), KEY-34 : réinitialisée, son ancien message reste vérifié, jamais « en cours »', async ({
+  test('ADR 0061 (décision 1), KEY-34 : réinitialisée, son ancien message reste vérifié, jamais « en cours »', async ({
     browser,
     baseURL,
   }) => {

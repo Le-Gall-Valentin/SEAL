@@ -26,7 +26,7 @@ describe('ACC-05, ADR 0062 : la taille du texte ne change que le texte', () => {
     ['normal', 14.5],
     ['large', 16.675],
   ] as const)(
-    '« %s » : police à %f px, marges et largeur inchangées, sans zoom',
+    '« %s » : police à %f px, marges et largeur inchangées, sans zoom',
     async (size, expected) => {
       document.documentElement.dataset['textSize'] = size
       const screen = await render(<Sample />)

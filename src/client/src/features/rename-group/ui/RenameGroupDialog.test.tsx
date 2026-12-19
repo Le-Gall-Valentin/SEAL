@@ -64,7 +64,7 @@ const SIGNER: IGroupOpSigner = {
 }
 
 describe('features/rename-group : Renommer le groupe (GRP-03, ADR 0041)', () => {
-  it('GRP-03 : le nom actuel est proposé ; « Enregistrer » n’agit qu’après un changement valide', async () => {
+  it('GRP-03 : le nom actuel est proposé ; « Enregistrer » n’agit qu’après un changement valide', async () => {
     const rename = vi.fn(() => Promise.resolve({ ...GROUP, name: 'Raquette' }))
     const { screen, onClose, client } = await open({ rename })
     const field = screen.getByRole('textbox', { name: 'Nom du groupe' })

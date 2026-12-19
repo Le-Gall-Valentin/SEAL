@@ -106,7 +106,7 @@ describe('AUTH-20 à AUTH-22 : formulaire de connexion', () => {
       .toHaveAttribute('href', '/mot-de-passe/oublie')
   })
 
-  it('AUTH-20 : « Se connecter » reste désactivé tant qu’un champ est vide', async () => {
+  it('AUTH-20 : « Se connecter » reste désactivé tant qu’un champ est vide', async () => {
     const { screen } = await renderForm(() => Promise.resolve())
 
     const submit = screen.getByRole('button', { name: 'Se connecter' })
@@ -152,7 +152,7 @@ describe('AUTH-20 à AUTH-22 : formulaire de connexion', () => {
     await expect.element(screen.getByLabelText('Identifiant ou courriel')).toHaveValue('valentin')
   })
 
-  it('AUTH-22 : 429 affiche « Trop de tentatives » et le délai, désactive le formulaire, puis le rend', async () => {
+  it('AUTH-22 : 429 affiche « Trop de tentatives » et le délai, désactive le formulaire, puis le rend', async () => {
     const { screen } = await renderForm(() =>
       Promise.reject(new ApiError(429, 'RATE_LIMITED', { retryAfterSeconds: 1 })),
     )
@@ -207,7 +207,7 @@ describe('AUTH-20 à AUTH-22 : formulaire de connexion', () => {
     await expect.poll(() => harness.sent).toEqual([{ login: 'valentin', password: 'secret' }])
   })
 
-  it('AUTH-20, ADR 0033 (point 6) : un double clic sur « Se connecter » n’envoie qu’une requête', async () => {
+  it('AUTH-20, ADR 0033 (point 6) : un double clic sur « Se connecter » n’envoie qu’une requête', async () => {
     const { screen, harness } = await renderForm(() => new Promise<void>(() => undefined))
     await fill(screen)
 

@@ -122,7 +122,7 @@ describe('NR-03 : vérification du jeton d’horodatage (ADR 0049, décision 4)'
 })
 
 describe('NR-03 : heure servie sans fraction', () => {
-  it('NR-03 : une arrivée pile à la seconde, servie « …:00Z » comme Java l’écrit, est acceptée', async () => {
+  it('NR-03 : une arrivée pile à la seconde, servie « …:00Z » comme Java l’écrit, est acceptée', async () => {
     const authority = publicKeyOf(document, 'ca')
     const envelope = record(document.message).envelope as EnvelopeWire
     const fields = {

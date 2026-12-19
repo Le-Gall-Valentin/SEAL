@@ -7,7 +7,7 @@ import { TotpLoginApiProvider } from '@/features/totp-login'
 import { TwoFactorPage } from './TwoFactorPage'
 
 describe('pages/two-factor : Verification-2FA', () => {
-  it('AUTH-24, ADR 0055 (décision 6) : la session qui attend le code a une issue, « Se déconnecter »', async () => {
+  it('AUTH-24, ADR 0055 (décision 6) : la session qui attend le code a une issue, « Se déconnecter »', async () => {
     const logout = vi.fn(() => Promise.resolve())
     const screen = await render(
       <QueryClientProvider client={new QueryClient()}>

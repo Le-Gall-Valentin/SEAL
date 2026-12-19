@@ -185,7 +185,7 @@ async function noteTheNewKey(screen: Screen) {
 }
 
 describe('KEY-34, AUTH-55, ADR 0036 : réinitialisation depuis Restauration-Appareil, de bout en bout côté client', () => {
-  it('KEY-34, AUTH-55 : confirmation, nouvelle clé notée, 403, « Confirmez votre identité », relance avec la même clé, puis la zone du compte relit les clés', async () => {
+  it('KEY-34, AUTH-55 : confirmation, nouvelle clé notée, 403, « Confirmez votre identité », relance avec la même clé, puis la zone du compte relit les clés', async () => {
     const server = keysServer()
     const reauthenticate = vi.fn<(password: string) => Promise<void>>(() => Promise.resolve())
     const { screen, onRestored } = await renderPage(server.api, reauthenticate)

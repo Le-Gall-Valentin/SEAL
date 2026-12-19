@@ -28,13 +28,13 @@ async function show() {
   )
 }
 
-describe('KEY-33, KEY-34 : page « Identité SEAL modifiée »', () => {
+describe('KEY-33, KEY-34 : page « Identité SEAL modifiée »', () => {
   beforeEach(() => {
     reset.confirmed = false
     reset.owners = []
   })
 
-  it('16.1, ADR 0061 (décision 11) : sans réinitialisation attestée, le texte d’Etats-Cles et « Se déconnecter » seul', async () => {
+  it('16.1, ADR 0061 (décision 11) : sans réinitialisation attestée, le texte d’Etats-Cles et « Se déconnecter » seul', async () => {
     const screen = await show()
     await expect.element(screen.getByText(/Par sécurité, SEAL est bloqué/)).toBeVisible()
     expect(screen.getByRole('button').elements()).toHaveLength(1)

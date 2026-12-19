@@ -85,12 +85,12 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
     await expect.element(screen.getByRole('switch', { name: 'Son' })).toBeChecked()
     await expect
       .element(screen.getByRole('radiogroup', { name: 'Aperçu du contenu' }))
-      .toHaveAccessibleDescription('Masqué, la notification indique seulement « Nouveau message ».')
+      .toHaveAccessibleDescription('Masqué, la notification indique seulement « Nouveau message ».')
     await expect.element(screen.getByText('Nouveau message', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('maintenant', { exact: true })).toBeVisible()
   })
 
-  it('ACC-05 : « Sombre » enregistre l’objet entier et coche aussitôt', async () => {
+  it('ACC-05 : « Sombre » enregistre l’objet entier et coche aussitôt', async () => {
     const save = vi.fn<Save>(echo)
     const screen = await renderCards(save)
 
@@ -140,7 +140,7 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
     await expect.element(screen.getByRole('radio', { name: 'Normale' })).toBeChecked()
   })
 
-  it('ACC-05 : « Afficher » retire l’exemple « Nouveau message »', async () => {
+  it('ACC-05 : « Afficher » retire l’exemple « Nouveau message »', async () => {
     const screen = await renderCards(echo)
 
     await screen.getByRole('radio', { name: 'Afficher' }).click()
@@ -148,7 +148,7 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
     expect(screen.getByText('Nouveau message', { exact: true }).elements()).toHaveLength(0)
   })
 
-  it('ACC-05 : « Notifications du bureau » demande la permission du navigateur ; un refus laisse l’interrupteur coupé', async () => {
+  it('ACC-05 : « Notifications du bureau » demande la permission du navigateur ; un refus laisse l’interrupteur coupé', async () => {
     const requestPermission = vi.fn(() => Promise.resolve<NotificationPermission>('denied'))
     vi.stubGlobal('Notification', { permission: 'default', requestPermission })
     const save = vi.fn<Save>(echo)
@@ -184,7 +184,7 @@ describe('ACC-05 : section Préférences (Parametres-Telephone-Preferences)', ()
     })
   })
 
-  it('ACC-05 : une lecture en échec affiche « Impossible de charger », sans carte réglable', async () => {
+  it('ACC-05 : une lecture en échec affiche « Impossible de charger », sans carte réglable', async () => {
     const save = vi.fn<Save>(echo)
     const screen = await renderCards(save, DEFAULT_PREFERENCES, () =>
       Promise.reject(new Error('réseau')),

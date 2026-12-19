@@ -43,7 +43,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByRole('img', { name: 'Signature vérifiée' })).toBeVisible()
   })
 
-  it('NR-04, maquette Conv-Ordinateur : sur son message, « Distribué » puis « Lu » après le sceau', async () => {
+  it('NR-04, maquette Conv-Ordinateur : sur son message, « Distribué » puis « Lu » après le sceau', async () => {
     const delivered = await render(
       <MessageEntry view={view('verified')} {...COMMON} mine receipt="delivered" />,
     )
@@ -58,14 +58,14 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     expect(read.container.querySelector('[aria-label="Distribué"]')).toBeNull()
   })
 
-  it('NR-04 : sans accusé vérifié, ni « Distribué » ni « Lu »', async () => {
+  it('NR-04 : sans accusé vérifié, ni « Distribué » ni « Lu »', async () => {
     const screen = await render(<MessageEntry view={view('verified')} {...COMMON} mine />)
 
     await expect.element(screen.getByText('12 h 40')).toBeVisible()
     expect(screen.container.querySelector('[aria-label="Lu"], [aria-label="Distribué"]')).toBeNull()
   })
 
-  it('NR-03, maquette Signes : le sceau d’un message vérifié ouvre la carte « Message scellé » et ses actions', async () => {
+  it('NR-03, maquette Signes : le sceau d’un message vérifié ouvre la carte « Message scellé » et ses actions', async () => {
     const screen = await render(
       <MessageEntry
         view={view('verified', { serverReceivedAt: new Date(2026, 10, 5, 13, 2, 41).getTime() })}
@@ -191,7 +191,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     )
   })
 
-  it('7.7, ADR 0048 (décisions 8 et 9) : signature invalide, rouge, l’émetteur annoncé, l’heure, sans « En savoir plus »', async () => {
+  it('7.7, ADR 0048 (décisions 8 et 9) : signature invalide, rouge, l’émetteur annoncé, l’heure, sans « En savoir plus »', async () => {
     const screen = await render(
       <MessageEntry
         view={view('signature_invalid', { serverReceivedAt: at(9, 25) })}
@@ -209,7 +209,7 @@ describe('entities/message : messages du fil (7.7, maquette Etats-Securite et Co
     await expect.element(screen.getByText('En savoir plus')).not.toBeInTheDocument()
   })
 
-  it('ADR 0048 (décision 8) : un émetteur annoncé hors de la conversation devient « l’expéditeur annoncé »', async () => {
+  it('ADR 0048 (décision 8) : un émetteur annoncé hors de la conversation devient « l’expéditeur annoncé »', async () => {
     const screen = await render(<MessageEntry view={view('signature_invalid')} {...COMMON} />)
 
     expect(

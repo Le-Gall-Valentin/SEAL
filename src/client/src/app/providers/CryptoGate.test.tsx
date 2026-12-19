@@ -48,7 +48,7 @@ function renderGate(start: () => Promise<KeyStore | null>) {
 }
 
 describe('KEY-01, KEY-40 : rien ne fonctionne sans les algorithmes ni le trousseau', () => {
-  it('KEY-01 : un navigateur sans Ed25519 ni X25519 ne voit que « Navigateur non pris en charge »', async () => {
+  it('KEY-01 : un navigateur sans Ed25519 ni X25519 ne voit que « Navigateur non pris en charge »', async () => {
     const screen = await renderGate(() => Promise.resolve(null))
 
     await expect
@@ -71,7 +71,7 @@ describe('KEY-01, KEY-40 : rien ne fonctionne sans les algorithmes ni le trousse
     expect(screen.container.textContent).toBe('')
   })
 
-  it('KEY-40 : un trousseau impossible à ouvrir mène à « Impossible de charger », jamais à des clés en mémoire', async () => {
+  it('KEY-40 : un trousseau impossible à ouvrir mène à « Impossible de charger », jamais à des clés en mémoire', async () => {
     const screen = await renderGate(() =>
       Promise.reject(new DOMException('refus', 'InvalidStateError')),
     )
@@ -82,7 +82,7 @@ describe('KEY-01, KEY-40 : rien ne fonctionne sans les algorithmes ni le trousse
     expect(screen.getByText('Application').elements()).toHaveLength(0)
   })
 
-  it('ADR 0027, point 8 : « Réessayer » relance l’ouverture du trousseau', async () => {
+  it('ADR 0027, point 8 : « Réessayer » relance l’ouverture du trousseau', async () => {
     let attempts = 0
     const screen = await renderGate(() => {
       attempts += 1

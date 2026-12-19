@@ -60,7 +60,7 @@ describe('AUTH-11 : règles et jauge du mot de passe (Inscription-Telephone)', (
       .element(
         screen
           .getByRole('listitem')
-          .filter({ hasText: 'Ni votre identifiant, ni votre courriel, ni « seal »' }),
+          .filter({ hasText: 'Ni votre identifiant, ni votre courriel, ni « seal »' }),
       )
       .toHaveAttribute('data-state', 'unmet')
     await expect
@@ -91,7 +91,7 @@ describe('AUTH-11 : règles et jauge du mot de passe (Inscription-Telephone)', (
     [2, 'Correct'],
     [3, 'Bon'],
     [4, 'Excellent'],
-  ] as const)('ADR 0007, point 6 : jauge au niveau %i, « %s »', async (strength, label) => {
+  ] as const)('ADR 0007, point 6 : jauge au niveau %i, « %s »', async (strength, label) => {
     const screen = await render(<StrengthMeter strength={strength} />)
 
     const meter = screen.getByRole('meter', { name: 'Robustesse' })

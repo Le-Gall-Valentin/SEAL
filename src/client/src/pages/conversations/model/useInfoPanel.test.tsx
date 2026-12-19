@@ -10,7 +10,7 @@ function security(open: boolean) {
 }
 
 describe('GRP-03, KEY-52 (ADR 0054 décision 6) : les infos du groupe, aside ou tiroir', () => {
-  it('GRP-03 : sur ordinateur, l’aside est ouvert d’emblée, et « Infos du groupe » le referme puis le rouvre', async () => {
+  it('GRP-03 : sur ordinateur, l’aside est ouvert d’emblée, et « Infos du groupe » le referme puis le rouvre', async () => {
     const closed = security(false)
     const { result, act } = await renderHook(() => useInfoPanel(true, ONE, closed))
     expect(result.current).toMatchObject({ open: true, asideShown: true })
@@ -25,7 +25,7 @@ describe('GRP-03, KEY-52 (ADR 0054 décision 6) : les infos du groupe, aside ou 
     expect(result.current.open).toBe(true)
   })
 
-  it('KEY-52 : sur ordinateur, « Infos du groupe » remplace le panneau de sécurité ouvert à leur place', async () => {
+  it('KEY-52 : sur ordinateur, « Infos du groupe » remplace le panneau de sécurité ouvert à leur place', async () => {
     const opened = security(true)
     const { result, act } = await renderHook(() => useInfoPanel(true, ONE, opened))
     expect(result.current).toMatchObject({ open: false, asideShown: false })

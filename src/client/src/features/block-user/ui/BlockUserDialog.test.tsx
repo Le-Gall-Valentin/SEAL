@@ -21,7 +21,7 @@ async function show(block: IBlocksApi['block'], onClose = vi.fn()) {
   return { screen, onClose }
 }
 
-describe('FRD-12 : dialogue « Bloquer @x ? » (ADR 0056, point 5)', () => {
+describe('FRD-12 : dialogue « Bloquer @x ? » (ADR 0056, point 5)', () => {
   it('FRD-12 : titre, texte et boutons de l’ADR 0056', async () => {
     const { screen } = await show(() => Promise.resolve())
 
@@ -36,7 +36,7 @@ describe('FRD-12 : dialogue « Bloquer @x ? » (ADR 0056, point 5)', () => {
     await expect.element(dialog.getByRole('button', { name: 'Bloquer' })).toBeVisible()
   })
 
-  it('FRD-12 : « Bloquer » bloque et ferme en le signalant', async () => {
+  it('FRD-12 : « Bloquer » bloque et ferme en le signalant', async () => {
     const block = vi.fn<IBlocksApi['block']>(() => Promise.resolve())
     const { screen, onClose } = await show(block)
 
@@ -61,7 +61,7 @@ describe('FRD-12 : dialogue « Bloquer @x ? » (ADR 0056, point 5)', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('FRD-12 : « Annuler » ferme sans bloquer', async () => {
+  it('FRD-12 : « Annuler » ferme sans bloquer', async () => {
     const block = vi.fn<IBlocksApi['block']>()
     const { screen, onClose } = await show(block)
 

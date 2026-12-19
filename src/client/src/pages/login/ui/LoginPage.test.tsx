@@ -42,7 +42,7 @@ async function renderLogin(
 }
 
 describe('Écran Connexion', () => {
-  it('ADR 0024 : après une réinitialisation, « Mot de passe enregistré. Connectez-vous avec le nouveau. »', async () => {
+  it('ADR 0024 : après une réinitialisation, « Mot de passe enregistré. Connectez-vous avec le nouveau. »', async () => {
     const screen = await renderLogin({ state: { passwordReset: true } })
 
     await expect
@@ -62,7 +62,7 @@ describe('Écran Connexion', () => {
     await expect.element(screen.getByText(/Mot de passe enregistré/)).not.toBeInTheDocument()
   })
 
-  it('AUTH-20, OPS-03 : titre, sous-titre et lien vers l’inscription de la maquette, sans fournisseur ni « ou »', async () => {
+  it('AUTH-20, OPS-03 : titre, sous-titre et lien vers l’inscription de la maquette, sans fournisseur ni « ou »', async () => {
     const screen = await renderLogin()
 
     await expect.element(screen.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible()
@@ -76,7 +76,7 @@ describe('Écran Connexion', () => {
     await expect.element(screen.getByText(/Continuer avec/)).not.toBeInTheDocument()
   })
 
-  it('AUTH-30, AUTH-35 : les fournisseurs configurés, après « Se connecter » et avant « Pas encore de compte ? »', async () => {
+  it('AUTH-30, AUTH-35 : les fournisseurs configurés, après « Se connecter » et avant « Pas encore de compte ? »', async () => {
     const screen = await renderLogin({}, ['google', 'github'])
 
     const google = screen.getByRole('link', { name: 'Continuer avec Google' })

@@ -69,7 +69,7 @@ describe('entities/session : adaptateur de GET /api/v1/auth/me', () => {
     await expect(sessionApi.me()).rejects.toThrow()
   })
 
-  it('AUTH-24, ADR 0055 : 403 MFA_REQUIRED n’est pas « anonyme » : le refus remonte aux gardes', async () => {
+  it('AUTH-24, ADR 0055 : 403 MFA_REQUIRED n’est pas « anonyme » : le refus remonte aux gardes', async () => {
     respond(403, { status: 403, code: 'MFA_REQUIRED' })
 
     await expect(sessionApi.me()).rejects.toMatchObject({ status: 403, code: 'MFA_REQUIRED' })
@@ -96,7 +96,7 @@ describe('entities/session : adaptateur de GET /api/v1/auth/me', () => {
     await expect(sessionApi.me()).rejects.toThrow()
   })
 
-  it('AUTH-16 : 401 signifie « anonyme », sans erreur', async () => {
+  it('AUTH-16 : 401 signifie « anonyme », sans erreur', async () => {
     respond(401, { status: 401, code: 'UNAUTHENTICATED' })
 
     expect(await sessionApi.me()).toBeNull()

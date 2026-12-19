@@ -293,7 +293,7 @@ test('CNV-01, CNV-03, GRP-03, ADR 0041 : directe depuis Amis, groupe, renommage,
 // CDC 16.1 « Membre fantôme » (GRP-13, ADR 0051) : une écriture directe en base, comme le ferait un serveur compromis,
 // sans opération signée (support/database).
 
-test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opération signée rend le groupe compromis et bloque l’envoi', async () => {
+test('GRP-13, 16.1 « Membre fantôme » : un membre remis en base sans opération signée rend le groupe compromis et bloque l’envoi', async () => {
   // Le parcours précédent laisse Léa seule dans « Raquette au fjord », Essai l'ayant quitté par LEAVE signé.
   await desktop.goto('/')
   await desktop.getByRole('link', { name: 'Raquette au fjord' }).click()
@@ -401,7 +401,7 @@ test('7.5, 7.7, MSG-27, CNV-04, CNV-08, SEC-02 : un message chiffré part, arriv
   await expect(phone.getByRole('link', { name: 'Conversations', exact: true })).toBeVisible()
 })
 
-test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte une preuve que le vérificateur valide', async () => {
+test('NR-04, NR-06, NR-07 : Léa voit « Lu » sur le message lu, puis exporte une preuve que le vérificateur valide', async () => {
   // Le téléphone a ouvert le message au test précédent, après une action : ses accusés DELIVERED et READ sont partis.
   // ADR 0049 (décision 14) : la CEK ne part jamais vers le réseau, ni par une requête ni par une trame WebSocket.
   const bodies: string[] = []
@@ -485,7 +485,7 @@ async function openDirect(page: Page) {
   await expect(page.getByRole('heading', { level: 2, name: 'Essai Téléphone' })).toBeVisible()
 }
 
-test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que le téléphone écrit, sans rien envoyer', async () => {
+test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que le téléphone écrit, sans rien envoyer', async () => {
   await desktop.goto('/')
   await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
   await desktop.mouse.move(30, 30)
@@ -523,7 +523,7 @@ test('CNV-09, ADR 0056 (décision 7) : Léa voit « Essai écrit » pendant que 
   await phone.getByRole('textbox', { name: /^Écrire à .Léa.…$/u }).fill('')
 })
 
-test('MSG-10, ADR 0056 (décision 8) : hors ligne, le message attend « En attente » sous le bandeau, puis part au retour', async () => {
+test('MSG-10, ADR 0056 (décision 8) : hors ligne, le message attend « En attente » sous le bandeau, puis part au retour', async () => {
   await desktop.goto('/')
   await desktop.getByRole('link', { name: /Essai Téléphone/u }).click()
   const field = desktop.getByRole('textbox', { name: /^Écrire à .Essai.…$/u })
@@ -863,7 +863,7 @@ async function saveBy(page: Page, path: string, click: () => Promise<void>): Pro
   expect((await saved).status()).toBe(200)
 }
 
-test('ACC-05, ACC-06, ADR 0056 (décision 3) : le thème sombre et « Personne » survivent au rechargement', async () => {
+test('ACC-05, ACC-06, ADR 0056 (décision 3) : le thème sombre et « Personne » survivent au rechargement', async () => {
   await desktop.goto('/parametres?section=preferences')
   await saveBy(desktop, '/api/v1/account/preferences', () =>
     desktop.getByRole('radio', { name: 'Sombre' }).click(),
@@ -887,7 +887,7 @@ test('ACC-05, ACC-06, ADR 0056 (décision 3) : le thème sombre et « Personne �
   )
 })
 
-test('ACC-05, ADR 0056 (décision 10) : « Verrouiller maintenant », puis un rechargement, laisse SEAL verrouillé', async () => {
+test('ACC-05, ADR 0056 (décision 10) : « Verrouiller maintenant », puis un rechargement, laisse SEAL verrouillé', async () => {
   await desktop.goto('/parametres?section=securite')
   await desktop.getByRole('button', { name: 'Verrouiller maintenant' }).click()
   const dialog = desktop.getByRole('dialog', { name: 'Confirmez votre identité' })

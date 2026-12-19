@@ -22,7 +22,7 @@ async function show(
 }
 
 describe('ACC-06 : section Confidentialité (ADR 0056, point 5)', () => {
-  it('ACC-06 : « Invitations », « Qui peut vous inviter », et les deux interrupteurs décrits, aux défauts', async () => {
+  it('ACC-06 : « Invitations », « Qui peut vous inviter », et les deux interrupteurs décrits, aux défauts', async () => {
     const screen = await show((next) => Promise.resolve(next))
 
     await expect
@@ -40,7 +40,7 @@ describe('ACC-06 : section Confidentialité (ADR 0056, point 5)', () => {
       .toHaveAccessibleDescription('Vos contacts voient quand vous écrivez.')
   })
 
-  it('ACC-06 : « Personne » puis accusés coupés enregistrent l’objet entier, dans l’ordre', async () => {
+  it('ACC-06 : « Personne » puis accusés coupés enregistrent l’objet entier, dans l’ordre', async () => {
     const save = vi.fn<Save>((next) => Promise.resolve(next))
     const screen = await show(save)
 
@@ -80,7 +80,7 @@ describe('ACC-06 : section Confidentialité (ADR 0056, point 5)', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
-  it('ACC-06, NR-04 : une lecture en échec affiche « Impossible de charger » et « Réessayer », jamais les défauts', async () => {
+  it('ACC-06, NR-04 : une lecture en échec affiche « Impossible de charger » et « Réessayer », jamais les défauts', async () => {
     const save = vi.fn<Save>((next) => Promise.resolve(next))
     let fail = true
     const privacy = vi.fn<IPrivacyApi['privacy']>(() =>
