@@ -7,7 +7,9 @@ import {
   DialogBody,
   DialogFooter,
   FailureAlert,
+  focusFirstField,
   FormAlert,
+  HiddenUsernameField,
   ModalDialog,
   PasswordField,
   TextField,
@@ -57,7 +59,9 @@ export function ReauthDialog({
   useEffect(() => {
     if (shownMode.current !== reauth.mode) {
       shownMode.current = reauth.mode
-      form.current?.querySelector<HTMLInputElement>('input:not([disabled]):not([hidden])')?.focus()
+      if (form.current !== null) {
+        focusFirstField(form.current)
+      }
     }
   }, [reauth.mode])
   const cancel = () => {
@@ -108,7 +112,7 @@ export function ReauthDialog({
           )}
           {passwordSet && !byCode && (
             // Constat 18 de l'audit fonctionnel : l'identifiant caché lie le mot de passe à son compte.
-            <input type="text" hidden readOnly autoComplete="username" value={methods.username} />
+            <HiddenUsernameField username={methods.username} />
           )}
           {passwordSet && !byCode && (
             <PasswordField

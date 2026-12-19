@@ -5,6 +5,7 @@ import {
   DialogBody,
   DialogFooter,
   FormAlert,
+  HiddenUsernameField,
   ModalDialog,
   PasswordField,
   Switch,
@@ -50,6 +51,8 @@ export function ChangePasswordDialog({
         }}
       >
         <DialogBody>
+          {/* ADR 0062 (décision 6) : le gestionnaire de mots de passe met à jour l'entrée de ce compte. */}
+          <HiddenUsernameField username={account.username} />
           <FormAlert failure={form.formFailure} />
           {define === null && (
             <PasswordField

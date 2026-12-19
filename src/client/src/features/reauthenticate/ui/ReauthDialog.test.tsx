@@ -144,6 +144,20 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(hidden?.hasAttribute('hidden')).toBe(true)
   })
 
+  it('WCAG 2.4.3, ADR 0062 (décision 8) : rouvert, le dialogue porte le focus au mot de passe, jamais à l’identifiant caché', async () => {
+    const { screen } = await renderDialog(PASSWORD_ONLY, {
+      reauthenticate: () => Promise.resolve(),
+    })
+    const password = screen.getByLabelText('Mot de passe', { exact: true })
+    await expect.element(password).toBeVisible()
+
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    await screen.getByRole('button', { name: 'Rouvrir' }).click()
+
+    await expect.element(screen.getByLabelText('Mot de passe', { exact: true })).toHaveFocus()
+  })
+
   it('AUTH-55 : mot de passe refusé, « Mot de passe incorrect. » sous le champ vidé ; rien n’est relancé', async () => {
     const { screen, onReauthenticated } = await renderDialog(PASSWORD_ONLY, {
       reauthenticate: () => Promise.reject(new ApiError(401, 'INVALID_CREDENTIALS')),

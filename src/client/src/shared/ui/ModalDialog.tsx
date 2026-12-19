@@ -10,6 +10,7 @@ import {
 import { useMessages } from '@/shared/i18n'
 import { formMessages } from './formMessages'
 import { CrossIcon } from './icons'
+import { focusFirstField } from './focusFirstField'
 
 interface ModalDialogProps {
   readonly open: boolean
@@ -78,9 +79,7 @@ export function ModalDialog({
     if (open && !dialog.open) {
       dialog.showModal()
       // showModal place le focus sur « Fermer », premier élément focalisable : le premier champ le prend.
-      dialog
-        .querySelector<HTMLElement>('input:not([disabled]):not([hidden]), textarea:not([disabled])')
-        ?.focus()
+      focusFirstField(dialog)
     } else if (!open && dialog.open) {
       dialog.close()
     }

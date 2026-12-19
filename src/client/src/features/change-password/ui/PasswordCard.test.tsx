@@ -72,6 +72,18 @@ describe('ACC-01 : « Changer le mot de passe »', () => {
     ])
   })
 
+  it('ACC-01, ADR 0062 (décision 6) : un identifiant caché lie les mots de passe au compte, pour le gestionnaire', async () => {
+    const screen = await renderCard(() => Promise.resolve())
+
+    const dialog = screen.getByRole('dialog', { name: 'Changer le mot de passe' })
+    await expect.element(dialog).toBeVisible()
+    const hidden = dialog.element().querySelector('input[autocomplete="username"]')
+    expect(hidden?.getAttribute('value')).toBe('valentin.dupont')
+    expect(hidden?.hasAttribute('hidden')).toBe(true)
+    // Le focus va au mot de passe actuel, pas à l'identifiant caché.
+    await expect.element(dialog.getByLabelText('Mot de passe actuel')).toHaveFocus()
+  })
+
   it('ACC-01, ADR 0034 : l’option décochée part décochée', async () => {
     const sent: PasswordChange[] = []
     const screen = await renderCard((change) => {
