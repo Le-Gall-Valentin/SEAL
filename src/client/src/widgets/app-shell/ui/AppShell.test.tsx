@@ -586,7 +586,7 @@ describe('CNV-05, ADR 0062 (décisions 2 et 4), maquettes Conv-Ordinateur et Con
     expect(barBox.top).toBeGreaterThanOrEqual(zone.element().getBoundingClientRect().bottom - 1)
   })
 
-  it('ADR 0062 (décision 4) : sous 640 px de haut (téléphone en paysage), la coque garde 640 px et tout reste atteignable', async () => {
+  it('CNV-05, ADR 0062 (décision 4) : sous 640 px de haut (téléphone en paysage), la coque garde 640 px et tout reste atteignable', async () => {
     const { screen } = await renderAt('/long', 740, 360)
     const zone = screen.getByTestId('zone')
     await expect.element(zone).toBeInTheDocument()

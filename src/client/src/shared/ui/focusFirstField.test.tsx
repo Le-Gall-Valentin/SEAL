@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { focusFirstField } from './focusFirstField'
 import { HiddenUsernameField } from './HiddenUsernameField'
 
-describe('WCAG 2.4.3, ADR 0062 (décisions 6 et 8) : premier champ d’un formulaire', () => {
+describe('AUTH-55, WCAG 2.4.3, ADR 0062 (décisions 6 et 8) : premier champ d’un formulaire', () => {
   it('saute un champ caché, de type hidden, désactivé ou dans un parent masqué', async () => {
     const screen = await render(
       <form data-testid="formulaire">

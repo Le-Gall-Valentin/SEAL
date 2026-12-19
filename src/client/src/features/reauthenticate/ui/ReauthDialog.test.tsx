@@ -144,7 +144,7 @@ describe('AUTH-55, ADR 0035 : « Confirmez votre identité »', () => {
     expect(hidden?.hasAttribute('hidden')).toBe(true)
   })
 
-  it('WCAG 2.4.3, ADR 0062 (décision 8) : rouvert, le dialogue porte le focus au mot de passe, jamais à l’identifiant caché', async () => {
+  it('AUTH-55, WCAG 2.4.3, ADR 0062 (décision 8) : rouvert, le dialogue porte le focus au mot de passe, jamais à l’identifiant caché', async () => {
     const { screen } = await renderDialog(PASSWORD_ONLY, {
       reauthenticate: () => Promise.resolve(),
     })

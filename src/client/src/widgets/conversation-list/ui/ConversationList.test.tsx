@@ -176,7 +176,7 @@ describe('widgets/conversation-list : liste des conversations (CNV-04, CNV-10, m
     )
   })
 
-  it('ADR 0017, constat 18 de l’audit fonctionnel : le titre d’une ligne garde sa direction ; seul, son nom n’a pas d’isolats', async () => {
+  it('CNV-04, ADR 0017, constat 18 de l’audit fonctionnel : le titre d’une ligne garde sa direction ; seul, son nom n’a pas d’isolats', async () => {
     const hebrew = { ...SKI, name: '\u05D0\u05D1\u05D2' }
     const screen = await show(() => Promise.resolve({ items: [hebrew], next: null }))
 

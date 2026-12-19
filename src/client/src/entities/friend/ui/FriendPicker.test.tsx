@@ -61,6 +61,28 @@ describe('entities/friend : sélecteur d’amis au clavier (FRD-20)', () => {
     const keys = screen.getByText(/pour choisir/u)
     await expect.element(keys).toBeInTheDocument()
     await expect.element(keys).toHaveClass('pointer-coarse:hidden')
+    // La feuille livrée masque bien cette classe sur un pointeur grossier (écran tactile), media imbriqué ou non.
+    const hides = (rules: CSSRuleList, coarse: boolean, selected: boolean): boolean =>
+      [...rules].some((rule) => {
+        if (rule instanceof CSSMediaRule) {
+          return hides(
+            rule.cssRules,
+            coarse || rule.conditionText.includes('pointer: coarse'),
+            selected,
+          )
+        }
+        if (rule instanceof CSSStyleRule) {
+          const isClass = selected || rule.selectorText.includes('pointer-coarse\\:hidden')
+          return (
+            (isClass && coarse && rule.style.display === 'none') ||
+            hides(rule.cssRules, coarse, isClass)
+          )
+        }
+        return rule instanceof CSSGroupingRule && hides(rule.cssRules, coarse, selected)
+      })
+    expect([...document.styleSheets].some((sheet) => hides(sheet.cssRules, false, false))).toBe(
+      true,
+    )
   })
 
   it('FRD-20 : la saisie classe les amis et surligne la correspondance ; Entrée ajoute et vide la saisie', async () => {
