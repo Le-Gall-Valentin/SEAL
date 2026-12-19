@@ -84,7 +84,15 @@ async function renderAt(entry: string, width: number, height: number, fakes: Fak
   await page.viewport(width, height)
   const router = createMemoryRouter(
     [
-      { path: '/amis', element: <FriendsPage /> },
+      // ADR 0062 (décision 2) : le cadre à hauteur d'écran de la coque.
+      {
+        path: '/amis',
+        element: (
+          <div data-testid="cadre" className="flex h-dvh flex-col overflow-hidden">
+            <FriendsPage />
+          </div>
+        ),
+      },
       { path: '/', element: <OpenedConversation /> },
     ],
     { initialEntries: [entry] },
@@ -127,6 +135,22 @@ async function renderAt(entry: string, width: number, height: number, fakes: Fak
 describe('pages/friends : écran Amis (Amis-Ordinateur, Amis-Tablette, Amis-Telephone, ADR 0038)', () => {
   afterEach(async () => {
     await page.viewport(1280, 800)
+  })
+
+  it('FRD-10, ADR 0062 (décision 2), Amis-Ordinateur : une longue liste défile dans sa zone, le cadre garde la hauteur de l’écran', async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      friend(100 + index, `Ami Numéro ${String(index)}`, `ami.${String(index)}`),
+    )
+    const { screen } = await renderAt('/amis', 1440, 700, {
+      friends: () => Promise.resolve({ items: many, next: null }),
+    })
+    await expect.element(screen.getByText('Ami Numéro 29')).toBeInTheDocument()
+
+    const frame = screen.getByTestId('cadre').element()
+    expect(frame.getBoundingClientRect().height).toBe(700)
+    const zone = frame.firstElementChild
+    expect(zone === null ? undefined : getComputedStyle(zone).overflowY).toBe('auto')
+    expect(zone !== null && zone.scrollHeight > zone.clientHeight).toBe(true)
   })
 
   it('FRD-10, Amis-Ordinateur : titre, onglets, amis triés par nom, compteur, aside « Ajouter un ami »', async () => {

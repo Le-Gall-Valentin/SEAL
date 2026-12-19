@@ -32,7 +32,7 @@ import {
 } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { useMediaQuery, WIDE_SCREEN } from '@/shared/lib'
-import { Avatar, LoadErrorState, LockIcon } from '@/shared/ui'
+import { Avatar, LoadErrorState, LockIcon, ScrollArea } from '@/shared/ui'
 import { settingsMessages } from '../i18n'
 import {
   AccountIcon,
@@ -99,7 +99,7 @@ export function SettingsPage() {
   return (
     <div className="flex min-h-0 flex-1">
       {wide && <SectionsNav section={section} />}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+      <ScrollArea className="flex min-w-0 flex-col">
         {!wide && <BackLink />}
         <main className="min-w-0 flex-1">
           <div
@@ -138,7 +138,7 @@ export function SettingsPage() {
             )}
           </div>
         </main>
-      </div>
+      </ScrollArea>
     </div>
   )
 }

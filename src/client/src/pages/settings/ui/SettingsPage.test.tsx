@@ -275,9 +275,20 @@ function LockState() {
 
 async function renderAt(entry: string, width: number, height: number, fakes: Fakes = {}) {
   await page.viewport(width, height)
-  const router = createMemoryRouter([{ path: '/parametres', element: <SettingsPage /> }], {
-    initialEntries: [entry],
-  })
+  // ADR 0062 (décision 2) : le cadre à hauteur d'écran de la coque.
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/parametres',
+        element: (
+          <div data-testid="cadre" className="flex h-dvh flex-col overflow-hidden">
+            <SettingsPage />
+          </div>
+        ),
+      },
+    ],
+    { initialEntries: [entry] },
+  )
   const screen = await render(
     <Providers fakes={fakes}>
       <RouterProvider router={router} />
@@ -736,25 +747,37 @@ describe('ACC-01 à ACC-03, ADR 0035 : écran Paramètres', () => {
 
   it.each([
     [1440, 900],
-    [820, 1180],
+    [820, 1000],
   ])(
-    'ADR 0062 (décision 2), Parametres-Ordinateur : à %i × %i, la colonne des sections tient dans l’écran, « Se déconnecter » visible',
+    'ACC-05, ADR 0062 (décision 2), Parametres-Ordinateur : à %i × %i, seul le contenu défile ; la colonne tient dans l’écran, « Se déconnecter » visible',
     async (width, height) => {
       const { screen } = await renderAt('/parametres?section=preferences', width, height)
+      // La dernière carte arrivée, le contenu dépasse l'écran.
       await expect
-        .element(screen.getByRole('heading', { level: 2, name: 'Préférences' }))
-        .toBeVisible()
-      // Le contenu de Préférences dépasse l'écran ; la colonne, elle, tient dans sa hauteur.
-      const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' }).element()
-      const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true }).element()
-      expect(sections.getBoundingClientRect().height).toBeLessThanOrEqual(height)
-      expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
-      // Dans le cadre à hauteur d'écran de la coque, seul le contenu défile ; la colonne reste en place.
+        .element(screen.getByRole('heading', { level: 3, name: 'Notifications' }))
+        .toBeInTheDocument()
       const content = screen.getByRole('main').element().parentElement
       expect(content === null ? undefined : getComputedStyle(content).overflowY).toBe('auto')
-      expect(getComputedStyle(sections).position).toBe('static')
+      expect(content !== null && content.scrollHeight > content.clientHeight).toBe(true)
+
+      const sections = screen.getByRole('navigation', { name: 'Sections des paramètres' }).element()
+      const logout = screen.getByRole('button', { name: 'Se déconnecter', exact: true }).element()
+      expect(screen.getByTestId('cadre').element().getBoundingClientRect().height).toBe(height)
+      expect(sections.getBoundingClientRect().height).toBeLessThanOrEqual(height)
+      expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(height)
     },
   )
+
+  it('ACC-03, ADR 0062 (décision 2), Parametres-Telephone : sur un téléphone bas, la liste des sections défile dans le cadre', async () => {
+    const { screen } = await renderAt('/parametres', 390, 520)
+    const list = screen.getByRole('main')
+    await expect.element(list.getByRole('heading', { level: 1, name: 'Paramètres' })).toBeVisible()
+
+    const box = list.element()
+    expect(getComputedStyle(box).overflowY).toBe('auto')
+    expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+    expect(screen.getByTestId('cadre').element().getBoundingClientRect().height).toBe(520)
+  })
 
   it('ACC-05, Parametres-Tablette : « Préférences » entre Sécurité et Zone dangereuse, ses cartes en niveau 3', async () => {
     const { router, screen } = await renderAt('/parametres', 1440, 1100)

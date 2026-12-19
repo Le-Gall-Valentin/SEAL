@@ -10,7 +10,7 @@ import { useStartDirect } from '@/features/start-direct-conversation'
 import { conversationPath, friendsTabOf } from '@/shared/config'
 import { useMessages } from '@/shared/i18n'
 import { LARGE_SCREEN, useFocusAfterClose, useMediaQuery } from '@/shared/lib'
-import { LoadErrorState } from '@/shared/ui'
+import { LoadErrorState, ScrollArea } from '@/shared/ui'
 import { friendsPageMessages } from '../i18n'
 import { AddFriendAside, AddFriendButton } from './AddFriend'
 import { FriendList } from './FriendList'
@@ -20,9 +20,9 @@ import { InvitationsPanel } from './InvitationsPanel'
 /** ADR 0062 (décision 2), Amis-Ordinateur : l'écran défile dans sa zone, dans le cadre à hauteur d'écran de la coque. */
 export function FriendsPage() {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <ScrollArea>
       <FriendsContent />
-    </div>
+    </ScrollArea>
   )
 }
 
