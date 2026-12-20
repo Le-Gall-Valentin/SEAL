@@ -161,7 +161,7 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
     ])
   })
 
-  it('MSG-26, 7.5 étape 3 : un envoi refusé par la limite ne laisse aucun trou dans les senderSeq envoyés', async () => {
+  it('MSG-26, ADR 0063 : un envoi refusé par la limite, puis renvoyé tel quel, ne laisse aucun trou dans les senderSeq envoyés', async () => {
     const { sent, wrapper } = setup(
       { userId: ME, identityPublicKey: IK, subkeys: [], createdAt: 0 },
       undefined,
@@ -176,18 +176,14 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
       ok: false,
       reason: 'rate_limited',
     })
-    await expect(result.current(TARGET, 'un, repris')).resolves.toMatchObject({
-      ok: true,
-      senderSeq: 1,
-    })
-    await expect(result.current({ ...TARGET, lastSenderSeq: 1 }, 'deux')).resolves.toMatchObject({
-      ok: true,
-      senderSeq: 2,
-    })
+    await expect(result.current(TARGET, 'un')).resolves.toMatchObject({ ok: true, senderSeq: 1 })
+    // La vue n'a pas bougé (lastSenderSeq null) : c'est la réservation locale qui avance après la reprise.
+    await expect(result.current(TARGET, 'deux')).resolves.toMatchObject({ ok: true, senderSeq: 2 })
 
-    expect(
-      sent.map((frame) => (frame as { payload: { senderSeq: number } }).payload.senderSeq),
-    ).toEqual([1, 2])
+    expect(sent).toEqual([
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 1 } },
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 2 } },
+    ])
   })
 
   it('ADR 0046 décision 3 : l’accusé avance le dernier senderSeq de la vue en cache, liste comprise', async () => {

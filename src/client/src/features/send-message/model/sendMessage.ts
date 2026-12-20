@@ -12,6 +12,7 @@ import {
 } from '@/shared/crypto'
 import { ApiError, NetworkError } from '@/shared/lib'
 import type { SendAck } from '../api/sendMessageApi'
+import type { SeqReservations } from './seqReservations'
 
 /** La conversation telle que sa vue la décrit au moment d'envoyer (CNV-04, 7.5 étape 1). */
 export interface SendTarget {
@@ -67,13 +68,8 @@ export interface SendDeps {
   readonly contacts: ContactRegistry
   /** Relit la vue de la conversation (membres, dernier `senderSeq`). */
   readonly readTarget: () => Promise<SendTarget>
-  /**
-   * ADR 0046 décision 3 : réserve, de façon synchrone, le `senderSeq` suivant pour cette conversation (au-delà du
-   * dernier de la vue et du dernier réservé par cet appareil) ; deux envois simultanés en reçoivent deux distincts.
-   */
-  readonly reserveSeq: (target: SendTarget) => number
-  /** MSG-26, 7.5 étape 3 : rend le `senderSeq` d'un envoi qui n'a pas abouti (voir SeqReservations.release). */
-  readonly releaseSeq: (target: SendTarget, senderSeq: number) => void
+  /** ADR 0046 décision 3, ADR 0063 : les `senderSeq` réservés par cet appareil (voir SeqReservations). */
+  readonly seqs: SeqReservations
   /** `msg.send`, puis son accusé ; lève ApiError (trame `error`) ou NetworkError. */
   readonly transmit: (envelope: EnvelopeWire, senderSeq: number) => Promise<SendAck>
   /** KEY-34 : l'identité de cet appareil a été remplacée ailleurs. */
@@ -186,7 +182,7 @@ async function sendWithOneRetry(
       }
       return prepared
     }
-    const senderSeq = deps.reserveSeq(current)
+    const senderSeq = deps.seqs.reserve(current, body)
     let sent: { readonly messageId: string; readonly ack: SendAck }
     try {
       // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
@@ -202,11 +198,14 @@ async function sendWithOneRetry(
       })
       sent = { messageId: envelope.messageId, ack: await deps.transmit(envelope, senderSeq) }
     } catch (error) {
-      // MSG-26, 7.5 étape 3 : un envoi qui n'a pas abouti rend son numéro, que le suivant reprend ; sinon ses
-      // destinataires verraient un trou (« un message n'est jamais arrivé », 7.7 étape 9). Sans risque si le message a
-      // tout de même été stocké (coupure après l'envoi) : le serveur refuse un senderSeq déjà stocké par
-      // DUPLICATE_MESSAGE (ADR 0046, décision 3), et la reprise relit la vue.
-      deps.releaseSeq(current, senderSeq)
+      // 7.5 étape 3 (MSG-26, TRN-15, ADR 0047 point 3), ADR 0063 : un envoi qui n'a pas abouti met son numéro de côté
+      // pour la seule reprise du même texte ; sinon ses destinataires verraient un trou (7.7 étape 9). Un autre texte
+      // prend le suivant : un serveur qui simule un refus ne peut substituer que deux copies du même texte (décision 2).
+      // Stocké malgré tout (accusé perdu ou illisible), le numéro revient en DUPLICATE_MESSAGE, qui le laisse pris :
+      // la reprise prend alors le suivant de la vue relue (décisions 3 et 4).
+      if (!(error instanceof ApiError && error.code === 'DUPLICATE_MESSAGE')) {
+        deps.seqs.release(current, senderSeq, body)
+      }
       if (!(error instanceof ApiError)) {
         throw error
       }
