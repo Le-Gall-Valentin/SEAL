@@ -9,6 +9,7 @@ import {
   SubkeyUnavailableError,
 } from '@/shared/crypto'
 import { ApiError, NetworkError } from '@/shared/lib'
+import { createSeqReservations } from './seqReservations'
 import { type SendDeps, type SendTarget, sendMessage } from './sendMessage'
 
 const ME = '0192f7a1-0000-7000-8000-0000000000a1'
@@ -57,9 +58,14 @@ function chosen(recipientId: string): ChosenSubkey {
 }
 
 function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
-  const counter = { last: reserved }
+  // La vraie règle (ADR 0063), amorcée au numéro `reserved` ; seuls les numéros mis de côté sont relevés.
+  const rule = createSeqReservations()
+  if (reserved > 0) {
+    rule.reserve({ ...TARGET, lastSenderSeq: reserved - 1 }, '')
+  }
   const drafts: MessageDraft[] = []
   const transmitted: number[] = []
+  const released: number[] = []
   const observe = vi.fn<ContactRegistry['observe']>(() => Promise.resolve('known'))
   const sendBlocked = vi.fn<ContactRegistry['sendBlocked']>(() => Promise.resolve(false))
   const identityReplaced = vi.fn()
@@ -80,9 +86,12 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     userKeys: (userId) => Promise.resolve(served(userId === ME ? 1 : 2)),
     contacts,
     readTarget: () => Promise.resolve({ ...TARGET, lastSenderSeq: 9 }),
-    reserveSeq: (target) => {
-      counter.last = Math.max(counter.last, target.lastSenderSeq ?? 0) + 1
-      return counter.last
+    seqs: {
+      reserve: (target, body) => rule.reserve(target, body),
+      release: (target, senderSeq, body) => {
+        released.push(senderSeq)
+        rule.release(target, senderSeq, body)
+      },
     },
     transmit: (_envelope, senderSeq) => {
       transmitted.push(senderSeq)
@@ -108,7 +117,7 @@ function setup(overrides: Partial<SendDeps> = {}, reserved = 0) {
     },
     ...overrides,
   }
-  return { deps, drafts, transmitted, observe, sendBlocked, identityReplaced }
+  return { deps, drafts, transmitted, released, observe, sendBlocked, identityReplaced }
 }
 
 describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
@@ -372,6 +381,138 @@ describe('features/send-message : envoi d’un message (CDC 7.5)', () => {
       retryAfterSeconds: 3,
     })
     expect(transmitted).toHaveLength(1)
+  })
+
+  it('MSG-26, ADR 0063 décision 1 : un envoi refusé par la limite met son senderSeq de côté, que le renvoi du même texte reprend', async () => {
+    let calls = 0
+    const { deps, transmitted, released } = setup({
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        calls += 1
+        return calls === 1
+          ? Promise.reject(new ApiError(0, 'RATE_LIMITED', { retryAfterSeconds: 3 }))
+          : Promise.resolve(ACK)
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ reason: 'rate_limited' })
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ ok: true, senderSeq: 5 })
+
+    expect(transmitted).toEqual([5, 5])
+    expect(released).toEqual([5])
+  })
+
+  it('ADR 0063 décision 1, CDC 3 : après un refus, un autre texte prend le senderSeq suivant, jamais celui du refusé', async () => {
+    let calls = 0
+    const { deps, transmitted } = setup({
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        calls += 1
+        return calls === 1
+          ? Promise.reject(new ApiError(0, 'RATE_LIMITED', { retryAfterSeconds: 3 }))
+          : Promise.resolve(ACK)
+      },
+    })
+
+    await sendMessage(deps, TARGET, 'rendez-vous à 14 h')
+    await expect(sendMessage(deps, TARGET, 'rendez-vous à 15 h, pas 14 h')).resolves.toMatchObject({
+      ok: true,
+      senderSeq: 6,
+    })
+
+    expect(transmitted).toEqual([5, 6])
+  })
+
+  it('ADR 0063 décision 3 : DUPLICATE_MESSAGE ne met pas le senderSeq de côté', async () => {
+    const { deps, released } = setup({
+      transmit: () => Promise.reject(new ApiError(409, 'DUPLICATE_MESSAGE')),
+    })
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(released).toEqual([])
+  })
+
+  it('ADR 0063 décisions 3 et 4, TRN-15 : un accusé perdu après stockage, puis la reprise du même texte sur une vue périmée, arrive au senderSeq suivant', async () => {
+    // Serveur honnête : il refuse tout senderSeq déjà stocké (ADR 0046, décision 3) ; le premier accusé se perd.
+    const stored: number[] = []
+    const { deps } = setup({
+      readTarget: () => Promise.resolve(TARGET),
+      transmit: (_envelope, senderSeq) => {
+        if (senderSeq <= Math.max(0, ...stored)) {
+          return Promise.reject(new ApiError(409, 'DUPLICATE_MESSAGE'))
+        }
+        stored.push(senderSeq)
+        return stored.length === 1 ? Promise.reject(new NetworkError()) : Promise.resolve(ACK)
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toEqual({ ok: false, reason: 'network' })
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ ok: true, senderSeq: 6 })
+
+    expect(stored).toEqual([5, 6])
+  })
+
+  it('ADR 0047 point 3, 7.5 étape 3 : la reprise après RECIPIENTS_MISMATCH ne saute aucun senderSeq', async () => {
+    let calls = 0
+    const { deps, transmitted } = setup({
+      readTarget: () => Promise.resolve(TARGET),
+      transmit: (_envelope, senderSeq) => {
+        transmitted.push(senderSeq)
+        calls += 1
+        return calls === 1
+          ? Promise.reject(new ApiError(409, 'RECIPIENTS_MISMATCH'))
+          : Promise.resolve(ACK)
+      },
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).resolves.toMatchObject({ ok: true, senderSeq: 5 })
+    expect(transmitted).toEqual([5, 5])
+  })
+
+  it.each<[string, Error]>([
+    ['CNV-02 : NOT_FRIENDS', new ApiError(403, 'NOT_FRIENDS')],
+    ['KEY-34 : CERTIFICATE_REVOKED', new ApiError(403, 'CERTIFICATE_REVOKED')],
+    ['un refus définitif', new ApiError(400, 'VALIDATION_FAILED')],
+    ['TRN-15 : une coupure', new NetworkError()],
+    ['A10 : une erreur inattendue', new Error('accusé illisible')],
+  ])(
+    'ADR 0063 décisions 1 et 4 : %s pendant msg.send met le senderSeq de côté',
+    async (_cas, error) => {
+      const { deps, released } = setup({ transmit: () => Promise.reject(error) })
+
+      await sendMessage(deps, TARGET, 'x').catch(() => undefined)
+
+      expect(released).toEqual([5])
+    },
+  )
+
+  it('A10, ADR 0063 : un scellement qui échoue met le senderSeq de côté, sans rien envoyer', async () => {
+    const { deps, transmitted, released } = setup({
+      seal: () => Promise.reject(new Error('scellement impossible')),
+    })
+
+    await expect(sendMessage(deps, TARGET, 'x')).rejects.toThrow('scellement impossible')
+    expect(transmitted).toEqual([])
+    expect(released).toEqual([5])
+  })
+
+  it('MSG-27, A08 : après un accusé pour un autre messageId, le senderSeq reste pris', async () => {
+    const { deps, released } = setup({
+      transmit: () => Promise.resolve({ ...ACK, messageId: 'autre' }),
+    })
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(released).toEqual([])
+  })
+
+  it('7.5 : un envoi accusé garde son senderSeq', async () => {
+    const { deps, released } = setup()
+
+    await sendMessage(deps, TARGET, 'x')
+
+    expect(released).toEqual([])
   })
 
   it.each<[string, Error, unknown]>([

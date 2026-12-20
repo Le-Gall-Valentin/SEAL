@@ -12,6 +12,7 @@ import {
 } from '@/shared/crypto'
 import { ApiError, NetworkError } from '@/shared/lib'
 import type { SendAck } from '../api/sendMessageApi'
+import type { SeqReservations } from './seqReservations'
 
 /** La conversation telle que sa vue la décrit au moment d'envoyer (CNV-04, 7.5 étape 1). */
 export interface SendTarget {
@@ -67,11 +68,8 @@ export interface SendDeps {
   readonly contacts: ContactRegistry
   /** Relit la vue de la conversation (membres, dernier `senderSeq`). */
   readonly readTarget: () => Promise<SendTarget>
-  /**
-   * ADR 0046 décision 3 : réserve, de façon synchrone, le `senderSeq` suivant pour cette conversation (au-delà du
-   * dernier de la vue et du dernier réservé par cet appareil) ; deux envois simultanés en reçoivent deux distincts.
-   */
-  readonly reserveSeq: (target: SendTarget) => number
+  /** ADR 0046 décision 3, ADR 0063 : les `senderSeq` réservés par cet appareil (voir SeqReservations). */
+  readonly seqs: SeqReservations
   /** `msg.send`, puis son accusé ; lève ApiError (trame `error`) ou NetworkError. */
   readonly transmit: (envelope: EnvelopeWire, senderSeq: number) => Promise<SendAck>
   /** KEY-34 : l'identité de cet appareil a été remplacée ailleurs. */
@@ -184,26 +182,30 @@ async function sendWithOneRetry(
       }
       return prepared
     }
-    const senderSeq = deps.reserveSeq(current)
-    // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
-    const envelope = await (deps.seal ?? sealMessage)(deps.keyring, {
-      conversationId: current.id,
-      conversationType: current.type === 'DIRECT' ? 1 : 2,
-      senderCertSerial: prepared.serial,
-      sentAt: deps.now(),
-      senderSeq,
-      groupSeq: current.type === 'GROUP' ? current.groupSeq : 0,
-      body,
-      recipients: prepared.recipients,
-    })
+    const senderSeq = deps.seqs.reserve(current, body)
+    let sent: { readonly messageId: string; readonly ack: SendAck }
     try {
-      const ack = await deps.transmit(envelope, senderSeq)
-      // MSG-27, A08 : un accusé vaut pour l'enveloppe envoyée, et pour elle seule.
-      if (ack.messageId !== envelope.messageId) {
-        return { ok: false, reason: 'refused', code: 'ACK_MISMATCH' }
-      }
-      return { ok: true, senderSeq, ...ack }
+      // 7.5 étapes 3 à 8 : messageId, sel et CEK neufs à chaque scellement (MSG-25) ; la CEK est oubliée par sealMessage.
+      const envelope = await (deps.seal ?? sealMessage)(deps.keyring, {
+        conversationId: current.id,
+        conversationType: current.type === 'DIRECT' ? 1 : 2,
+        senderCertSerial: prepared.serial,
+        sentAt: deps.now(),
+        senderSeq,
+        groupSeq: current.type === 'GROUP' ? current.groupSeq : 0,
+        body,
+        recipients: prepared.recipients,
+      })
+      sent = { messageId: envelope.messageId, ack: await deps.transmit(envelope, senderSeq) }
     } catch (error) {
+      // 7.5 étape 3 (MSG-26, TRN-15, ADR 0047 point 3), ADR 0063 : un envoi qui n'a pas abouti met son numéro de côté
+      // pour la seule reprise du même texte ; sinon ses destinataires verraient un trou (7.7 étape 9). Un autre texte
+      // prend le suivant : un serveur qui simule un refus ne peut substituer que deux copies du même texte (décision 2).
+      // Stocké malgré tout (accusé perdu ou illisible), le numéro revient en DUPLICATE_MESSAGE, qui le laisse pris :
+      // la reprise prend alors le suivant de la vue relue (décisions 3 et 4).
+      if (!(error instanceof ApiError && error.code === 'DUPLICATE_MESSAGE')) {
+        deps.seqs.release(current, senderSeq, body)
+      }
       if (!(error instanceof ApiError)) {
         throw error
       }
@@ -235,6 +237,12 @@ async function sendWithOneRetry(
         return { ok: false, reason: 'refused', code: error.code }
       }
       current = reread
+      continue
     }
+    // MSG-27, A08 : un accusé vaut pour l'enveloppe envoyée, et pour elle seule ; le numéro reste alors pris.
+    if (sent.ack.messageId !== sent.messageId) {
+      return { ok: false, reason: 'refused', code: 'ACK_MISMATCH' }
+    }
+    return { ok: true, senderSeq, ...sent.ack }
   }
 }

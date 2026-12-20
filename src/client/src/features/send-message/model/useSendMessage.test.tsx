@@ -7,6 +7,7 @@ import { KeyStoreProvider } from '@/entities/keyring'
 import { type IMessagesApi, MessagesApiProvider } from '@/entities/message'
 import type { ChosenSubkey, Keyring, KeyStore } from '@/shared/crypto'
 import type { IRealtimeApi } from '@/entities/session'
+import { ApiError } from '@/shared/lib'
 import { createSendMessageApi } from '../api/sendMessageApi'
 import { SendMessageApiProvider } from './sendMessagePort'
 import type { SendTarget } from './sendMessage'
@@ -58,12 +59,22 @@ function friendsOf(...ids: string[]): IFriendsApi {
   }
 }
 
-function setup(keyring: Keyring | undefined, missingMember?: string, friends = friendsOf(BOB)) {
+function setup(
+  keyring: Keyring | undefined,
+  missingMember?: string,
+  friends = friendsOf(BOB),
+  refusals = 0,
+) {
+  let refused = 0
   const client = new QueryClient()
   const sent: unknown[] = []
   const realtime: IRealtimeApi = {
     connect: () => () => undefined,
     send: (type, payload) => {
+      if (refused < refusals) {
+        refused += 1
+        return Promise.reject(new ApiError(0, 'RATE_LIMITED', { retryAfterSeconds: 3 }))
+      }
       sent.push({ type, payload })
       return Promise.resolve({
         messageId: MESSAGE,
@@ -142,6 +153,31 @@ describe('features/send-message : envoi depuis l’écran (CDC 7.5)', () => {
     })
 
     await expect(result.current(TARGET, 'un')).resolves.toMatchObject({ ok: true, senderSeq: 1 })
+    await expect(result.current(TARGET, 'deux')).resolves.toMatchObject({ ok: true, senderSeq: 2 })
+
+    expect(sent).toEqual([
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 1 } },
+      { type: 'msg.send', payload: { envelope: { v: 1, messageId: MESSAGE }, senderSeq: 2 } },
+    ])
+  })
+
+  it('MSG-26, ADR 0063 : un envoi refusé par la limite, puis renvoyé tel quel, ne laisse aucun trou dans les senderSeq envoyés', async () => {
+    const { sent, wrapper } = setup(
+      { userId: ME, identityPublicKey: IK, subkeys: [], createdAt: 0 },
+      undefined,
+      friendsOf(BOB),
+      1,
+    )
+    const { result } = await renderHook(() => useSendMessage(ME, () => Promise.resolve(TARGET)), {
+      wrapper,
+    })
+
+    await expect(result.current(TARGET, 'un')).resolves.toMatchObject({
+      ok: false,
+      reason: 'rate_limited',
+    })
+    await expect(result.current(TARGET, 'un')).resolves.toMatchObject({ ok: true, senderSeq: 1 })
+    // La vue n'a pas bougé (lastSenderSeq null) : c'est la réservation locale qui avance après la reprise.
     await expect(result.current(TARGET, 'deux')).resolves.toMatchObject({ ok: true, senderSeq: 2 })
 
     expect(sent).toEqual([

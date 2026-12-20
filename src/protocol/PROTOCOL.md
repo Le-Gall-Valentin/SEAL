@@ -698,6 +698,8 @@ Le client envoie `msg.send`, que le serveur accuse par `msg.ack` au même `id`, 
 - `envelope` est l'enveloppe de 6.1, lue strictement (clés en double refusées avec la trame : 1008) ; `senderSeq`, le
   compteur signé de l'émetteur dans la conversation, de 1 à 2^53 − 1, doit dépasser le dernier que le serveur a
   stocké pour lui (ADR 0043, point 6 ; ADR 0046, point 3). Un trou est admis : le destinataire le signale (`gap`).
+  Un envoi qui n'aboutit pas ne rend son numéro qu'à la reprise du même texte ; un autre texte prend le suivant, et un
+  numéro refusé en `DUPLICATE_MESSAGE` reste pris (ADR 0063).
 - Le serveur contrôle, dans cet ordre : 30 messages par 10 secondes et par compte (MSG-26, `RATE_LIMITED` avec
   `retryAfter`) ; le schéma (MSG-21, MSG-25, `VALIDATION_FAILED`) ; `senderId` égal au compte de la session
   (`FORBIDDEN`) ; la conversation et l'appartenance (`NOT_FOUND`) ; l'amitié en directe (`NOT_FRIENDS`) ; les
